@@ -106,3 +106,10 @@
 @media(prefers-reduced-motion:no-preference){#city-explorer .cs-wish:not([hidden]){animation:cs-arcade-in .35s ease-out}#city-explorer .cs-wish-msg:not([hidden]){animation:cs-wish-in .6s ease-out}}
 @keyframes cs-wish-in{from{opacity:0;transform:translate(-50%,12px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @media(max-width:699px){#city-explorer .cs-wish{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 150px);font-size:14px;padding:11px 20px}}
+/* 11/29：スマホの願いの札は画面の上に。キーボード（--cs-kb）に覆われない高さに収める */
+@media(max-width:699px){
+ #city-explorer .cs-panel[data-kind="wish"]{z-index:7;top:max(10px,env(safe-area-inset-top));bottom:auto;left:8px;right:8px;width:auto;max-height:calc(100% - 20px - var(--cs-kb,0px));padding:20px 18px 16px;border-radius:18px}
+ #city-explorer .cs-panel[data-kind="wish"] h3{font-size:20px;margin:6px 0}
+ #city-explorer .cs-panel[data-kind="wish"] p{margin:6px 0}
+ #city-explorer .cs-panel[data-kind="wish"] .cs-wish-input{margin-top:8px}
+}

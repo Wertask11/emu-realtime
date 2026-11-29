@@ -75,11 +75,33 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
   function wishPanel(){
     const w=wishText;selected=null;request++;
     showPanel(`<p class="cs-kicker">WISH / 願いごと</p><h3>${esc(w.title)}</h3><p>${esc(w.lead)}</p>
-      <textarea class="cs-wish-input" maxlength="60" rows="3" aria-label="願いごと" placeholder="願いごとを書いてね（60字まで）"></textarea>
+      <textarea class="cs-wish-input" maxlength="60" rows="2" enterkeyhint="send" aria-label="願いごと" placeholder="願いごとを書いてね（60字まで）"></textarea>
       <p class="cs-caption">書いた願いは、この画面に映すだけです。どこにも送らず、残しません。</p>
       <button type="button" class="cs-primary" data-shop="wish-go">${esc(w.go)}</button>`);
-    panel.querySelector('.cs-wish-input')?.focus({preventScroll:true});
+    /* 11/29：スマホでは願いの札を画面の上に出す（下に出すと、キーボードで書く欄が隠れて見えなかった）。
+       スマホでは開いたとたんにキーボードを出さない。書く欄を押したときに出す */
+    panel.dataset.kind='wish';
+    const input=panel.querySelector('.cs-wish-input');
+    input?.addEventListener('focus',()=>{keyboardGap();setTimeout(()=>{keyboardGap();input.scrollIntoView({block:'nearest'});},350);});
+    input?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();sendWish();}});
+    if(!touchFirst())input?.focus({preventScroll:true});
   }
+  function touchFirst(){try{return matchMedia('(pointer:coarse)').matches;}catch(_){return false;}}
+  /* キーボードが City の下のほうを覆っている高さ。City はアプリの中の枠（iframe）で開くので、外の画面の見えている範囲で測る */
+  function keyboardGap(){
+    let gap=0;
+    try{
+      const top=window.top,vv=top.visualViewport;
+      if(vv){
+        const visibleBottom=vv.offsetTop+vv.height;
+        const frameBottom=window!==top&&window.frameElement?window.frameElement.getBoundingClientRect().bottom:top.innerHeight;
+        gap=Math.max(0,Math.min(window.innerHeight,Math.round(frameBottom-visibleBottom)));
+      }
+    }catch(_){gap=0;}
+    root.style.setProperty('--cs-kb',gap+'px');
+    return gap;
+  }
+  try{const vv=window.top.visualViewport;if(vv){vv.addEventListener('resize',keyboardGap,listener);vv.addEventListener('scroll',keyboardGap,listener);}}catch(_){}
   function sendWish(){
     const text=String(panel.querySelector('.cs-wish-input')?.value||'').trim();
     if(!text){say('願いごとを書いてね。');return;}
@@ -128,8 +150,8 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
   function showArcade(){arcade.hidden=!(playable&&nearArcade&&panel.hidden);}
   function play(id){if(!playable||!playTitle(id))return;Promise.resolve().then(()=>onPlay(id)).catch(()=>say('開けませんでした。もう一度お試しください。'));}
   function say(message){clearTimeout(toastTimer);toast.textContent=message;toast.hidden=false;toastTimer=setTimeout(()=>{toast.hidden=true;},6000);}
-  function showPanel(html){openMenu(false);resetStick();wishButton.hidden=true;panel.innerHTML=`<button type="button" class="cs-panel-close" data-shop="panel-close" aria-label="商品パネルを閉じる">×</button>${html}`;panel.scrollTop=0;panel.hidden=false;world?.pause(true);pick.hidden=true;showArcade();panel.querySelector('button')?.focus({preventScroll:true});}
-  function closePanel(){request++;busy=false;panel.hidden=true;panel.innerHTML='';selected=null;world?.pause(false);showArcade();showWish();world?.focus();}
+  function showPanel(html){openMenu(false);resetStick();wishButton.hidden=true;delete panel.dataset.kind;panel.innerHTML=`<button type="button" class="cs-panel-close" data-shop="panel-close" aria-label="商品パネルを閉じる">×</button>${html}`;panel.scrollTop=0;panel.hidden=false;world?.pause(true);pick.hidden=true;showArcade();panel.querySelector('button')?.focus({preventScroll:true});}
+  function closePanel(){request++;busy=false;panel.hidden=true;panel.innerHTML='';delete panel.dataset.kind;selected=null;world?.pause(false);showArcade();showWish();world?.focus();}
   function destroy(){if(closed)return;closed=true;request++;loadNumber++;abort.abort();clearTimeout(toastTimer);world?.destroy();world=null;root.remove();priorFocus?.isConnected&&priorFocus.focus?.({preventScroll:true});onClose();}
   function productPanel(id){
     if(playOf(id)){play(playOf(id));return;}

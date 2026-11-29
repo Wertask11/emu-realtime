@@ -348,6 +348,13 @@ for (const time of ['night', 'morning']) test(`願いの泉（${time}）：置�
     await pg.locator('.cs-wish').waitFor({ state: 'visible' });
     assert.match(await pg.textContent('.cs-wish'), time === 'night' ? /太鼓に願いを書く/ : /願いの泉に願いを書く/);
     await pg.click('.cs-wish');
+    /* 11/29：スマホでは札を画面の上に出し、キーボードの上（画面の上半分）に書く欄とボタンが収まる。開いただけではキーボードを出さない */
+    const card = await pg.locator('.cs-panel').boundingBox(), field = await pg.locator('.cs-wish-input').boundingBox(), go = await pg.locator('[data-shop="wish-go"]').boundingBox();
+    assert.ok(card.y < 40, '札は画面の上に出る：' + card.y);
+    assert.ok(field.y + field.height < 400 && go.y + go.height < 440, '書く欄とボタンが画面の上半分に収まる：' + [field.y + field.height, go.y + go.height]);
+    assert.equal(await pg.evaluate(() => document.activeElement && document.activeElement.className), 'cs-panel-close', 'スマホでは勝手にキーボードを出さない');
+    const close = await pg.locator('.cs-panel-close').boundingBox();
+    assert.equal(await pg.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('.cs-panel-close') !== null, [close.x + close.width / 2, close.y + close.height / 2]), true, '× が上のボタンに隠れない');
     await pg.fill('.cs-wish-input', 'みんなと楽しく学べますように');
     assert.equal(await pg.textContent('[data-shop="wish-go"]'), time === 'night' ? '🥁 太鼓を叩く' : '🌠 願いを届ける');
     await pg.click('[data-shop="wish-go"]');
