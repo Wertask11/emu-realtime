@@ -39,13 +39,13 @@ test("決めた額：12/5・12/15 は 10、12/25 は 30、12/31 は 50 JPYC。12
   assert.equal(BUDGET["2026-12"], 10000);
 });
 
-test("12/25：ウォレットの人はログインボーナス（10 EMUER）と一緒に 30 JPYC を「受け取る予定」に。2回押しても1件", () => on("2026-12-25T03:00:00Z", async () => {
+test("12/25：ウォレットの人はログインボーナス（100 EMUER）と一緒に 30 JPYC を「受け取る予定」に。2回押しても1件", () => on("2026-12-25T03:00:00Z", async () => {
   const t = await setup();
   try {
     const st = await t.call("GET", "/v2/daily/login/status?address=" + REAL);
     assert.equal(st.body.jpycToday, 30);
     const r = await t.call("POST", "/v2/daily/login", { address: REAL, claim: false });
-    assert.equal(r.body.amount, "10");
+    assert.equal(r.body.amount, "100");
     assert.deepEqual(r.body.jpyc, { day: "2026-12-25", amountJpyc: 30, status: "pending", needsAddress: false, address: REAL.slice(0, 6) + "…" + REAL.slice(-4), sent: false });
     await t.call("POST", "/v2/daily/login", { address: REAL, claim: false });
     const gifts = t.db._dump("emuer_v2_jpyc_gifts");
@@ -63,7 +63,7 @@ test("LINE・Google の人（鍵の無いアドレス）には送らない。ア
   const t = await setup({ uid: "u2", wallet: ches });
   try {
     const r = await t.call("POST", "/v2/daily/login", { address: ches, claim: false });
-    assert.equal(r.body.amount, "20");
+    assert.equal(r.body.amount, "200");
     assert.equal(r.body.jpyc.amountJpyc, 50);
     assert.equal(r.body.jpyc.status, "needs_address");
     assert.equal(Object.values(t.db._dump("emuer_v2_jpyc_gifts"))[0].address, "", "鍵の無いアドレスは記録しない");
@@ -81,7 +81,7 @@ test("ふだんの日は JPYC なし。12月の上限を超える分は配らな
     const t = await setup();
     try {
       const r = await t.call("POST", "/v2/daily/login", { address: REAL, claim: false });
-      assert.equal(r.body.amount, "2"); assert.equal(r.body.jpyc, null);
+      assert.equal(r.body.amount, "20"); assert.equal(r.body.jpyc, null);
       assert.equal(Object.keys(t.db._dump("emuer_v2_jpyc_gifts")).length, 0);
     } finally { t.close(); }
   });
@@ -89,7 +89,7 @@ test("ふだんの日は JPYC なし。12月の上限を超える分は配らな
     const t = await setup({ seed: { emuer_v2_jpyc_budget: { "2026-12": { totalJpyc: 9980 } } } });
     try {
       const r = await t.call("POST", "/v2/daily/login", { address: REAL, claim: false });
-      assert.equal(r.body.amount, "10", "EMUER はいつもどおり");
+      assert.equal(r.body.amount, "100", "EMUER はいつもどおり");
       assert.deepEqual(r.body.jpyc, { amountJpyc: 0, soldOut: true });
       assert.equal(Object.keys(t.db._dump("emuer_v2_jpyc_gifts")).length, 0);
       assert.equal(t.db._dump("emuer_v2_jpyc_budget")["2026-12"].totalJpyc, 9980, "上限を超えて記録しない");
