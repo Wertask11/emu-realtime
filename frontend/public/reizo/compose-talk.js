@@ -63,7 +63,7 @@
     var box = mount(); if (!box) return;
     var panel = q('[data-talk-panel]', box); panel.hidden = false;
     if (!q('[data-talk-log]', box).children.length) {
-      line('reizo', 'いっしょに書こう！🧊 やってみてよかったことや、人に教えたいコツを、話しかけるみたいに送ってね。短くても大丈夫だよ。');
+      line('reizo', 'いっしょに書こう！🧊 やってみてよかったことや、人に教えたいコツを、話しかけるみたいに送ってね。「〜について書きたい」だけでも大丈夫。中身はいっしょに考えるよ。');
     }
     var input = q('[data-talk-input]', box); if (input) input.focus();
   }
