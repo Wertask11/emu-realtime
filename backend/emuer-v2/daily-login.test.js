@@ -87,11 +87,11 @@ test("署名の鍵が使えないときでも、作るだけなら受け付け�
 });
 
 /* 11/28 オーナー：12月の「挑戦納めカレンダー」。全員に配る（案B）。
-   通常日 2・12/5 と 12/15 は 5・12/25 は 10・12/31 は 20 EMUER。12月以外は 1 のまま。1日1回は同じ */
+   11/29 に額を上げた：通常日 20・12/5 と 12/15 と冬至は 60・12/25 は 100・12/31 は 200 EMUER。12月以外は 1 のまま。1日1回は同じ */
 test("12月のカレンダー：日付で今日のぶんの額が変わる。12月以外は 1 EMUER のまま", async () => {
   const real = Date.now;
   try {
-    for (const [iso, want] of [["2026-12-25T03:00:00Z", "10"], ["2026-12-31T14:00:00Z", "20"], ["2026-12-05T00:00:00Z", "5"], ["2026-12-09T05:00:00Z", "2"], ["2027-01-01T05:00:00Z", "1"], ["2026-11-30T05:00:00Z", "1"]]) {
+    for (const [iso, want] of [["2026-12-25T03:00:00Z", "100"], ["2026-12-31T14:00:00Z", "200"], ["2026-12-05T00:00:00Z", "60"], ["2026-12-22T05:00:00Z", "60"], ["2026-12-09T05:00:00Z", "20"], ["2027-01-01T05:00:00Z", "1"], ["2026-11-30T05:00:00Z", "1"]]) {
       Date.now = () => Date.parse(iso);
       const t = await setup();
       try {
@@ -110,12 +110,14 @@ test("12月のカレンダー：日付で今日のぶんの額が変わる。12�
 
 test("12月のカレンダー：受け取る画面に出す、今日の額と次の特別な日（日本時間）", () => {
   assert.deepEqual(calendar.info("2026-12-24"), { name: "挑戦納めカレンダー", active: true,
-    today: { date: "2026-12-24", emuer: 2, jpyc: 0, special: "" }, next: { date: "2026-12-25", emuer: 10, jpyc: 30, special: "クリスマス" } });
+    today: { date: "2026-12-24", emuer: 20, jpyc: 0, special: "" }, next: { date: "2026-12-25", emuer: 100, jpyc: 30, special: "クリスマス" } });
+  assert.equal(calendar.info("2026-12-16").next.date, "2026-12-22", "冬至も特別な日（60）");
   assert.equal(calendar.info("2026-12-31").next, null);
   assert.equal(calendar.info("2026-11-29").active, false, "前の日から予告だけ出す");
   assert.equal(calendar.info("2026-11-29").next.date, "2026-12-05");
   assert.equal(calendar.info("2027-01-02"), null);
-  /* 12月の合計（毎日受け取った人）：通常日26日×2 + 5日・15日×5 + 冬至2 + 25日10 + 31日20 = 94 */
+  /* 11/29 オーナー「1人最大 1000 EMUER」：通常日26日×20 + 5日・15日・冬至×60 + 25日100 + 31日200 = 1000 */
   let total = 0; for (let d = 1; d <= 31; d++) total += calendar.loginAmountFor("2026-12-" + String(d).padStart(2, "0"));
-  assert.equal(total, 94);
+  assert.equal(total, 1000);
+  assert.equal(calendar.loginAmountFor("2027-01-01"), 1, "1月からはふだんの 1 EMUER");
 });
