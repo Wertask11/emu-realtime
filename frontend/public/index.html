@@ -16662,10 +16662,31 @@ document.addEventListener('change', async function (e) {
 /* ───── SchoolPark ─────
    画面は schoolpark/dao.html に置いてある。あちらが端末の切り替えも
    持っているので、こちらは全画面の枠として出すだけにする。 */
+/* 11/29：SchoolPark の枠の中身（app）を読む。枠の読み込みに失敗すると、中はブラウザのエラーページ（別サイト扱い）になり、
+   そのまま読むとブラウザに止められて英語のエラーが出ていた（"Blocked a frame … cross-origin frame"）。読めないときは null */
+window.spDaoAppSafe = function () {
+  try { const f = document.getElementById('spDaoFrame'); return (f && f.contentWindow && f.contentWindow.app) || null; }
+  catch (_) { return null; }
+};
+/* 枠の中がエラーページになっているか（中を読めない＝別サイト扱い） */
+window.spDaoFrameBroken = function () {
+  const f = document.getElementById('spDaoFrame');
+  if (!f || !f.getAttribute('src')) return false;
+  try { void f.contentWindow.location.href; return false; } catch (_) { return true; }
+};
+/* エラーページになっていたら、もう一度読み込む */
+window.spDaoReloadIfBroken = function () {
+  if (!window.spDaoFrameBroken()) return false;
+  const f = document.getElementById('spDaoFrame');
+  f.setAttribute('src', f.getAttribute('src'));
+  return true;
+};
+
 function openSpDao(initialScreen) {
   const page = document.getElementById('spDaoPage');
   const frame = document.getElementById('spDaoFrame');
   if (!page || !frame) return;
+  window.spDaoReloadIfBroken();
   if (!frame.getAttribute('src')) {
     const target = ['logs','experiments','library','city','tasks','yeargoals','propose'].includes(initialScreen) ? initialScreen : 'experiments';
     frame.src = '/schoolpark/dao.html?unified=1&screen=' + encodeURIComponent(target);
@@ -17558,10 +17579,7 @@ const SP_DAO_LOADERS = [
    渡さなければ、いまある枠を探す（親から呼ぶとき用）。 */
 window.spDaoReloadAll = function (appFromFrame) {
   let app = appFromFrame;
-  if (!app) {
-    const fr = document.getElementById('spDaoFrame');
-    app = fr && fr.contentWindow && fr.contentWindow.app;
-  }
+  if (!app) app = window.spDaoAppSafe();
   if (!app || !window.db || !window.fbLib) return false;
   SP_DAO_LOADERS.forEach(function (name) {
     const fn = window[name];
@@ -18753,7 +18771,7 @@ window.emuSubmitGuildProposal = async function (input) {
     return { ok:false, reason:'議題を出せませんでした。もう一度お試しください。' };
   }
   _spGuildOpenId = guildId;
-  const app = document.getElementById('spDaoFrame')?.contentWindow?.app;
+  const app = window.spDaoAppSafe();
   if (app) window.spDaoLoadVotes(app).catch(function () {});
   return { ok:true, guildId: guildId };
 };
@@ -18769,7 +18787,7 @@ async function spOpenProposalFromPost(postId, postTitle) {
   const from = { postId:String(postId || ''), postTitle:String(postTitle || '') };
   if (!from.postId) return;
   if (!await window.openEmuPractice('logs')) return;
-  const app = document.getElementById('spDaoFrame')?.contentWindow?.app;
+  const app = window.spDaoAppSafe();
   await window.openSpVoteForm(app, '', from);
 }
 
@@ -20993,7 +21011,7 @@ window.spTryFromPost = async function (postId, postTitle) {
     return open(a) - open(b) || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
   })[0];
   if (!q) { alert(quests ? '試すためのクエスト（#001）が見つかりませんでした。' : 'クエストを読み込めませんでした。時間をおいてお試しください。'); return; }
-  const app = document.getElementById('spDaoFrame')?.contentWindow?.app || null;
+  const app = window.spDaoAppSafe();
   await window.openSpTryForm(q.id, app, { id: postId, title: postTitle });
 };
 

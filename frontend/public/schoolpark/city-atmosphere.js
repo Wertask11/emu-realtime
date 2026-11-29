@@ -133,8 +133,10 @@ export function createAtmosphere(T, kit, mode = 'day') {
     dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
   }
   function pole(x, z, h, material) { cyl(x, h / 2, z, .05, .07, h, material, scene, { solid: true }, 8); obstacle(x, z, .22, .22); blob(x, z, .35); }
-  // 屋台（正面は +z）。朝は朝市、夜は縁日。
+  // 屋台（正面は +z）。朝は朝市、夜は縁日。場所と名前は控えておく（夜の縁日は近づくと遊べる：city-world.js）
+  const stalls = [];
   function stall(x, z, rotation, { roof, name, sign, goods, lit = false }) {
+    stalls.push({ name, x, z, rotation });
     const g = group(x, 0, z); g.rotation.y = rotation;
     const wood = std('#9a7650'), dark = std('#4f3b2a');
     box(0, .45, .55, 2.6, .9, .7, wood, g, { solid: true });
@@ -368,7 +370,9 @@ export function createAtmosphere(T, kit, mode = 'day') {
     const drum = cyl(yx, 4.15, yz, .62, .62, 1.1, std('#7a3a22'), scene, {}, 18); drum.rotation.z = Math.PI / 2;
     for (const side of [-1, 1]) { const skin = cyl(yx + side * .56, 4.15, yz, .56, .56, .02, basic('#f6ead2'), scene, {}, 18); skin.rotation.z = Math.PI / 2; }
     box(yx, 3.6, yz, .9, .5, .5, timber);
-    obstacle(yx, yz, 3.9, 3.9); blob(yx, yz, 3.4);
+    /* 11/29 オーナー「柱の下も通れるようにして」：前は足元の四角（3.9×3.9）を丸ごと通れなくしていた。柱4本だけにする */
+    for (const [px, pz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) obstacle(yx + px, yz + pz, .45, .45);
+    blob(yx, yz, 3.4);
 
     // 提灯。やぐらから柱と店先へ。店の軒にも一列。
     const poleMaterial = std('#5c4938'), posts = [[6, 15.5], [2.2, 21.4], [-6.9, 20.75], [-10.8, 14]], lanterns = [];
@@ -441,6 +445,7 @@ export function createAtmosphere(T, kit, mode = 'day') {
   ({ morning, day, night }[mode] || day)();
   return {
     mode,
+    stalls,
     update(ms) { const time = ms / 1000; for (const tick of tickers) tick(time); }
   };
 }

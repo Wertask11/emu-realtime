@@ -35,22 +35,25 @@ export function createWish(T, { scene, disposables, texture, at, mode = 'day', v
 
   function makeCard(text) {
     if (card) { root.remove(card); cardMap?.dispose(); cardMaterial?.dispose(); card.geometry.dispose(); }
+    /* 11/29 オーナー「文字が小さすぎる」：1行に収めようと縮めていた（最小28px）。
+       大きい字のまま折り返し（最大6行）、行が入りきらないときだけ少し縮める。札は文字の量に合わせた高さにする */
     cardMap = texture((c, w, h) => {
       c.clearRect(0, 0, w, h);
-      const r = 60; c.fillStyle = night ? 'rgba(40,20,60,.62)' : 'rgba(255,255,255,.55)';
-      c.beginPath(); c.moveTo(r, 0); c.arcTo(w, 0, w, h, r); c.arcTo(w, h, 0, h, r); c.arcTo(0, h, 0, 0, r); c.arcTo(0, 0, w, 0, r); c.fill();
+      const pad = 56, font = (n) => `700 ${n}px 'Zen Kaku Gothic New', system-ui, sans-serif`;
+      const wrap = () => { const out = []; let line = ''; for (const ch of [...text]) { if (line && c.measureText(line + ch).width > w - pad * 2) { out.push(line); line = ch; } else line += ch; } out.push(line); return out; };
+      let size = 104, lines;
+      for (;;) { c.font = font(size); lines = wrap(); if (lines.length * size * 1.3 <= h - pad * 2 || size <= 60) break; size -= 4; }
+      lines = lines.slice(0, Math.max(1, Math.floor((h - pad * 2) / (size * 1.3))));
+      const boxH = Math.min(h, lines.length * size * 1.3 + pad * 1.6), top = (h - boxH) / 2;
+      const r = 70; c.fillStyle = night ? 'rgba(40,20,60,.72)' : 'rgba(255,255,255,.78)';
+      c.beginPath(); c.moveTo(r, top); c.arcTo(w, top, w, top + boxH, r); c.arcTo(w, top + boxH, 0, top + boxH, r); c.arcTo(0, top + boxH, 0, top, r); c.arcTo(0, top, w, top, r); c.fill();
       c.fillStyle = night ? '#fff6e0' : '#5a3b2a'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      let size = 64; c.font = `700 ${size}px 'Zen Kaku Gothic New', system-ui, sans-serif`;
-      while (c.measureText(text).width > w - 80 && size > 28) { size -= 4; c.font = `700 ${size}px 'Zen Kaku Gothic New', system-ui, sans-serif`; }
-      const words = [...text]; let line = '', lines = [];
-      for (const ch of words) { if (c.measureText(line + ch).width > w - 80) { lines.push(line); line = ch; } else line += ch; }
-      lines.push(line); lines = lines.slice(0, 2);
-      lines.forEach((l, i) => c.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.2));
-    }, 1024, 256);
+      lines.forEach((l, i) => c.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.3));
+    }, 1024, 1024);
     disposables.delete(cardMap);
     cardMaterial = new T.MeshBasicMaterial({ map: cardMap, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false });
     // 願いの文字は、やぐらの屋根や木に隠れないよう、いちばん手前に描く
-    card = noRay(new T.Mesh(new T.PlaneGeometry(4, 1), cardMaterial)); card.renderOrder = 20; root.add(card);
+    card = noRay(new T.Mesh(new T.PlaneGeometry(4, 4), cardMaterial)); card.renderOrder = 20; root.add(card);
   }
 
   /* ── 音（その場で作る） ── */
@@ -124,7 +127,7 @@ export function createWish(T, { scene, disposables, texture, at, mode = 'day', v
         const fade = k <= 0 || k >= 1 ? 0 : (1 - k) * (.5 + .5 * Math.sin(age * 9 + i));
         dummy.scale.setScalar(Math.max(.0001, fade * .5)); face(dummy); dummy.updateMatrix(); sparks.setMatrixAt(i, dummy.matrix);
       }
-      if (card) { card.visible = rise < 1; card.position.set(px, py + 1.2, pz); cardMaterial.opacity = rise > .75 ? Math.max(0, (1 - rise) / .25) : Math.min(1, age / .4); card.scale.setScalar(1); face(card); }
+      if (card) { card.visible = rise < 1; card.position.set(px, py + 1.2, pz); cardMaterial.opacity = rise > .75 ? Math.max(0, (1 - rise) / .25) : Math.min(1, age / .4); card.scale.setScalar(1.3 + k0 * 1.4); face(card); }
     }
     sparks.instanceMatrix.needsUpdate = true;
     if (age >= total) { const r = run.resolve; run = null; root.visible = false; r(true); }

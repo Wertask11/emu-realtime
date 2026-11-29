@@ -64,14 +64,17 @@
       const view=screen==='library'?'wisdom':screen==='city'?'city':'practice';
       // 11/6: the hidden frame keeps its last screen (often City). Switch it before showing the frame,
       // so opening quests never shows City first.
-      const ready=document.getElementById('spDaoFrame')?.contentWindow?.app;
+      /* 11/29：枠の中がエラーページ（電波が悪くて読み込めなかった）だと、中を読むとブラウザに止められる。読めないときは null にし、読み込み直す */
+      const daoApp=()=>{try{return document.getElementById('spDaoFrame')?.contentWindow?.app||null;}catch(_){return null;}};
+      const ready=daoApp();
       if(ready?.state && ready.state.screen!==screen){try{ready.go(screen)();}catch(_){}}
       activate(view,true,{screen});window.openSpDao(screen);
       const frame=document.getElementById('spDaoFrame');
       const start=Date.now();
-      let app;
+      let app,reloaded=false;
       while(Date.now()-start<12000){
-        app=frame?.contentWindow?.app;if(app)break;
+        app=daoApp();if(app)break;
+        if(!reloaded&&window.spDaoReloadIfBroken?.())reloaded=true;
         await new Promise(resolve=>setTimeout(resolve,60));
         if(attempt!==sequence || uid!==window.auth?.currentUser?.uid)return false;
       }
@@ -79,7 +82,12 @@
       if(attempt!==sequence || uid!==window.auth?.currentUser?.uid)return false;
       app.go(screen)();fit();
       return true;
-    })().catch(error=>{console.warn('Emu navigation:',error.message);window.alert(error.message);return false;}).finally(()=>{if(attempt===sequence){opening=null;requestedScreen='';}});
+    })().catch(error=>{
+      console.warn('Emu navigation:',error&&error.message);
+      /* ブラウザの英語のエラー文はそのまま出さない。こちらで書いた日本語の文だけ出す */
+      const msg=String(error&&error.message||'');
+      window.alert(/[ぁ-んァ-ン一-龥]/.test(msg)?msg:'通信が不安定で、画面を読み込めませんでした。電波のよいところで、もう一度お試しください。');
+      return false;}).finally(()=>{if(attempt===sequence){opening=null;requestedScreen='';}});
     return opening;
   }
   function go(view, options={}) {

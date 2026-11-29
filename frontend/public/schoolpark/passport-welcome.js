@@ -48,8 +48,7 @@
     if (typeof window.openEmuPractice === "function") {
       Promise.resolve(window.openEmuPractice("experiments")).then(function (ok) {
         if (!ok) return;
-        var fr = document.getElementById("spDaoFrame");
-        var app = fr && fr.contentWindow && fr.contentWindow.app;
+        var app = window.spDaoAppSafe ? window.spDaoAppSafe() : null;
         var list = (app && app.state && app.state.quests) || [];
         var q = list.filter(function (x) { return x && x.series === "general" && Number(x.questNumber) === 5; })
           .sort(function (a, b) { return (Number(a.branch) || 0) - (Number(b.branch) || 0); })[0];

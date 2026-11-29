@@ -19,7 +19,9 @@ const VIEWPOINTS = {
   // あそび場（ゲームセンター）の前。ゲーム機の画面が見える高さ
   arcade:{x:-7.7,z:4.3,lookX:-12.3,lookZ:4.6,lookY:1.33},
   // 願いの泉（広場のまんなかの置物：朝は噴水・昼はクリスタル・夜はやぐらの太鼓）の前
-  wish:{x:PLAZA.x+4,z:PLAZA.z+3.9,lookX:PLAZA.x,lookZ:PLAZA.z,lookY:2.8}
+  wish:{x:PLAZA.x+4,z:PLAZA.z+3.9,lookX:PLAZA.x,lookZ:PLAZA.z,lookY:2.8},
+  // 夜の縁日の屋台（射的）の前（11/29）
+  yatai:{x:-10.3,z:15.3,lookX:-14,lookZ:13.6,lookY:1.6}
 };
 /* 11/26 オーナー：City の中に遊ぶ場所を作る（ゲームセンターのような所）。近づいたらボタンが出て遊べる。
    公式店舗の左どなり。朝・夜の屋台（x=-14）、広場、旗のロープ、植木とぶつからない所に置く。
@@ -473,8 +475,10 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
     if(++frames%10===0){
       publishPose();canvas.dataset.pace=paused?'stop':pace;
       /* あそび場の前に来たら知らせる（ボタンを出す）。離れたら消す */
+      /* 屋台の前（店先から2.6以内）に来たら 'stall:屋台の名前' を知らせる。遊べるかどうかは city-shop.js が決める */
+      const stallNear=()=>{for(const s of atmosphere?.stalls||[]){const fx=s.x+Math.sin(s.rotation)*2,fz=s.z+Math.cos(s.rotation)*2;if(Math.hypot(camera.position.x-fx,camera.position.z-fz)<2.6)return 'stall:'+s.name;}return null;};
       const nowNear=plays.length&&Math.hypot(camera.position.x-(ARCADE.x+1.2),camera.position.z-ARCADE.z)<ARCADE_NEAR?'arcade'
-        :wish&&Math.hypot(camera.position.x-PLAZA.x,camera.position.z-PLAZA.z)<WISH_NEAR?'wish':null;
+        :stallNear()||(wish&&Math.hypot(camera.position.x-PLAZA.x,camera.position.z-PLAZA.z)<WISH_NEAR?'wish':null);
       if(nowNear!==near){near=nowNear;canvas.dataset.near=near||'';onNear(near);}
       canvas.dataset.drawCalls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);
       onFocus(paused?null:productAt(0,0));

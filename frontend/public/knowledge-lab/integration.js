@@ -243,7 +243,7 @@
       if (action === "guild-view" && /^[a-z0-9_-]{1,40}$/.test(String(message.guildId || ""))) {
         if (!await window.openEmuPractice?.("logs")) return;
         if (window.closeSpRoom() === false) return;
-        const app = document.getElementById("spDaoFrame")?.contentWindow?.app;
+        const app = window.spDaoAppSafe ? window.spDaoAppSafe() : null;
         if (app && typeof window.spGuildOpen === "function") await window.spGuildOpen(message.guildId, app);
         return;
       }
@@ -290,7 +290,7 @@
         if (!r.ok) throw new Error("元の知識・研究を確認できませんでした。");
         if (!await window.openEmuPractice('logs')) return;
         if (window.closeSpRoom() === false) return;
-        const app = document.getElementById('spDaoFrame')?.contentWindow?.app;
+        const app = window.spDaoAppSafe ? window.spDaoAppSafe() : null;
         if (message.postId) await window.spOpenProposalFromPost(message.postId, data.title);
         else {
           await window.openSpVoteForm(app, '', null);
