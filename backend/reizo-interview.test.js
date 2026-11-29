@@ -114,7 +114,7 @@ test("AI の返事は JSON の中身だけを使う。指示は本人の言葉�
   assert.match(DRAFT_SYSTEM, /本人が話したことだけ/);
   assert.match(DRAFT_SYSTEM, /足さない/);
   assert.match(ASK_SYSTEM, /質問は1つだけ/);
-  assert.match(ASK_SYSTEM, /アドバイス・説教・評価・診断はしない/);
+  assert.match(ASK_SYSTEM, /説教・評価・診断はしない/);
 });
 
 test("11/18 話して書く：まとめた下書きにも Knowledge Lab の分類を全部うめて返す", async () => {
@@ -133,13 +133,19 @@ test("11/18 話して書く：まとめた下書きにも Knowledge Lab の分�
 
 /* 11/29 オーナー「会話が成り立たない」：「5分でできるリラックス方法を届けたい」に「きっかけは？」と返していた。
    見出しの順に機械的に聞かず、最後の発言に返事をして、まず中身（どんな方法か）を聞く指示にする。 */
-test("11/29 話して書く：最後の発言にちゃんと返す。伝えたいやり方があるときは、きっかけより先に中身を聞く", async () => {
+test("11/29 話して書く：最後の発言にちゃんと返す。「届けたい」はテーマだけの相談なので、きっかけを聞かずにアイデアを出して一緒に決める", async () => {
   assert.doesNotMatch(ASK_SYSTEM, /①→②→③→④の順/, "見出しの順に機械的に聞かない");
   assert.match(ASK_SYSTEM, /最後の「本人:」の発言を、いちばん大事に読む/);
-  assert.match(ASK_SYSTEM, /きっかけや理由ではなく、まず中身そのものを聞く/);
-  assert.match(ASK_SYSTEM, /5分でできるリラックス方法、忙しい人にうれしいね！どんな方法なの？/);
+  /* 「届けたい」＝それを投稿にしたいけど中身が思いつかない → 冷蔵庫くんがアイデアを出して一緒に決める */
+  assert.match(ASK_SYSTEM, /中身はまだ思いつかない。何があるかな」という相談だと受けとる/);
+  assert.match(ASK_SYSTEM, /アイデアを2〜3個、番号つきで短く出し/);
+  assert.match(ASK_SYSTEM, /①4秒吸って8秒はく呼吸/);
+  assert.match(ASK_SYSTEM, /きっかけや理由は聞かない/);
+  assert.match(ASK_SYSTEM, /薬・病気の治療・お金をかけること・危ないことはすすめない/);
+  assert.match(ASK_SYSTEM, /本人がやっていないことを「やった」「効果があった」ことにしない/);
+  assert.match(DRAFT_SYSTEM, /本人が「それにする」「いいね」「②で」のように選んだもの/);
+  assert.match(DRAFT_SYSTEM, /本人が選ばなかったアイデアは入れない/);
   assert.match(ASK_SYSTEM, /同じ言い方でくり返さない/);
-  assert.match(ASK_SYSTEM, /冷蔵庫くんが自分の知識でやり方を教えたり/);
   assert.match(DRAFT_SYSTEM, /そのやり方の中身・手順/);
   let sent = null;
   const fetcher = async (url, init) => {
