@@ -121,7 +121,7 @@
     var opening = document.getElementById('spReizoOpening'); if (opening) opening.remove();
     if (!uid()) { say('知識にするには、ログインしてね🧊'); return; }
     active = true; showBar();
-    say('いいね！🧊 最近あったことや、やってみて気づいたことを、ぼくに話しかけるみたいに送ってね。\n短くても大丈夫。ぼくが少しずつ聞いて、投稿用にまとめるよ。');
+    say('いいね！🧊 やってみてよかったことや、人に教えたいコツを、ぼくに話しかけるみたいに送ってね。\n短くても大丈夫。ぼくが少しずつ聞いて、投稿用にまとめるよ。');
     placeholder(true);
     var input = document.getElementById('spReizoInput'); if (input) input.focus();
   }

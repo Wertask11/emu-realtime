@@ -5,7 +5,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");
-const { createInterviewRouter, cleanTurns, parseAsk, parseDraft, ASK_LIMIT, DRAFT_LIMIT, ASK_SYSTEM, DRAFT_SYSTEM } = require("./reizo-interview");
+const { createInterviewRouter, defaultRun, cleanTurns, parseAsk, parseDraft, ASK_LIMIT, DRAFT_LIMIT, ASK_SYSTEM, DRAFT_SYSTEM } = require("./reizo-interview");
 
 const env = { REIZO_GEMINI_ENABLED: "true", GEMINI_API_KEY: "TEST-NOT-A-REAL-KEY", GEMINI_FREE_TIER_CONFIRMED: "true" };
 async function serve({ run, config = env, now }) {
@@ -113,7 +113,7 @@ test("AI の返事は JSON の中身だけを使う。指示は本人の言葉�
   assert.match(ASK_SYSTEM, /4つの見出しの中身がすべて会話に出そろったときだけ/);
   assert.match(DRAFT_SYSTEM, /本人が話したことだけ/);
   assert.match(DRAFT_SYSTEM, /足さない/);
-  assert.match(ASK_SYSTEM, /1つだけ質問する/);
+  assert.match(ASK_SYSTEM, /質問は1つだけ/);
   assert.match(ASK_SYSTEM, /アドバイス・説教・評価・診断はしない/);
 });
 
@@ -129,4 +129,28 @@ test("11/18 話して書く：まとめた下書きにも Knowledge Lab の分�
     assert.equal(r.body.lab.advice, "まず5分");
     assert.match(DRAFT_SYSTEM, /渡された軸は全部うめる/);
   } finally { await s.close(); }
+});
+
+/* 11/29 オーナー「会話が成り立たない」：「5分でできるリラックス方法を届けたい」に「きっかけは？」と返していた。
+   見出しの順に機械的に聞かず、最後の発言に返事をして、まず中身（どんな方法か）を聞く指示にする。 */
+test("11/29 話して書く：最後の発言にちゃんと返す。伝えたいやり方があるときは、きっかけより先に中身を聞く", async () => {
+  assert.doesNotMatch(ASK_SYSTEM, /①→②→③→④の順/, "見出しの順に機械的に聞かない");
+  assert.match(ASK_SYSTEM, /最後の「本人:」の発言を、いちばん大事に読む/);
+  assert.match(ASK_SYSTEM, /きっかけや理由ではなく、まず中身そのものを聞く/);
+  assert.match(ASK_SYSTEM, /5分でできるリラックス方法、忙しい人にうれしいね！どんな方法なの？/);
+  assert.match(ASK_SYSTEM, /同じ言い方でくり返さない/);
+  assert.match(ASK_SYSTEM, /冷蔵庫くんが自分の知識でやり方を教えたり/);
+  assert.match(DRAFT_SYSTEM, /そのやり方の中身・手順/);
+  let sent = null;
+  const fetcher = async (url, init) => {
+    sent = JSON.parse(init.body);
+    return { ok: true, json: async () => ({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: '{"reply":"どんな方法なの？","ready":false}' }] } }] }) };
+  };
+  const turns = [{ role: "reizo", text: "いっしょに書こう！" }, { role: "me", text: "忙しい人向けに、五分でできる簡単なリラックス方法を届けたい" }];
+  const r = await defaultRun({ env, mode: "ask", turns, terms: {}, fetcher });
+  assert.deepEqual(r, { reply: "どんな方法なの？", ready: false });
+  const text = sent.contents[0].parts[0].text;
+  assert.match(text, /本人: 忙しい人向けに、五分でできる簡単なリラックス方法を届けたい/);
+  assert.match(text, /本人の最後の発言「忙しい人向けに、五分でできる簡単なリラックス方法を届けたい」に対して/);
+  assert.equal(sent.systemInstruction.parts[0].text, ASK_SYSTEM);
 });
