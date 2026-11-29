@@ -340,6 +340,7 @@ test('Lab から出す議題：ギルド・選択肢・ログイン・出せる�
     db: {},
     spCanGuild: async () => canGuild,
     spDaoLoadVotes: async () => {},
+    spDaoAppSafe: () => null,
   };
   const api = build(INDEX, ['emuSubmitGuildProposal'], {
     window,
