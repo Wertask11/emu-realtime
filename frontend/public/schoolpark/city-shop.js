@@ -72,14 +72,16 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
   const menu=root.querySelector('.cs-menu'),more=root.querySelector('.cs-more'),stick=root.querySelector('.cs-stick'),knob=root.querySelector('.cs-stick-knob');
   let focusedProduct=null,toastTimer=null,nearArcade=false,nearWish=false,wishing=false,nearStall='',game=null;
   const wishButton=root.querySelector('.cs-wish'),wishMessage=root.querySelector('.cs-wish-msg'),stallButton=root.querySelector('.cs-stall');
-  /* 11/29：台や商品を狙っているとき（「〇〇で遊ぶ ↗」「〇〇を見る ↗」）は、下の大きいボタンを出さない（重なっていた）。同時に出すのは1つだけ */
-  const quiet=()=>!panel.hidden||!pick.hidden||!!game;
-  function showWish(){wishButton.hidden=!(nearWish&&!quiet()&&!wishing&&!nearArcade);}
+  /* 11/29「被ってる」：台や商品を狙ったときの「〇〇で遊ぶ ↗」と、下の大きいボタン（あそび場・願い・屋台）が重なっていた。
+     両方出すときは、狙った台のボタンを大きいボタンのすぐ上に積む（cs-stacked） */
+  const quiet=()=>!panel.hidden||!!game;
+  function stack(){root.classList.toggle('cs-stacked',!pick.hidden&&(!arcade.hidden||!wishButton.hidden||!stallButton.hidden));}
+  function showWish(){wishButton.hidden=!(nearWish&&!quiet()&&!wishing&&!nearArcade);stack();}
   /* 11/29 オーナー「旧SchoolParkのやつを使って、屋台を使えるようにして」：夜の縁日の屋台の前に来ると、旧SchoolPark（開園祭）の屋台が開く。
      屋台の遊びは、その場だけのもの（お金・EMUER・サーバーは使わない。/event/…） */
   const STALL_GAMES={'かき氷':['kakigori','🍧','かき氷屋台に入る','closeKakigori'],'射的':['shageki','🎯','射的で遊ぶ','closeShageki'],'からあげ':['karaage','🍗','唐揚げ屋台に入る','closeKaraage'],
     '金魚すくい':['kingyo','🐟','金魚すくいで遊ぶ','closeKingyo'],'たこ焼き':['takoyaki','🐙','たこ焼き屋台に入る','closeTakoyaki'],'ヨーヨー':['yoyo','🎈','ヨーヨー釣りで遊ぶ','closeYoyo']};
-  function showStall(){const g=STALL_GAMES[nearStall];stallButton.hidden=!(g&&!quiet());if(g)stallButton.textContent=g[1]+' '+g[2];}
+  function showStall(){const g=STALL_GAMES[nearStall];stallButton.hidden=!(g&&!quiet());if(g)stallButton.textContent=g[1]+' '+g[2];stack();}
   function openGame(name){
     const g=STALL_GAMES[name];if(!g||game)return;
     openMenu(false);resetStick();world?.pause(true);
@@ -164,7 +166,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
   const playTitle=id=>(PLAYS.find(p=>p[0]===id)||[])[1]||'';
   /* ゲーム機（'play:<id>'）は商品と同じ仕組みで選ばれる */
   const playOf=id=>String(id||'').startsWith('play:')?String(id).slice(5):'';
-  function showArcade(){arcade.hidden=!(playable&&nearArcade&&!quiet());}
+  function showArcade(){arcade.hidden=!(playable&&nearArcade&&!quiet());stack();}
   function play(id){if(!playable||!playTitle(id))return;Promise.resolve().then(()=>onPlay(id)).catch(()=>say('開けませんでした。もう一度お試しください。'));}
   function say(message){clearTimeout(toastTimer);toast.textContent=message;toast.hidden=false;toastTimer=setTimeout(()=>{toast.hidden=true;},6000);}
   function showPanel(html){openMenu(false);resetStick();wishButton.hidden=true;stallButton.hidden=true;delete panel.dataset.kind;panel.innerHTML=`<button type="button" class="cs-panel-close" data-shop="panel-close" aria-label="商品パネルを閉じる">×</button>${html}`;panel.scrollTop=0;panel.hidden=false;world?.pause(true);pick.hidden=true;showArcade();panel.querySelector('button')?.focus({preventScroll:true});}

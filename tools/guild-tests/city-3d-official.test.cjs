@@ -315,8 +315,17 @@ test('あそび場（ゲームセンター）：近づくと「あそび場で�
     /* 正面のゲーム機（林檎の方程式）を選ぶ：真ん中のボタンが「… で遊ぶ」になり、押すとそのゲームが開く */
     await pg.locator('.cs-pick').waitFor({ state: 'visible', timeout: 20000 });
     assert.equal(await pg.textContent('.cs-pick'), '林檎の方程式 で遊ぶ ↗');
-    /* 11/29「被ってる」：台を狙っているあいだは「あそび場で遊ぶ」を出さない（重ならない） */
-    assert.equal(await pg.locator('.cs-arcade').isHidden(), true, '台のボタンと重ならない');
+    /* 11/29「被ってる」：台のボタンと「あそび場で遊ぶ」は両方出るが、重ならない（台のボタンが上に積まれる） */
+    const pb = await pg.locator('.cs-pick').boundingBox(), ab = await pg.locator('.cs-arcade').boundingBox();
+    assert.ok(ab && pb.y + pb.height <= ab.y, '台のボタンと重ならない：' + JSON.stringify([pb, ab]));
+    /* スマホの幅でも重ならない */
+    await pg.setViewportSize({ width: 390, height: 700 }); await pg.waitForTimeout(300);
+    if (await pg.locator('.cs-pick').isVisible() && await pg.locator('.cs-arcade').isVisible()) {
+      const pm = await pg.locator('.cs-pick').boundingBox(), am = await pg.locator('.cs-arcade').boundingBox();
+      assert.ok(pm.y + pm.height <= am.y, 'スマホでも重ならない：' + JSON.stringify([pm, am]));
+    }
+    await pg.setViewportSize({ width: 1280, height: 800 }); await pg.waitForTimeout(300);
+    await pg.locator('.cs-pick').waitFor({ state: 'visible', timeout: 20000 });
     await pg.click('.cs-pick');
     assert.deepEqual(await pg.evaluate(() => window.played), ['echo', 'ringo']);
     /* 離れると消える */
@@ -331,7 +340,7 @@ test('あそび場（ゲームセンター）：近づくと「あそび場で�
    夜は太鼓：願いを書く → 太鼓を叩く → 花火 → 「あなたの願いが叶いますように！」。朝・昼は願いが空へのぼる。
    書いた願いはどこにも送らない。 */
 /* 11/29 オーナー「旧SchoolParkのやつを使って、屋台を使えるようにして」「柱の下も通れるようにして」「被ってる」 */
-test('夜の縁日：屋台の前でボタンが出て、旧SchoolParkの屋台（射的）が開く・閉じる。やぐらの柱の下を通れる。台を狙っているときは下の大きいボタンを出さない', async () => {
+test('夜の縁日：屋台の前でボタンが出て、旧SchoolParkの屋台（射的）が開く・閉じる。やぐらの柱の下を通れる。台のボタンと下の大きいボタンは重ならない', async () => {
   const origin = server.listeners('request')[0];
   server.removeAllListeners('request');
   server.on('request', (req, res) => (new URL(req.url, 'http://x').pathname === '/t/unified' ? res.end(unifiedPage) : origin(req, res)));
