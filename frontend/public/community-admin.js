@@ -14,7 +14,8 @@
   function panel() {
     const tab = document.getElementById("tab-schoolpark");
     if (!tab || document.getElementById("tamaReportsAdmin")) return;
-    tab.insertAdjacentHTML("beforeend",
+    const archive = document.getElementById("adminArchive");
+    (archive || tab).insertAdjacentHTML(archive ? "beforebegin" : "beforeend",
       '<div id="tamaReportsAdmin" class="card"><h3>たまり場の通報</h3>'
       + '<p class="empty" style="text-align:left;margin:0 0 10px">ちがう3人から通報された書き込みは、自動で隠れます（書いた本人には見えます）。本文を見て、隠したままにするか戻すかを決めてください。通報した人はここにも出ません。</p>'
       + '<div class="actions"><button class="act neutral" id="tamaLoad">読み込む</button></div><div id="tamaReports"></div></div>'

@@ -23,8 +23,13 @@
       + 'もう受け取っている人には二重に作りません。最初の投稿を取り下げた人・パスポートが決められない人は「要確認」として出し、作りません。</p>'
       + '<div class="actions"><button class="act neutral" id="ev2FpScan">数える</button><button class="act ok" id="ev2FpRun" disabled>作る</button></div>'
       + '<div id="ev2FpResult" class="empty" style="text-align:left"></div></div>';
-    const after = document.getElementById("emuerV2RecoveryPanel") || document.getElementById("emuerV2BudgetPanel");
-    if (after) after.insertAdjacentHTML("afterend", html); else tab.insertAdjacentHTML("afterbegin", html);
+    /* 11/28：終わった作業なので、管理画面では「ふだんは使わない」の中にしまう（その箱が無い画面では今までどおり） */
+    const archive = typeof window.adminArchiveBox === "function" ? window.adminArchiveBox() : null;
+    if (archive) archive.insertAdjacentHTML("beforeend", html);
+    else {
+      const after = document.getElementById("emuerV2RecoveryPanel") || document.getElementById("emuerV2BudgetPanel");
+      if (after) after.insertAdjacentHTML("afterend", html); else tab.insertAdjacentHTML("afterbegin", html);
+    }
     document.getElementById("ev2FpScan").onclick = scan;
     document.getElementById("ev2FpRun").onclick = run;
   }

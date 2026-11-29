@@ -20,8 +20,13 @@
       + '10/1 より前の分（移行のときに記録し直したもの）とは二重になりません。何度押しても、まだ無いものだけを作ります。</p>'
       + '<div class="actions"><button class="act neutral" id="ev2RecScan">数える</button><button class="act ok" id="ev2RecRun" disabled>作り直す</button></div>'
       + '<div id="ev2RecResult" class="empty" style="text-align:left"></div></div>';
-    const budget = document.getElementById("emuerV2BudgetPanel");
-    if (budget) budget.insertAdjacentHTML("afterend", html); else tab.insertAdjacentHTML("afterbegin", html);
+    /* 11/28：終わった作業なので、管理画面では「ふだんは使わない」の中にしまう（その箱が無い画面では今までどおり） */
+    const archive = typeof window.adminArchiveBox === "function" ? window.adminArchiveBox() : null;
+    if (archive) archive.insertAdjacentHTML("beforeend", html);
+    else {
+      const budget = document.getElementById("emuerV2BudgetPanel");
+      if (budget) budget.insertAdjacentHTML("afterend", html); else tab.insertAdjacentHTML("afterbegin", html);
+    }
     document.getElementById("ev2RecScan").onclick = scan;
     document.getElementById("ev2RecRun").onclick = run;
   }
