@@ -27,6 +27,10 @@ h1{font-size:20px;margin:0 0 4px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 .tabs button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;color:var(--muted)}
 .tabs button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tabs-more{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.tabs-more summary{cursor:pointer;padding:8px 4px;list-style:none}
+.tabs-more summary::before{content:"▸ "}
+.tabs-more[open] summary::before{content:"▾ "}
 /* よく開く場所への入口（11/3） */
 .quick{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
 .quick a{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:#b85f00;font-size:12px;font-weight:700;text-decoration:none}
@@ -98,9 +102,11 @@ label.pickrow{display:flex;align-items:flex-start;min-width:0;margin-top:0;font-
       <button data-tab="metrics">指標</button>
       <button data-tab="emu">知識を読む・探す</button>
       <button data-tab="schoolpark">知識を試す・City（クエスト・たまり場・12月カレンダー）</button>
-      <button data-tab="camellia">Camellia</button>
       <button data-tab="contacts">お問い合わせ</button>
       <button data-tab="writers">書き手アカウント</button>
+      <!-- 11/28：Camellia は今の Emu for SchoolPark に出ていない（ブランドの切り替えから外し、利用者の画面は作り直し中）。
+           ふだんは出さず、ここを開いたときだけ出す。記録と操作はそのまま -->
+      <details class="tabs-more"><summary>休止中のサービス</summary><button data-tab="camellia">Camellia（休止中・アプリに出ていません）</button></details>
     </div>
 
     <section id="tab-members"></section>
@@ -3072,8 +3078,7 @@ async function renderSchoolPark() {
     + '<div class="card"><h3>いまの状態</h3>'
     + '<div class="row"><span>クエスト</span><span>' + quests.length + ' 本</span></div>'
     + '<div class="row"><span>議題</span><span>' + votes.length + ' 件</span></div>'
-    + '<div class="row"><span>知恵カード</span><span>' + wisdomCount + ' 枚</span></div>'
-    + '<div class="row"><span>公園に置いたもの（終了した画面）</span><span>' + park.length + ' 件</span></div></div>'
+    + '<div class="row"><span>知恵カード</span><span>' + wisdomCount + ' 枚</span></div></div>'
 
     + '<div class="card"><h3>トレジャリー</h3>'
     + '<p class="empty" style="text-align:left;margin:0 0 10px">'
@@ -3409,19 +3414,8 @@ async function renderSchoolPark() {
     + 'ほかの5つの節（A・B・起業観①②・人生観）は変わりません。</p>'
     + '<div class="actions"><button class="btn primary" id="spFounderPaper">論文を新しい版にする</button></div></div>'
 
-    /* 公園の画面は 11/2 の画面統合（#265）で終了した。利用者には出ないので、新しく置く欄は外す（11/3）。
-       これまでの記録は消さずに残し、しまう・消すだけできるようにしておく。 */
-    + '<details class="card"><summary style="cursor:pointer;font-weight:700">公園（終了した画面）の記録 ' + park.length + ' 件</summary>'
-    + '<p class="empty" style="text-align:left;margin:8px 0 10px">公園の画面は 11/2 の画面統合で終了しました。利用者には表示されず、新しく置くこともできません。これまでの記録は残しています。</p>'
-    + (park.length ? park.map(x =>
-        '<div class="row"><span>' + esc(x.title || "")
-        + '<br><small style="color:var(--muted)">' + (PARK_KIND[x.kind] || x.kind)
-        + (x.hidden ? ' · しまってある' : '') + '</small></span>'
-        + '<span><button class="act ' + (x.hidden ? 'ok' : 'neutral') + '" data-phide="' + esc(x.id) + '" data-pnow="'
-        + (x.hidden ? '1' : '0') + '">' + (x.hidden ? '出す' : 'しまう') + '</button> '
-        + '<button class="act no" data-pdel="' + esc(x.id) + '">消す</button></span></div>').join("")
-      : '<p class="empty">まだ何もありません。</p>')
-    + '</details>'
+    /* 公園の画面は 11/2 の画面統合（#265）で終了した。11/28：今のアプリに無いものは管理画面にも出さない（オーナー指示）。
+       これまでの記録（sp_park）は消していない。出すときは git の履歴からこの欄を戻す。 */
 
     + '<div class="card"><h3>ギルドに関われる人</h3>'
     + '<p class="empty" style="text-align:left;margin:0 0 10px">議題を出せるのは、運営・公式パスの方・ここで認めた方です。'
@@ -4575,6 +4569,20 @@ async function loadWriters() {
     box.innerHTML = '<p class="state ng">読み込めませんでした（' + esc(err.code || err.message) + '）</p>';
   }
 }
+
+/* 11/28：終わった作業の後始末（取りこぼした報酬の作り直しなど）は、今のアプリの機能ではないので、
+   「知識を試す・City」タブのいちばん下にたたんでしまう。外に置いたパネルがここへ入る。 */
+window.adminArchiveBox = function () {
+  const tab = document.getElementById("tab-schoolpark");
+  if (!tab) return null;
+  let box = document.getElementById("adminArchive");
+  if (!box) {
+    tab.insertAdjacentHTML("beforeend", '<details id="adminArchive" class="card"><summary style="cursor:pointer;font-weight:700">ふだんは使わない：終わった作業の後始末</summary>'
+      + '<p class="empty" style="text-align:left;margin:8px 0 10px">今のアプリの機能ではありません。前に取りこぼした報酬を、あとから作り直すときだけ開いてください。</p></details>');
+    box = document.getElementById("adminArchive");
+  }
+  return box;
+};
 
 document.querySelectorAll(".tabs button").forEach(b => {
   b.onclick = () => {

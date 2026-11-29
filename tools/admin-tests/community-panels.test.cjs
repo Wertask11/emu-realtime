@@ -12,6 +12,14 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '../../frontend/public');
+const ADMIN = fs.readFileSync(path.join(ROOT, 'membership-admin.html'), 'utf8');
+/* 本物の管理画面にある「ふだんは使わない」の箱を作る関数を、そのまま切り出して使う */
+const ARCHIVE_FN = ADMIN.slice(ADMIN.indexOf('window.adminArchiveBox = function'), ADMIN.indexOf('document.querySelectorAll(".tabs button").forEach'));
+const ARCHIVE_PAGE = `<!doctype html><meta charset="utf-8"><body><section id="tab-schoolpark"></section><script>
+window.emuAdminApi = async () => ({ ok: true });
+window.emuerV2AdminApi = async () => ({ ok: true, pending: [], totals: {}, budgets: [] });
+${ARCHIVE_FN}
+</script><script src="/reaction-recovery-admin.js"></script><script src="/first-post-recovery-admin.js"></script><script src="/community-admin.js"></script></body>`;
 const PAGE = `<!doctype html><meta charset="utf-8"><body><section id="tab-schoolpark"></section><script>
 window.calls = [];
 window.reply = {};
@@ -38,6 +46,7 @@ before(async () => {
   server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     if (url.pathname === '/test/admin') { res.setHeader('content-type', 'text/html; charset=utf-8'); return res.end(PAGE); }
+    if (url.pathname === '/test/archive') { res.setHeader('content-type', 'text/html; charset=utf-8'); return res.end(ARCHIVE_PAGE); }
     const file = path.normalize(path.join(ROOT, url.pathname));
     if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.statusCode = 404; return res.end(); }
     res.setHeader('content-type', 'text/javascript; charset=utf-8');
@@ -112,5 +121,32 @@ test('タブが描き直されても、通報・協賛・JPYC のパネルが付
     await page.locator('#giftsSummaryAdmin').waitFor();
     await page.locator('#jpycGiftsPanel').waitFor();
     assert.equal(await page.locator('#tab-schoolpark').innerText().then(t => t.includes('クエストの一覧')), true);
+  } finally { await page.close(); }
+});
+
+test('今のアプリに無いものは出さない：公園の欄は無い・Camellia は「休止中」の中・タブ名は本番と同じ', () => {
+  assert.ok(!ADMIN.includes("公園に置いたもの"), '公園（終了した画面）の件数は出さない');
+  assert.ok(!ADMIN.includes("公園（終了した画面）の記録"), '公園の記録の欄は出さない');
+  assert.match(ADMIN, /<details class="tabs-more"><summary>休止中のサービス<\/summary><button data-tab="camellia">/);
+  assert.equal((ADMIN.match(/data-tab="camellia"/g) || []).length, 1, 'Camellia のボタンは「休止中」の中の1つだけ');
+});
+
+test('終わった作業（取りこぼした報酬の作り直し）は、いちばん下の「ふだんは使わない」にしまわれる。描き直しても同じ', async () => {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  try {
+    await page.goto(base + '/test/archive');
+    const check = async () => {
+      await page.locator('#adminArchive #emuerV2RecoveryPanel').waitFor({ state: 'attached' });
+      await page.locator('#adminArchive #emuerV2FirstPostPanel').waitFor({ state: 'attached' });
+      await page.locator('#tamaReportsAdmin').waitFor();
+      assert.equal(await page.locator('#adminArchive').evaluate(d => d.open), false, 'たたんである');
+      assert.equal(await page.locator('#tab-schoolpark > :last-child').getAttribute('id'), 'adminArchive', 'いちばん下');
+    };
+    await check();
+    await page.evaluate(() => { document.getElementById('tab-schoolpark').innerHTML = '<div class="card">クエストの一覧</div>'; });
+    await check();
+    assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
