@@ -113,3 +113,11 @@
  #city-explorer .cs-panel[data-kind="wish"] p{margin:6px 0}
  #city-explorer .cs-panel[data-kind="wish"] .cs-wish-input{margin-top:8px}
 }
+
+/* 11/29 夜の縁日の屋台（旧SchoolPark 開園祭の屋台を開く） */
+#city-explorer .cs-stall{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);z-index:3;min-height:48px;padding:12px 24px;border-radius:30px;border:2px solid #ffd38a;background:linear-gradient(90deg,#d8452f,#f2a02e);color:#fff8e6;font-size:15px;font-weight:800;letter-spacing:.04em;white-space:nowrap;box-shadow:0 0 26px #ff9a5a88;cursor:pointer}
+#city-explorer .cs-stall[hidden]{display:none}
+@media(max-width:699px){#city-explorer .cs-stall{bottom:calc(max(22px,env(safe-area-inset-bottom)) + 150px);font-size:14px;padding:11px 20px}}
+@media(prefers-reduced-motion:no-preference){#city-explorer .cs-stall:not([hidden]){animation:cs-arcade-in .35s ease-out}}
+#city-explorer .cs-game{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(10,6,18,.92)}
+#city-explorer .cs-game iframe{width:min(440px,100%);height:min(760px,calc(100% - 24px));border:0;border-radius:24px;background:#0c0814;box-shadow:0 30px 80px rgba(0,0,0,.7)}

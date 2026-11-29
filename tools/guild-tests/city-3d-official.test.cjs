@@ -47,7 +47,7 @@ before(async () => {
     if (url.pathname === '/t/shop') return res.end(shopPage);
     const file = path.normalize(path.join(ROOT, decodeURIComponent(url.pathname)));
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.statusCode = 404; return res.end(); }
-    res.setHeader('content-type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.webp') ? 'image/webp' : file.endsWith('.css') ? 'text/css' : 'application/octet-stream');
+    res.setHeader('content-type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.webp') ? 'image/webp' : file.endsWith('.css') ? 'text/css' : file.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -312,10 +312,11 @@ test('あそび場（ゲームセンター）：近づくと「あそび場で�
     assert.equal(await pg.locator('.cs-arcade').isHidden(), true);
     await pg.click('.cs-panel [data-shop="play"][data-value="echo"]');
     await pg.click('.cs-panel [data-shop="panel-close"]');
-    await pg.locator('.cs-arcade').waitFor({ state: 'visible' });
     /* 正面のゲーム機（林檎の方程式）を選ぶ：真ん中のボタンが「… で遊ぶ」になり、押すとそのゲームが開く */
     await pg.locator('.cs-pick').waitFor({ state: 'visible', timeout: 20000 });
     assert.equal(await pg.textContent('.cs-pick'), '林檎の方程式 で遊ぶ ↗');
+    /* 11/29「被ってる」：台を狙っているあいだは「あそび場で遊ぶ」を出さない（重ならない） */
+    assert.equal(await pg.locator('.cs-arcade').isHidden(), true, '台のボタンと重ならない');
     await pg.click('.cs-pick');
     assert.deepEqual(await pg.evaluate(() => window.played), ['echo', 'ringo']);
     /* 離れると消える */
@@ -329,6 +330,45 @@ test('あそび場（ゲームセンター）：近づくと「あそび場で�
 /* 11/28 オーナー：旧SchoolParkの「願いの泉」を City の広場のまんなかで。朝・昼・夜で変わる。
    夜は太鼓：願いを書く → 太鼓を叩く → 花火 → 「あなたの願いが叶いますように！」。朝・昼は願いが空へのぼる。
    書いた願いはどこにも送らない。 */
+/* 11/29 オーナー「旧SchoolParkのやつを使って、屋台を使えるようにして」「柱の下も通れるようにして」「被ってる」 */
+test('夜の縁日：屋台の前でボタンが出て、旧SchoolParkの屋台（射的）が開く・閉じる。やぐらの柱の下を通れる。台を狙っているときは下の大きいボタンを出さない', async () => {
+  const origin = server.listeners('request')[0];
+  server.removeAllListeners('request');
+  server.on('request', (req, res) => (new URL(req.url, 'http://x').pathname === '/t/unified' ? res.end(unifiedPage) : origin(req, res)));
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => { window.__SP_CITY_TIME = 'night'; });
+  const pg = await ctx.newPage();
+  const errors = []; pg.on('pageerror', e => errors.push(e.message));
+  try {
+    await pg.goto(base + '/t/unified');
+    await pg.waitForSelector('.cs-canvas[data-ready="true"]', { timeout: 60000 });
+    assert.equal(await pg.locator('.cs-stall').isHidden(), true, '最初は出ない');
+    await openMenu(pg); await pg.click('.cs-menu [data-shop="waypoint"][data-value="yatai"]');
+    await pg.waitForSelector('.cs-canvas[data-near="stall:射的"]', { timeout: 20000 });
+    await pg.locator('.cs-stall').waitFor({ state: 'visible' });
+    assert.equal(await pg.textContent('.cs-stall'), '🎯 射的で遊ぶ');
+    await pg.click('.cs-stall');
+    assert.equal(await pg.getAttribute('.cs-game iframe', 'src'), '/event/shageki/index.html');
+    assert.equal(await pg.locator('.cs-stall').isHidden(), true, '屋台を開いているあいだはボタンを出さない');
+    assert.equal(await pg.locator('.cs-game button').count(), 0, 'City 側の × は付けない（屋台の中の × と重なるため）');
+    /* 屋台の中の ×（旧SchoolParkと同じ知らせ）で閉じる */
+    await pg.frameLocator('.cs-game iframe').locator('#closeBtn').click();
+    await pg.waitForFunction(() => !document.querySelector('.cs-game'), null, { timeout: 5000 });
+    /* 外側を押しても閉じる */
+    await pg.click('.cs-stall');
+    await pg.frameLocator('.cs-game iframe').locator('#closeBtn').waitFor();
+    await pg.mouse.click(4, 400);
+    await pg.waitForFunction(() => !document.querySelector('.cs-game'), null, { timeout: 5000 });
+    /* やぐら：広場から真ん中へ歩くと、柱のあいだを通って真ん中まで行ける（前は 3.9 四方が通れなかった） */
+    await openMenu(pg); await pg.click('.cs-menu [data-shop="waypoint"][data-value="plaza"]');
+    await pg.waitForTimeout(300);
+    await pg.keyboard.down('Shift'); await pg.keyboard.down('w');
+    await pg.waitForFunction(() => { const p = JSON.parse(document.querySelector('.cs-canvas').dataset.position || '{}'); return Math.hypot(p.x + 3, p.z - 14) < 1.2; }, null, { timeout: 20000 });
+    await pg.keyboard.up('w'); await pg.keyboard.up('Shift');
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); server.removeAllListeners('request'); server.on('request', origin); }
+});
+
 for (const time of ['night', 'morning']) test(`願いの泉（${time}）：置物に近づくとボタンが出て、願いを書いて届けると「叶いますように！」。願いはどこにも送らない`, async () => {
   const origin = server.listeners('request')[0];
   server.removeAllListeners('request');

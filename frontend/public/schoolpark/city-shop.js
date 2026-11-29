@@ -50,12 +50,13 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
     <div class="cs-aim" aria-hidden="true">+</div><button class="cs-pick" type="button" data-shop="pick" hidden></button>
     <button class="cs-arcade" type="button" data-shop="arcade" hidden>🎮 あそび場で遊ぶ</button>
     <button class="cs-wish" type="button" data-shop="wish" hidden>${wishText.button}</button>
+    <button class="cs-stall" type="button" data-shop="stall" hidden></button>
     <div class="cs-wish-msg" role="status" hidden></div>
     <div class="cs-toast" role="status" hidden></div>
     <nav class="cs-menu" id="cs-menu" aria-label="Cityのメニュー" hidden>
       <div class="cs-menu-row"><button type="button" data-shop="products">商品を見る</button>${onPlay&&!preview?'<button type="button" data-shop="plays">遊ぶ</button>':''}<button type="button" data-shop="help">歩き方</button></div>
       <p class="cs-menu-h">行き先</p>
-      <div class="cs-menu-grid"><button type="button" data-shop="waypoint" data-value="entrance">入店する ↗</button><button type="button" data-shop="waypoint" data-value="shelves">商品棚</button><button type="button" data-shop="waypoint" data-value="counter">カウンター</button>${onPlay&&!preview?'<button type="button" data-shop="waypoint" data-value="arcade">あそび場</button>':''}<button type="button" data-shop="waypoint" data-value="plaza">${timeLabel.plaza}</button><button type="button" data-shop="waypoint" data-value="wish">${wishText.place}</button><button type="button" data-shop="waypoint" data-value="neighbor" hidden>となりのお店</button></div>
+      <div class="cs-menu-grid"><button type="button" data-shop="waypoint" data-value="entrance">入店する ↗</button><button type="button" data-shop="waypoint" data-value="shelves">商品棚</button><button type="button" data-shop="waypoint" data-value="counter">カウンター</button>${onPlay&&!preview?'<button type="button" data-shop="waypoint" data-value="arcade">あそび場</button>':''}<button type="button" data-shop="waypoint" data-value="plaza">${timeLabel.plaza}</button><button type="button" data-shop="waypoint" data-value="wish">${wishText.place}</button>${time==='night'?'<button type="button" data-shop="waypoint" data-value="yatai">縁日の屋台</button>':''}<button type="button" data-shop="waypoint" data-value="neighbor" hidden>となりのお店</button></div>
       <p class="cs-menu-h">天気 <small class="cs-weather-now"></small></p>
       <div class="cs-chips" data-group="weather">${WEATHER_KINDS.map(k=>chip('weather',k,WEATHER_ICON[k]+' '+WEATHER_LABEL[k],k===weatherPref)).join('')}</div>
       <p class="cs-menu-h">視点</p>
@@ -69,9 +70,25 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
   const panel=root.querySelector('.cs-panel'),load=root.querySelector('.cs-load');
   const pick=root.querySelector('.cs-pick'),toast=root.querySelector('.cs-toast'),arcade=root.querySelector('.cs-arcade');
   const menu=root.querySelector('.cs-menu'),more=root.querySelector('.cs-more'),stick=root.querySelector('.cs-stick'),knob=root.querySelector('.cs-stick-knob');
-  let focusedProduct=null,toastTimer=null,nearArcade=false,nearWish=false,wishing=false;
-  const wishButton=root.querySelector('.cs-wish'),wishMessage=root.querySelector('.cs-wish-msg');
-  function showWish(){wishButton.hidden=!(nearWish&&panel.hidden&&!wishing&&!nearArcade);}
+  let focusedProduct=null,toastTimer=null,nearArcade=false,nearWish=false,wishing=false,nearStall='',game=null;
+  const wishButton=root.querySelector('.cs-wish'),wishMessage=root.querySelector('.cs-wish-msg'),stallButton=root.querySelector('.cs-stall');
+  /* 11/29：台や商品を狙っているとき（「〇〇で遊ぶ ↗」「〇〇を見る ↗」）は、下の大きいボタンを出さない（重なっていた）。同時に出すのは1つだけ */
+  const quiet=()=>!panel.hidden||!pick.hidden||!!game;
+  function showWish(){wishButton.hidden=!(nearWish&&!quiet()&&!wishing&&!nearArcade);}
+  /* 11/29 オーナー「旧SchoolParkのやつを使って、屋台を使えるようにして」：夜の縁日の屋台の前に来ると、旧SchoolPark（開園祭）の屋台が開く。
+     屋台の遊びは、その場だけのもの（お金・EMUER・サーバーは使わない。/event/…） */
+  const STALL_GAMES={'かき氷':['kakigori','🍧','かき氷屋台に入る','closeKakigori'],'射的':['shageki','🎯','射的で遊ぶ','closeShageki'],'からあげ':['karaage','🍗','唐揚げ屋台に入る','closeKaraage'],
+    '金魚すくい':['kingyo','🐟','金魚すくいで遊ぶ','closeKingyo'],'たこ焼き':['takoyaki','🐙','たこ焼き屋台に入る','closeTakoyaki'],'ヨーヨー':['yoyo','🎈','ヨーヨー釣りで遊ぶ','closeYoyo']};
+  function showStall(){const g=STALL_GAMES[nearStall];stallButton.hidden=!(g&&!quiet());if(g)stallButton.textContent=g[1]+' '+g[2];}
+  function openGame(name){
+    const g=STALL_GAMES[name];if(!g||game)return;
+    openMenu(false);resetStick();world?.pause(true);
+        /* 閉じるのは屋台の中の ×（旧SchoolParkと同じ知らせ）・外側を押す・Esc。City 側の × は付けない（屋台の × と重なるため） */
+    root.insertAdjacentHTML('beforeend',`<div class="cs-game" role="dialog" aria-label="${esc(g[2])}" data-shop="game-close"><iframe src="/event/${g[0]}/index.html" title="${esc(g[2])}"></iframe></div>`);
+    game={el:root.querySelector('.cs-game'),close:g[3]};showArcade();showWish();showStall();game.el.querySelector('iframe').focus({preventScroll:true});
+  }
+  function closeGame(){if(!game)return;game.el.remove();game=null;world?.pause(false);showArcade();showWish();showStall();world?.focus();}
+  window.addEventListener('message',e=>{const f=game?.el.querySelector('iframe');if(game&&f&&e.source===f.contentWindow&&e.data&&e.data.type===game.close)closeGame();},listener);
   function wishPanel(){
     const w=wishText;selected=null;request++;
     showPanel(`<p class="cs-kicker">WISH / 願いごと</p><h3>${esc(w.title)}</h3><p>${esc(w.lead)}</p>
@@ -147,11 +164,11 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
   const playTitle=id=>(PLAYS.find(p=>p[0]===id)||[])[1]||'';
   /* ゲーム機（'play:<id>'）は商品と同じ仕組みで選ばれる */
   const playOf=id=>String(id||'').startsWith('play:')?String(id).slice(5):'';
-  function showArcade(){arcade.hidden=!(playable&&nearArcade&&panel.hidden);}
+  function showArcade(){arcade.hidden=!(playable&&nearArcade&&!quiet());}
   function play(id){if(!playable||!playTitle(id))return;Promise.resolve().then(()=>onPlay(id)).catch(()=>say('開けませんでした。もう一度お試しください。'));}
   function say(message){clearTimeout(toastTimer);toast.textContent=message;toast.hidden=false;toastTimer=setTimeout(()=>{toast.hidden=true;},6000);}
-  function showPanel(html){openMenu(false);resetStick();wishButton.hidden=true;delete panel.dataset.kind;panel.innerHTML=`<button type="button" class="cs-panel-close" data-shop="panel-close" aria-label="商品パネルを閉じる">×</button>${html}`;panel.scrollTop=0;panel.hidden=false;world?.pause(true);pick.hidden=true;showArcade();panel.querySelector('button')?.focus({preventScroll:true});}
-  function closePanel(){request++;busy=false;panel.hidden=true;panel.innerHTML='';delete panel.dataset.kind;selected=null;world?.pause(false);showArcade();showWish();world?.focus();}
+  function showPanel(html){openMenu(false);resetStick();wishButton.hidden=true;stallButton.hidden=true;delete panel.dataset.kind;panel.innerHTML=`<button type="button" class="cs-panel-close" data-shop="panel-close" aria-label="商品パネルを閉じる">×</button>${html}`;panel.scrollTop=0;panel.hidden=false;world?.pause(true);pick.hidden=true;showArcade();panel.querySelector('button')?.focus({preventScroll:true});}
+  function closePanel(){request++;busy=false;panel.hidden=true;panel.innerHTML='';delete panel.dataset.kind;selected=null;world?.pause(false);showArcade();showWish();showStall();world?.focus();}
   function destroy(){if(closed)return;closed=true;request++;loadNumber++;abort.abort();clearTimeout(toastTimer);world?.destroy();world=null;root.remove();priorFocus?.isConnected&&priorFocus.focus?.({preventScroll:true});onClose();}
   function productPanel(id){
     if(playOf(id)){play(playOf(id));return;}
@@ -240,7 +257,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
     if(action==='view'){setView(value);return;}
     if(action!=='checkin')openMenu(false);
     if(action==='close')destroy();else if(action==='products')productsPanel();else if(action==='product')productPanel(value);
-    else if(action==='plays'||action==='arcade')playsPanel();else if(action==='wish')wishPanel();else if(action==='wish-go')sendWish();else if(action==='play')play(value);
+    else if(action==='plays'||action==='arcade')playsPanel();else if(action==='wish')wishPanel();else if(action==='stall')openGame(nearStall);else if(action==='game-close')closeGame();else if(action==='wish-go')sendWish();else if(action==='play')play(value);
     else if(action==='panel-close')closePanel();else if(action==='help')help();else if(action==='checkout')checkout();
     else if(action==='exchange')exchange();
     else if(action==='waypoint'){closePanel();world?.waypoint(value);world?.focus();root.dataset.location=value;}
@@ -249,6 +266,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
     else if(action==='shop'){wantedShop=value;closePanel();init();}
   },listener);
   root.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&game){e.preventDefault();closeGame();return;}
     if(e.key==='Escape'){e.preventDefault();if(!menu.hidden){openMenu(false);more.focus();}else panel.hidden?destroy():closePanel();}
     if(e.key==='Tab'){
       const scope=!panel.hidden?panel:!menu.hidden?menu:root,items=[...scope.querySelectorAll('button:not(:disabled),a[href],canvas[tabindex]')].filter(el=>el.getClientRects().length);
@@ -299,7 +317,8 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
         const game=playable&&playTitle(playOf(id));
         const p=game?null:ownerOf(id)?.products.find(p=>p.id===id);pick.hidden=!(p||game)||!panel.hidden;
         if(game)pick.textContent=game+' で遊ぶ ↗';else if(p)pick.textContent=p.name+' を見る ↗';
-      },onNear:where=>{nearArcade=where==='arcade';nearWish=where==='wish';showArcade();showWish();},onLost:()=>{load.hidden=false;load.innerHTML='3D描画が中断しました。<button type="button" data-shop="retry">再開する</button>';}});
+        showArcade();showWish();showStall();
+      },onNear:where=>{nearArcade=where==='arcade';nearWish=where==='wish';nearStall=String(where||'').startsWith('stall:')?where.slice(6):'';showArcade();showWish();showStall();},onLost:()=>{load.hidden=false;load.innerHTML='3D描画が中断しました。<button type="button" data-shop="retry">再開する</button>';}});
       load.hidden=true;root.dataset.view=viewPref;root.dataset.season=season;setWeather(weatherPref);world.focus();
       if(season==='toji')say('🌙 今日は冬至。願いの泉で、今年の挑戦をふり返ってみませんか。');
       else if(season==='xmas')say('🎄 メリークリスマス！ お店の前にツリーが立っています。');
