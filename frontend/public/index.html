@@ -4623,18 +4623,71 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
       return !!a && window.SP_OPERATOR_ADDRS.indexOf(a) >= 0;
     } catch (e) { return false; }
   }
+  /* 11/30 オーナー「運営だけ入れてほかは入れない形にして。最初の頃それしてたでしょ」：
+     ログインしていない端末でも運営が入れるように、メンテナンス画面に「運営の方はこちら（ログイン）」を出す。
+     押すとメンテナンス画面をいったん閉じてログイン画面を出す（LINE などで画面を移っても覚えておく：sessionStorage）。
+     ログインできたら、運営ならそのまま入れる。運営でなければ、すぐメンテナンス画面に戻す。 */
+  var OP_KEY = 'emu.opLogin';
+  function hide() {
+    var el = document.getElementById('emuMaintenance');
+    if (el) el.hidden = true;
+    document.body.classList.remove('emu-maintenance-open');
+  }
+  function watchLogin(until, why) {
+    var timer = setInterval(function () {
+      if (Date.now() >= until) { clearInterval(timer); try { sessionStorage.removeItem(OP_KEY); } catch (e) {} return; }
+      var a = '';
+      try { a = String(window.connectedAccount || localStorage.getItem('emuWallet') || ''); } catch (e) {}
+      if (!a) return;
+      clearInterval(timer);
+      try { sessionStorage.removeItem(OP_KEY); } catch (e) {}
+      if (!isOperator()) showPlanned({ operatorsOnly: true }, until, why, true);
+    }, 500);
+  }
+  function opButton(until, why) {
+    var body = document.querySelector('#emuMaintenance .emu-mt-body');
+    if (!body || document.getElementById('emuMaintenanceOp')) return;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'emuMaintenanceOp';
+    b.textContent = '運営の方はこちら（ログイン）';
+    /* 絵本の見た目のボタンの形（大きな丸・影）を受けないよう、文字だけのリンクにする */
+    [['display','block'],['margin','14px auto 0'],['border','0'],['background','transparent'],['box-shadow','none'],['width','auto'],['min-height','0'],
+     ['padding','6px 10px'],['color','#8f7a62'],['font-size','12px'],['font-weight','400'],['text-decoration','underline'],['cursor','pointer']]
+      .forEach(function (kv) { b.style.setProperty(kv[0], kv[1], 'important'); });
+    b.onclick = function () {
+      try { sessionStorage.setItem(OP_KEY, String(until)); } catch (e) {}
+      hide();
+      watchLogin(until, why);
+    };
+    body.appendChild(b);
+  }
+  function showPlanned(d, until, why, denied) {
+    if (d.operatorsOnly && isOperator()) return;
+    show(until, why);
+    if (d.operatorsOnly) opButton(until, why);
+    var note = document.getElementById('emuMaintenanceOpNote');
+    if (denied && !note) {
+      var body = document.querySelector('#emuMaintenance .emu-mt-body');
+      if (body) { note = document.createElement('p'); note.id = 'emuMaintenanceOpNote'; note.style.cssText = 'margin:10px 0 0;font-size:12px;color:#b45309'; note.textContent = 'このアカウントは運営ではないため、再開までお待ちください。'; body.appendChild(note); }
+    }
+  }
   window.emuPlannedMaintenance = function (d, now) {
     now = Number(now) || Date.now();
     var until = d && d.until ? Date.parse(d.until) : 0;
-    if (!until || !(until > now)) return 'none';
+    if (!until || !(until > now)) { try { sessionStorage.removeItem(OP_KEY); } catch (e) {} return 'none'; }
     if (d.operatorsOnly && isOperator()) return 'operator';
     var from = d.from ? Date.parse(d.from) : 0;
     var why = typeof d.message === 'string' ? d.message : '';
+    /* 「運営の方はこちら」を押してログインの途中（LINE などから戻ってきた）なら、ログイン画面を出したまま待つ */
+    var pending = false;
+    try { pending = Number(sessionStorage.getItem(OP_KEY)) === until; } catch (e) {}
+    if (d.operatorsOnly && pending && (!from || from <= now)) { watchLogin(until, why); return 'login'; }
     if (from && from > now) {
-      if (from - now < 2147483000) setTimeout(function () { if (!(d.operatorsOnly && isOperator())) show(until, why); }, from - now);
+      if (from - now < 2147483000) setTimeout(function () { showPlanned(d, until, why); }, from - now);
       return 'scheduled';
     }
-    show(until, why);
+    showPlanned(d, until, why);
     return 'shown';
   };
   try {
