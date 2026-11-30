@@ -94,7 +94,15 @@ test('受ける → カレンダーで日を選ぶ：その日の詳しい内容
     assert.match(detail, /2人が参加予定/);
     /* 12月の挑戦納めカレンダー（ログインボーナスの特別な日）も重ねて出す（11/30） */
     assert.match(detail, /🎄 週末のクエストDay：この日のログインボーナス \+60 EMUER ＋ 10 JPYC/);
-    assert.equal(await pg.locator('#spEvModal .ev-d.xmas').count(), 1);
+    assert.equal(await pg.locator('#spEvModal .ev-d.tone-special').count(), 1);
+    /* 11/30 オーナー「変。そのまま入れればいい」：告知画像と同じマス（毎日の +20 EMUER・特別な日の名前と JPYC の札・上の帯） */
+    /* スマホ幅では名前と単位を隠す（中身はある）。中身で確かめる */
+    const cell = await pg.locator('#spEvModal .ev-d.tone-special').textContent();
+    assert.match(cell.replace(/\s+/g, ''), /週末のクエストDay.*10JPYC\+60EMUER/);
+    assert.match(await pg.locator('#spEvModal .ev-d.tone-dec').first().textContent(), /\+20EMUER/);
+    assert.match(await pg.locator('#spEvModal .ev-banner').innerText(), /毎日ログインで 最大 \d+ EMUER（ふだん \+1 → \+20）/);
+    /* 空きのマスに .empty を使わない（絵本のテーマの .empty が当たって1段目が 220px に伸びた） */
+    assert.equal(await pg.locator('#spEvModal .empty').count(), 0);
     assert.equal(await pg.locator('#spEvModal .ev-list a[href="https://maps.example.com/x"]').count(), 1, '会場の地図');
     assert.ok(await pg.locator('#spEvModal .ev-d.has').count() >= 1, '会のある日に印');
     await pg.click('#spEvModal [data-ev-join="s_aaaaaaaaaa"]');

@@ -20199,6 +20199,37 @@ function _spEvSpecial(data, date) {
   if (String(date).slice(0, 7) === dec.month) return { special: false, text: '🎄 12月は「' + dec.name + '」：この日もログインボーナス +' + dec.normalEmuer + ' EMUER', name: '' };
   return null;
 }
+/* カレンダーの1マス（11/30 オーナー：「変。そのまま入れればいい」→ 12月の告知画像と同じ並び）。
+   左上に日付と特別な日の名前、右下に「+20 EMUER」、特別な日は左下に JPYC の札。12/5・15・22 はだいだい、12/25・31 は紺。
+   ※ 空きのマスに .empty を使うと、絵本のテーマの .empty（上に 170px の余白）が当たって1段目が伸びた。.ev-blank にした */
+function _spEvWeekHead() {
+  return SP_EV_WEEK.map(function (w, i) { return '<div class="ev-wd wd-' + i + '">' + w + '</div>'; }).join('');
+}
+function _spEvCellHtml(data, key, d, wd, o) {
+  const esc = _emuEsc, dec = data && data.december;
+  const inDec = !!(dec && key.slice(0, 7) === dec.month);
+  const sp = inDec ? (dec.special || []).filter(function (x) { return x.date === key; })[0] : null;
+  const tone = sp ? (sp.emuer >= 100 ? 'tone-big' : 'tone-special') : inDec ? 'tone-dec' : '';
+  const cls = ['ev-d', tone].concat(o.cls || []).filter(Boolean).join(' ');
+  const amount = inDec ? (sp ? sp.emuer : dec.normalEmuer) : 0;
+  return '<button type="button" class="' + cls + '" data-ev-day="' + key + '" aria-label="' + (Number(key.slice(5, 7))) + '月' + d + '日'
+    + (sp ? '（' + esc(sp.name) + '・ログインボーナス +' + sp.emuer + ' EMUER' + (sp.jpyc ? '＋' + sp.jpyc + ' JPYC' : '') + '）' : inDec ? '（ログインボーナス +' + amount + ' EMUER）' : '')
+    + (o.label ? '（' + esc(o.label) + '）' : '') + '">'
+    + '<span class="ev-top"><span class="ev-num wd-' + wd + '">' + d + '</span>' + (sp ? '<span class="ev-name">' + esc(sp.short || sp.name) + '</span>' : '')
+    + '<span class="ev-ic">' + (o.icons || '') + (o.marks || '') + '</span></span>'
+    + (inDec ? '<span class="ev-bot">' + (sp && sp.jpyc ? '<span class="ev-jp">' + sp.jpyc + '<small>JPYC</small></span>' : '')
+      + '<span class="ev-amt">+' + amount + '<small>EMUER</small></span></span>' : '')
+    + '</button>';
+}
+/* 12月の帯（告知画像の「毎日ログインで 最大1000 EMUER（ふだん +1 → +20）特別な日は JPYC も！」）。最大の額は日ごとの額を足して出す */
+function _spEvBanner(data, y, m) {
+  const dec = data && data.december;
+  if (!dec || dec.month !== y + '-' + String(m + 1).padStart(2, '0')) return '';
+  const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), sp = dec.special || [];
+  const max = (days - sp.length) * dec.normalEmuer + sp.reduce(function (a, x) { return a + x.emuer; }, 0);
+  return '<div class="ev-banner">🎄 ' + _emuEsc(dec.name) + '：毎日ログインで <b>最大 ' + max + ' EMUER</b>（ふだん +1 → <b>+' + dec.normalEmuer + '</b>）。特別な日は <span class="ev-jp">JPYC</span> も！'
+    + '<small>受け取りは「報酬を受け取る」から。JPYC は1月中旬に運営がまとめて送ります。</small></div>';
+}
 function _spEvLabel(s) { return _spEvDay(s) + ' ' + s.start + (s.end ? '〜' + s.end : '〜') + ' ' + (s.title || 'カフェ会'); }
 function _spEvWhere(s) { return s.mode === 'online' ? 'オンライン' : 'リアル：' + (s.place || '会場は追ってお知らせ'); }
 /* 詳細の画面に出すもの（_spShapeQuest から） */
@@ -20254,18 +20285,36 @@ function _spEvStyle() {
   st.id = 'spEvStyle';
   st.textContent = '.sp-evm{position:fixed;inset:0;z-index:13000;background:rgba(20,19,16,.5);display:flex;align-items:center;justify-content:center;padding:12px}'
     + '.sp-evm[hidden]{display:none}'
-    + '.sp-evm .ev-box{background:#FBF9F3;color:#141310;border-radius:16px;width:min(560px,100%);max-height:calc(100dvh - 24px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.7}'
+    + '.sp-evm .ev-box{background:#FBF9F3;color:#141310;border-radius:16px;width:min(900px,100%);max-height:calc(100dvh - 24px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.7}'
     + '.sp-evm .ev-head{display:flex;align-items:flex-start;gap:10px}.sp-evm .ev-head h2{margin:0;font-size:17px;flex:1}'
     + '.sp-evm .ev-sub{font-size:12px;color:#6E695C}'
     + '.sp-evm button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid rgba(20,19,16,.2);background:#fff;color:#141310;padding:8px 12px;min-height:40px}'
     + '.sp-evm .ev-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700}'
     + '.sp-evm .ev-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}'
-    + '.sp-evm .ev-wd{font-size:11px;text-align:center;color:#6E695C}.sp-evm .ev-wd:first-child{color:#B0405A}.sp-evm .ev-wd:last-child{color:#3b58a3}'
-    + '.sp-evm .ev-d{min-height:46px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:9px;border:1px solid transparent;background:transparent;font-size:13px}'
-    + '.sp-evm .ev-d.has{background:#fff;border-color:rgba(176,64,90,.35);font-weight:700}'
-    + '.sp-evm .ev-d.past{opacity:.45}.sp-evm .ev-d.empty{visibility:hidden}'
-    + '.sp-evm .ev-d.sel{outline:2px solid #B0405A;outline-offset:1px}'
-    + '.sp-evm .ev-d i{font-style:normal;font-size:10px;color:#B0405A;line-height:1}.sp-evm .ev-d.mine i{color:#2F7D4F}'
+    + '.sp-evm .ev-wd{font-size:12px;text-align:center;color:#fff;background:#2b2620;border-radius:6px;padding:3px 0;font-weight:700}'
+    + '.sp-evm .ev-wd.wd-0{background:#C2502E}.sp-evm .ev-wd.wd-6{background:#2f5fa8}'
+    + '.sp-evm .ev-blank{min-height:0}'
+    + '.sp-evm .ev-d{min-height:62px;padding:4px 5px;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:2px;border-radius:8px;border:1.5px solid rgba(43,38,32,.35);background:#fff;font-size:13px;text-align:left;min-width:0;overflow:hidden}'
+    + '.sp-evm .ev-d.tone-dec{border-color:rgba(43,38,32,.7)}'
+    + '.sp-evm .ev-d.tone-special{background:#FFEBD2;border-color:#E07B39}'
+    + '.sp-evm .ev-d.tone-big{background:#1F2A5A;border-color:#E0B54A}'
+    + '.sp-evm .ev-top{display:flex;align-items:baseline;gap:3px;min-width:0}'
+    + '.sp-evm .ev-num{font-weight:800;font-size:15px;line-height:1.1;color:#2b2620}.sp-evm .ev-num.wd-0{color:#C2502E}.sp-evm .ev-num.wd-6{color:#2f5fa8}'
+    + '.sp-evm .ev-name{font-size:10px;font-weight:800;color:#8a3d12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}'
+    + '.sp-evm .ev-ic{margin-left:auto;font-size:10px;line-height:1;white-space:nowrap;display:flex;gap:1px;align-items:center}'
+    + '.sp-evm .ev-ic i{font-style:normal}.sp-evm .ev-star{color:#2F7D4F;font-size:12px}'
+    + '.sp-evm .ev-bot{display:flex;align-items:flex-end;justify-content:flex-end;gap:3px}'
+    + '.sp-evm .ev-amt{font-weight:800;font-size:13px;line-height:1;color:#C2502E;white-space:nowrap}.sp-evm .ev-amt small{font-size:8px;margin-left:1px}'
+    + '.sp-evm .ev-jp{background:#F2C94C;color:#2b2310;border-radius:999px;padding:1px 5px;font-size:10px;font-weight:800;line-height:1.2;margin-right:auto;white-space:nowrap}.sp-evm .ev-jp small{font-size:7px;margin-left:1px}'
+    + '.sp-evm .ev-d.tone-big .ev-num,.sp-evm .ev-d.tone-big .ev-name,.sp-evm .ev-d.tone-big .ev-amt{color:#F6D98A}'
+    + '.sp-evm .ev-d.past{opacity:.45}'
+    + '.sp-evm .ev-d.sel{outline:3px solid #B0405A;outline-offset:1px}'
+    + '.sp-evm .ev-d.mine{box-shadow:0 0 0 2px #2F7D4F inset}'
+    + '@media (min-width:760px){.sp-evm .ev-d{min-height:74px;padding:6px 8px}.sp-evm .ev-num{font-size:18px}.sp-evm .ev-name{font-size:12px}.sp-evm .ev-amt{font-size:16px}.sp-evm .ev-amt small{font-size:9px}.sp-evm .ev-jp{font-size:11px}.sp-evm .ev-ic{font-size:12px}}'
+    + '.sp-evm .ev-jp{flex:none}.sp-evm .ev-bot{flex-wrap:nowrap;min-width:0}'
+    + '.sp-evm .ev-banner{background:#fff;border:1.5px solid #2b2620;border-radius:999px;padding:8px 14px;font-size:13px;text-align:center;line-height:1.6}'
+    + '.sp-evm .ev-banner b{color:#C2502E;font-size:15px}.sp-evm .ev-banner .ev-jp{font-size:12px;margin:0 2px}.sp-evm .ev-banner small{display:block;font-size:11px;color:#6E695C}'
+    + '@media (max-width:520px){.sp-evm .ev-name,.sp-evm .ev-amt small,.sp-evm .ev-jp small{display:none}.sp-evm .ev-d{min-height:54px;padding:3px}.sp-evm .ev-num{font-size:13px}.sp-evm .ev-amt{font-size:11px}.sp-evm .ev-jp{font-size:9px;padding:0 3px}.sp-evm .ev-banner{border-radius:12px}}'
     + '.sp-evm .ev-list{display:flex;flex-direction:column;gap:10px}'
     + '.sp-evm .ev-s{background:#fff;border:1px solid rgba(20,19,16,.14);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}'
     + '.sp-evm .ev-s.mine{border-color:#2F7D4F;box-shadow:0 0 0 1px #2F7D4F inset}'
@@ -20274,7 +20323,6 @@ function _spEvStyle() {
     + '.sp-evm .ev-s a{color:#B0405A;font-weight:700}'
     + '.sp-evm .ev-go{background:#B0405A;color:#fff;border-color:#B0405A;font-weight:700;align-self:flex-start}'
     + '.sp-evm .ev-go:disabled{opacity:.5;cursor:default}'
-    + '.sp-evm .ev-d.xmas{background:#fff7ec;border-color:rgba(154,106,43,.45)}.sp-evm .ev-d .ev-x{font-size:10px;line-height:1;font-weight:400}'
     + '.sp-evm .ev-xmas{font-size:13px;background:#fff7ec;border:1px solid rgba(154,106,43,.3);border-radius:10px;padding:8px 12px;color:#6b4a1c}.sp-evm .ev-xmas.on{font-weight:700;border-color:#9A6A2B}'
     + '.sp-evm .cal-dots{display:flex;gap:1px;font-size:9px;line-height:1}.sp-evm .cal-dots i{font-style:normal}'
     + '.sp-evm .cal-guild{align-self:flex-start;font-size:10px;font-weight:700;letter-spacing:.08em;color:#fff;border-radius:4px;padding:2px 6px}'
@@ -20343,16 +20391,16 @@ function _spEvRender() {
   const startWd = new Date(Date.UTC(y, m, 1)).getUTCDay();
   const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-  let cells = SP_EV_WEEK.map(function (w) { return '<div class="ev-wd">' + w + '</div>'; }).join('');
-  for (let i = 0; i < startWd; i++) cells += '<div class="ev-d empty"></div>';
+  let cells = _spEvWeekHead();
+  for (let i = 0; i < startWd; i++) cells += '<div class="ev-blank" aria-hidden="true"></div>';
   for (let d = 1; d <= days; d++) {
     const key = y + '-' + pad(m + 1) + '-' + pad(d);
     const list = (byDay[key] || []).filter(function (s) { return !s.canceled; });
     const isMine = (byDay[key] || []).some(function (s) { return s.id === E.mine; });
-    const sp = _spEvSpecial(E.data, key);
-    const cls = ['ev-d', list.length ? 'has' : '', key < today ? 'past' : '', key === E.day ? 'sel' : '', isMine ? 'mine' : '', sp && sp.special ? 'xmas' : ''].join(' ');
-    cells += '<button type="button" class="' + cls + '" data-ev-day="' + key + '" aria-label="' + (m + 1) + '月' + d + '日' + (list.length ? '（会が' + list.length + '回）' : '') + (sp && sp.special ? '（' + esc(sp.name) + '）' : '') + '">'
-      + (sp && sp.special ? '<b class="ev-x">🎄</b>' : '') + d + (isMine ? '<i>★</i>' : list.length ? '<i>● ' + esc(list[0].title || '会') + '</i>' : '') + '</button>';
+    cells += _spEvCellHtml(E.data, key, d, (startWd + d - 1) % 7, {
+      cls: [list.length ? 'has' : '', key < today ? 'past' : '', key === E.day ? 'sel' : '', isMine ? 'mine' : ''],
+      label: list.length ? '会が' + list.length + '回' : '',
+      marks: isMine ? '<i class="ev-star">★</i>' : list.length ? '<i class="ev-dot" style="color:#B0405A">●</i>' : '' });
   }
   const taken = !!E.commit, approved = !!(E.commit && E.commit.approved === true);
   const dayList = E.day ? (byDay[E.day] || []) : [];
@@ -20380,6 +20428,7 @@ function _spEvRender() {
     + (E.data.error ? '<div class="ev-empty">日程を読み込めませんでした。通信を確かめて、もう一度開いてください。</div>' : '')
     + (none && !E.data.error ? '<div class="ev-empty">まだ日程がありません。運営が日程を出したら、ここに並びます。</div>' : '')
     + '<div class="ev-nav"><button type="button" data-ev-month="-1" aria-label="前の月">‹</button><span>' + y + '年' + (m + 1) + '月</span><button type="button" data-ev-month="1" aria-label="次の月">›</button></div>'
+    + _spEvBanner(E.data, y, m)
     + '<div class="ev-grid">' + cells + '</div>'
     + '<div class="ev-sub">● は会のある日。★ はあなたの参加する日。' + (E.data.december && (y + '-' + pad(m + 1)) === E.data.december.month ? '🎄 は挑戦納めカレンダーの特別な日（ログインボーナスが増える日）。' : '') + '日付を押すと、その日の詳しい内容が出ます。</div>'
     + '<div class="ev-list">' + (E.day ? '<div style="font-weight:700">' + Number(E.day.slice(5, 7)) + '月' + Number(E.day.slice(8, 10)) + '日</div>'
@@ -20521,22 +20570,22 @@ function _spCalRender() {
   const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   const site = idx.siteEvents || [];
-  let cells = SP_EV_WEEK.map(function (w) { return '<div class="ev-wd">' + w + '</div>'; }).join('');
-  for (let i = 0; i < startWd; i++) cells += '<div class="ev-d empty"></div>';
+  let cells = _spEvWeekHead();
+  for (let i = 0; i < startWd; i++) cells += '<div class="ev-blank" aria-hidden="true"></div>';
   for (let d = 1; d <= days; d++) {
     const key = y + '-' + pad(m + 1) + '-' + pad(d);
     const sp = _spEvSpecial(idx, key);
     const evs = site.filter(function (e) { return _spCalOn(e, key); });
     const ss = _spCalSessions(key).filter(function (x) { return !x.s.canceled; });
     const isMine = ss.some(function (x) { return C.mine[x.q.questId] && C.mine[x.q.questId].sessionId === x.s.id; });
-    const icons = (sp && sp.special ? '🎄' : '') + evs.map(function (e) { return SP_CAL_KIND[e.kind] || '📢'; })
-      .filter(function (v, i, a) { return a.indexOf(v) === i && !(v === '🎁' && sp && sp.special); }).join('');
+    const icons = evs.map(function (e) { return SP_CAL_KIND[e.kind] || '📢'; })
+      .filter(function (v, i, a) { return a.indexOf(v) === i && v !== '🎁'; }).join('');
     const dots = ss.map(function (x) { return x.q.guildId; }).filter(function (v, i, a) { return a.indexOf(v) === i; })
       .map(function (g) { return '<i style="color:' + ((SP_CAL_GUILD[g] || {}).color || '#B0405A') + '">●</i>'; }).join('');
-    const cls = ['ev-d', ss.length ? 'has' : '', sp && sp.special ? 'xmas' : '', key < today ? 'past' : '', key === C.day ? 'sel' : '', isMine ? 'mine' : ''].join(' ');
-    cells += '<button type="button" class="' + cls + '" data-ev-day="' + key + '" aria-label="' + (m + 1) + '月' + d + '日'
-      + (evs.length ? '（お知らせ ' + evs.length + '）' : '') + (ss.length ? '（会 ' + ss.length + '）' : '') + '">'
-      + (icons ? '<b class="ev-x">' + icons + '</b>' : '') + d + (isMine ? '<i>★</i>' : dots ? '<span class="cal-dots">' + dots + '</span>' : '') + '</button>';
+    cells += _spEvCellHtml(idx, key, d, (startWd + d - 1) % 7, {
+      cls: [ss.length ? 'has' : '', key < today ? 'past' : '', key === C.day ? 'sel' : '', isMine ? 'mine' : ''],
+      label: (evs.length ? 'お知らせ ' + evs.length : '') + (ss.length ? (evs.length ? '・' : '') + '会 ' + ss.length : ''),
+      icons: icons, marks: isMine ? '<i class="ev-star">★</i>' : dots });
   }
   /* その日の中身 */
   let list = '';
@@ -20578,6 +20627,7 @@ function _spCalRender() {
     + '<div class="ev-head"><div style="flex:1"><h2>📅 カレンダー</h2><div class="ev-sub">Emu for SchoolPark の予定（お知らせ・ログインボーナス・PLAY と CONNECT の会）</div></div><button type="button" data-ev-close aria-label="閉じる">✕</button></div>'
     + (idx.error ? '<div class="ev-empty">カレンダーを読み込めませんでした。通信を確かめて、もう一度開いてください。</div>' : '')
     + '<div class="ev-nav"><button type="button" data-ev-month="-1" aria-label="前の月">‹</button><span>' + y + '年' + (m + 1) + '月</span><button type="button" data-ev-month="1" aria-label="次の月">›</button></div>'
+    + _spEvBanner(idx, y, m)
     + '<div class="ev-grid">' + cells + '</div>'
     + '<div class="ev-sub">🎄 ログインボーナスが増える日　📢 お知らせ　🏙️ City の催し　🎯 Xの抽選　✨ イベント　' + g('connect') + '・' + g('play') + ' の会（押して参加できます）　★ あなたの参加する回</div>'
     + '<div class="ev-list">' + list + '</div></div>';
