@@ -206,7 +206,9 @@ async function wsDaily(){
     const app=wsLoginAppBtn();
     /* サーバーが返すのは claimedToday。claimed を見ていたので、
        受け取り済みでも「受け取れます」と出ていた。 */
-    if(d.claimedToday){b.disabled=true;b.textContent="今日のぶんは受け取り済み";b.onclick=null;if(app)app.hidden=true;}
+    if(d.claimedToday){b.disabled=true;b.textContent="今日のぶんは受け取り済み";b.onclick=null;if(app)app.hidden=true;
+      /* 12月の「今日のログインボーナス」の札（december-login-pill.js）を、その日は出さない */
+      try{window.dispatchEvent(new Event("emu-login-claimed"));}catch(_){}}
     else if(wsCanSign()&&app){
       /* ウォレットへ移せるところでは、どちらで受け取るかを選んでもらう */
       b.disabled=false;b.textContent="今日のぶん +"+wsTodayAmount+" EMUER を実EMUERでウォレットへ";b.onclick=claimEmuV2LoginReward;
