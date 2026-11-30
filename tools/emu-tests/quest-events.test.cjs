@@ -1,0 +1,218 @@
+'use strict';
+/* 日程から参加するクエスト（11/30 オーナー：「CONNECT にこれはあってない」）。
+   運営が日程を出す → 受ける → カレンダーで日を選ぶ（詳しくも出る）→ 会場／URL → 感想 → 運営が認めて完走。
+   画面の中身（index.html の日程の欄）を取り出し、偽物の通信と記録で、ブラウザで動かして確かめる。 */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const { readHtml } = require('../year-goals-tests/extract.cjs');
+
+const INDEX = readHtml('frontend/public/index.html');
+const DAO = readHtml('frontend/public/schoolpark/dao.html');
+const ADMIN = readHtml('frontend/public/membership-admin.html');
+const START = '/* ═══ 日程から参加するクエスト（11/30 オーナー：CONNECT #004 カフェ会・勉強会） ═══';
+const END = 'window._spEvShape = _spEvShape;';
+const BLOCK = INDEX.slice(INDEX.indexOf(START), INDEX.indexOf(END) + END.length);
+const ADMIN_JS = fs.readFileSync(path.join(__dirname, '../../frontend/public/quest-events-admin.js'), 'utf8');
+
+let browser;
+before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
+after(async () => { await browser?.close(); });
+
+/* 来週の日付（JST）。過去にならないように、いまから日を足して作る */
+const day = (n) => new Date(Date.now() + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10);
+const SESSIONS = () => [
+  { id: 's_aaaaaaaaaa', date: day(7), start: '14:00', end: '16:00', title: 'カフェ会', what: '近況と、やってみたいこと', mode: 'real', place: '〇〇カフェ', mapUrl: 'https://maps.example.com/x', note: '初めての人も歓迎', canceled: false, joined: 2, hasUrl: false },
+  { id: 's_bbbbbbbbbb', date: day(9), start: '20:00', end: '21:00', title: '勉強会', what: '', mode: 'online', place: '', mapUrl: '', note: '', canceled: false, joined: 0, hasUrl: true },
+  { id: 's_cccccccccc', date: day(-3), start: '14:00', end: '16:00', title: 'カフェ会', what: '', mode: 'real', place: '駅前', mapUrl: '', note: '', canceled: false, joined: 1, hasUrl: false }
+];
+
+async function page() {
+  const ctx = await browser.newContext({ viewport: { width: 420, height: 860 } });
+  const pg = await ctx.newPage();
+  const errors = [];
+  pg.on('pageerror', (e) => errors.push(e.message));
+  await pg.setContent('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body></body></html>');
+  await pg.evaluate(({ block, sessions }) => {
+    window.__seen = { commits: {}, logs: [], deleted: 0, asked: [], alerts: [] };
+    window.SpQuestStore = { isFounder: (q) => q.id === 'founder-quest-000' };
+    window._emuEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    window.spPassportLoad = async () => ({ addr: '0xme', name: 'わたし' });
+    window.emuAsk = async (t) => { __seen.asked.push(t); return true; };
+    window.alert = (t) => __seen.alerts.push(String(t));
+    window.emuAuthHeaders = async () => ({});
+    window._spSoon = async (p) => ({ ok: true, value: await p });
+    window._spMemoDrop = () => {};
+    window._spPendingQuestLogs = new Map();
+    window._spQuestBusy = false;
+    window._spLogSave = async (qid, data) => { __seen.logs.push(data); return { id: 'l' + __seen.logs.length }; };
+    window._spRestDoc = async (p) => { const id = decodeURIComponent(p.split('/').pop()); return __seen.commits[id] ? Object.assign({}, __seen.commits[id]) : null; };
+    window.fbLib = { doc: (db, a, b, c, id) => ({ id }), setDoc: async (ref, row) => { __seen.commits[ref.id] = row; }, deleteDoc: async (ref) => { __seen.deleted++; delete __seen.commits[ref.id]; } };
+    window.db = {};
+    window.spDaoLoadQuests = async () => {};
+    window.fetch = async (url) => {
+      if (/\/mine$/.test(url)) return { ok: true, json: async () => ({ taken: true, session: Object.assign({}, sessions[1], { url: 'https://meet.example.com/zz' }) }) };
+      return { ok: true, json: async () => ({ enabled: true, sessions }) };
+    };
+    /* index.html の日程の欄（const / let を window に出すため、そのまま script として足す） */
+    const s = document.createElement('script');
+    s.textContent = block + '\nwindow.__ev = { _spEvShape, _spEvIs, _spEvLabel, _spEvRender, get state() { return _spEv; } };';
+    document.head.appendChild(s);
+  }, { block: BLOCK, sessions: SESSIONS() });
+  return { ctx, pg, errors };
+}
+
+test('CONNECT #004 は日程から参加する形。ほかのクエストは今までどおり（運営が日程を出したときだけ）', async () => {
+  const { ctx, pg, errors } = await page();
+  try {
+    const r = await pg.evaluate(() => ({
+      c004: __ev._spEvIs({ id: 'q4', series: 'general', questNumber: 4, guildId: 'connect' }, { enabled: false }),
+      fest: __ev._spEvIs({ id: 'q9', series: 'special', questNumber: 2, guildId: 'connect' }, { enabled: false }),
+      festOn: __ev._spEvIs({ id: 'q9', series: 'special', questNumber: 2, guildId: 'connect' }, { enabled: true }),
+      work: __ev._spEvIs({ id: 'q2', series: 'general', questNumber: 2, guildId: 'work' }, { enabled: true })
+    }));
+    assert.deepEqual(r, { c004: true, fest: false, festOn: true, work: false });
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test('受ける → カレンダーで日を選ぶ：その日の詳しい内容が出て、選ぶと受けた印に回が付き、「やってみた（どの回に出るか）」が残る', async () => {
+  const { ctx, pg, errors } = await page();
+  try {
+    await pg.evaluate(() => window.spQuestEventOpen('q4', { state: { quests: [{ id: 'q4', title: 'カフェ会・勉強会に参加する', eventMode: true }] } }));
+    await pg.waitForSelector('#spEvModal .ev-grid');
+    /* 最初は、いちばん近い会の日が選ばれていて、詳しい内容が出る */
+    const detail = await pg.locator('#spEvModal .ev-list').innerText();
+    assert.match(detail, /14:00〜16:00　カフェ会/);
+    assert.match(detail, /やること：近況と、やってみたいこと/);
+    assert.match(detail, /会場：〇〇カフェ/);
+    assert.match(detail, /2人が参加予定/);
+    assert.equal(await pg.locator('#spEvModal .ev-list a[href="https://maps.example.com/x"]').count(), 1, '会場の地図');
+    assert.ok(await pg.locator('#spEvModal .ev-d.has').count() >= 1, '会のある日に印');
+    await pg.click('#spEvModal [data-ev-join="s_aaaaaaaaaa"]');
+    await pg.waitForFunction(() => __seen.alerts.length > 0);
+    const seen = await pg.evaluate(() => __seen);
+    assert.equal(seen.commits['0xme'].sessionId, 's_aaaaaaaaaa');
+    assert.equal(seen.commits['0xme'].name, 'わたし');
+    assert.ok(!('approved' in seen.commits['0xme']), '自分で認めた印は付けない');
+    assert.equal(seen.logs.length, 1);
+    assert.equal(seen.logs[0].kind, 'やってみた');
+    assert.match(seen.logs[0].body, /^参加する回：\d+\/\d+（.） 14:00〜16:00 カフェ会（リアル：〇〇カフェ）$/);
+    assert.match(seen.alerts[0], /参加する日を選びました/);
+    assert.equal(await pg.locator('#spEvModal').isHidden(), true);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test('日を変える：同じ受けた時刻のまま回だけ変わる。完走したあとは変えられない。終わった回・オンラインのURLは選んだ人だけ', async () => {
+  const { ctx, pg } = await page();
+  try {
+    await pg.evaluate(() => { __seen.commits['0xme'] = { name: 'わたし', tookAt: 111, sessionId: 's_aaaaaaaaaa' }; });
+    const app = { state: { quests: [{ id: 'q4', eventMode: true }] } };
+    await pg.evaluate((a) => window.spQuestEventOpen('q4', a), app);
+    await pg.waitForSelector('#spEvModal .ev-grid');
+    assert.match(await pg.locator('#spEvModal .ev-list').innerText(), /✓ あなたの参加する回/);
+    /* オンラインの日を開く：選んでいない人には URL を出さない */
+    await pg.evaluate(() => { __ev.state.day = __ev.state.data.sessions[1].date; __ev._spEvRender(); });
+    const online = await pg.locator('#spEvModal .ev-list').innerText();
+    assert.match(online, /URLは参加する人だけに出ます/);
+    assert.doesNotMatch(online, /meet\.example\.com/);
+    await pg.click('#spEvModal [data-ev-join="s_bbbbbbbbbb"]');
+    await pg.waitForFunction(() => __seen.alerts.length > 0);
+    const s1 = await pg.evaluate(() => __seen);
+    assert.equal(s1.commits['0xme'].sessionId, 's_bbbbbbbbbb');
+    assert.equal(s1.commits['0xme'].tookAt, 111, '受けた時刻はそのまま');
+    assert.equal(s1.deleted, 1, '本人は受けた印を書き換えられないので、外してから受け直す');
+    assert.match(s1.logs[0].body, /^参加する回を変えました：/);
+    /* 終わった回には「参加する」を出さない */
+    await pg.evaluate((a) => window.spQuestEventOpen('q4', a), app);
+    await pg.waitForSelector('#spEvModal .ev-grid');
+    await pg.evaluate(() => { __ev.state.month = Number(__ev.state.data.sessions[2].date.slice(0, 4)) * 12 + Number(__ev.state.data.sessions[2].date.slice(5, 7)) - 1; __ev.state.day = __ev.state.data.sessions[2].date; __ev._spEvRender(); });
+    assert.match(await pg.locator('#spEvModal .ev-list').innerText(), /終わった回です/);
+    assert.equal(await pg.locator('#spEvModal [data-ev-join="s_cccccccccc"]').count(), 0);
+    /* 完走したら変えられない */
+    await pg.evaluate(() => { __seen.commits['0xme'].approved = true; __seen.alerts = []; });
+    await pg.evaluate((a) => window.spQuestEventOpen('q4', a), app);
+    await pg.waitForSelector('#spEvModal .ev-grid');
+    assert.equal(await pg.locator('#spEvModal [data-ev-join]').count(), 0);
+  } finally { await ctx.close(); }
+});
+
+test('詳細の欄：手順は「① 参加する日を選ぶ」「② 会に参加して、感想を出す」。選んだ回・オンラインのURL（選んだ本人に）を出す', async () => {
+  const { ctx, pg } = await page();
+  try {
+    const r = await pg.evaluate(() => __ev._spEvShape({ id: 'q4', series: 'general', questNumber: 4, guildId: 'connect' },
+      { id: '0xme', sessionId: 's_bbbbbbbbbb' }, true, false, [{ kind: 'やってみた' }]));
+    assert.equal(r.eventMode, true);
+    assert.deepEqual(r.reportSteps.map((x) => x.head), ['① 参加する日を選ぶ', '② 会に参加して、感想を出す']);
+    assert.equal(r.reportSteps[0].markShow, 'inline');
+    assert.equal(r.reportSteps[1].markShow, 'none');
+    assert.match(r.evMineLabel, /20:00〜21:00 勉強会/);
+    assert.equal(r.evUrl, 'https://meet.example.com/zz');
+    assert.equal(r.evNext.length, 2, '終わった回は「これから」に出さない');
+    assert.equal(r.firstStepLabel, '① 参加する日を選ぶ');
+    const none = await pg.evaluate(() => __ev._spEvShape({ id: 'q4', series: 'general', questNumber: 4, guildId: 'connect' }, null, false, false, []));
+    assert.equal(none.evMineShow, false);
+    assert.equal(none.evUrl, '');
+  } finally { await ctx.close(); }
+});
+
+test('つながり：受けるボタン・① はカレンダーを開き、② は「感想を出す」。会の前には感想を出せない', () => {
+  assert.ok(DAO.includes("commit: done ? this.openExp(e.id) : (e.eventMode && !on) ? this.evPick(e.id) : this.commit(e.id),"));
+  assert.ok(DAO.includes("evPick(id){ return (ev) => { if(ev) ev.stopPropagation(); try { window.parent.spQuestEventOpen(id, this); } catch (e) {} }; }"));
+  assert.ok(DAO.includes("if (e.eventMode) window.parent.spQuestEventOpen(e.id, this); else window.parent.spQuestLog(e.id, 'やってみた', this);"));
+  assert.ok(INDEX.includes("まだ会の前です（"));
+  assert.ok(DAO.includes('<sc-if value="{{ cur.eventMode }}">'));
+  assert.ok(DAO.includes('evOpen: () => { try { window.parent.spQuestEventOpen(e.id, this); } catch (err) {} },'));
+  assert.ok(DAO.includes('>オンラインで参加する（URLを開く）</a>'));
+  assert.ok(ADMIN.includes('<script src="/quest-events-admin.js" defer></script>'));
+  assert.ok(ADMIN.includes('window.questEventsAdminApi = function (path, options) { return api("/api/schoolpark/quest-events" + path, options); };'));
+});
+
+test('管理画面：CONNECT のクエストを選び、日付・時間・やること・場所を入れて足す。参加する人がいる回は「中止」だけ', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+  const pg = await ctx.newPage();
+  const errors = [];
+  pg.on('pageerror', (e) => errors.push(e.message));
+  try {
+    await pg.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="tab-schoolpark"></div></body></html>');
+    await pg.evaluate(() => {
+      window.__puts = [];
+      window.confirm = () => true;
+      window.questEventsListQuests = async () => [
+        { id: 'w2', guildId: 'work', series: 'general', questNumber: 2, title: '仕事' },
+        { id: 'q4', guildId: 'connect', series: 'general', questNumber: 4, title: 'カフェ会・勉強会に参加する' },
+        { id: 'fest', guildId: 'connect', series: 'special', questNumber: 2, title: '解剖フェス' }];
+      let sessions = [{ id: 's_aaaaaaaaaa', date: '2026-12-07', start: '14:00', end: '16:00', title: 'カフェ会', mode: 'real', place: '〇〇カフェ', what: '', url: '', mapUrl: '', note: '', canceled: false }];
+      window.questEventsAdminApi = async (p, o) => {
+        if (o && o.method === 'PUT') { __puts.push(o.body); sessions = o.body.sessions.map((s, i) => Object.assign({ id: s.id || 's_new' + i + 'xxxxx', canceled: false }, s)); return { sessions }; }
+        return { sessions, people: [{ addr: '0x' + '1'.repeat(40), name: '天輝', sessionId: 's_aaaaaaaaaa', approved: false }] };
+      };
+    });
+    await pg.addScriptTag({ content: ADMIN_JS });
+    await pg.click('#qevLoad');
+    await pg.waitForSelector('[data-qev-edit]');
+    const opts = await pg.locator('#qevQuest option').allInnerTexts();
+    assert.deepEqual(opts, ['一般 #004 カフェ会・勉強会に参加する', '特殊 #002 解剖フェス'], 'CONNECT のクエストだけ。#004 が先');
+    const body = await pg.locator('#qevBody').innerText();
+    assert.match(body, /参加する人 1人：天輝/);
+    assert.equal(await pg.locator('[data-qev-del]').count(), 0, '参加する人がいる回は消せない');
+    await pg.fill('#qevDate', '2026-12-14');
+    await pg.fill('#qevStart', '20:00');
+    await pg.fill('#qevEnd', '21:00');
+    await pg.fill('#qevTitle', '勉強会');
+    await pg.check('input[name="qevMode"][value="online"]');
+    await pg.fill('#qevUrl', 'https://meet.example.com/abc');
+    await pg.click('#qevSave');
+    await pg.waitForFunction(() => __puts.length === 1);
+    const sent = await pg.evaluate(() => __puts[0]);
+    assert.equal(sent.sessions.length, 2);
+    assert.deepEqual(sent.sessions[1], { date: '2026-12-14', start: '20:00', end: '21:00', title: '勉強会', what: '', mode: 'online', place: '', mapUrl: '', url: 'https://meet.example.com/abc', note: '' });
+    await pg.click('[data-qev-cancel="s_aaaaaaaaaa"]');
+    await pg.waitForFunction(() => __puts.length === 2);
+    assert.equal(await pg.evaluate(() => __puts[1].sessions[0].canceled), true);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
