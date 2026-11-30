@@ -169,6 +169,39 @@ body{background:var(--bg);color:var(--tx);font-family:'Noto Sans JP',sans-serif;
 .xp-tr{height:5px;background:var(--s4);border-radius:3px;overflow:hidden;margin:4px 0}
 .xp-fl{height:100%;background:var(--r);border-radius:3px;transition:width 1.2s ease;width:0%}
 .xp-l{font-size:11px;color:var(--txm)}
+/* 11/30 臨場感：場面・相手の顔・効いたときの動き */
+.bal-e{white-space:pre-line}
+.stage{position:relative;padding:10px 12px 12px;border-bottom:1px solid var(--bd);overflow:hidden}
+.stage.hurt{animation:hurt .45s ease}
+@keyframes hurt{0%,100%{box-shadow:inset 0 0 0 rgba(200,40,40,0)}30%{box-shadow:inset 0 0 60px rgba(200,40,40,.55)}}
+.stage-deco{position:absolute;right:10px;top:8px;font-size:18px;opacity:.55;letter-spacing:6px}
+.stage-mood{font-size:11px;color:#E0C070;margin-bottom:6px}
+.stage-row{display:flex;align-items:center;justify-content:space-around}
+.stage-opp,.stage-me{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px}
+.opp-big,.me-big{font-size:46px;line-height:1.1;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6))}
+.opp-face{position:absolute;right:-12px;top:-4px;font-size:22px}
+.opp-tag{font-size:11px;color:var(--txm)}
+.stage-vs{font-family:'Noto Serif JP',serif;font-size:18px;color:var(--r);letter-spacing:.1em;opacity:.8}
+.shake{animation:shake .4s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px) rotate(-4deg)}40%{transform:translateX(6px) rotate(4deg)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.dmg-pop{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) scale(.6);font-size:20px;font-weight:700;color:#F07070;opacity:0;pointer-events:none;text-shadow:0 2px 8px #000;white-space:nowrap}
+.dmg-pop.on{animation:popup .9s ease forwards}
+.dmg-pop.good{color:#F0C040}.dmg-pop.meh{color:#9a9a9a}
+@keyframes popup{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}25%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-110%) scale(1)}}
+.fly-card{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:50;background:var(--s3);border:1px solid var(--gold);color:var(--tx);border-radius:7px;padding:8px 12px;font-size:12px;font-weight:700;pointer-events:none;animation:fly .7s ease forwards}
+@keyframes fly{0%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-260px) scale(.7) rotate(-6deg)}}
+.aff{font-size:9px;border-radius:3px;padding:0 4px;margin-left:2px;letter-spacing:0}
+.aff.like{background:#3A2A00;color:#F0C040}.aff.dis{background:#2A2A2A;color:#9a9a9a}
+.redraw-b{align-self:center;background:transparent;border:1px dashed var(--bd2);color:var(--txm);font-size:11px;border-radius:6px;padding:6px 8px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.opp-meta{margin-top:4px;font-size:10px;display:flex;gap:6px;justify-content:center;align-items:center}
+.opp-meta .hard{color:#E07070;border:1px solid #581A1A;border-radius:3px;padding:0 4px}
+.opp-meta .stars{color:var(--gold);letter-spacing:1px}
+#title-progress{margin:0 auto 1.4rem;max-width:280px}
+#title-progress .tp-lv{font-size:13px;color:var(--gold);font-weight:700}
+#title-progress .tp-next{font-size:11px;color:#9AB89A;margin-top:4px}
+#title-progress .xp-fl{transition:none}
+.r-sub{font-size:11px;color:var(--txm)}
+.perk-new{font-size:12px;color:#9AD89A;margin-top:4px}
 </style>
 </head>
 <body>
@@ -180,6 +213,7 @@ body{background:var(--bg);color:var(--tx);font-family:'Noto Sans JP',sans-serif;
   <div class="title-jp">林檎の方程式</div>
   <div class="title-en">THE APPLE EQUATION</div>
   <div class="title-copy">カードゲームで交渉力を磨け。<br>あらゆるシーンで切り札を切れ。</div>
+  <div id="title-progress"></div>
   <div class="btn-row">
     <button class="btn-p" onclick="go('g-tut')">チュートリアル</button>
     <button class="btn-s" onclick="go('g-sit')">スキップしてプレイ</button>
@@ -195,6 +229,9 @@ body{background:var(--bg);color:var(--tx);font-family:'Noto Sans JP',sans-serif;
   </div>
   <div class="rule-c"><div class="rule-ic">🏢</div><div class="rule-t">職場は高難度モード</div><div class="rule-d">データ・法律・戦略カードを使いこなせ。感情だけでは動かない相手もいる。</div></div>
   <div class="rule-c"><div class="rule-ic">🛁</div><div class="rule-t">風呂場は瞑想モード</div><div class="rule-d">交渉相手は「自分自身」。内なる声と向き合う特殊なルールで進行する。</div></div>
+  <div class="rule-c"><div class="rule-ic">🎯</div><div class="rule-t">相手には「刺さる・苦手」がある</div><div class="rule-d">相手ごとに効きやすいカードの種類がある。効いたら「刺さる」、効かなければ「苦手」と手札に印がつく。相手は反論・立て直し・揺さぶりもしてくる。</div></div>
+  <div class="rule-c"><div class="rule-ic">🌦️</div><div class="rule-t">今日の相手の機嫌</div><div class="rule-d">機嫌がいい／悪い／急いでいる（7ターン以内）／興味しんしん。毎回ちがう。</div></div>
+  <div class="rule-c"><div class="rule-ic">⭐</div><div class="rule-t">レベルと★</div><div class="rule-d">勝つと経験値。残りの気力が多いほど★が増える。レベルが上がると特典（バフ・手札5枚・気力+1・引き直し）。この端末に残る。</div></div>
   <div class="rule-c"><div class="rule-ic">⚖️</div><div class="rule-t">ヒントボタン</div><div class="rule-d">交渉成功で法律を獲得。いつでも確認できる。</div></div>
   <div class="btn-row" style="margin-top:1.5rem">
     <button class="btn-p" onclick="go('g-sit')">プレイ開始</button>
@@ -229,7 +266,7 @@ body{background:var(--bg);color:var(--tx);font-family:'Noto Sans JP',sans-serif;
 
 <div class="g" id="g-battle">
   <div class="topbar">
-    <div class="tb-left"><button class="btn-hint-b" id="btn-hint" onclick="toggleHint('hint-panel','btn-hint')">⚖ ヒント</button><button class="btn-stop" onclick="endGame(false,'諦めた…交渉を中断した。')">停止</button></div>
+    <div class="tb-left"><button class="btn-hint-b" id="btn-hint" onclick="toggleHint('hint-panel','btn-hint')">⚖ ヒント</button><button class="btn-stop" onclick="G.quit=true;endGame(false,'諦めた…交渉を中断した。')">停止</button></div>
     <div class="turn-lbl tl-p" id="turn-lbl">あなたのターン</div>
   </div>
   <div class="e-zone">
@@ -250,7 +287,7 @@ body{background:var(--bg);color:var(--tx);font-family:'Noto Sans JP',sans-serif;
 
 <div class="g" id="g-battle-bath">
   <div class="bath-topbar">
-    <div class="tb-left"><button class="btn-hint-b" id="btn-hint-bath" onclick="toggleHint('hint-panel-bath','btn-hint-bath')">⚖ ヒント</button><button class="btn-stop" onclick="endGame(false,'瞑想を途中でやめた。また挑戦しよう。')">終了</button></div>
+    <div class="tb-left"><button class="btn-hint-b" id="btn-hint-bath" onclick="toggleHint('hint-panel-bath','btn-hint-bath')">⚖ ヒント</button><button class="btn-stop" onclick="G.quit=true;endGame(false,'瞑想を途中でやめた。また挑戦しよう。')">終了</button></div>
     <div class="turn-lbl tl-bath" id="turn-lbl-bath">内なる声のターン</div>
   </div>
   <div class="e-zone" style="background:var(--bathb);padding-bottom:10px">
@@ -271,7 +308,7 @@ body{background:var(--bg);color:var(--tx);font-family:'Noto Sans JP',sans-serif;
 
 <div class="g" id="g-battle-work">
   <div class="work-topbar">
-    <div class="tb-left"><button class="btn-hint-b" id="btn-hint-work" onclick="toggleHint('hint-panel-work','btn-hint-work')">⚖ ヒント</button><button class="btn-stop" onclick="endGame(false,'交渉を断念した。')">退席</button></div>
+    <div class="tb-left"><button class="btn-hint-b" id="btn-hint-work" onclick="toggleHint('hint-panel-work','btn-hint-work')">⚖ ヒント</button><button class="btn-stop" onclick="G.quit=true;endGame(false,'交渉を断念した。')">退席</button></div>
     <div class="turn-lbl tl-work" id="turn-lbl-work">あなたのターン</div>
   </div>
   <div class="work-context"><div class="work-context-label">📋 場面</div><div class="work-context-box" id="work-context-text">—</div></div>

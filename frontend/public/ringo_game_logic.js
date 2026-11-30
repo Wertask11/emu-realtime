@@ -87,7 +87,8 @@ park:[
 
 function oEm(id){const m={brother:'🧑',father:'👨',mother:'👩',sister:'👧',teacher:'📚',friend:'😄',senior:'🎓',junior:'🌱',parent:'👨‍👩‍👦',clerk:'🏪',stranger:'👴',past:'👻',anxiety:'🌀',stress:'😮‍💨',boss:'👔',subordinate:'💼',peer:'🤝',client:'🏛️'};return m[id]||'👤';}
 
-let G={sit:null,opp:null,bathTheme:null,workOpp:null,pHP:5,eHP:5,deck:[],hand:[],turn:'player',xp:0,level:1,ended:false,buff:0,debuff:false,motherUsed:false,acquiredLaws:[]};
+let G={sit:null,opp:null,bathTheme:null,workOpp:null,pHP:5,eHP:5,pMax:5,eMax:5,deck:[],hand:[],used:[],turn:'player',xp:0,level:1,ended:false,buff:0,debuff:false,motherUsed:false,acquiredLaws:[],
+  mood:null,guard:0,round:0,limit:0,redrawLeft:0,mode:'',quit:false};
 
 function go(id){document.querySelectorAll('.g').forEach(e=>e.classList.remove('on'));const el=document.getElementById(id);if(el)el.classList.add('on');}
 function selSit(sit,el){if(el.classList.contains('locked'))return;G.sit=sit;document.querySelectorAll('.sit-c').forEach(c=>c.classList.remove('sel'));el.classList.add('sel');const b=document.getElementById('btn-sit-nxt');b.style.opacity='1';b.style.pointerEvents='auto';}
@@ -115,60 +116,62 @@ function shuffle(a){const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.fl
 
 function startBattle(){
   if(!G.opp)return;
-  G.pHP=5;G.eHP=5;G.turn='player';G.ended=false;G.buff=0;G.debuff=false;G.motherUsed=false;
+  G.turn='player';G.ended=false;G.buff=0;G.debuff=false;G.motherUsed=false;
+  setupBattle();
   if(G.sit==='bath'){startBathB();return;}
   if(G.sit==='work'){startWorkB();return;}
-  G.deck=shuffle([...getNormalDeck()]);G.hand=[];
-  for(let i=0;i<4&&G.deck.length>0;i++)G.hand.push(G.deck.shift());
+  G.deck=shuffle([...getNormalDeck()]);G.hand=[];G.used=[];
+  for(let i=0;i<handSize()&&G.deck.length>0;i++)G.hand.push(G.deck.shift());
   document.getElementById('e-circle').textContent=G.opp.abbr;
   document.getElementById('e-name').textContent=G.opp.name;
   document.getElementById('e-demand').textContent=G.opp.demand;
   document.getElementById('p-demand').textContent=G.opp.playerDemand;
-  document.getElementById('bal-e').textContent=G.opp.openLine;
+  document.getElementById('bal-e').textContent=moodOpen(G.opp.openLine);
   document.getElementById('bal-p').textContent='カードを選んで発言しよう';
   document.getElementById('bal-p').classList.add('ph');
   document.getElementById('hint-panel').classList.remove('open');
   document.getElementById('btn-hint').classList.remove('active');
   document.getElementById('flash-msg').classList.remove('on');
   renderHL('hint-law-list');setTL('player',false);upB(false);renderH(false);
-  go('g-battle');
+  go('g-battle');mountStage('g-battle');
 }
 
 function startBathB(){
   const th=G.bathTheme;
-  G.deck=shuffle([...th.cards]);G.hand=[];
-  for(let i=0;i<4&&G.deck.length>0;i++)G.hand.push(G.deck.shift());
+  G.deck=shuffle([...th.cards]);G.hand=[];G.used=[];
+  for(let i=0;i<handSize()&&G.deck.length>0;i++)G.hand.push(G.deck.shift());
   document.getElementById('bath-e-circle').textContent=th.abbr;
   document.getElementById('bath-e-name').textContent=th.name;
   document.getElementById('bath-e-demand').textContent=th.demand;
   document.getElementById('bath-p-demand').textContent=th.playerDemand;
-  document.getElementById('bath-bal-e').textContent=th.openLine;
+  document.getElementById('bath-bal-e').textContent=moodOpen(th.openLine);
   document.getElementById('bath-bal-p').textContent='カードを選んで自分と向き合おう';
   document.getElementById('bath-bal-p').classList.add('ph');
   document.getElementById('hint-panel-bath').classList.remove('open');
   document.getElementById('btn-hint-bath').classList.remove('active');
   document.getElementById('flash-bath').classList.remove('on');
-  renderHL('hint-law-list-bath');setTL('inner',true);upB(true,'bath');renderH(true,'bath');
-  go('g-battle-bath');
+  /* 前は最初から「内なる声のターン」と出ていた（あなたの番なのに） */
+  renderHL('hint-law-list-bath');setTL('player',true);upB(true,'bath');renderH(true,'bath');
+  go('g-battle-bath');mountStage('g-battle-bath');
 }
 
 function startWorkB(){
   const wo=G.workOpp;
-  G.deck=shuffle([...WORK_DECKS[wo.id]]);G.hand=[];
-  for(let i=0;i<4&&G.deck.length>0;i++)G.hand.push(G.deck.shift());
+  G.deck=shuffle([...WORK_DECKS[wo.id]]);G.hand=[];G.used=[];
+  for(let i=0;i<handSize()&&G.deck.length>0;i++)G.hand.push(G.deck.shift());
   document.getElementById('work-e-circle').textContent=wo.abbr;
   document.getElementById('work-e-name').textContent=wo.name;
   document.getElementById('work-e-demand').textContent=wo.demand;
   document.getElementById('work-p-demand').textContent=wo.playerDemand;
   document.getElementById('work-context-text').textContent=wo.context||'会議室にて。';
-  document.getElementById('work-bal-e').textContent=wo.openLine;
+  document.getElementById('work-bal-e').textContent=moodOpen(wo.openLine);
   document.getElementById('work-bal-p').textContent='カードを選んで発言しよう';
   document.getElementById('work-bal-p').classList.add('ph');
   document.getElementById('hint-panel-work').classList.remove('open');
   document.getElementById('btn-hint-work').classList.remove('active');
   document.getElementById('flash-work').classList.remove('on');
   renderHL('hint-law-list-work');setTL('player',false,'work');upB(false,'work');renderH(false,'work');
-  go('g-battle-work');
+  go('g-battle-work');mountStage('g-battle-work');
 }
 
 function getNormalDeck(){
@@ -272,7 +275,7 @@ function getNormalDeck(){
         {t:'感情',tc:'ct-i',n:'共感を示す',d:'相手の気持ちを理解',p:2,s:'「疲れているんですね。でも、私も少し座りたくて。」',fx:(G)=>{f1('共感を示した。');}},
         {t:'アイテム',tc:'ct-e',n:'別の場所を案内',d:'バフ',p:1,s:'「もっと日当たりのいい場所がありますよ。」',fx:(G)=>{f1('バフ獲得！');G.buff+=1;}},
         {t:'法律',tc:'ct-l',n:'軽犯罪法1条',d:'法的根拠を示す',p:3,s:'「軽犯罪法でも迷惑行為は禁止されています。」',fx:(G)=>{f1('法律引用！おじさんが黙った。');}},
-        {t:'感情',tc:'ct-i',n:'諦めて別の場所へ',d:'スマートな撤退',p:0,s:'「…別の場所を探します。お気をつけて。」',fx:(G,cb)=>{f1('別の場所を探した。時に引くことも大切。');G.pHP=Math.min(5,G.pHP+1);upB(false);if(cb)cb();}}
+        {t:'感情',tc:'ct-i',n:'諦めて別の場所へ',d:'スマートな撤退',p:0,s:'「…別の場所を探します。お気をつけて。」',fx:(G,cb)=>{f1('別の場所を探した。時に引くことも大切。');G.pHP=Math.min(G.pMax,G.pHP+1);upB(false);if(cb)cb();}}
       ]
     }
   };
@@ -288,21 +291,21 @@ function fb(msg){const el=document.getElementById('flash-bath');if(!el)return;el
 function upB(isBath,mode){
   if(mode==='work'){uwB();return;}
   if(isBath||mode==='bath'){ubB();return;}
-  const pPct=G.pHP/5*100,ePct=G.eHP/5*100;
+  const pPct=G.pHP/G.pMax*100,ePct=G.eHP/G.eMax*100;stageMood();
   document.getElementById('bar-p').style.width=pPct+'%';
   document.getElementById('bar-e').style.width=ePct+'%';
   document.getElementById('val-p').textContent=G.pHP;
   document.getElementById('val-e').textContent=G.eHP;
 }
 function uwB(){
-  const pPct=G.pHP/5*100,ePct=G.eHP/5*100;
+  const pPct=G.pHP/G.pMax*100,ePct=G.eHP/G.eMax*100;stageMood();
   document.getElementById('work-bar-p').style.width=pPct+'%';
   document.getElementById('work-bar-e').style.width=ePct+'%';
   document.getElementById('work-val-p').textContent=G.pHP;
   document.getElementById('work-val-e').textContent=G.eHP;
 }
 function ubB(){
-  const pPct=G.pHP/5*100,ePct=G.eHP/5*100;
+  const pPct=G.pHP/G.pMax*100,ePct=G.eHP/G.eMax*100;stageMood();
   document.getElementById('bath-bar-p').style.width=pPct+'%';
   document.getElementById('bath-bar-e').style.width=ePct+'%';
   document.getElementById('bath-val-p').textContent=G.pHP;
@@ -341,10 +344,17 @@ function renderH(isBath,mode){
     if(G.turn!=='player'||G.ended)el.style.pointerEvents='none';
     const pipCls=mode==='work'?'pp-work':isBath?'pp-bath':'pp';
     const pips=[0,1,2].map(i=>`<div class="${pipCls}${i>=card.p?' off':''}"></div>`).join('');
-    el.innerHTML=`<div class="ct ${card.tc}">${card.t}</div><div class="cn">${card.n}</div><div class="pow-bar">${pips}</div><div class="cd">${card.d}</div>`;
+    const aff=G.known&&G.known[card.t];
+    el.innerHTML=`<div class="ct ${card.tc}">${card.t}${aff==='like'?' <span class="aff like">刺さる</span>':aff==='dislike'?' <span class="aff dis">苦手</span>':''}</div><div class="cn">${card.n}</div><div class="pow-bar">${pips}</div><div class="cd">${card.d}</div>`;
     el.onclick=()=>{if(G.turn==='player'&&!G.ended)playCard(idx,isBath,mode);};
     area.appendChild(el);
   });
+  /* Lv5 からの「引き直し」：手札を全部山札に戻して、引き直す（1試合に1回） */
+  if(G.redrawLeft>0&&G.turn==='player'&&!G.ended&&G.hand.length){
+    const b=document.createElement('button');b.className='redraw-b';b.textContent='🔄 引き直し（残り'+G.redrawLeft+'）';
+    b.onclick=()=>{G.redrawLeft--;const n=G.hand.length;G.deck=shuffle([...G.deck,...G.hand]);G.hand=G.deck.splice(0,n);renderH(isBath,mode);flashAny('手札を引き直した。');};
+    area.appendChild(b);
+  }
 }
 
 function renderHL(listId){
@@ -384,7 +394,11 @@ function playCard(idx,isBath,mode){
   const pBal=document.getElementById(pBalId);
   if(pBal){pBal.textContent=card.s;pBal.classList.remove('ph');}
 
+  G.used.push(card);
+  if(G.deck.length===0&&G.used.length){G.deck=shuffle(G.used.filter(c=>c!==card));G.used=[card];}   /* 山札が尽きたら使ったカードを切り直す（前は手札が0になると進めなくなった） */
   if(G.deck.length>0)G.hand.push(G.deck.shift());
+  G.round++;
+  playFx(card);
 
   const savedBuff=G.buff;
   const savedDebuff=G.debuff;
@@ -404,9 +418,16 @@ function playCard(idx,isBath,mode){
     const eHpBefore=G.eHP;
     card.fx(G);
     if(G.eHP===eHpBefore){
+      /* 11/30「偏りすぎ」：相手ごとに「刺さる種類／苦手な種類」がある。反論されていると半分 */
+      const aff=affinity(card);
       let dmg=card.p+savedBuff;
+      if(aff==='like')dmg+=BAL.likeAdd;
+      if(aff==='dislike')dmg=Math.max(0,dmg-BAL.dislikeSub);
       if(savedDebuff)dmg=Math.max(1,Math.floor(dmg/2));
+      if(G.guard>0){dmg=Math.floor(dmg/2);G.guard=0;flashAny('相手は身構えていた…効果が半分');}
       G.eHP=Math.max(0,G.eHP-dmg);
+      if(aff){G.known=G.known||{};G.known[card.t]=aff;}
+      hitOpp(dmg,aff);
       if(mode==='work')uwB();else if(isBath)ubB();else upB(false);
     }
     if(G.eHP<=0){renderH(isBath,mode);setTimeout(()=>endGame(true,'交渉成功！'),800);return;}
@@ -423,26 +444,45 @@ function eAction(isBath,mode){
   mode=mode||'';
   const eBalId=mode==='work'?'work-bal-e':isBath?'bath-bal-e':'bal-e';
   const eBal=document.getElementById(eBalId);
-  const lines=G.opp&&G.opp.elines?G.opp.elines:['「…」'];
-  const line=lines[Math.floor(Math.random()*lines.length)];
-  if(eBal)eBal.textContent=line;
-
-  const hardIds=['teacher','father','senior','stranger','boss','client'];
-  const isHard=G.opp&&hardIds.includes(G.opp.id);
-  const dmg=(isHard&&Math.random()<0.5)?2:1;
-  G.pHP=Math.max(0,G.pHP-dmg);
+  /* 11/30「毎回同じパターンすぎる」：相手は毎回「言い返す」だけではなく、反論・立て直し・揺さぶり・本音を混ぜる。
+     その日の機嫌と、相手の手ごわさで選び方が変わる */
+  const act=pickEnemyAction();
+  const lines=(G.opp&&G.opp.elines?G.opp.elines:['「…」']).concat(G.mood?G.mood.lines:[]);
+  let line=lines[Math.floor(Math.random()*lines.length)];
+  let msg='', dmg=0;
+  if(act==='attack'||act==='hard'){
+    dmg=act==='hard'?2:1;
+    if(G.mood&&G.mood.id==='angry'&&Math.random()<0.4)dmg++;
+    G.pHP=Math.max(0,G.pHP-dmg);msg='相手の言葉が刺さった…気力 -'+dmg;hitMe(dmg);
+  }else if(act==='guard'){
+    G.guard=1;line=pickOne(['「その手には乗らないよ。」','「ちょっと待って、言い分を聞かせて。」','「いや、まだ早い。」']);msg='相手が身構えた。次のカードの効果が半分になる';
+  }else if(act==='heal'){
+    G.eHP=Math.min(G.eMax,G.eHP+1);line=pickOne(['「…いや、やっぱり考え直す。」','「ちょっと冷静になろうか。」','「その話、まだ納得してないからね。」']);msg='相手が気を取り直した（相手 +1）';
+  }else if(act==='shake'){
+    if(G.buff>0){G.buff=0;msg='揺さぶられて、たまっていたバフが消えた';}else{G.pHP=Math.max(0,G.pHP-1);msg='揺さぶられた…気力 -1';hitMe(1);}
+    line=pickOne(['「本当にそう思ってる？」','「前も同じこと言ってたよね。」','「で、結局どうしたいの？」']);
+  }else if(act==='reveal'){
+    const like=(profileOf().like||[])[0];
+    if(like){G.known=G.known||{};G.known[like]='like';}
+    line=pickOne(['「…まあ、言いたいことはわかるけど。」','「ふうん。そういう話なら聞く。」']);msg=like?('相手の本音が見えた：「'+like+'」のカードが刺さりそうだ'):'相手が少し気を許した';
+  }
+  if(eBal)typeLine(eBal,line);
+  /* ときどき起きること（場の流れ） */
+  if(Math.random()<0.12){const ev=pickOne(EVENTS);ev.fx();msg=(msg?msg+'　':'')+ev.text;}
 
   if(mode==='work')uwB();else if(isBath)ubB();else upB(false);
 
   const flashId=mode==='work'?'flash-work':isBath?'flash-bath':'flash-msg';
   const flashEl=document.getElementById(flashId);
-  if(flashEl){
-    flashEl.textContent='相手の言葉が刺さった…気力 -'+dmg;
+  if(flashEl&&msg){
+    flashEl.textContent=msg;
     flashEl.classList.add('on');
-    setTimeout(()=>flashEl.classList.remove('on'),1500);
+    setTimeout(()=>flashEl.classList.remove('on'),2200);
   }
 
   if(G.pHP<=0){setTimeout(()=>endGame(false,'気力が尽きた…'),800);return;}
+  if(G.eHP<=0){setTimeout(()=>endGame(true,'流れが味方した！'),800);return;}
+  if(G.limit&&G.round>=G.limit){setTimeout(()=>endGame(false,'時間切れ。相手は「今日はもう時間がない」と行ってしまった。'),800);return;}
   G.turn='player';
   setTL('player',isBath,mode);
   renderH(isBath,mode);
@@ -460,18 +500,29 @@ function endGame(won,msg){
     const avail=laws.filter(l=>!G.acquiredLaws.some(a=>a.id===l.id));
     if(avail.length>0){newLaw=avail[Math.floor(Math.random()*avail.length)];G.acquiredLaws.push(newLaw);}
   }
-  const xpGain=won?(G.sit==='work'?30:20):5;
+  /* 11/30「レベルアップの要素欲しい」：経験値は残った気力・相手の手ごわさ・その日の機嫌で増える。端末に残す。
+     前は画面を閉じると Lv.1 に戻っていた。降りた（停止・退席）ときは経験値なし */
+  const prof=profileOf();
+  const stars=won?(G.pHP>=G.pMax?3:G.pHP>=Math.ceil(G.pMax/2)?2:1):0;
+  const xpGain=G.quit?0:won?(G.sit==='work'?30:20)+(prof.hard?10:0)+(G.mood&&G.mood.bonus||0)+stars*5:5;
   G.xp+=xpGain;
-  const xpNeeded=G.level*100;
   let leveled=false;
-  if(G.xp>=xpNeeded){G.xp-=xpNeeded;G.level++;leveled=true;}
+  while(G.xp>=G.level*100){G.xp-=G.level*100;G.level++;leveled=true;}
+  const key=oppKey();
+  if(won&&key){const P=loadProgress();P.stars=P.stars||{};P.stars[key]=Math.max(P.stars[key]||0,stars);saveProgressStars(P.stars);}
+  saveProgress();
 
   const icon=document.getElementById('r-icon');
   const ttl=document.getElementById('r-ttl');
   const rmsg=document.getElementById('r-msg');
   if(icon)icon.textContent=won?'🏆':'💔';
   if(ttl){ttl.textContent=won?'交渉成功！':'交渉失敗…';ttl.className='r-ttl '+(won?'r-win':'r-lose');}
-  if(rmsg)rmsg.textContent=msg||(won?'見事な交渉力だ。':'また挑戦しよう。');
+  const name=G.opp?G.opp.name:'相手';
+  const detail=won?('「'+name+'」との交渉　'+'★'.repeat(stars)+'☆'.repeat(3-stars)+'　残りの気力 '+G.pHP+'/'+G.pMax)
+                  :('「'+name+'」との交渉'+(G.mood?'（今日の相手：'+G.mood.name+'）':''));
+  /* 前は見出しと同じ「交渉成功！」がもう一度出ていた */
+  const body=(msg&&msg!=='交渉成功！')?msg:(won?'見事な交渉力だ。':'また挑戦しよう。');
+  if(rmsg)rmsg.innerHTML=escH(body)+'<br><span class="r-sub">'+escH(detail)+'</span>'+(xpGain?'<br><span class="r-sub">経験値 +'+xpGain+'</span>':'');
 
   const lawCard=document.getElementById('r-law');
   if(won&&newLaw&&lawCard){
@@ -483,7 +534,7 @@ function endGame(won,msg){
   const LVNAMES=['交渉士見習い','交渉士','熟練交渉士','上級交渉士','エキスパート','マスター交渉士'];
   const lvName=LVNAMES[Math.min(G.level-1,LVNAMES.length-1)];
   const rlv=document.getElementById('r-lv');
-  if(rlv)rlv.textContent='Lv.'+G.level+' '+lvName+(leveled?'　⬆ レベルアップ！':'');
+  if(rlv)rlv.innerHTML=escH('Lv.'+G.level+' '+lvName+(leveled?'　⬆ レベルアップ！':''))+(leveled&&perkAt(G.level)?'<div class="perk-new">🎁 '+escH(perkAt(G.level))+'</div>':'');
   const xpPct=Math.min(100,G.xp/(G.level*100)*100);
   const rxpl=document.getElementById('r-xp-l');
   if(rxpl)rxpl.textContent='XP '+G.xp+' / '+(G.level*100);
@@ -491,11 +542,12 @@ function endGame(won,msg){
   if(rxp){rxp.style.width='0%';setTimeout(()=>{rxp.style.width=xpPct+'%';},100);}
 
   go('g-result');
+  unmountStage();
 }
 
 function playAgain(){
   G.sit=null;G.opp=null;G.bathTheme=null;G.workOpp=null;
-  G.pHP=5;G.eHP=5;G.deck=[];G.hand=[];
+  G.pHP=5;G.eHP=5;G.deck=[];G.hand=[];G.used=[];G.quit=false;
   G.turn='player';G.ended=false;G.buff=0;G.debuff=false;
   go('g-sit');
   document.querySelectorAll('.sit-c').forEach(c=>c.classList.remove('sel'));
@@ -505,3 +557,186 @@ function playAgain(){
   const b2=document.getElementById('btn-opp-nxt');
   if(b2){b2.style.opacity='0.4';b2.style.pointerEvents='none';}
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   11/30 オーナーの5つの直し（林檎の方程式）
+   ① 偏りすぎ … 前はこちらのカードが毎回2〜3効くのに、相手は1しか返さず、ほぼ必ず勝てた。
+                 相手ごとに気力・刺さる種類／苦手な種類を持たせ、相手も反論・立て直し・揺さぶりをする。
+   ② 臨場感   … 場面の絵（背景と小物）・相手の大きな顔（気力で表情が変わる）・効いたときの揺れと数字・カードが飛ぶ・セリフが流れる。
+   ③ 同じパターン … その日の機嫌（ふつう／機嫌がいい／機嫌が悪い／急いでいる／興味しんしん）と、ときどき起きる出来事。
+   ④ レベルアップ … 経験値と学んだ法律を端末に残す。レベルで特典（バフ・手札・気力・引き直し）。相手ごとに★を記録。
+   ⑤ 不具合   … 結果に「交渉成功！」が2回、風呂場の最初が「内なる声のターン」、手札が尽きると止まる、降りても経験値。
+   ══════════════════════════════════════════════════════════════════ */
+const PROFILES={
+  'home:brother':{like:['漫画','アイテム'],dislike:['説得']},
+  'home:father':{like:['説得','法律'],dislike:['感情'],hard:true},
+  'home:mother':{like:['感情'],dislike:['法律']},
+  'home:sister':{like:['感情','アイテム'],dislike:['説得','法律'],hp:3},
+  'school:teacher':{like:['説得','法律'],dislike:['感情'],hard:true,hp:1},
+  'school:friend':{like:['感情','アイテム'],dislike:['法律']},
+  'school:senior':{like:['法律','説得'],dislike:['アイテム'],hard:true},
+  'school:junior':{like:['感情','説得'],dislike:[]},
+  'park:friend':{like:['感情','アイテム'],dislike:['法律']},
+  'park:parent':{like:['説得'],dislike:['法律']},
+  'park:clerk':{like:['説得','法律'],dislike:['感情'],hp:1},
+  'park:stranger':{like:['法律'],dislike:['感情'],hard:true},
+  /* 風呂場は「内省」のカードばかりなので、刺さる種類で差をつけない（前の調整で、不安は簡単すぎ・疲れは難しすぎた） */
+  'bath:past':{like:[],dislike:[]},
+  'bath:anxiety':{like:[],dislike:[],hp:1},
+  'bath:stress':{like:[],dislike:[],hp:-2},
+  'work:boss':{like:['データ','法律'],dislike:['感情'],hard:true},
+  'work:subordinate':{like:['感情'],dislike:['強気'],hp:-1},
+  'work:peer':{like:['感情','アイテム'],dislike:['データ'],hp:1},
+  'work:client':{like:['データ','戦略'],dislike:['感情'],hard:true}
+};
+const MOODS=[
+  {id:'normal',name:'ふつう',hp:0,w:3,lines:[]},
+  {id:'good',name:'機嫌がいい',hp:-1,w:2,open:'（今日は機嫌がよさそうだ）',lines:['「まあ、話くらいは聞くよ。」']},
+  {id:'angry',name:'機嫌が悪い',hp:1,w:2,bonus:10,open:'（ムスッとしている…）',lines:['「今それ言う？」','「こっちも余裕ないんだけど。」']},
+  {id:'busy',name:'急いでいる',hp:-1,w:2,bonus:5,open:'（時計を気にしている。7ターン以内に決めよう）',lines:['「手短にお願い。」','「あと少ししか時間ないよ。」']},
+  {id:'curious',name:'興味しんしん',hp:0,w:1,open:'（今日はなぜか話を聞きたがっている）',lines:['「それで、それで？」'],extraLike:true}
+];
+const EVENTS=[
+  {text:'電話が鳴った！相手の集中が切れた（相手 -1）',fx:()=>{G.eHP=Math.max(0,G.eHP-1);}},
+  {text:'横から口をはさまれた（自分 -1）',fx:()=>{G.pHP=Math.max(0,G.pHP-1);}},
+  {text:'いい空気になった（次のカード +1）',fx:()=>{G.buff+=1;}},
+  {text:'ふと深呼吸できた（気力 +1）',fx:()=>{G.pHP=Math.min(G.pMax,G.pHP+1);}}
+];
+const SCENES={home:{deco:'🛋️ 🪴 📺',bg:'#1d1410'},school:{deco:'📚 ✏️ 🏫',bg:'#10161d'},park:{deco:'🌳 ⛲ 🦆',bg:'#0f1a10'},bath:{deco:'🫧 🛁 🕯️',bg:'#0a1a22'},work:{deco:'💼 🖥️ ☕',bg:'#0c120c'}};
+const PERKS={2:'開始時にバフ +1',3:'最初の手札が5枚に',4:'気力の上限 +1',5:'1試合に1回「引き直し」',6:'気力の上限がさらに +1'};
+const PROGRESS_KEY='ringo.progress.v1';
+/* 強さの釣り合い（Lv.1 で、ふつうの相手に6〜7割・手ごわい相手に4〜5割勝てるくらい。tools のシミュレーションで確かめた） */
+const BAL={eHpNormal:10,eHpHard:13,eHpBath:10,likeAdd:1,dislikeSub:1,
+  tableNormal:[['attack',45],['hard',20],['guard',13],['heal',8],['shake',8],['reveal',6]],
+  tableHard:[['attack',30],['hard',38],['guard',13],['heal',9],['shake',7],['reveal',3]]};
+
+function escH(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function pickOne(a){return a[Math.floor(Math.random()*a.length)];}
+function oppKey(){return G.sit&&G.opp?G.sit+':'+G.opp.id:'';}
+function profileOf(){return PROFILES[oppKey()]||{like:[],dislike:[]};}
+function perkAt(lv){return PERKS[lv]||'';}
+function handSize(){return G.level>=3?5:4;}
+function affinity(card){
+  const pr=profileOf();
+  if((pr.like||[]).includes(card.t)||(G.extraLike&&G.extraLike===card.t))return 'like';
+  if((pr.dislike||[]).includes(card.t))return 'dislike';
+  return '';
+}
+function moodOpen(line){return G.mood&&G.mood.open?G.mood.open+'\n'+line:line;}
+
+function setupBattle(){
+  const pr=profileOf();
+  const total=MOODS.reduce((n,m)=>n+m.w,0);let r=Math.random()*total;
+  G.mood=MOODS.find(m=>(r-=m.w)<0)||MOODS[0];
+  G.extraLike=null;
+  if(G.mood.extraLike){
+    const deck=G.sit==='bath'?(G.bathTheme?G.bathTheme.cards:[]):G.sit==='work'?(WORK_DECKS[G.opp.id]||[]):getNormalDeck();
+    const types=[...new Set(deck.map(c=>c.t))].filter(t=>!(pr.like||[]).includes(t)&&!(pr.dislike||[]).includes(t));
+    if(types.length)G.extraLike=pickOne(types);
+  }
+  /* レベルが上がると特典で有利になるので、相手も少しずつ手ごわくなる（2レベルごとに +1） */
+  G.eMax=(G.sit==='bath'?BAL.eHpBath:pr.hard?BAL.eHpHard:BAL.eHpNormal)+(pr.hp||0)+(G.mood.hp||0)+Math.floor((G.level-1)/2);
+  G.pMax=5+(G.level>=4?1:0)+(G.level>=6?1:0);
+  G.pHP=G.pMax;G.eHP=G.eMax;
+  G.buff=G.level>=2?1:0;G.debuff=false;G.guard=0;G.round=0;
+  G.limit=G.mood.id==='busy'?7:0;
+  G.redrawLeft=G.level>=5?1:0;
+  G.known={};G.quit=false;
+}
+
+/* 相手の手：手ごわい相手ほど強く言い返す。立て直し・身構え・揺さぶり・本音もまぜる */
+function pickEnemyAction(){
+  const hard=!!profileOf().hard;
+  const table=hard?BAL.tableHard:BAL.tableNormal;
+  const total=table.reduce((n,[,w])=>n+w,0);let r=Math.random()*total;
+  for(const [k,w] of table){if((r-=w)<0)return (k==='heal'&&G.eHP>=G.eMax)?'attack':k;}
+  return 'attack';
+}
+
+/* ── 進み具合（端末に残す） ── */
+function loadProgress(){try{const v=JSON.parse(localStorage.getItem(PROGRESS_KEY)||'null');return v&&typeof v==='object'?v:{};}catch(e){return {};}}
+function saveProgress(){
+  try{const P=loadProgress();P.xp=G.xp;P.level=G.level;P.laws=G.acquiredLaws.map(l=>l.id);localStorage.setItem(PROGRESS_KEY,JSON.stringify(P));}catch(e){}
+  renderTitleProgress();
+}
+function saveProgressStars(stars){try{const P=loadProgress();P.stars=stars;localStorage.setItem(PROGRESS_KEY,JSON.stringify(P));}catch(e){}}
+function restoreProgress(){
+  const P=loadProgress();
+  if(Number.isInteger(P.level)&&P.level>0)G.level=P.level;
+  if(Number.isFinite(P.xp)&&P.xp>=0)G.xp=P.xp;
+  const all=[].concat(...Object.values(ALL_LAWS));
+  G.acquiredLaws=(P.laws||[]).map(id=>all.find(l=>l.id===id)).filter(Boolean);
+}
+function renderTitleProgress(){
+  const el=document.getElementById('title-progress');if(!el)return;
+  const LVNAMES=['交渉士見習い','交渉士','熟練交渉士','上級交渉士','エキスパート','マスター交渉士'];
+  const need=G.level*100,pct=Math.min(100,G.xp/need*100);
+  const next=Object.keys(PERKS).map(Number).find(n=>n>G.level);
+  el.innerHTML='<div class="tp-lv">Lv.'+G.level+' '+escH(LVNAMES[Math.min(G.level-1,LVNAMES.length-1)])+'</div>'
+    +'<div class="xp-tr"><div class="xp-fl" style="width:'+pct+'%"></div></div>'
+    +'<div class="xp-l">XP '+G.xp+' / '+need+'　学んだ法律 '+G.acquiredLaws.length+'</div>'
+    +(next?'<div class="tp-next">次の特典（Lv.'+next+'）：'+escH(PERKS[next])+'</div>':'');
+}
+
+/* ── 臨場感：場面・顔・効いたときの動き ── */
+function mountStage(screenId){
+  const scr=document.getElementById(screenId);if(!scr)return;
+  scr.querySelectorAll('.stage').forEach(x=>x.remove());
+  const sc=SCENES[G.sit]||SCENES.home;
+  const st=document.createElement('div');st.className='stage';st.style.background='radial-gradient(ellipse at 50% 120%,'+sc.bg+' 0%,#0b0b0b 75%)';
+  st.innerHTML='<div class="stage-deco">'+sc.deco+'</div>'
+    +'<div class="stage-mood">今日の相手：'+escH(G.mood?G.mood.name:'ふつう')+(G.limit?'　⏱ '+G.limit+'ターン以内':'')+'</div>'
+    +'<div class="stage-row"><div class="stage-opp"><div class="opp-big" id="opp-big">'+oEm(G.opp.id)+'</div><div class="opp-face" id="opp-face">😠</div><div class="opp-tag">'+escH(G.opp.name)+'</div></div>'
+    +'<div class="stage-vs">VS</div>'
+    +'<div class="stage-me"><div class="me-big" id="me-big">🧑</div><div class="opp-tag">あなた</div></div></div>'
+    +'<div class="dmg-pop" id="dmg-pop"></div>';
+  const top=scr.firstElementChild;
+  if(top&&top.nextSibling)scr.insertBefore(st,top.nextSibling);else scr.appendChild(st);
+  stageMood();
+}
+function unmountStage(){document.querySelectorAll('.stage').forEach(x=>x.remove());}
+function stageMood(){
+  const f=document.getElementById('opp-face'),m=document.getElementById('me-big');
+  if(f){const r=G.eHP/G.eMax;f.textContent=G.sit==='bath'?(r>0.66?'🌑':r>0.33?'🌗':'🌕'):(r>0.66?'😠':r>0.33?'😐':'🙂');}
+  if(m){const r=G.pHP/G.pMax;m.textContent=r>0.66?'🧑':r>0.33?'😓':'😣';}
+}
+function pop(text,cls){
+  const el=document.getElementById('dmg-pop');if(!el)return;
+  el.textContent=text;el.className='dmg-pop on '+(cls||'');
+  clearTimeout(el._t);el._t=setTimeout(()=>{el.className='dmg-pop';},900);
+}
+function hitOpp(dmg,aff){
+  const b=document.getElementById('opp-big');
+  if(b){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');}
+  pop('-'+dmg+(aff==='like'?'　刺さった！':aff==='dislike'?'　いまひとつ…':''),aff==='like'?'good':aff==='dislike'?'meh':'');
+}
+function hitMe(dmg){
+  const st=document.querySelector('.stage');
+  if(st){st.classList.remove('hurt');void st.offsetWidth;st.classList.add('hurt');}
+  const m=document.getElementById('me-big');
+  if(m){m.classList.remove('shake');void m.offsetWidth;m.classList.add('shake');}
+}
+function playFx(card){
+  const f=document.createElement('div');f.className='fly-card';f.textContent=card.n;
+  document.body.appendChild(f);setTimeout(()=>f.remove(),700);
+}
+function typeLine(el,text){
+  clearInterval(el._ty);el.textContent='';let i=0;
+  el._ty=setInterval(()=>{el.textContent=text.slice(0,++i);if(i>=text.length)clearInterval(el._ty);},22);
+}
+function flashAny(msg){const fn=G.sit==='work'?fw:G.sit==='bath'?fb:f1;fn(msg);}
+
+/* 相手を選ぶ画面に、手ごわさと★（いちばん良かった結果）を出す */
+const _goOppBase=goOpp;
+goOpp=function(){
+  _goOppBase();
+  const P=loadProgress(),stars=P.stars||{};
+  const list=G.sit==='bath'?BATH_THEMES:G.sit==='work'?WORK_OPPS:(ALL_OPPS[G.sit]||[]);
+  document.querySelectorAll('#opp-grid .opp-c').forEach((el,i)=>{
+    const o=list[i];if(!o)return;const k=G.sit+':'+o.id,s=stars[k]||0,pr=PROFILES[k]||{};
+    el.insertAdjacentHTML('beforeend','<div class="opp-meta">'+(pr.hard?'<span class="hard">手ごわい</span>':'')+'<span class="stars">'+'★'.repeat(s)+'☆'.repeat(3-s)+'</span></div>');
+  });
+};
+
+restoreProgress();
+renderTitleProgress();

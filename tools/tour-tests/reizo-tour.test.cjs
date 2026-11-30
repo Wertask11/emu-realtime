@@ -97,7 +97,8 @@ test('unified navigation preserves existing auth, contracts, Quest business logi
  for(const fn of ['spEnsureSchoolParkAccess','emuAuthHeaders','accountGo','spQuestToggle','spQuestLog','spQuestWisdom','spWisdomSubmit','spOpenPlay']) assert.equal(pinned(current,fn),grab(before,fn),fn);
  // ECHO FIELD（Emu_room2/echo-field.html）は 11/30 にオーナーの依頼で作り直した（新しい駒・ランク・配置の保存・偏りと不具合の直し）。
  // ここで固めるのをやめ、ふるまいは tools/emu-tests/echo-field.test.cjs で確かめる。ほかのファイルは今までどおり固める。
- for(const file of ['firestore.rules','backend/identity.js','backend/entitlement.js','backend/membership-policy.js','backend/quest-completion.js','frontend/public/knowledge.html','frontend/public/ringo-game.html','frontend/public/daily-gods/index.html','frontend/public/daily-gods/game.js','frontend/public/schoolpark/south-elevator.html']) assert.equal(withoutErrorReporter(undoApproved(file,fs.readFileSync(path.join(root,file),'utf8'))),readBefore(file),file);
+ // 林檎の方程式（ringo-game.html）も 11/30 に作り直した（釣り合い・場面の絵・機嫌・レベル）。tools/emu-tests/ringo-game.test.cjs で確かめる。
+ for(const file of ['firestore.rules','backend/identity.js','backend/entitlement.js','backend/membership-policy.js','backend/quest-completion.js','frontend/public/knowledge.html','frontend/public/daily-gods/index.html','frontend/public/daily-gods/game.js','frontend/public/schoolpark/south-elevator.html']) assert.equal(withoutErrorReporter(undoApproved(file,fs.readFileSync(path.join(root,file),'utf8'))),readBefore(file),file);
  const retired=fs.readFileSync(path.join(root,'frontend/public/schoolpark/dao.html'),'utf8');
  for(const view of ['isHome','isPark','isPlaza','isMembers','isTreasury']) assert.ok(!retired.includes('value="{{ '+view+' }}"'),view);
  for(const view of ['ichinichi','discussion']) assert.match(fs.readFileSync(path.join(root,'frontend/public/'+view+'.html'),'utf8'),/view=practice/);
