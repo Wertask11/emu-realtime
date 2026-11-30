@@ -267,12 +267,55 @@
     #rulesPanel.hidden { display:none; }
     #rulesPanel h4 { font-size:11px; color:#4a9eff; margin-bottom:4px; }
 
+    /* 11/30 オーナー「右上被ってる（遊びを閉じる）」：Emu の中（iframe）で開いたときは、
+       親の「✕ 遊びを閉じる」が右上に重なるので、上の帯の右側をあける */
+    body.embedded #statusBar { padding-right:190px; }
+    body.embedded #rulesPanel { bottom:84px; }
+    body.embedded #gameScreen { padding-top:64px; }
+
+    /* 自陣（駒を置ける3列）の目印 */
+    .cell.zone { background:rgba(34,197,94,0.05); }
+    /* 盤の左右に「CPUの陣地」「あなたの陣地」 */
+    .side-tag { font-size:10px; color:#64748b; letter-spacing:.1em; margin:2px 0; text-align:center; }
+    .side-tag.cpu { color:#f87171; }
+    .side-tag.me  { color:#60a5fa; }
+
+    /* 保存した・などの短い知らせ */
+    #toast { position:fixed; left:50%; bottom:64px; transform:translateX(-50%); z-index:300;
+      background:#0f2a1c; border:1px solid rgba(34,197,94,.6); color:#bbf7d0; border-radius:10px;
+      padding:9px 16px; font-size:12.5px; opacity:0; pointer-events:none; transition:opacity .2s; max-width:90vw; text-align:center; }
+    #toast.on { opacity:1; }
+
+    /* ランク（CPUの強さ） */
+    .rank-row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:0 0 18px; }
+    .rank-btn { background:#0f172a; border:1px solid rgba(148,163,184,.3); color:#cbd5e1; border-radius:10px;
+      padding:9px 14px; font-family:'Noto Sans JP',sans-serif; font-size:13px; cursor:pointer; min-width:96px; }
+    .rank-btn small { display:block; font-size:10px; color:#94a3b8; margin-top:2px; }
+    .rank-btn.on { border-color:#4a9eff; background:rgba(74,158,255,.18); color:#e2e8f0; box-shadow:0 0 12px rgba(74,158,255,.25); }
+
+    /* 駒の動きの説明（配置パネル・選んだ駒） */
+    .piece-btn .mv-note { display:block; font-size:9.5px; color:#94a3b8; line-height:1.4; margin-top:1px; }
+    .piece-btn .nm { display:flex; flex-direction:column; align-items:flex-start; text-align:left; }
+    #pieceHint { margin-top:6px; font-size:11px; color:#cbd5e1; line-height:1.6; text-align:center; min-height:1.6em; }
+    #pieceHint b { color:#93c5fd; }
+
+    /* はじめての人への案内（タイトル） */
+    .howto { max-width:360px; text-align:left; font-size:12px; color:#cbd5e1; line-height:1.8;
+      background:rgba(74,158,255,0.06); border:1px solid rgba(74,158,255,0.2); border-radius:10px; padding:10px 14px; margin:0 0 18px; }
+    .howto b { color:#93c5fd; }
+    #echoPanel .res-desc { font-size:10px; color:#94a3b8; line-height:1.6; }
+
     @media (max-width: 600px) {
+      body.embedded #statusBar { padding-right:14px; top:56px; flex-wrap:wrap; }
+      body.embedded #gameScreen { padding-top:132px; }   /* 帯が2行になるので、その下から始める */
+      .piece-btn .mv-note { display:none; }
       /* 横並びのままだと 配置パネル(100px)+余白+盤(273px) が画面幅を超え、
          盤の右端が切れて駒が押せなくなる。縦積みにして盤に幅を回す。 */
-      #gameScreen { flex-direction:column; align-items:center; padding:46px 6px 58px; gap:10px; }
+      /* 中身が画面より長いと、真ん中寄せ（.screen の justify-content:center）では上がはみ出して見えなくなる。上から並べる */
+      #gameScreen { flex-direction:column; align-items:center; justify-content:flex-start; padding:46px 6px 58px; gap:10px; }
+      #placementPanel .piece-btn { width:auto; margin-bottom:0; }
       #board { --cell:min(46px,calc((100vw - 44px)/7)); }
-      #battleLog { display:none; }
+      #battleLog { display:none !important; }   /* 対戦中は JS が display:block を入れるので、スマホでは強く隠す */
       #placementPanel { min-width:0; max-width:none; width:100%; padding:8px; box-sizing:border-box; }
       #placementPanel #pieceList { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
       #boardWrap { width:100%; display:flex; flex-direction:column; align-items:center; }
@@ -288,7 +331,14 @@
 <div id="titleScreen" class="screen">
   <h1>ECHO FIELD</h1>
   <div class="subtitle">記憶 × 配置戦略 × 心理戦</div>
-  <div class="piece-preview">👑🗡️🥾🏯🗼</div>
+  <div class="piece-preview">👑🗡️🥾🦅🏯🗼</div>
+  <!-- 11/30 オーナー「もっとわかりやすくして」：はじめての人が3行で分かるように -->
+  <div class="howto">
+    <b>① 置く</b>　自分の駒10個を、盤の下3列（あなたの陣地）に置きます。<br>
+    <b>② 動かす</b>　1ターンに2回、駒を動かすか攻撃できます。<br>
+    <b>③ 勝つ</b>　相手の👑王を取るか、🏯本拠地を落としたら勝ち。<br>
+    <span style="color:#94a3b8;font-size:11px">CPUの駒は、戦うまで ◈ で隠れています。</span>
+  </div>
   <button class="btn-primary" onclick="showLayoutSelect()">ゲーム開始</button>
   <br>
   <button class="btn-secondary" onclick="toggleRules()" style="margin-top:12px">📖 ルール確認</button>
@@ -299,10 +349,12 @@
     👑 王：8方向1マス<br>
     🗡️ 牙：前後左右1〜2マス（障害物で止まる）<br>
     🥾 歩：前後1マス（拠点取得後：斜めも可、ブースト時2マスまで）<br>
+    🦅 鷹：斜め1〜2マス（障害物で止まる）。攻めると王以外に勝つ・守ると負ける<br>
     🏯 本拠地：動かせない・占領されたら負け<br>
     🗼 拠点：動かせない・隣接の味方歩を×2強化<br><br>
     <b style="color:#4a9eff">相性（三すくみ）：</b><br>
     🗡️牙 → 🥾歩 → 👑王 → 🗡️牙<br>
+    🦅鷹：自分から攻めると牙・歩に勝つ（王には負ける）。攻められると負ける<br>
     同種対決：ブースト込みで比較、同じなら相打ち<br>
     王vs王のみ攻撃側が勝利<br><br>
     <b style="color:#4a9eff">勝利条件：</b> 相手の👑王を取る or 🏯本拠地を占領
@@ -311,12 +363,20 @@
 
 <!-- ===== Layout Select ===== -->
 <div id="layoutSelectScreen" class="screen hidden">
+  <h2>CPUの強さ</h2>
+  <!-- 11/30 オーナー「ランクの導入（初心者・中級者・上級者）でCPUの強さが変わる」 -->
+  <div class="rank-row" id="rankRow">
+    <button class="rank-btn" data-rank="easy">初心者<small>まずは慣れる</small></button>
+    <button class="rank-btn" data-rank="normal">中級者<small>ふつうに戦う</small></button>
+    <button class="rank-btn" data-rank="hard">上級者<small>先を読んで守る</small></button>
+  </div>
   <h2>配置方法を選択</h2>
-  <p>9枚の駒をどこに置くか選んでください</p>
+  <p>10個の駒を、盤の下3列（あなたの陣地）のどこに置くか選んでください</p>
   <button class="btn-primary" onclick="startFreePlacement()">✏️ 自由配置で開始</button>
   <br>
   <button class="btn-primary" id="btnUseSaved" onclick="startWithSaved()" disabled
     style="opacity:0.35;cursor:not-allowed">🏯 基本配置で開始</button>
+  <div id="savedNote" style="font-size:11px;color:#64748b;margin-top:4px">基本配置はまだ保存されていません（自由配置で置いたあと「💾 基本配置を保存」）</div>
   <br>
   <button class="btn-secondary" onclick="showScreen('titleScreen')" style="margin-top:12px">← 戻る</button>
 </div>
@@ -339,6 +399,7 @@
     <span class="stat-val cpu" id="sHandC">0</span>
     <span class="stat-label">ターン</span>
     <span class="stat-val" id="sTurn">0</span>
+    <span class="stat-label" id="sRank"></span>
   </div>
 </div>
 
@@ -376,8 +437,11 @@
 
   <!-- Board -->
   <div id="boardWrap">
+    <div class="side-tag cpu">▲ CPUの陣地</div>
     <div id="board"></div>
+    <div class="side-tag me">▼ あなたの陣地（下3列）</div>
     <div id="phaseLabel">駒を選んでボードに配置してください</div>
+    <div id="pieceHint"></div>
     <!-- 共鳴・ECHO・盤の状態 -->
     <div id="echoPanel" class="hidden"></div>
   </div>
@@ -396,11 +460,14 @@
   <div id="handTokens"></div>
 </div>
 
+<div id="toast" role="status" aria-live="polite"></div>
+
 <!-- Rules quick ref -->
 <button id="rulesBtn" onclick="toggleRulesPanel()" style="display:none">? ルール</button>
 <div id="rulesPanel" class="hidden">
   <h4>相性（三すくみ）</h4>
   🗡️牙→🥾歩→👑王→🗡️牙<br>
+  🦅鷹：攻めると牙・歩に勝つ／王には負ける／攻められると負ける<br>
   固定駒（🏯🗼）は攻撃側が常に勝つ<br>
   同種：ブースト込み比較、同→相打ち<br>
   👑vs👑：攻撃側が勝つ<br>
@@ -443,12 +510,28 @@
    Constants
 =================================================== */
 const PLAYER = 'player', CPU = 'cpu';
-const KING='king', FANG='fang', FOOT='foot', CASTLE='castle', FORT='fort';
-const EMOJI = { [KING]:'👑', [FANG]:'🗡️', [FOOT]:'🥾', [CASTLE]:'🏯', [FORT]:'🗼' };
-const LABEL = { [KING]:'王', [FANG]:'牙', [FOOT]:'歩', [CASTLE]:'本拠地', [FORT]:'拠点' };
+/* 11/30 オーナー「新コマ（斜めの動き）が欲しい」：🦅鷹。斜めに1〜2マス。
+   自分から攻めると牙・歩に勝つ（王には負ける）。攻められると負ける（奇襲は強いが守りは弱い）。 */
+const KING='king', FANG='fang', FOOT='foot', HAWK='hawk', CASTLE='castle', FORT='fort';
+const EMOJI = { [KING]:'👑', [FANG]:'🗡️', [FOOT]:'🥾', [HAWK]:'🦅', [CASTLE]:'🏯', [FORT]:'🗼' };
+const LABEL = { [KING]:'王', [FANG]:'牙', [FOOT]:'歩', [HAWK]:'鷹', [CASTLE]:'本拠地', [FORT]:'拠点' };
+/* 駒の動きの説明（11/30「もっとわかりやすくして」）。配置のときと、駒を選んだときに出す */
+const MOVE_NOTE = {
+  [KING]:'まわり8方向に1マス。牙に勝ち、歩に負ける',
+  [FANG]:'たて・よこに1〜2マス。歩に勝ち、王に負ける',
+  [FOOT]:'前後に1マス。王に勝ち、牙に負ける',
+  [HAWK]:'ななめに1〜2マス。攻めると牙・歩に勝つ（王に負ける）。攻められると負ける',
+  [CASTLE]:'動かない。シールド2。落とされたら負け',
+  [FORT]:'動かない。となりの味方の歩を強くする'
+};
 const FIXED  = new Set([CASTLE, FORT]);
-const MOBILE = [KING, FANG, FOOT];
-const INIT_PIECES = [KING, FANG, FANG, FOOT, FOOT, FOOT, CASTLE, FORT, FORT];
+const MOBILE = [KING, FANG, FOOT, HAWK];
+const INIT_PIECES = [KING, FANG, FANG, FOOT, FOOT, FOOT, HAWK, CASTLE, FORT, FORT];
+/* 自分の駒を置ける行（下3列）。CPU は上3列。どちらも同じ広さにする（11/30「偏りも修正」） */
+const P_ZONE_MIN = 4, C_ZONE_MAX = 2;
+const LAYOUT_KEY = 'echoField.layout.v2', RANK_KEY = 'echoField.rank.v1';
+const RANKS = { easy:'初心者', normal:'中級者', hard:'上級者' };
+const VALUE = { [KING]:100, [HAWK]:6, [FANG]:5, [FOOT]:3, [FORT]:8, [CASTLE]:50 };
 // BEATS[a] = b means piece 'a' beats piece 'b'
 const BEATS = { [FANG]:FOOT, [FOOT]:KING, [KING]:FANG };
 
@@ -492,7 +575,8 @@ let gameOver = false;
 // Placement state
 let toPlace = [];
 let selPlacePiece = null;
-let savedLayout = null;
+let savedLayout = loadSavedLayout();
+let rank = loadRank();
 
 // Game selection state
 let selCell = null;
@@ -518,6 +602,35 @@ let pendingEcho = null;              // ECHO効果の選択待ち
 let selResonance = null;             // 選択中の共鳴能力
 let vResonance = [];                 // 共鳴能力の対象マス
 let resonanceSwapFirst = null;
+let galeArmed = false, cGaleArmed = false;   // 疾風の王：次の一手はアクションを使わない
+
+/* ===================================================
+   保存（基本配置・ランク）と知らせ
+   11/30 オーナー「基本配置も保存できるようにして（押しても保存されたかわからん）」：
+   前は画面を閉じると消え、保存したことも分からなかった。端末に保存し、保存したと出す。
+=================================================== */
+function readStore(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
+function writeStore(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function loadSavedLayout() {
+  const v = readStore(LAYOUT_KEY);
+  return Array.isArray(v) ? v.filter(x => x && Number.isInteger(x.r) && Number.isInteger(x.c) && EMOJI[x.type]) : null;
+}
+function loadRank() { const v = readStore(RANK_KEY); return RANKS[v] ? v : 'normal'; }
+/* 保存した配置が、いまの駒の数・置ける場所に合っているか（鷹が増える前の保存は合わない） */
+function layoutComplete(layout) {
+  if (!Array.isArray(layout)) return false;
+  const want = INIT_PIECES.slice().sort().join(','), have = layout.map(x => x.type).sort().join(',');
+  const cells = new Set(layout.map(x => x.r + ',' + x.c));
+  return want === have && cells.size === layout.length && layout.every(x => x.r >= P_ZONE_MIN && x.r < 7 && x.c >= 0 && x.c < 7);
+}
+function toast(text) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.add('on');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('on'), 2600);
+}
 
 /* ===================================================
    Stars
@@ -544,13 +657,28 @@ function showScreen(id) {
 }
 
 function showLayoutSelect() {
-  const btn = document.getElementById('btnUseSaved');
-  if (savedLayout) {
-    btn.disabled = false;
-    btn.style.opacity = '1';
-    btn.style.cursor = 'pointer';
-  }
+  refreshSavedButton();
+  renderRankRow();
   showScreen('layoutSelectScreen');
+}
+function refreshSavedButton() {
+  const btn = document.getElementById('btnUseSaved');
+  const note = document.getElementById('savedNote');
+  const has = !!(savedLayout && savedLayout.length);
+  btn.disabled = !has;
+  btn.style.opacity = has ? '1' : '0.35';
+  btn.style.cursor = has ? 'pointer' : 'not-allowed';
+  if (note) note.textContent = !has
+    ? '基本配置はまだ保存されていません（自由配置で置いたあと「💾 基本配置を保存」）'
+    : layoutComplete(savedLayout) ? '保存した配置ですぐに始めます'
+    : '新しい駒（🦅鷹）が増えたので、保存した配置に足りない駒を置いてから始めます';
+}
+function renderRankRow() {
+  document.querySelectorAll('#rankRow [data-rank]').forEach(b => {
+    b.classList.toggle('on', b.dataset.rank === rank);
+    b.setAttribute('aria-pressed', String(b.dataset.rank === rank));
+    b.onclick = () => { rank = b.dataset.rank; writeStore(RANK_KEY, rank); renderRankRow(); };
+  });
 }
 
 function toggleRules() {
@@ -585,7 +713,12 @@ function initGameState() {
   echoChain = 0; keyMoves = [];
   pendingEcho = null; selResonance = null;
   vResonance = []; resonanceSwapFirst = null;
+  galeArmed = false; cGaleArmed = false;
   pFortCap = 0; cFortCap = 0;
+  /* 前の試合のログを残さない */
+  const logs = document.getElementById('logEntries'); if (logs) logs.innerHTML = '';
+  const hint = document.getElementById('pieceHint'); if (hint) hint.textContent = '';
+  const mb = document.getElementById('modal'); if (mb) mb.classList.add('hidden');
   pHand = []; cHand = [];
   curTurn = PLAYER; turnCount = 0;
   phase = 'placement';
@@ -627,6 +760,11 @@ function _startFreePlacement() {
   document.getElementById('handArea').classList.add('hidden');
   document.getElementById('rulesBtn').style.display = 'none';
   setTurnLabel('配置フェーズ', '#a855f7');
+  document.getElementById('sRank').textContent = 'CPU：' + RANKS[rank];
+  const sb = document.getElementById('btnSaveLayout');
+  sb.textContent = '💾 基本配置を保存'; sb.disabled = true;
+  document.getElementById('btnStartGame').disabled = true;
+  document.getElementById('phaseLabel').textContent = '駒を選んで、下3列（緑のマス）に置いてください';
   renderPiecePalette();
   renderBoard();
   updateStatus();
@@ -636,23 +774,26 @@ function startWithSaved() {
   if (!savedLayout) return;
   showKingSelect(_startWithSaved);
 }
+/* 11/30 オーナー「もう一度遊ぶで基本配置で開始したら…遊べない」：
+   前はここで CPU の駒を置いていなかった（自由配置の「ゲーム開始」だけが置いていた）。
+   保存した配置が今の駒に合わない（鷹が増える前の保存など）ときは、合う駒だけ置いて配置の画面に進む。 */
 function _startWithSaved() {
   if (!savedLayout) return;
-  initGameState();
-  buildBoardUI();
+  _startFreePlacement();
   savedLayout.forEach(({ r, c, type }) => {
-    board[r][c] = mkPiece(type, PLAYER);
+    if (r < P_ZONE_MIN || r > 6 || c < 0 || c > 6 || board[r][c]) return;
     const i = toPlace.indexOf(type);
-    if (i >= 0) toPlace.splice(i, 1);
+    if (i < 0) return;
+    board[r][c] = mkPiece(type, PLAYER);
+    toPlace.splice(i, 1);
   });
-  toPlace = [];
-  showScreen('gameScreen');
-  document.getElementById('statusBar').classList.remove('hidden');
-  document.getElementById('placementPanel').style.display = 'none';
-  document.getElementById('battleLog').style.display = 'block';
-  document.getElementById('handArea').classList.remove('hidden');
-  document.getElementById('rulesBtn').style.display = 'block';
-  _startGamePhase();
+  if (toPlace.length === 0) {
+    cpuAutoPlace();
+    _startGamePhase();
+    return;
+  }
+  renderBoard(); renderPiecePalette();
+  document.getElementById('phaseLabel').textContent = '保存した配置に足りない駒を置いてください（新しい駒：🦅鷹）';
 }
 
 function renderPiecePalette() {
@@ -660,32 +801,32 @@ function renderPiecePalette() {
   toPlace.forEach(t => counts[t] = (counts[t]||0)+1);
   const container = document.getElementById('pieceList');
   container.innerHTML = '';
-  [CASTLE, FORT, KING, FANG, FOOT].forEach(type => {
+  [CASTLE, FORT, KING, FANG, FOOT, HAWK].forEach(type => {
     if (!counts[type]) return;
     const btn = document.createElement('button');
     btn.className = 'piece-btn' + (selPlacePiece === type ? ' sel' : '');
-    btn.innerHTML = `${EMOJI[type]}<span style="font-size:11px">${LABEL[type]}</span><span class="cnt">${counts[type]}</span>`;
+    btn.innerHTML = `${EMOJI[type]}<span class="nm"><span style="font-size:11px">${LABEL[type]}</span><span class="mv-note">${MOVE_NOTE[type]}</span></span><span class="cnt">${counts[type]}</span>`;
+    btn.title = LABEL[type] + '：' + MOVE_NOTE[type];
     btn.onclick = () => selectPlacePiece(type);
     container.appendChild(btn);
   });
-  if (toPlace.length === 0) {
+  const done = toPlace.length === 0;
+  document.getElementById('btnSaveLayout').disabled = !done;
+  document.getElementById('btnStartGame').disabled = !done;
+  if (done) {
     container.innerHTML = '<div style="font-size:10px;color:#22c55e;text-align:center">✓ 配置完了</div>';
-    document.getElementById('btnSaveLayout').disabled = false;
-    document.getElementById('btnStartGame').disabled = false;
-    document.getElementById('phaseLabel').textContent = '「ゲーム開始」または「基本配置を保存」';
+    document.getElementById('phaseLabel').textContent = '「▶ ゲーム開始」で対戦。次も同じ置き方にするなら「💾 基本配置を保存」';
   }
 }
 
 function selectPlacePiece(type) {
   if (!toPlace.includes(type)) return;
   selPlacePiece = type;
-  vPlaces = [];
-  for (let r = 0; r < 7; r++)
-    for (let c = 0; c < 7; c++)
-      if (!board[r][c]) vPlaces.push({r,c});
+  vPlaces = freeZoneCells();
   renderBoard();
   renderPiecePalette();
-  document.getElementById('phaseLabel').textContent = `${EMOJI[type]} ${LABEL[type]}を置く場所をクリック`;
+  document.getElementById('phaseLabel').textContent = `${EMOJI[type]} ${LABEL[type]}を置く場所（下3列の緑のマス）を押してください`;
+  document.getElementById('pieceHint').innerHTML = `<b>${EMOJI[type]} ${LABEL[type]}</b>：${MOVE_NOTE[type]}`;
 }
 
 function onCellClickPlacement(r, c) {
@@ -696,10 +837,7 @@ function onCellClickPlacement(r, c) {
     board[r][c] = null;
     toPlace.push(cell.type);
     selPlacePiece = cell.type;
-    vPlaces = [];
-    for (let rr = 0; rr < 7; rr++)
-      for (let cc = 0; cc < 7; cc++)
-        if (!board[rr][cc]) vPlaces.push({r:rr,c:cc});
+    vPlaces = freeZoneCells();
     renderBoard();
     renderPiecePalette();
     document.getElementById('phaseLabel').textContent = `${EMOJI[cell.type]} ${LABEL[cell.type]}を置く場所をクリック`;
@@ -707,6 +845,10 @@ function onCellClickPlacement(r, c) {
   }
 
   if (!selPlacePiece || cell) return;
+  if (r < P_ZONE_MIN) {
+    document.getElementById('phaseLabel').textContent = '駒は下3列（あなたの陣地）にだけ置けます';
+    return;
+  }
 
   board[r][c] = mkPiece(selPlacePiece, PLAYER);
   const i = toPlace.indexOf(selPlacePiece);
@@ -717,16 +859,27 @@ function onCellClickPlacement(r, c) {
   renderPiecePalette();
 }
 
+function freeZoneCells() {
+  const out = [];
+  for (let r = P_ZONE_MIN; r < 7; r++)
+    for (let c = 0; c < 7; c++)
+      if (!board[r][c]) out.push({r,c});
+  return out;
+}
+
 function saveLayout() {
+  if (toPlace.length) { toast('駒をぜんぶ置いてから保存してください'); return; }
   savedLayout = [];
   for (let r = 0; r < 7; r++)
     for (let c = 0; c < 7; c++)
       if (board[r][c]?.owner === PLAYER)
         savedLayout.push({ r, c, type: board[r][c].type });
-  // Enable "start with saved" button in layout select
-  const btn = document.getElementById('btnUseSaved');
-  btn.disabled = false; btn.style.opacity='1'; btn.style.cursor='pointer';
-  addLog('💾 基本配置を保存', '');
+  const ok = writeStore(LAYOUT_KEY, savedLayout);
+  refreshSavedButton();
+  const sb = document.getElementById('btnSaveLayout');
+  sb.textContent = ok ? '✓ 保存しました' : '✓ 保存（この画面だけ）';
+  toast(ok ? '💾 基本配置を保存しました。次からは「🏯 基本配置で開始」ですぐ始められます'
+           : '💾 保存しました。ただしこの端末には残せないため、閉じると消えます');
 }
 
 function finishPlacement() {
@@ -754,28 +907,25 @@ function _startGamePhase() {
   setTurnLabel('あなたのターン', '#4a9eff');
 }
 
+/* CPU の配置。前は毎回同じ形だった（読まれやすい）。上3列の中で、いくつかの形から選び、左右も入れ替える。
+   どの形も駒の数はあなたと同じ（11/30「偏りも修正」）。 */
+const CPU_LAYOUTS = [
+  [[0,2,FORT],[0,3,CASTLE],[0,4,FORT],[1,1,FOOT],[1,3,KING],[1,5,FOOT],[2,2,FANG],[2,3,FOOT],[2,4,FANG],[1,4,HAWK]],
+  [[0,1,FORT],[0,3,CASTLE],[0,5,FORT],[1,2,KING],[1,4,HAWK],[2,1,FOOT],[2,3,FOOT],[2,5,FOOT],[1,0,FANG],[1,6,FANG]],
+  [[0,3,CASTLE],[1,2,FORT],[1,4,FORT],[0,2,KING],[2,3,FANG],[2,1,FOOT],[2,5,FOOT],[1,3,FOOT],[0,5,FANG],[2,6,HAWK]],
+  [[0,0,FORT],[0,4,CASTLE],[1,5,FORT],[1,4,KING],[2,4,FOOT],[2,2,FOOT],[1,1,FOOT],[2,5,FANG],[1,3,FANG],[2,0,HAWK]]
+];
 function cpuAutoPlace() {
-  const layout = [
-    {r:0,c:2,type:FORT}, {r:0,c:3,type:CASTLE}, {r:0,c:4,type:FORT},
-    {r:1,c:1,type:FOOT},  {r:1,c:3,type:KING},   {r:1,c:5,type:FOOT},
-    {r:2,c:2,type:FANG},  {r:2,c:3,type:FOOT},   {r:2,c:4,type:FANG},
-  ];
-  const remaining = [...INIT_PIECES];
-  for (const { r, c, type } of layout) {
-    if (!board[r][c]) {
-      board[r][c] = mkPiece(type, CPU);
-      const i = remaining.indexOf(type);
-      if (i>=0) remaining.splice(i,1);
-    } else {
-      // Find empty cell in top half
-      let placed = false;
-      for (let tr = 0; tr < 4 && !placed; tr++)
-        for (let tc = 0; tc < 7 && !placed; tc++)
-          if (!board[tr][tc]) {
-            board[tr][tc] = mkPiece(type, CPU);
-            placed = true;
-          }
-    }
+  const base = CPU_LAYOUTS[Math.floor(Math.random()*CPU_LAYOUTS.length)];
+  const flip = Math.random() < 0.5;
+  for (const [r, c0, type] of base) {
+    const c = flip ? 6 - c0 : c0;
+    if (!board[r][c]) { board[r][c] = mkPiece(type, CPU); continue; }
+    /* 念のため：埋まっていたら上3列の空きへ */
+    let placed = false;
+    for (let tr = 0; tr <= C_ZONE_MAX && !placed; tr++)
+      for (let tc = 0; tc < 7 && !placed; tc++)
+        if (!board[tr][tc]) { board[tr][tc] = mkPiece(type, CPU); placed = true; }
   }
 }
 
@@ -792,7 +942,7 @@ function renderCell(r, c) {
   const el = getCellEl(r, c);
   const p = board[r][c];
 
-  el.classList.remove('sel','mv','atk','pl','echo','echo-c','reso','unstable','reso-t');
+  el.classList.remove('sel','mv','atk','pl','echo','echo-c','reso','unstable','reso-t','zone');
   if (isResonance(r,c)) el.classList.add('reso');
   if (isUnstable(r,c))  el.classList.add('unstable');
   const myEcho = echoAt(r,c,PLAYER), foeEcho = echoAt(r,c,CPU);
@@ -803,6 +953,7 @@ function renderCell(r, c) {
   if (vMoves.some(m=>m.r===r&&m.c===c))   el.classList.add('mv');
   if (vAttacks.some(m=>m.r===r&&m.c===c)) el.classList.add('atk');
   if (vPlaces.some(m=>m.r===r&&m.c===c))  el.classList.add('pl');
+  el.classList.toggle('zone', phase==='placement' && r>=P_ZONE_MIN);
 
   if (!p) { el.innerHTML = ''; return; }
 
@@ -899,15 +1050,23 @@ function renderEchoPanel() {
          + (selResonance===k?' class="on"':'') + ' title="' + a.desc + '">'
          + a.label + ' <b>' + a.cost + '</b></button>';
   });
+  if (pKingPower === 'gale') {
+    html += '<button data-gale' + (pGaleLeft>0 && curTurn===PLAYER && !gameOver ? '' : ' disabled')
+         + (galeArmed?' class="on"':'') + ' title="次の一手はアクションを使いません">疾風（残り' + pGaleLeft + '）</button>';
+  }
   const oe = canOverEcho(PLAYER);
   html += '<button data-overecho' + (oe?'':' disabled') + ' title="駒が3体以上少ないときに使える逆転手。相手に共鳴+2">'
        + 'オーバーエコー</button>';
   html += '</div>';
 
+  /* ボタンの意味（スマホでは title が見えないので、文で出す） */
+  html += '<div class="res-desc">共鳴は ◈ のマスに駒を置いてターンを終えるとたまります。'
+       + '追加移動1：味方を1マス動かす／駒を戻す2：取られた駒を手駒に／位置を交換3：味方2体を入れ替え／拠点を停止4：相手の歩の強化を止める</div>';
+
   if (shrink) {
     html += '<div style="color:#fca5a5;font-size:10.5px;line-height:1.6">'
          + '外周が崩れています。拠点ブーストが効きません。'
-         + (outerForbidden() ? '残り' + SHRINK_FORBID + '手を切ったため、外周に駒を残したままターンを終えられません。' : '')
+         + (outerForbidden() ? '残り' + SHRINK_FORBID + '手を切りました。ターンの終わりに外周に残った駒は崩れ落ちて、相手の手駒になります。' : '')
          + '</div>';
   }
   el.innerHTML = html;
@@ -915,6 +1074,9 @@ function renderEchoPanel() {
   el.querySelectorAll('[data-reso]').forEach(b=>{
     b.onclick = ()=>startResonance(b.dataset.reso);
   });
+  const gb = el.querySelector('[data-gale]');
+  if (gb) gb.onclick = () => { if (pGaleLeft>0) { galeArmed = !galeArmed; renderEchoPanel();
+    document.getElementById('phaseLabel').textContent = galeArmed ? '疾風：次の一手はアクションを使いません' : 'あと'+actionsLeft+'アクション'; } };
   const ob = el.querySelector('[data-overecho]');
   if (ob) ob.onclick = useOverEcho;
 }
@@ -971,27 +1133,27 @@ function handleResonanceClick(r, c) {
   const a = RESONANCE_ABILITIES[selResonance];
   const p = board[r][c];
 
+  /* 追加移動：①動かす駒 → ②移動先。前は②で移動先を押しても①と見なされて動かず、
+     関係ないマスを押したときに動いていた */
   if (selResonance === 'move') {
-    if (vResonance.some(m=>m.r===r&&m.c===c)) {
-      // 選んだ駒の周囲1マス（空き）へ動かす
+    if (!resonanceSwapFirst) {
+      if (!vResonance.some(m=>m.r===r&&m.c===c)) return true;
       const dests = [[-1,0],[1,0],[0,-1],[0,1]]
         .map(([dr,dc])=>({r:r+dr,c:c+dc}))
         .filter(({r:nr,c:nc})=>inBounds(nr,nc)&&!board[nr][nc]);
       if (!dests.length) { addLog('動かせる先がありません','tie'); return true; }
       vResonance = dests;
       resonanceSwapFirst = {r,c};
-      document.getElementById('phaseLabel').textContent = '共鳴：移動先を選んでください';
+      document.getElementById('phaseLabel').textContent = '共鳴：移動先（光っているマス）を選んでください';
       renderBoard();
       return true;
     }
-    if (resonanceSwapFirst && vResonance.some(m=>m.r===r&&m.c===c)) return true;
-    if (resonanceSwapFirst) {
+    if (vResonance.some(m=>m.r===r&&m.c===c)) {
       const f = resonanceSwapFirst;
       board[r][c] = board[f.r][f.c]; board[f.r][f.c] = null;
       pEnergy -= a.cost;
       addLog('共鳴：追加移動', 'win');
       cancelResonance(); renderBoard(); updateStatus(); renderEchoPanel();
-      return true;
     }
     return true;
   }
@@ -1091,6 +1253,9 @@ function selectCell(r, c) {
   if (piece && piece.echoStep) all = extendReach(r, c, all, PLAYER);
   vMoves   = all.filter(m => !board[m.r][m.c]);
   vAttacks = all.filter(m => board[m.r][m.c]?.owner === CPU);
+  const hint = document.getElementById('pieceHint');
+  if (hint && piece) hint.innerHTML = `<b>${EMOJI[piece.type]} ${LABEL[piece.type]}</b>：${MOVE_NOTE[piece.type]}`
+    + `<br><span style="color:#60a5fa">青＝動ける</span>　<span style="color:#f87171">赤＝攻撃できる</span>`;
   renderBoard();
 }
 
@@ -1114,6 +1279,7 @@ function extendReach(r, c, base, owner) {
 
 function clearSel() {
   selCell=null; vMoves=[]; vAttacks=[]; vPlaces=[]; selHandIdx=null;
+  if (phase==='game') { const hint = document.getElementById('pieceHint'); if (hint) hint.textContent = ''; }
   renderBoard();
   renderHandArea();
 }
@@ -1130,6 +1296,7 @@ function getReach(r, c, owner) {
     case KING: return kingReach(r,c,owner);
     case FANG: return fangReach(r,c,owner,forts);
     case FOOT: return footReach(r,c,owner,forts,boosted);
+    case HAWK: return hawkReach(r,c,owner);
     default:   return [];
   }
 }
@@ -1157,6 +1324,21 @@ function fangReach(r, c, owner, forts) {
       if (inBounds(nr,nc) && board[nr][nc]?.owner!==owner) res.push({r:nr,c:nc});
     });
   }
+  return res;
+}
+
+/* 🦅鷹：ななめに1〜2マス。途中に駒があれば止まる（相手の駒なら攻撃できる） */
+function hawkReach(r, c, owner) {
+  const res = [];
+  [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([dr,dc])=>{
+    for (let d=1; d<=2; d++) {
+      const nr=r+dr*d, nc=c+dc*d;
+      if (!inBounds(nr,nc)) break;
+      const cell=board[nr][nc];
+      if (cell) { if (cell.owner!==owner) res.push({r:nr,c:nc}); break; }
+      res.push({r:nr,c:nc});
+    }
+  });
   return res;
 }
 
@@ -1253,6 +1435,7 @@ function outerForbidden() { return turnsLeft() <= SHRINK_FORBID; }
 function movePiece(fr,fc,tr,tc) {
   const p = board[fr][fc];
   const owner = p.owner;
+  p.echoStep = false;   /* 「移動＋1」で広がった分は、この一手で使い切る */
   board[tr][tc] = p;
   board[fr][fc] = null;
 
@@ -1375,7 +1558,8 @@ function markGuardUsed(piece) {
 function applyEchoEffect(kind, r, c, piece) {
   if (!kind || !piece) return;
   const owner = piece.owner;
-  if (kind === 'step')  { piece.echoStep = true;  actedIds.delete(piece.id); }
+  /* 移動＋1：この駒はこのターンもう一度動ける。前は直後の spendAction でまた「動いた」に戻され、効かなかった */
+  if (kind === 'step')  { piece.echoStep = true; piece.echoStepPending = true; actedIds.delete(piece.id); }
   if (kind === 'power') { piece.echoPower = true; }
   if (kind === 'back')  { piece.echoBack  = true; }
   if (kind === 'chain') {
@@ -1434,6 +1618,12 @@ function useOverEcho() {
 }
 
 function resolveCombat(atk, def, ar,ac,dr,dc) {
+  const res = baseCombat(atk, def, ar,ac,dr,dc);
+  /* ECHO「攻撃＋1」：相性で負ける攻撃は相打ちに、相打ちは勝ちにする（前は選んでも何も起きなかった） */
+  if (atk.echoPower) return res==='def' ? 'tie' : res==='tie' ? 'atk' : res;
+  return res;
+}
+function baseCombat(atk, def, ar,ac,dr,dc) {
   if (FIXED.has(def.type)) return 'atk';
   if (atk.type === def.type) {
     if (atk.type === KING) return 'atk';
@@ -1441,6 +1631,9 @@ function resolveCombat(atk, def, ar,ac,dr,dc) {
     const db = def.type===FOOT&&isFootBoosted(dr,dc,def.owner)?2:1;
     if (ab>db) return 'atk'; if (db>ab) return 'def'; return 'tie';
   }
+  /* 鷹：攻めると王以外に勝つ。攻められると負ける */
+  if (atk.type === HAWK) return def.type === KING ? 'def' : 'atk';
+  if (def.type === HAWK) return 'atk';
   if (BEATS[atk.type]===def.type) return 'atk';
   if (BEATS[def.type]===atk.type) return 'def';
   return 'tie';
@@ -1509,8 +1702,19 @@ function renderHandArea() {
    同じ駒は原則1ターンに1回（ECHOの「移動＋1」だけ例外）。 */
 function spendAction(pieceId) {
   if (gameOver) return;
-  if (pieceId != null) actedIds.add(pieceId);
-  actionsLeft--;
+  const pc = pieceId != null ? pieceById(pieceId) : null;
+  if (pc && pc.echoStepPending) pc.echoStepPending = false;   // 移動＋1：もう一度動ける
+  else if (pieceId != null) actedIds.add(pieceId);
+  /* 疾風の王：この一手はアクションを使わない（1試合に2回）。前は選んでも何も起きなかった */
+  if (curTurn===PLAYER && galeArmed && pGaleLeft>0) {
+    pGaleLeft--; galeArmed = false;
+    addLog('疾風の王：アクションを使わずに動いた（残り'+pGaleLeft+'回）', 'win');
+  } else if (curTurn===CPU && cGaleArmed && cGaleLeft>0) {
+    cGaleLeft--; cGaleArmed = false;
+    addLog('CPU: 疾風の王でアクションを使わずに動いた', 'loss');
+  } else {
+    actionsLeft--;
+  }
   renderBoard(); renderHandArea(); updateStatus(); renderEchoPanel();
   if (actionsLeft > 0 && hasAnyAction(curTurn)) {
     if (curTurn===PLAYER) {
@@ -1522,6 +1726,11 @@ function spendAction(pieceId) {
     return;
   }
   endTurn();
+}
+
+function pieceById(id) {
+  for (let r=0;r<7;r++) for (let c=0;c<7;c++) if (board[r][c]?.id===id) return board[r][c];
+  return null;
 }
 
 /* まだ動かせる駒が残っているか（残アクションを無駄にしないため） */
@@ -1539,16 +1748,10 @@ function endTurn() {
   // ターン終了時に共鳴ポイントを占有していればエネルギーが入る
   collectResonance(curTurn);
 
-  // 残り6手を切ったら、外周に駒を置いたままでは終われない
+  /* 残り6手を切ったら、外周に残った駒は崩れ落ちて相手の手駒になる（あなたもCPUも同じ）。
+     前はあなただけ「もう1アクション」を求められ、外周の駒がもう動けないと手番が終わらず止まっていた */
   if (outerForbidden() && hasPieceOnOuter(curTurn)) {
-    addLog('外周は崩れています。中央へ移動してください', 'tie');
-    if (curTurn===PLAYER) {
-      actionsLeft = 1;
-      document.getElementById('phaseLabel').textContent =
-        '外周の駒を中央へ動かしてください（盤が崩れています）';
-      renderBoard(); updateStatus();
-      return;
-    }
+    if (collapseOuter(curTurn)) return;
   }
 
   turnCount++;
@@ -1574,12 +1777,30 @@ function endTurn() {
   if (curTurn===PLAYER) {
     setTurnLabel('あなたのターン','#4a9eff');
     document.getElementById('phaseLabel').textContent =
-      'あなたのターン：'+ACTIONS_PER_TURN+'アクション使えます';
+      'あなたのターン：'+ACTIONS_PER_TURN+'アクション使えます'
+      + (outerForbidden() && hasPieceOnOuter(PLAYER) ? '（外周の駒はターンの終わりに落ちます。中へ動かしましょう）' : '');
   } else {
     setTurnLabel('CPUのターン','#ef4444');
     document.getElementById('phaseLabel').textContent = 'CPUが考えています…';
     setTimeout(cpuTurn, 600);
   }
+}
+
+function collapseOuter(owner) {
+  const foeHand = owner===PLAYER ? cHand : pHand;
+  for (let r=0;r<7;r++) for (let c=0;c<7;c++) {
+    const p = board[r][c];
+    if (!p || p.owner!==owner || FIXED.has(p.type) || !isOuterRing(r,c)) continue;
+    board[r][c] = null;
+    if (p.type===KING) {
+      endGame(owner===PLAYER?CPU:PLAYER, (owner===PLAYER?'あなたの':'CPUの')+'王が、崩れた外周に残っていました');
+      return true;
+    }
+    foeHand.push(p.type);
+    addLog((owner===PLAYER?'':'CPU: ')+EMOJI[p.type]+'が崩れた外周から落ちた', owner===PLAYER?'loss':'win');
+  }
+  renderBoard(); renderHandArea(); updateStatus();
+  return false;
 }
 
 function hasPieceOnOuter(owner) {
@@ -1624,14 +1845,18 @@ function updateStatus() {
 /* ===================================================
    CPU AI
 =================================================== */
+/* 11/30 オーナー「ランクの導入（初心者・中級者・上級者）でCPUの強さが変わる」
+   初心者 … ほぼ気まぐれに動く。王が取れても半分は見逃す。共鳴・疾風は使わない
+   中級者 … いままでのCPU（よい手から選ぶ。少しだけ迷う）
+   上級者 … 中級者に加えて、動いた先で取られないか・王が狙われていないかを1手先まで読む。疾風も使う */
 function cpuTurn() {
   if (gameOver) return;
   // 共鳴エネルギーが貯まっていれば使う（貯め込ませない）
-  cpuUseResonance();
+  if (rank !== 'easy') cpuUseResonance();
   const actions = gatherCpuActions();
   if (!actions.length) { endTurn(); return; }
-  actions.sort((a,b)=>b.pri-a.pri);
-  const best = actions[0];
+  const best = pickCpuAction(actions);
+  if (rank !== 'easy' && cKingPower==='gale' && cGaleLeft>0 && best.kind==='attack' && best.pri>=20) cGaleArmed = true;
   if (best.kind==='attack') attackPiece(best.fr,best.fc,best.tr,best.tc);
   else if (best.kind==='move') movePiece(best.fr,best.fc,best.tr,best.tc);
   else if (best.kind==='place') {
@@ -1645,9 +1870,51 @@ function cpuTurn() {
   }
 }
 
+function pickCpuAction(actions) {
+  if (rank === 'easy') {
+    const king = actions.filter(a => a.kind==='attack' && a.pri>=100);
+    if (king.length && Math.random() < 0.5) return king[0];
+    const pool = actions.filter(a => a.pri < 100);
+    const list = pool.length ? pool : actions;
+    return list[Math.floor(Math.random()*list.length)];
+  }
+  const noise = rank === 'normal' ? 2.5 : 0.4;
+  actions.forEach(a => { a.score = a.pri + Math.random()*noise; });
+  actions.sort((a,b)=>b.score-a.score);
+  return actions[0];
+}
+
+/* (r,c) にいる owner の駒を、相手が次に攻撃して勝てるか（上級者の読み） */
+function threatsTo(r, c, owner) {
+  const foe = owner===PLAYER ? CPU : PLAYER;
+  const target = board[r][c];
+  const out = [];
+  for (let rr=0; rr<7; rr++) for (let cc=0; cc<7; cc++) {
+    const p = board[rr][cc];
+    if (!p || p.owner!==foe || FIXED.has(p.type)) continue;
+    if (!getReach(rr,cc,foe).some(m=>m.r===r&&m.c===c)) continue;
+    if (!target || FIXED.has(target.type) || baseCombat(p,target,rr,cc,r,c)==='atk') out.push({r:rr,c:cc});
+  }
+  return out;
+}
+/* 盤を一時的に動かして調べ、すぐ元に戻す */
+function withMove(fr, fc, tr, tc, fn) {
+  const a = board[fr][fc], b = board[tr][tc];
+  board[tr][tc] = a; board[fr][fc] = null;
+  try { return fn(); } finally { board[fr][fc] = a; board[tr][tc] = b; }
+}
+
 /* CPUの共鳴：安いものから使う。人間側と同じ土俵に立たせる。 */
+function playerHasBoostedFoot() {
+  for (let r=0;r<7;r++) for (let c=0;c<7;c++) {
+    const p = board[r][c];
+    if (p && p.owner===PLAYER && p.type===FOOT && isFootBoosted(r,c,PLAYER)) return true;
+  }
+  return false;
+}
 function cpuUseResonance() {
-  if (cEnergy >= RESONANCE_ABILITIES.jam.cost && pFortCap >= 0) {
+  /* 拠点の停止は、あなたの歩が実際に強くなっているときだけ（前は条件が常に真で、たまるとすぐ使っていた） */
+  if (cEnergy >= RESONANCE_ABILITIES.jam.cost && playerHasBoostedFoot()) {
     cEnergy -= RESONANCE_ABILITIES.jam.cost; pJammed = 2;
     addLog('CPU: 共鳴で拠点ブーストを停止', 'loss');
     return;
@@ -1664,7 +1931,9 @@ function cpuUseResonance() {
 function gatherCpuActions() {
   const acts = [];
   const pKing   = findPiece(KING,   PLAYER);
-  const pCastle = findPiece(CASTLE, PLAYER);
+  const hard = rank === 'hard';
+  const myKing = findPiece(KING, CPU);
+  const kingThreats = hard && myKing ? threatsTo(myKing.r, myKing.c, CPU) : [];
 
   for (let r=0;r<7;r++) for (let c=0;c<7;c++) {
     const p = board[r][c];
@@ -1685,6 +1954,12 @@ function gatherCpuActions() {
         if (echoAt(tr,tc,CPU))  pri += 4;              // 自分の残響を踏むと強くなる
         if (isUnstable(tr,tc))  pri -= 5;              // 崩れる外周は避ける
         if (outerForbidden() && isOuterRing(tr,tc)) pri -= 20;
+        if (hard) {
+          const danger = withMove(r,c,tr,tc, () => threatsTo(tr,tc,CPU).length > 0);
+          if (danger) pri -= p.type===KING ? 200 : VALUE[p.type]*1.5;
+          if (p.type===KING && kingThreats.length && !danger) pri += 60;   // 狙われた王を逃がす
+          if (outerForbidden() && isOuterRing(r,c) && !isOuterRing(tr,tc)) pri += 12;
+        }
         acts.push({kind:'move',fr:r,fc:c,tr,tc,pri});
       } else if (t.owner===PLAYER) {
         // attack
@@ -1695,18 +1970,38 @@ function gatherCpuActions() {
         else {
           const res=resolveCombat(p,t,r,c,tr,tc);
           if (res==='atk') pri=20; else if (res==='tie') pri=3; else pri=0;
+          if (hard && res==='atk') {
+            pri = 20 + VALUE[t.type]*2;
+            if (kingThreats.some(k=>k.r===tr&&k.c===tc)) pri += 70;        // 王を狙う駒を取る
+            const danger = withMove(r,c,tr,tc, () => threatsTo(tr,tc,CPU).length > 0);
+            if (danger) pri -= VALUE[p.type]*0.8;
+          }
+          if (hard && res==='tie' && VALUE[t.type] > VALUE[p.type]) pri = 10;
         }
         if (pri>0) acts.push({kind:'attack',fr:r,fc:c,tr,tc,pri});
       }
     }
   }
 
-  // Place hand piece
-  if (cHand.length>0 && Math.random()<0.3) {
+  /* 手駒を置く。あなたと同じく自分の陣地（上3列）だけ。召還の王なら相手陣の手前まで。
+     前は盤のどこにでも置けて、あなたの王のとなりにも置けた（11/30「偏りも修正」） */
+  if (cHand.length>0 && (hard || Math.random()<0.3)) {
+    const maxRow = cKingPower==='summon' ? 5 : C_ZONE_MAX;
     const empties=[];
-    for (let r=0;r<7;r++) for (let c=0;c<7;c++) if (!board[r][c]) empties.push({r,c});
+    for (let r=0;r<=maxRow;r++) for (let c=0;c<7;c++) {
+      if (board[r][c]) continue;
+      if (outerForbidden() && isOuterRing(r,c)) continue;
+      empties.push({r,c});
+    }
     if (empties.length) {
-      const pos=empties[Math.floor(Math.random()*empties.length)];
+      let pos = empties[Math.floor(Math.random()*empties.length)];
+      if (hard) {
+        /* 取られない場所の中で、あなたの王に近いところ */
+        const safe = empties.filter(e => { board[e.r][e.c] = mkPiece(cHand[0], CPU); const ok = threatsTo(e.r,e.c,CPU).length===0; board[e.r][e.c] = null; return ok; });
+        const list = safe.length ? safe : empties;
+        if (pKing) list.sort((a,b)=>(Math.abs(a.r-pKing.r)+Math.abs(a.c-pKing.c))-(Math.abs(b.r-pKing.r)+Math.abs(b.c-pKing.c)));
+        pos = list[0];
+      }
       acts.push({kind:'place',idx:0,tr:pos.r,tc:pos.c,pri:8});
     }
   }
@@ -1771,6 +2066,8 @@ function backToRoom2() {
 /* ===================================================
    Start
 =================================================== */
+/* Emu の中（iframe）で開いたときは、親の「✕ 遊びを閉じる」と重ならないように印を付ける */
+try { if (window.parent && window.parent !== window) document.body.classList.add('embedded'); } catch (e) { document.body.classList.add('embedded'); }
 initStars();
 showScreen('titleScreen');
 </script>
