@@ -3,6 +3,7 @@
 > **状態：提案（未決定）。** オーナーが「3つ目の新機能」を、7人（Claude Code・Claude・ChatGPT・Gemini・Cursor・Grok・オーナー）のプレゼンから1つ選ぶ予定。これは Claude Code の案。
 > オーナー：「それ覚えといて」（2026-11-30）。決まるまでは実装しない。
 > 置き場所の想定：スマホ版の「知識を探す」のタブ（いまは Knowledge Lab と Knowledge Text の2つ）の3つ目。
+> ほかの案：Grok の 知恵アリーナ（Knowledge Arena）→ `08-knowledge-arena-proposal-grok.md`
 
 ## ひとこと
 **「あなたの悩みに、先に歩いた人の足あとを並べる」**
