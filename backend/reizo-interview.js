@@ -139,8 +139,11 @@ async function askGemini({ env, system, text, maxTokens, temperature, fetcher = 
   if (!response.ok) throw Object.assign(Error("PROVIDER_UNAVAILABLE"), { status: response.status });
   const data = await response.json();
   const candidate = data.candidates && data.candidates[0];
-  if ((data.promptFeedback && data.promptFeedback.blockReason) || !candidate || candidate.finishReason !== "STOP")
-    throw Error("NO_SAFE_REPLY");
+  /* 止まった理由（SAFETY・MAX_TOKENS など）を error.reason に持たせる。ログには理由だけを書き、中身は書かない */
+  if (data.promptFeedback && data.promptFeedback.blockReason)
+    throw Object.assign(Error("NO_SAFE_REPLY"), { reason: "BLOCKED_" + String(data.promptFeedback.blockReason).slice(0, 30) });
+  if (!candidate || candidate.finishReason !== "STOP")
+    throw Object.assign(Error("NO_SAFE_REPLY"), { reason: String(candidate && candidate.finishReason || "NO_CANDIDATE").slice(0, 30) });
   return (candidate.content && candidate.content.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
 }
 function readJson(text) {
@@ -185,16 +188,32 @@ function parseDraft(text, terms = {}) {
     tags: cleanTags(out.tags), lab: cleanLab(out.lab, terms) };
 }
 
+/* 11/30：本番で「うまくまとめられなかった」（provider_error）が続いた。無料枠の Gemini は混んでいると 503 を返したり、
+   途中で切れたり（MAX_TOKENS）、JSON でない返事をしたりする。やり直せば通ることが多いので、そういうときだけ1回だけやり直す。
+   429（回数の上限）・時間切れ・安全のために止められたときは、やり直さない。 */
+function retriable(error) {
+  if (!error) return false;
+  if (error.message === "BAD_REPLY") return true;
+  if (error.message === "PROVIDER_UNAVAILABLE") return error.status >= 500;
+  if (error.message === "NO_SAFE_REPLY") return ["MAX_TOKENS", "OTHER", "NO_CANDIDATE", "FINISH_REASON_UNSPECIFIED"].includes(error.reason);
+  return false;
+}
+async function once(fn) {
+  try { return await fn(); }
+  catch (error) { if (!retriable(error)) throw error; return await fn(); }
+}
+
 async function defaultRun({ env, mode, turns, terms, fetcher }) {
   if (mode === "ask") {
     const last = [...turns].reverse().find((t) => t.role === "me");
-    return parseAsk(await askGemini({ env, system: ASK_SYSTEM,
+    /* アイデアを出す返事は長くなるので、前の 1024 より余裕を持たせる */
+    return once(async () => parseAsk(await askGemini({ env, system: ASK_SYSTEM,
       text: "会話:\n" + transcript(turns) + "\n\n（いま返事をするのは、本人の最後の発言「" + last.text + "」に対して）",
-      maxTokens: 1024, temperature: 0.5, fetcher }));
+      maxTokens: 2048, temperature: 0.5, fetcher })));
   }
   const termText = Object.keys(terms).length ? "\n\n分類の候補（軸の名前: id=表示名）:\n" + Object.entries(terms)
     .map(([axis, rows]) => axis + ": " + rows.map((r) => r[0] + "=" + r[1]).join(", ")).join("\n") : "";
-  return parseDraft(await askGemini({ env, system: DRAFT_SYSTEM, text: "会話:\n" + transcript(turns) + termText, maxTokens: 8192, temperature: 0.2, fetcher }), terms);
+  return once(async () => parseDraft(await askGemini({ env, system: DRAFT_SYSTEM, text: "会話:\n" + transcript(turns) + termText, maxTokens: 8192, temperature: 0.2, fetcher }), terms));
 }
 
 function createInterviewRouter({ env = process.env, requireFirebaseUser, run, now = () => Date.now() }) {
@@ -253,11 +272,12 @@ function createInterviewRouter({ env = process.env, requireFirebaseUser, run, no
       } catch (error) {
         const category = error && error.message === "BAD_REPLY" ? "bad_reply" : classify(error);
         if (category === "rate_limited") unavailableUntil = now() + 60000;
-        console.warn("reizo-interview:", mode, category);
+        /* 理由だけを書く（会話の中身は書かない）：HTTP の番号・止まった理由・エラーの名前 */
+        console.warn("reizo-interview:", mode, category, error && (error.status || error.reason || error.message || error.name) || "");
         return res.status(category === "rate_limited" ? 429 : category === "timeout" ? 504 : 502).json({ error: category.toUpperCase() });
       } finally { active.delete(uid); }
     });
   return router;
 }
 
-module.exports = { createInterviewRouter, defaultRun, cleanTurns, parseAsk, parseDraft, composeBody, HEADINGS, transcript, ASK_LIMIT, DRAFT_LIMIT, ASK_SYSTEM, DRAFT_SYSTEM };
+module.exports = { createInterviewRouter, defaultRun, retriable, cleanTurns, parseAsk, parseDraft, composeBody, HEADINGS, transcript, ASK_LIMIT, DRAFT_LIMIT, ASK_SYSTEM, DRAFT_SYSTEM };

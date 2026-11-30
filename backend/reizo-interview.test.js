@@ -160,3 +160,31 @@ test("11/29 話して書く：最後の発言にちゃんと返す。「届け�
   assert.match(text, /本人の最後の発言「忙しい人向けに、五分でできる簡単なリラックス方法を届けたい」に対して/);
   assert.equal(sent.systemInstruction.parts[0].text, ASK_SYSTEM);
 });
+
+/* 11/30 本番で provider_error が続いた：混んでいる（5xx）・途中で切れた（MAX_TOKENS）・JSON でない返事は1回だけやり直す。
+   回数の上限（429）・安全のために止められた（SAFETY）は、やり直さない。ログには理由だけ */
+test("11/30 話して書く：一時的な失敗は1回だけやり直す。上限と安全の止めはやり直さない", async () => {
+  const { retriable } = require("./reizo-interview");
+  assert.equal(retriable(Object.assign(Error("PROVIDER_UNAVAILABLE"), { status: 503 })), true);
+  assert.equal(retriable(Object.assign(Error("PROVIDER_UNAVAILABLE"), { status: 429 })), false);
+  assert.equal(retriable(Object.assign(Error("NO_SAFE_REPLY"), { reason: "MAX_TOKENS" })), true);
+  assert.equal(retriable(Object.assign(Error("NO_SAFE_REPLY"), { reason: "SAFETY" })), false);
+  assert.equal(retriable(Error("BAD_REPLY")), true);
+  const turns = [{ role: "me", text: "忙しい人向けに3分でできるリラックス法を広めたい" }];
+  const ok = { ok: true, json: async () => ({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: '{"reply":"たとえば①呼吸 ②ストレッチはどう？","ready":false}' }] } }] }) };
+  let calls = 0;
+  const flaky = async () => (++calls === 1 ? { ok: false, status: 503, json: async () => ({}) } : ok);
+  assert.deepEqual(await defaultRun({ env, mode: "ask", turns, terms: {}, fetcher: flaky }), { reply: "たとえば①呼吸 ②ストレッチはどう？", ready: false });
+  assert.equal(calls, 2, "503 のあと1回だけやり直して通る");
+  calls = 0;
+  const cut = async () => { calls++; return { ok: true, json: async () => ({ candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: '{"reply":"たとえ' }] } }] }) }; };
+  await assert.rejects(defaultRun({ env, mode: "ask", turns, terms: {}, fetcher: cut }), /NO_SAFE_REPLY/);
+  assert.equal(calls, 2, "やり直しは1回まで");
+  calls = 0;
+  const limited = async () => { calls++; return { ok: false, status: 429, json: async () => ({}) }; };
+  await assert.rejects(defaultRun({ env, mode: "ask", turns, terms: {}, fetcher: limited }), /PROVIDER_UNAVAILABLE/);
+  assert.equal(calls, 1, "429 はやり直さない");
+  let sent = null;
+  await defaultRun({ env, mode: "ask", turns, terms: {}, fetcher: async (u, init) => { sent = JSON.parse(init.body); return ok; } });
+  assert.equal(sent.generationConfig.maxOutputTokens, 2048, "アイデアを出す返事が切れないように");
+});

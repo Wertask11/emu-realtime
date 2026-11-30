@@ -124,11 +124,13 @@ test('タブが描き直されても、通報・協賛・JPYC のパネルが付
   } finally { await page.close(); }
 });
 
-test('今のアプリに無いものは出さない：公園の欄は無い・Camellia は「休止中」の中・タブ名は本番と同じ', () => {
+/* 11/30 オーナー：Camellia は今も使えて、早ければ 12/1 に正式リリース。11/28 に「休止中」へ入れたのは間違いだったので、ふつうのタブに戻す */
+test('今のアプリに無いものは出さない：公園の欄は無い。Camellia はふつうのタブ（休止中ではない）', () => {
   assert.ok(!ADMIN.includes("公園に置いたもの"), '公園（終了した画面）の件数は出さない');
   assert.ok(!ADMIN.includes("公園（終了した画面）の記録"), '公園の記録の欄は出さない');
-  assert.match(ADMIN, /<details class="tabs-more"><summary>休止中のサービス<\/summary><button data-tab="camellia">/);
-  assert.equal((ADMIN.match(/data-tab="camellia"/g) || []).length, 1, 'Camellia のボタンは「休止中」の中の1つだけ');
+  assert.match(ADMIN, /<button data-tab="schoolpark">[^<]*<\/button>\s*<button data-tab="camellia">Camellia<\/button>/);
+  assert.equal((ADMIN.match(/data-tab="camellia"/g) || []).length, 1, 'Camellia のボタンは1つだけ');
+  assert.ok(!ADMIN.includes('休止中のサービス'), '「休止中」の箱は無い');
 });
 
 test('終わった作業（取りこぼした報酬の作り直し）は、いちばん下の「ふだんは使わない」にしまわれる。描き直しても同じ', async () => {

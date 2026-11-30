@@ -36,7 +36,7 @@
     try {
       var headers = await window.emuAuthHeaders(true);
       var controller = typeof AbortController === 'function' ? new AbortController() : null;
-      var timer = controller ? setTimeout(function () { controller.abort(); }, 45000) : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, 58000) : null;
       var r = await fetch(ENDPOINT, {
         method: 'POST', headers: headers, signal: controller ? controller.signal : undefined,
         body: JSON.stringify({ mode: mode === 'draft' ? 'draft' : 'ask', turns: cleanTurns(turns),
