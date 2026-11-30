@@ -27,10 +27,6 @@ h1{font-size:20px;margin:0 0 4px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 .tabs button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;color:var(--muted)}
 .tabs button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
-.tabs-more{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
-.tabs-more summary{cursor:pointer;padding:8px 4px;list-style:none}
-.tabs-more summary::before{content:"▸ "}
-.tabs-more[open] summary::before{content:"▾ "}
 /* よく開く場所への入口（11/3） */
 .quick{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
 .quick a{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:#b85f00;font-size:12px;font-weight:700;text-decoration:none}
@@ -102,11 +98,9 @@ label.pickrow{display:flex;align-items:flex-start;min-width:0;margin-top:0;font-
       <button data-tab="metrics">指標</button>
       <button data-tab="emu">知識を読む・探す</button>
       <button data-tab="schoolpark">知識を試す・City（クエスト・たまり場・12月カレンダー）</button>
+      <button data-tab="camellia">Camellia</button>
       <button data-tab="contacts">お問い合わせ</button>
       <button data-tab="writers">書き手アカウント</button>
-      <!-- 11/28：Camellia は今の Emu for SchoolPark に出ていない（ブランドの切り替えから外し、利用者の画面は作り直し中）。
-           ふだんは出さず、ここを開いたときだけ出す。記録と操作はそのまま -->
-      <details class="tabs-more"><summary>休止中のサービス</summary><button data-tab="camellia">Camellia（休止中・アプリに出ていません）</button></details>
     </div>
 
     <section id="tab-members"></section>

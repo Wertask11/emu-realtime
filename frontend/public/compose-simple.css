@@ -6,6 +6,12 @@
 #composeForm .field { margin: 10px 0; gap: 6px; }
 #composeForm .field textarea#body { min-height: 150px; }
 #composeForm .field input, #composeForm .field textarea { padding: 11px 12px; }
+/* 11/30 オーナー「投稿フォームがずれる。スワイプしたら動く（スマホ）」：
+   入力欄が枠より少しはみ出すと、フォーム（overflow:auto）が横にもスクロールでき、指で横に動いてしまっていた。
+   横には動かさない（縦だけ）。入力欄は枠の幅に収める。横に送るテーマの選択肢（.choices）は今までどおり横に送れる。 */
+#composeForm.modal { overflow-x: hidden; overscroll-behavior-x: none; }
+#composeForm .field { min-width: 0; }
+#composeForm .field input, #composeForm .field textarea, #composeForm .field select { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
 
 /* テーマ（折りたたみ） */
 .theme-fold { margin: 0 44px 4px 0; }
