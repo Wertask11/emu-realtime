@@ -25416,10 +25416,13 @@ function openRingoGame() {
   }
   document.getElementById("ringoOverlay").style.display = "block";
   document.getElementById("ringoFrame").src = "/ringo-game.html";
+  /* 11/30：遊んでいる間は問い合わせの💬を隠す（ECHO FIELD・星空と同じ room2-open） */
+  document.body.classList.add('room2-open');
 }
 function closeRingoGame() {
   document.getElementById("ringoOverlay").style.display = "none";
   document.getElementById("ringoFrame").src = "";
+  document.body.classList.remove('room2-open');
 }
 
 /* SchoolPark の公園から遊びを開く窓口。
