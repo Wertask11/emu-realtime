@@ -105,7 +105,8 @@ test('完走したクエストは「✓ 完走した」（2周以上なら周回
   const dec = DAO.slice(DAO.indexOf('  decorate(e){'));
   assert.ok(dec.indexOf("const done = on && !!e.iDone;") > 0);
   assert.ok(dec.indexOf("const doneLabel = '✓ 完走した' + (rounds > 1 ? '（' + rounds + '周）' : '');") > 0);
-  assert.ok(dec.indexOf("commit: done ? this.openExp(e.id) : this.commit(e.id),") > 0);
+  /* 11/30：日程から参加するクエスト（CONNECT #004）は、まだ受けていないとき「受ける」がカレンダーを開く。完走したら詳細を開くのは同じ */
+  assert.ok(dec.indexOf("commit: done ? this.openExp(e.id) : (e.eventMode && !on) ? this.evPick(e.id) : this.commit(e.id),") > 0);
   assert.ok(dec.indexOf("btnLabel: done ? doneLabel : on ? '✓ 受けている' : 'このクエストを受ける',") > 0);
   assert.ok(INDEX.indexOf('iTook: iTook, iDone: iDone, iDoneAt: iDoneAt, myRounds: myRounds,') > 0);
 });
