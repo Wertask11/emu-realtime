@@ -78,7 +78,8 @@
     + '#questEventsPanel .qev-day.on{background:#B0405A;border-color:#B0405A;color:#fff;font-weight:700}'
     + '#questEventsPanel .qev-day.today{border-color:#9A6A2B}'
     + '#questEventsPanel .qev-day i{font-style:normal;font-size:11px;line-height:1;color:#B0405A}#questEventsPanel .qev-day.on i{color:#fff}'
-    + '#questEventsPanel .qev-picked{margin-top:8px;font-weight:700;font-size:15px}'
+    + '#questEventsPanel .qev-picked{margin-top:8px;font-weight:700;font-size:15px;white-space:pre-line}'
+    + '#questEventsPanel .qev-day.xmas{background:#fff7ec;border-color:rgba(154,106,43,.5)}#questEventsPanel .qev-day em{font-style:normal;font-size:10px;line-height:1.2;color:#9A6A2B;text-align:center}#questEventsPanel .qev-day.on em{color:#fff}'
     + '#questEventsPanel .qev-time{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#questEventsPanel .qev-time input{width:auto;min-width:150px;font-size:16px;margin-top:0}'
     + '#questEventsPanel .qev-mode{display:flex;gap:8px;flex-wrap:wrap}#questEventsPanel .qev-mode button[aria-pressed="true"]{background:#B0405A;border-color:#B0405A;color:#fff;font-weight:700}';
   function style() {
@@ -94,15 +95,22 @@
     const today = todayJst();
     const has = {};
     ((S.data && S.data.sessions) || []).forEach((x) => { if (!x.canceled) has[x.date] = (has[x.date] || 0) + 1; });
+    /* 12月の挑戦納めカレンダー（ログインボーナスの特別な日）も重ねる。会をどの日に置くか決めやすいように（11/30） */
+    const dec = (S.data && S.data.december) || null;
+    const sp = {};
+    ((dec && dec.special) || []).forEach((x) => { sp[x.date] = x; });
     let cells = WEEK.map((w, i) => '<div class="qev-wd' + (i === 0 ? " sun" : i === 6 ? " sat" : "") + '">' + w + "</div>").join("");
     for (let i = 0; i < startWd; i++) cells += "<div></div>";
     for (let d = 1; d <= days; d++) {
       const key = y + "-" + pad(m + 1) + "-" + pad(d);
-      cells += '<button type="button" class="qev-day' + (key === pick.date ? " on" : "") + (key === today ? " today" : "") + '" data-qev-day="' + key + '"'
-        + (key < today ? " disabled" : "") + ' aria-label="' + (m + 1) + "月" + d + "日" + (has[key] ? "（会が" + has[key] + "回）" : "") + '">'
-        + d + (has[key] ? "<i>● " + has[key] + "回</i>" : "") + "</button>";
+      cells += '<button type="button" class="qev-day' + (key === pick.date ? " on" : "") + (key === today ? " today" : "") + (sp[key] ? " xmas" : "") + '" data-qev-day="' + key + '"'
+        + (key < today ? " disabled" : "") + ' aria-label="' + (m + 1) + "月" + d + "日" + (has[key] ? "（会が" + has[key] + "回）" : "") + (sp[key] ? "（" + esc(sp[key].name) + "）" : "") + '">'
+        + d + (sp[key] ? '<em>🎄 ' + esc(sp[key].name) + "</em>" : "") + (has[key] ? "<i>● " + has[key] + "回</i>" : "") + "</button>";
     }
-    const picked = pick.date ? "選んだ日：" + Number(pick.date.slice(5, 7)) + "月" + Number(pick.date.slice(8, 10)) + "日（" + WEEK[new Date(pick.date + "T12:00:00+09:00").getUTCDay()] + "）" : "日付を押して選んでください（● はもう会がある日）";
+    const picked = (pick.date ? "選んだ日：" + Number(pick.date.slice(5, 7)) + "月" + Number(pick.date.slice(8, 10)) + "日（" + WEEK[new Date(pick.date + "T12:00:00+09:00").getUTCDay()] + "）"
+        + (sp[pick.date] ? "　🎄 " + sp[pick.date].name + "（ログインボーナス +" + sp[pick.date].emuer + " EMUER" + (sp[pick.date].jpyc ? " ＋ " + sp[pick.date].jpyc + " JPYC" : "") + "）" : "")
+      : "日付を押して選んでください（● はもう会がある日）")
+      + (dec && (y + "-" + pad(m + 1)) === dec.month ? "\n🎄 は挑戦納めカレンダーの特別な日（全員のログインボーナスが増える日。12月のほかの日は +" + dec.normalEmuer + " EMUER）" : "");
     return '<div class="qev-cal-nav"><button type="button" data-qev-month="-1" aria-label="前の月">‹ 前の月</button><span>' + y + "年" + (m + 1) + '月</span><button type="button" data-qev-month="1" aria-label="次の月">次の月 ›</button></div>'
       + '<div class="qev-cal-grid">' + cells + '</div><div class="qev-picked">' + esc(picked) + "</div>";
   }
@@ -160,6 +168,7 @@
       const past = Date.parse(s.date + "T" + (s.end || s.start) + ":00+09:00") < now;
       return '<div class="row" style="align-items:flex-start;gap:10px' + (s.canceled ? ";opacity:.55" : "") + '"><span style="flex:1;min-width:0">'
         + "<b>" + esc(dayLabel(s) + " " + s.start + (s.end ? "〜" + s.end : "〜") + " " + s.title) + "</b>"
+        + (((d.december && d.december.special) || []).filter((x) => x.date === s.date).map((x) => ' <span style="color:#9A6A2B">🎄 ' + esc(x.name) + "</span>")[0] || "")
         + (s.canceled ? ' <span style="color:#b33">中止</span>' : past ? ' <span style="color:#888">終わった回</span>' : "")
         + "<br><small>" + esc(s.mode === "online" ? "オンライン：" + (s.url || "URLまだ") : "会場：" + s.place) + "</small>"
         + (s.what ? "<br><small>やること：" + esc(s.what) + "</small>" : "")

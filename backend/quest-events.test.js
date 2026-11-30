@@ -4,7 +4,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");
 const { makeFirestore } = require("./fake-firestore");
-const { createQuestEventsRouter, cleanSession } = require("./quest-events");
+const { createQuestEventsRouter, cleanSession, challengeCalendar } = require("./quest-events");
 
 const ME = "0x" + "a".repeat(40);
 async function setup() {
@@ -84,9 +84,19 @@ test("日程を出せるのは運営だけ。みんなには URL を見せず、
 test("日程が無いクエストは enabled:false・空。無いクエストには置けない", async () => {
   const { server, call } = await setup();
   try {
-    assert.deepEqual((await call("/q9")).body, { questId: "q9", enabled: false, sessions: [] });
+    const empty = (await call("/q9")).body;
+    assert.deepEqual({ ...empty, december: undefined }, { questId: "q9", enabled: false, sessions: [], december: undefined });
     assert.equal((await call("/q9", { method: "PUT", headers: { "x-test-owner": "1" }, body: { sessions: [REAL] } })).status, 404);
     assert.equal((await call("/bad$id")).status, 400);
   } finally { server.close(); }
 });
 
+
+test("12月の挑戦納めカレンダー（ログインボーナスの特別な日）も返す。額はログインボーナスの決まりそのまま", () => {
+  const c = challengeCalendar();
+  assert.equal(c.month, "2026-12");
+  assert.equal(c.normalEmuer, 20);
+  assert.deepEqual(c.special.map(d => [d.date, d.name, d.emuer, d.jpyc]), [
+    ["2026-12-05", "週末のクエストDay", 60, 10], ["2026-12-15", "知識シェアDay", 60, 10],
+    ["2026-12-22", "冬至｜願いの泉の夜", 60, 0], ["2026-12-25", "クリスマス", 100, 30], ["2026-12-31", "挑戦納め", 200, 50]]);
+});

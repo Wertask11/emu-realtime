@@ -13,6 +13,18 @@
    オンラインの URL は、その回を選んだ人と運営にだけ返す（知らない人が入ってこないように）。
    どの回を選んだかは、受けた印（sp_quests/{id}/commits/{名義}）の sessionId に、本人が受けるときに書く。 */
 const express = require("express");
+const december = require("./emuer-v2/calendar");
+const { DAYS: JPYC_DAYS } = require("./emuer-v2/jpyc-gifts");
+
+/* 12月の「挑戦納めカレンダー」（ログインボーナス・全員向け。クエストではない）を、日程のカレンダーにも重ねて出す（11/30 オーナー）。
+   額は backend/emuer-v2/calendar.js と jpyc-gifts.js がそのまま元（ここで数字を持たない） */
+function challengeCalendar() {
+  return {
+    name: "挑戦納めカレンダー", month: december.MONTH, normalEmuer: december.NORMAL,
+    special: Object.keys(december.SPECIAL).sort().map((date) => ({
+      date, name: december.SPECIAL[date].name, emuer: december.SPECIAL[date].emuer, jpyc: JPYC_DAYS[date] || 0 }))
+  };
+}
 
 const QID = /^[A-Za-z0-9_-]{1,120}$/;
 const SID = /^s_[a-z0-9]{6,16}$/;
@@ -107,7 +119,8 @@ function createQuestEventsRouter({ db, requireOwner, requireFirebaseUser, now = 
       const counts = {};
       if (cfg.sessions.length) (await commitsOf(questId)).forEach(c => { if (c.sessionId) counts[c.sessionId] = (counts[c.sessionId] || 0) + 1; });
       res.set("Cache-Control", "public, max-age=30");
-      res.json({ questId, enabled: cfg.enabled, sessions: cfg.sessions.map(s => ({ ...publicSession(s), joined: counts[s.id] || 0 })) });
+      res.json({ questId, enabled: cfg.enabled, sessions: cfg.sessions.map(s => ({ ...publicSession(s), joined: counts[s.id] || 0 })),
+        december: challengeCalendar() });
     } catch (e) {
       console.warn("quest-events:", e && (e.code || e.message));
       res.status(500).json({ error: "READ_FAILED" });
@@ -139,7 +152,8 @@ function createQuestEventsRouter({ db, requireOwner, requireFirebaseUser, now = 
       const [cfg, commits] = await Promise.all([readConfig(questId), commitsOf(questId)]);
       const people = commits.map(c => ({ addr: c.addr, name: String(c.name || ""), sessionId: String(c.sessionId || ""),
         approved: c.approved === true, tookAt: Number(c.tookAt) || 0 }));
-      res.json({ questId, enabled: cfg.enabled, exists: cfg.exists, sessions: cfg.sessions, people, updatedAt: cfg.updatedAt });
+      res.json({ questId, enabled: cfg.enabled, exists: cfg.exists, sessions: cfg.sessions, people, updatedAt: cfg.updatedAt,
+        december: challengeCalendar() });
     } catch (e) {
       console.warn("quest-events admin:", e && (e.code || e.message));
       res.status(500).json({ error: "READ_FAILED" });
@@ -183,4 +197,4 @@ function createQuestEventsRouter({ db, requireOwner, requireFirebaseUser, now = 
   return { router, cleanSession, publicSession };
 }
 
-module.exports = { createQuestEventsRouter, cleanSession, publicSession };
+module.exports = { createQuestEventsRouter, cleanSession, publicSession, challengeCalendar };
