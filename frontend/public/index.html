@@ -20188,6 +20188,15 @@ function _spEvDay(s) {
   const d = new Date(s.date + 'T12:00:00+09:00');
   return Number(s.date.slice(5, 7)) + '/' + Number(s.date.slice(8, 10)) + '（' + SP_EV_WEEK[d.getUTCDay()] + '）';
 }
+/* 12月の挑戦納めカレンダー（全員のログインボーナス。クエストではない）の特別な日。サーバーが日程と一緒に返す（11/30） */
+function _spEvSpecial(data, date) {
+  const dec = data && data.december;
+  if (!dec || !date) return null;
+  const sp = (dec.special || []).filter(function (d) { return d.date === date; })[0];
+  if (sp) return { special: true, text: '🎄 ' + sp.name + '：この日のログインボーナス +' + sp.emuer + ' EMUER' + (sp.jpyc ? ' ＋ ' + sp.jpyc + ' JPYC' : ''), name: sp.name };
+  if (String(date).slice(0, 7) === dec.month) return { special: false, text: '🎄 12月は「' + dec.name + '」：この日もログインボーナス +' + dec.normalEmuer + ' EMUER', name: '' };
+  return null;
+}
 function _spEvLabel(s) { return _spEvDay(s) + ' ' + s.start + (s.end ? '〜' + s.end : '〜') + ' ' + (s.title || 'カフェ会'); }
 function _spEvWhere(s) { return s.mode === 'online' ? 'オンライン' : 'リアル：' + (s.place || '会場は追ってお知らせ'); }
 /* 詳細の画面に出すもの（_spShapeQuest から） */
@@ -20209,7 +20218,8 @@ async function _spEvShape(q, myCommit, iTook, iWisdom, myLogs) {
   return {
     eventMode: true,
     evNext: upcoming.slice(0, 3).map(function (s) {
-      return { label: _spEvLabel(s), where: _spEvWhere(s) + (s.joined ? '・' + s.joined + '人が参加予定' : ''),
+      const sp = _spEvSpecial(data, s.date);
+      return { label: _spEvLabel(s), where: _spEvWhere(s) + (s.joined ? '・' + s.joined + '人が参加予定' : '') + (sp && sp.special ? '・🎄 ' + sp.name : ''),
         mine: !!(my && my.id === s.id), mark: my && my.id === s.id ? '✓ あなたの参加する回' : '', markShow: my && my.id === s.id ? 'inline' : 'none' };
     }),
     evHasNext: upcoming.length > 0, evNoNext: upcoming.length === 0,
@@ -20262,6 +20272,8 @@ function _spEvStyle() {
     + '#spEvModal .ev-s a{color:#B0405A;font-weight:700}'
     + '#spEvModal .ev-go{background:#B0405A;color:#fff;border-color:#B0405A;font-weight:700;align-self:flex-start}'
     + '#spEvModal .ev-go:disabled{opacity:.5;cursor:default}'
+    + '#spEvModal .ev-d.xmas{background:#fff7ec;border-color:rgba(154,106,43,.45)}#spEvModal .ev-d .ev-x{font-size:10px;line-height:1;font-weight:400}'
+    + '#spEvModal .ev-xmas{font-size:13px;background:#fff7ec;border:1px solid rgba(154,106,43,.3);border-radius:10px;padding:8px 12px;color:#6b4a1c}#spEvModal .ev-xmas.on{font-weight:700;border-color:#9A6A2B}'
     + '#spEvModal .ev-empty{background:#fff;border:1px dashed rgba(20,19,16,.25);border-radius:12px;padding:14px;color:#6E695C}';
   document.head.appendChild(st);
 }
@@ -20305,7 +20317,11 @@ window.spQuestEventOpen = async function (questId, app) {
   const now = new Date();
   const first = (data.sessions || []).filter(function (s) { return !s.canceled && _spEvEndMs(s) > Date.now(); })[0];
   const base = mySession && _spEvEndMs(mySession) > Date.now() ? mySession : first;
-  const ym = base ? [Number(base.date.slice(0, 4)), Number(base.date.slice(5, 7)) - 1] : [now.getFullYear(), now.getMonth()];
+  /* 会がまだ無いときは今月。ただし12月の挑戦納めカレンダーの前後（11月末など）は、その月を開く */
+  const dec = data.december && data.december.month;
+  const todayKey = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 7);
+  const ym = base ? [Number(base.date.slice(0, 4)), Number(base.date.slice(5, 7)) - 1]
+    : dec && todayKey <= dec ? [Number(dec.slice(0, 4)), Number(dec.slice(5, 7)) - 1] : [now.getFullYear(), now.getMonth()];
   _spEv = { questId: questId, app: app || null, quest: q, data: data, commit: commit, mine: mine, mineUrl: mineUrl,
     month: ym[0] * 12 + ym[1], day: base ? base.date : '' };
   _spEvRender();
@@ -20328,9 +20344,10 @@ function _spEvRender() {
     const key = y + '-' + pad(m + 1) + '-' + pad(d);
     const list = (byDay[key] || []).filter(function (s) { return !s.canceled; });
     const isMine = (byDay[key] || []).some(function (s) { return s.id === E.mine; });
-    const cls = ['ev-d', list.length ? 'has' : '', key < today ? 'past' : '', key === E.day ? 'sel' : '', isMine ? 'mine' : ''].join(' ');
-    cells += '<button type="button" class="' + cls + '" data-ev-day="' + key + '" aria-label="' + (m + 1) + '月' + d + '日' + (list.length ? '（会が' + list.length + '回）' : '') + '">'
-      + d + (isMine ? '<i>★</i>' : list.length ? '<i>● ' + esc(list[0].title || '会') + '</i>' : '') + '</button>';
+    const sp = _spEvSpecial(E.data, key);
+    const cls = ['ev-d', list.length ? 'has' : '', key < today ? 'past' : '', key === E.day ? 'sel' : '', isMine ? 'mine' : '', sp && sp.special ? 'xmas' : ''].join(' ');
+    cells += '<button type="button" class="' + cls + '" data-ev-day="' + key + '" aria-label="' + (m + 1) + '月' + d + '日' + (list.length ? '（会が' + list.length + '回）' : '') + (sp && sp.special ? '（' + esc(sp.name) + '）' : '') + '">'
+      + (sp && sp.special ? '<b class="ev-x">🎄</b>' : '') + d + (isMine ? '<i>★</i>' : list.length ? '<i>● ' + esc(list[0].title || '会') + '</i>' : '') + '</button>';
   }
   const taken = !!E.commit, approved = !!(E.commit && E.commit.approved === true);
   const dayList = E.day ? (byDay[E.day] || []) : [];
@@ -20359,8 +20376,10 @@ function _spEvRender() {
     + (none && !E.data.error ? '<div class="ev-empty">まだ日程がありません。運営が日程を出したら、ここに並びます。</div>' : '')
     + '<div class="ev-nav"><button type="button" data-ev-month="-1" aria-label="前の月">‹</button><span>' + y + '年' + (m + 1) + '月</span><button type="button" data-ev-month="1" aria-label="次の月">›</button></div>'
     + '<div class="ev-grid">' + cells + '</div>'
-    + '<div class="ev-sub">● は会のある日。★ はあなたの参加する日。日付を押すと、その日の詳しい内容が出ます。</div>'
-    + '<div class="ev-list">' + (E.day ? '<div style="font-weight:700">' + Number(E.day.slice(5, 7)) + '月' + Number(E.day.slice(8, 10)) + '日</div>' + (cards || '<div class="ev-sub">この日は会がありません。</div>') : '') + '</div>'
+    + '<div class="ev-sub">● は会のある日。★ はあなたの参加する日。' + (E.data.december && (y + '-' + pad(m + 1)) === E.data.december.month ? '🎄 は挑戦納めカレンダーの特別な日（ログインボーナスが増える日）。' : '') + '日付を押すと、その日の詳しい内容が出ます。</div>'
+    + '<div class="ev-list">' + (E.day ? '<div style="font-weight:700">' + Number(E.day.slice(5, 7)) + '月' + Number(E.day.slice(8, 10)) + '日</div>'
+      + (_spEvSpecial(E.data, E.day) ? '<div class="ev-xmas' + (_spEvSpecial(E.data, E.day).special ? ' on' : '') + '">' + esc(_spEvSpecial(E.data, E.day).text) + '</div>' : '')
+      + (cards || '<div class="ev-sub">この日は会がありません。</div>') : '') + '</div>'
     + '</div>';
 }
 async function _spEvJoin(sessionId) {

@@ -54,7 +54,8 @@ async function page() {
     window.spDaoLoadQuests = async () => {};
     window.fetch = async (url) => {
       if (/\/mine$/.test(url)) return { ok: true, json: async () => ({ taken: true, session: Object.assign({}, sessions[1], { url: 'https://meet.example.com/zz' }) }) };
-      return { ok: true, json: async () => ({ enabled: true, sessions }) };
+      return { ok: true, json: async () => ({ enabled: true, sessions, december: { name: '挑戦納めカレンダー', month: sessions[0].date.slice(0, 7), normalEmuer: 20,
+        special: [{ date: sessions[0].date, name: '週末のクエストDay', emuer: 60, jpyc: 10 }] } }) };
     };
     /* index.html の日程の欄（const / let を window に出すため、そのまま script として足す） */
     const s = document.createElement('script');
@@ -89,6 +90,9 @@ test('受ける → カレンダーで日を選ぶ：その日の詳しい内容
     assert.match(detail, /やること：近況と、やってみたいこと/);
     assert.match(detail, /会場：〇〇カフェ/);
     assert.match(detail, /2人が参加予定/);
+    /* 12月の挑戦納めカレンダー（ログインボーナスの特別な日）も重ねて出す（11/30） */
+    assert.match(detail, /🎄 週末のクエストDay：この日のログインボーナス \+60 EMUER ＋ 10 JPYC/);
+    assert.equal(await pg.locator('#spEvModal .ev-d.xmas').count(), 1);
     assert.equal(await pg.locator('#spEvModal .ev-list a[href="https://maps.example.com/x"]').count(), 1, '会場の地図');
     assert.ok(await pg.locator('#spEvModal .ev-d.has').count() >= 1, '会のある日に印');
     await pg.click('#spEvModal [data-ev-join="s_aaaaaaaaaa"]');
@@ -152,6 +156,7 @@ test('詳細の欄：手順は「① 参加する日を選ぶ」「② 会に参
     assert.match(r.evMineLabel, /20:00〜21:00 勉強会/);
     assert.equal(r.evUrl, 'https://meet.example.com/zz');
     assert.equal(r.evNext.length, 2, '終わった回は「これから」に出さない');
+    assert.match(r.evNext[0].where, /🎄 週末のクエストDay$/);
     assert.equal(r.firstStepLabel, '① 参加する日を選ぶ');
     const none = await pg.evaluate(() => __ev._spEvShape({ id: 'q4', series: 'general', questNumber: 4, guildId: 'connect' }, null, false, false, []));
     assert.equal(none.evMineShow, false);
@@ -188,7 +193,8 @@ test('管理画面：CONNECT のクエストを選び、日付・時間・やる
       let sessions = [{ id: 's_aaaaaaaaaa', date: '2026-12-07', start: '14:00', end: '16:00', title: 'カフェ会', mode: 'real', place: '〇〇カフェ', what: '', url: '', mapUrl: '', note: '', canceled: false }];
       window.questEventsAdminApi = async (p, o) => {
         if (o && o.method === 'PUT') { __puts.push(o.body); sessions = o.body.sessions.map((s, i) => Object.assign({ id: s.id || 's_new' + i + 'xxxxx', canceled: false }, s)); return { sessions }; }
-        return { sessions, people: [{ addr: '0x' + '1'.repeat(40), name: '天輝', sessionId: 's_aaaaaaaaaa', approved: false }] };
+        return { sessions, people: [{ addr: '0x' + '1'.repeat(40), name: '天輝', sessionId: 's_aaaaaaaaaa', approved: false }],
+          december: { name: '挑戦納めカレンダー', month: '2026-12', normalEmuer: 20, special: [{ date: '2026-12-07', name: '週末のクエストDay', emuer: 60, jpyc: 10 }] } };
       };
     });
     await pg.addScriptTag({ content: ADMIN_JS });
@@ -198,6 +204,7 @@ test('管理画面：CONNECT のクエストを選び、日付・時間・やる
     assert.deepEqual(opts, ['一般 #004 カフェ会・勉強会に参加する', '特殊 #002 解剖フェス'], 'CONNECT のクエストだけ。#004 が先');
     const body = await pg.locator('#qevBody').innerText();
     assert.match(body, /参加する人 1人：天輝/);
+    assert.match(body, /🎄 週末のクエストDay/, '挑戦納めの特別な日に置いた回に印');
     assert.equal(await pg.locator('[data-qev-del]').count(), 0, '参加する人がいる回は消せない');
     /* 11/30 オーナー「管理画面のカレンダー小さすぎる」：日付は画面の中の大きなカレンダーで押して選ぶ */
     assert.ok(await pg.locator('#qevCal .qev-day').count() >= 28, '月の日がボタンで並ぶ');
