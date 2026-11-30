@@ -6707,6 +6707,8 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
 <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
 <script src="/wallet-success-ui.js"></script>
 <script src="/december-login-pill.js" defer></script>
+<!-- キーボードのショートカット（11/30。旧SchoolParkのカスタムキーを今の画面で。パソコンだけ） -->
+<script src="/shortcut-keys.js" defer></script>
 <!-- 「ウォレットではじめる」でウォレットを選ぶ（MetaMask／WalletConnect で HashPort Wallet など）。 -->
 <script src="/wallet-choice.js"></script>
 <!-- 運営からのギフト（11/1から）。🎁 ボタンと受け取りの画面。 -->
@@ -20144,6 +20146,284 @@ function spQuestTextNow(text) {
 
 /* クエスト1件を、枠の中で使える形にする。
    受けた人と途中報告は、その場で数える。 */
+/* ═══ 日程から参加するクエスト（11/30 オーナー：CONNECT #004 カフェ会・勉強会） ═══
+   「CONNECTにこれ（① 何をやるか → ② つまずいたところと学び）はあってない」。
+     運営：管理画面で、日付・時間・やること・場所（会場 または オンラインのURL）を出す（backend/quest-events.js）
+     参加する人：受ける → カレンダーで参加したい日を選ぶ（詳しくも出る）→ リアルなら会場へ・オンラインならURLから
+                → 参加したら感想を出す → 運営が認めたら完走（報酬・パスポート・星空は今までの承認の口がそのまま出す）
+   残る記録は今までと同じ（承認の口が「やってみた・つまずいた・気づいた＋知恵カード」を確かめるため）：
+     日を選ぶ ＝「やってみた」（どの回に出るか。開始宣言）／ 感想 ＝「つまずいた」「気づいた」と知恵カード */
+const SP_EV_API = 'https://emu-realtime.onrender.com/api/schoolpark/quest-events/';
+const _spEvCache = new Map();
+const SP_EV_WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+function _spEvCandidate(q) {
+  return !!q && !SpQuestStore.isFounder(q) && String(q.guildId || '') === 'connect';
+}
+/* #004 はいつも日程から選ぶ形。ほかの CONNECT のクエストは、運営が日程を出して「日程から選ぶ」にしたときだけ */
+function _spEvIs(q, data) {
+  return _spEvCandidate(q) && ((q.series === 'general' && Number(q.questNumber) === 4) || !!(data && data.enabled));
+}
+async function _spEvLoad(questId, fresh) {
+  const hit = _spEvCache.get(questId);
+  if (!fresh && hit && Date.now() - hit.at < 30000) return hit.data;
+  try {
+    const r = await fetch(SP_EV_API + encodeURIComponent(questId) + (fresh ? '?t=' + Date.now() : ''));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    _spEvCache.set(questId, { at: Date.now(), data: data });
+    return data;
+  } catch (e) {
+    return hit ? hit.data : { enabled: false, sessions: [], error: true };
+  }
+}
+async function _spEvMine(questId) {
+  try {
+    const r = await fetch(SP_EV_API + encodeURIComponent(questId) + '/mine', { headers: await emuAuthHeaders(false, { interactive: false }) });
+    return r.ok ? await r.json() : null;
+  } catch (e) { return null; }
+}
+function _spEvStartMs(s) { return Date.parse(s.date + 'T' + s.start + ':00+09:00'); }
+function _spEvEndMs(s) { return s.end ? Date.parse(s.date + 'T' + s.end + ':00+09:00') : _spEvStartMs(s) + 2 * 3600000; }
+function _spEvDay(s) {
+  const d = new Date(s.date + 'T12:00:00+09:00');
+  return Number(s.date.slice(5, 7)) + '/' + Number(s.date.slice(8, 10)) + '（' + SP_EV_WEEK[d.getUTCDay()] + '）';
+}
+function _spEvLabel(s) { return _spEvDay(s) + ' ' + s.start + (s.end ? '〜' + s.end : '〜') + ' ' + (s.title || 'カフェ会'); }
+function _spEvWhere(s) { return s.mode === 'online' ? 'オンライン' : 'リアル：' + (s.place || '会場は追ってお知らせ'); }
+/* 詳細の画面に出すもの（_spShapeQuest から） */
+async function _spEvShape(q, myCommit, iTook, iWisdom, myLogs) {
+  const data = await _spEvLoad(q.id);
+  if (!_spEvIs(q, data)) return null;
+  const now = Date.now();
+  const all = (data.sessions || []);
+  const upcoming = all.filter(function (s) { return !s.canceled && _spEvEndMs(s) > now; });
+  const my = iTook && myCommit && myCommit.sessionId ? all.filter(function (s) { return s.id === myCommit.sessionId; })[0] || null : null;
+  let url = '';
+  if (my && my.mode === 'online' && my.hasUrl) {
+    const m = await _spEvMine(q.id);
+    url = (m && m.session && m.session.url) || '';
+  }
+  const picked = !!(iTook && (my || (myCommit && myCommit.sessionId) || myLogs.some(function (l) { return l.kind === 'やってみた'; })));
+  const myLabel = my ? _spEvLabel(my) : (myCommit && myCommit.sessionLabel) || '';
+  const started = my ? _spEvStartMs(my) <= now : true;
+  return {
+    eventMode: true,
+    evNext: upcoming.slice(0, 3).map(function (s) {
+      return { label: _spEvLabel(s), where: _spEvWhere(s) + (s.joined ? '・' + s.joined + '人が参加予定' : ''),
+        mine: !!(my && my.id === s.id), mark: my && my.id === s.id ? '✓ あなたの参加する回' : '', markShow: my && my.id === s.id ? 'inline' : 'none' };
+    }),
+    evHasNext: upcoming.length > 0, evNoNext: upcoming.length === 0,
+    evMore: upcoming.length > 3 ? 'ほかに ' + (upcoming.length - 3) + ' 回あります。カレンダーで見られます。' : '',
+    evMineShow: !!(iTook && myLabel), evMineLabel: myLabel,
+    evMineWhere: my ? (my.mode === 'online' ? 'オンライン' : '会場：' + (my.place || '追ってお知らせ')) + (my.canceled ? '（この回は中止になりました。別の日を選んでください）' : '') : '',
+    evMineWhat: my && my.what ? 'やること：' + my.what : '',
+    evMineNote: my && my.note ? my.note : '',
+    evMapUrl: my && my.mapUrl ? my.mapUrl : '', evMapShow: my && my.mapUrl ? 'inline-flex' : 'none',
+    evUrl: url, evUrlShow: url ? 'inline-flex' : 'none',
+    evUrlWait: my && my.mode === 'online' && !url ? '参加のURLは、会の前までにここに出ます。' : '',
+    evStarted: started,
+    firstStepLabel: '① 参加する日を選ぶ',
+    reportSteps: [
+      { no: '2', head: '① 参加する日を選ぶ',
+        ask: myLabel ? 'あなたの参加する回：' + myLabel : '「このクエストを受ける」を押すと、カレンダーから参加したい日を選べます（日ごとの詳しい内容も見られます）。',
+        mark: picked ? '✓ 選んだ' : '', markShow: picked ? 'inline' : 'none' },
+      { no: '3', head: '② 会に参加して、感想を出す',
+        ask: 'リアルなら会場へ、オンラインならここに出るURLから参加します。\n参加したら「② 感想を出す」から、戸惑ったことと会で得たことを書きます（会で得たことが知恵カードになります）。',
+        mark: iWisdom ? '✓ 出した' : '', markShow: iWisdom ? 'inline' : 'none' }
+    ]
+  };
+}
+
+/* カレンダー（参加する日を選ぶ・詳しく見る） */
+let _spEv = null;
+function _spEvStyle() {
+  if (document.getElementById('spEvStyle')) return;
+  const st = document.createElement('style');
+  st.id = 'spEvStyle';
+  st.textContent = '#spEvModal{position:fixed;inset:0;z-index:13000;background:rgba(20,19,16,.5);display:flex;align-items:center;justify-content:center;padding:12px}'
+    + '#spEvModal[hidden]{display:none}'
+    + '#spEvModal .ev-box{background:#FBF9F3;color:#141310;border-radius:16px;width:min(560px,100%);max-height:calc(100dvh - 24px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.7}'
+    + '#spEvModal .ev-head{display:flex;align-items:flex-start;gap:10px}#spEvModal .ev-head h2{margin:0;font-size:17px;flex:1}'
+    + '#spEvModal .ev-sub{font-size:12px;color:#6E695C}'
+    + '#spEvModal button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid rgba(20,19,16,.2);background:#fff;color:#141310;padding:8px 12px;min-height:40px}'
+    + '#spEvModal .ev-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700}'
+    + '#spEvModal .ev-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}'
+    + '#spEvModal .ev-wd{font-size:11px;text-align:center;color:#6E695C}#spEvModal .ev-wd:first-child{color:#B0405A}#spEvModal .ev-wd:last-child{color:#3b58a3}'
+    + '#spEvModal .ev-d{min-height:46px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:9px;border:1px solid transparent;background:transparent;font-size:13px}'
+    + '#spEvModal .ev-d.has{background:#fff;border-color:rgba(176,64,90,.35);font-weight:700}'
+    + '#spEvModal .ev-d.past{opacity:.45}#spEvModal .ev-d.empty{visibility:hidden}'
+    + '#spEvModal .ev-d.sel{outline:2px solid #B0405A;outline-offset:1px}'
+    + '#spEvModal .ev-d i{font-style:normal;font-size:10px;color:#B0405A;line-height:1}#spEvModal .ev-d.mine i{color:#2F7D4F}'
+    + '#spEvModal .ev-list{display:flex;flex-direction:column;gap:10px}'
+    + '#spEvModal .ev-s{background:#fff;border:1px solid rgba(20,19,16,.14);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}'
+    + '#spEvModal .ev-s.mine{border-color:#2F7D4F;box-shadow:0 0 0 1px #2F7D4F inset}'
+    + '#spEvModal .ev-s b{font-size:15px}#spEvModal .ev-s .ev-meta{font-size:13px;color:#3B382F;white-space:pre-wrap;overflow-wrap:anywhere}'
+    + '#spEvModal .ev-s .ev-tag{font-size:11px;font-weight:700;color:#B0405A}#spEvModal .ev-s .ev-ok{font-size:12px;font-weight:700;color:#2F7D4F}'
+    + '#spEvModal .ev-s a{color:#B0405A;font-weight:700}'
+    + '#spEvModal .ev-go{background:#B0405A;color:#fff;border-color:#B0405A;font-weight:700;align-self:flex-start}'
+    + '#spEvModal .ev-go:disabled{opacity:.5;cursor:default}'
+    + '#spEvModal .ev-empty{background:#fff;border:1px dashed rgba(20,19,16,.25);border-radius:12px;padding:14px;color:#6E695C}';
+  document.head.appendChild(st);
+}
+window.spQuestEventOpen = async function (questId, app) {
+  _spEvStyle();
+  let el = document.getElementById('spEvModal');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'spEvModal';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', '参加する日を選ぶ');
+    el.hidden = true;
+    el.addEventListener('click', function (e) {
+      if (e.target === el || e.target.closest('[data-ev-close]')) { el.hidden = true; return; }
+      const nav = e.target.closest('[data-ev-month]');
+      if (nav && _spEv) { _spEv.month += Number(nav.dataset.evMonth); _spEvRender(); return; }
+      const day = e.target.closest('[data-ev-day]');
+      if (day && _spEv) { _spEv.day = day.dataset.evDay; _spEvRender(); return; }
+      const go = e.target.closest('[data-ev-join]');
+      if (go && _spEv && !go.disabled) _spEvJoin(go.dataset.evJoin);
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !el.hidden) el.hidden = true; });
+    document.body.appendChild(el);
+  }
+  el.innerHTML = '<div class="ev-box"><div class="ev-sub">日程を読み込んでいます…</div></div>';
+  el.hidden = false;
+  const q = ((((app && app.state) || {}).quests) || []).filter(function (x) { return x.id === questId; })[0] || { id: questId };
+  const p = await spPassportLoad().catch(function () { return null; });
+  const [data, commit] = await Promise.all([
+    _spEvLoad(questId, true),
+    p ? _spRestDoc('sp_quests/' + encodeURIComponent(questId) + '/commits/' + encodeURIComponent(p.addr), true, true).catch(function () { return null; }) : null
+  ]);
+  const mine = commit && commit.sessionId ? commit.sessionId : '';
+  let mineUrl = '';
+  const mySession = (data.sessions || []).filter(function (s) { return s.id === mine; })[0];
+  if (mySession && mySession.mode === 'online' && mySession.hasUrl) {
+    const m = await _spEvMine(questId);
+    mineUrl = (m && m.session && m.session.url) || '';
+  }
+  const now = new Date();
+  const first = (data.sessions || []).filter(function (s) { return !s.canceled && _spEvEndMs(s) > Date.now(); })[0];
+  const base = mySession && _spEvEndMs(mySession) > Date.now() ? mySession : first;
+  const ym = base ? [Number(base.date.slice(0, 4)), Number(base.date.slice(5, 7)) - 1] : [now.getFullYear(), now.getMonth()];
+  _spEv = { questId: questId, app: app || null, quest: q, data: data, commit: commit, mine: mine, mineUrl: mineUrl,
+    month: ym[0] * 12 + ym[1], day: base ? base.date : '' };
+  _spEvRender();
+};
+function _spEvRender() {
+  const el = document.getElementById('spEvModal');
+  if (!el || !_spEv) return;
+  const E = _spEv, esc = _emuEsc;
+  const sessions = (E.data.sessions || []);
+  const byDay = {};
+  sessions.forEach(function (s) { (byDay[s.date] = byDay[s.date] || []).push(s); });
+  const y = Math.floor(E.month / 12), m = E.month % 12;
+  const pad = function (n) { return String(n).padStart(2, '0'); };
+  const startWd = new Date(Date.UTC(y, m, 1)).getUTCDay();
+  const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  let cells = SP_EV_WEEK.map(function (w) { return '<div class="ev-wd">' + w + '</div>'; }).join('');
+  for (let i = 0; i < startWd; i++) cells += '<div class="ev-d empty"></div>';
+  for (let d = 1; d <= days; d++) {
+    const key = y + '-' + pad(m + 1) + '-' + pad(d);
+    const list = (byDay[key] || []).filter(function (s) { return !s.canceled; });
+    const isMine = (byDay[key] || []).some(function (s) { return s.id === E.mine; });
+    const cls = ['ev-d', list.length ? 'has' : '', key < today ? 'past' : '', key === E.day ? 'sel' : '', isMine ? 'mine' : ''].join(' ');
+    cells += '<button type="button" class="' + cls + '" data-ev-day="' + key + '" aria-label="' + (m + 1) + '月' + d + '日' + (list.length ? '（会が' + list.length + '回）' : '') + '">'
+      + d + (isMine ? '<i>★</i>' : list.length ? '<i>● ' + esc(list[0].title || '会') + '</i>' : '') + '</button>';
+  }
+  const taken = !!E.commit, approved = !!(E.commit && E.commit.approved === true);
+  const dayList = E.day ? (byDay[E.day] || []) : [];
+  const nowMs = Date.now();
+  const cards = dayList.map(function (s) {
+    const past = _spEvEndMs(s) <= nowMs, mineS = s.id === E.mine;
+    let btn = '';
+    if (s.canceled) btn = '<span class="ev-tag">この回は中止になりました</span>';
+    else if (mineS) btn = '<span class="ev-ok">✓ あなたの参加する回</span>';
+    else if (past) btn = '<span class="ev-sub">終わった回です</span>';
+    else if (approved) btn = '<span class="ev-sub">このクエストは完走しています</span>';
+    else btn = '<button type="button" class="ev-go" data-ev-join="' + esc(s.id) + '">' + (taken ? 'この回に変える' : 'この回に参加する（クエストを受ける）') + '</button>';
+    const where = s.mode === 'online'
+      ? 'オンライン' + (mineS ? (E.mineUrl ? '：<a href="' + esc(E.mineUrl) + '" target="_blank" rel="noopener noreferrer">参加のURLを開く</a>' : '（URLは会の前までにクエストの詳細に出ます）') : '（URLは参加する人だけに出ます）')
+      : '会場：' + esc(s.place || '追ってお知らせ') + (s.mapUrl ? '　<a href="' + esc(s.mapUrl) + '" target="_blank" rel="noopener noreferrer">地図</a>' : '');
+    return '<div class="ev-s' + (mineS ? ' mine' : '') + '"><b>' + esc(s.start + (s.end ? '〜' + s.end : '〜') + '　' + (s.title || 'カフェ会')) + '</b>'
+      + (s.what ? '<div class="ev-meta">やること：' + esc(s.what) + '</div>' : '')
+      + '<div class="ev-meta">' + where + '</div>'
+      + (s.note ? '<div class="ev-meta">' + esc(s.note) + '</div>' : '')
+      + '<div class="ev-sub">' + (s.joined ? s.joined + '人が参加予定' : 'まだ参加予定の人はいません') + '</div>' + btn + '</div>';
+  }).join('');
+  const none = !sessions.length;
+  el.innerHTML = '<div class="ev-box">'
+    + '<div class="ev-head"><div style="flex:1"><h2>参加する日を選ぶ</h2><div class="ev-sub">' + esc((E.quest.fullTitle || E.quest.title || '') ) + '</div></div><button type="button" data-ev-close aria-label="閉じる">✕</button></div>'
+    + (E.data.error ? '<div class="ev-empty">日程を読み込めませんでした。通信を確かめて、もう一度開いてください。</div>' : '')
+    + (none && !E.data.error ? '<div class="ev-empty">まだ日程がありません。運営が日程を出したら、ここに並びます。</div>' : '')
+    + '<div class="ev-nav"><button type="button" data-ev-month="-1" aria-label="前の月">‹</button><span>' + y + '年' + (m + 1) + '月</span><button type="button" data-ev-month="1" aria-label="次の月">›</button></div>'
+    + '<div class="ev-grid">' + cells + '</div>'
+    + '<div class="ev-sub">● は会のある日。★ はあなたの参加する日。日付を押すと、その日の詳しい内容が出ます。</div>'
+    + '<div class="ev-list">' + (E.day ? '<div style="font-weight:700">' + Number(E.day.slice(5, 7)) + '月' + Number(E.day.slice(8, 10)) + '日</div>' + (cards || '<div class="ev-sub">この日は会がありません。</div>') : '') + '</div>'
+    + '</div>';
+}
+async function _spEvJoin(sessionId) {
+  const E = _spEv;
+  if (!E || _spQuestBusy) return;
+  const s = (E.data.sessions || []).filter(function (x) { return x.id === sessionId; })[0];
+  if (!s) return;
+  const p = await spPassportLoad();
+  if (!p) { alert('参加するにはログインが必要です。'); return; }
+  const label = _spEvLabel(s), where = _spEvWhere(s);
+  const change = !!E.commit;
+  if (!(await emuAsk((change ? '参加する回を変えますか？\n\n' : 'この回に参加しますか？（このクエストを受けたことになります）\n\n') + label + '\n' + where,
+    { ok: change ? '変える' : '参加する' }))) return;
+  const fb = window.fbLib;
+  const questId = E.questId;
+  const ref = fb.doc(window.db, 'sp_quests', questId, 'commits', p.addr);
+  const path = 'sp_quests/' + encodeURIComponent(questId) + '/commits/' + encodeURIComponent(p.addr);
+  _spQuestBusy = true;
+  try {
+    const cur = await _spRestDoc(path, true, true);
+    if (cur && (cur.approved === true || Number(cur.approvedRounds) > 0)) { alert('このクエストは完走しています。完走の記録を守るため、参加する回は変えられません。'); return; }
+    const row = { name: (cur && cur.name) || p.name, tookAt: (cur && Number(cur.tookAt)) || Date.now(),
+      sessionId: s.id, sessionDate: s.date, sessionStart: s.start, sessionLabel: label.slice(0, 80) };
+    /* 受けた印は本人が書き換えられない（決まり）。変えるときは、いったん降りて同じ受けた時刻で受け直す */
+    if (cur) {
+      await _spSoon(fb.deleteDoc(ref), 8000);
+      if (await _spRestDoc(path, true, true)) throw new Error('前の回を外せませんでした');
+    }
+    await _spSoon(fb.setDoc(ref, row), 8000);
+    const saved = await _spRestDoc(path, true, true);
+    if (!saved || saved.sessionId !== s.id) {
+      if (cur && !saved) { try { await _spSoon(fb.setDoc(ref, Object.assign({}, cur)), 8000); } catch (e) {} }
+      throw new Error('参加の記録を確認できませんでした');
+    }
+    if (!cur) window.EmuAnalytics?.track('quest_join', {}, questId + ':' + saved.tookAt);
+    /* 「やってみた」（＝どの回に出るか）を残す。完走の確かめで要るため */
+    const log = { author: p.addr, authorName: p.name, kind: 'やってみた',
+      body: (cur ? '参加する回を変えました：' : '参加する回：') + label + '（' + where + '）',
+      at: Date.now(), fromPostId: '', fromPostTitle: '', sourceLogId: '' };
+    let logged = true;
+    try {
+      const sv = await _spLogSave(questId, log);
+      const pending = _spPendingQuestLogs.get(questId) || [];
+      pending.push(Object.assign({ id: sv.id }, log));
+      _spPendingQuestLogs.set(questId, pending);
+      try { _spMemoDrop('readall:sp_quests/' + encodeURIComponent(questId) + '/logs'); } catch (e) {}
+    } catch (e) { logged = false; }
+    try { _spMemoDrop('readall:sp_quests/' + encodeURIComponent(questId) + '/commits'); } catch (e) {}
+    _spEvCache.delete(questId);
+    const el = document.getElementById('spEvModal'); if (el) el.hidden = true;
+    alert((cur ? '参加する回を変えました。\n\n' : '参加する日を選びました（クエストを受けました）。\n\n') + label + '\n' + where
+      + '\n\n' + (s.mode === 'online' ? '参加のURLは、クエストの詳細に出ます。' : '当日は会場へお越しください。')
+      + '\n参加したら、クエストの詳細の「② 感想を出す」から感想を出してください。'
+      + (logged ? '' : '\n\n※ 参加する回の記録を残せませんでした。もう一度カレンダーから同じ回を選び直してください。'));
+    if (E.app && typeof window.spDaoLoadQuests === 'function') window.spDaoLoadQuests(E.app).catch(function () {});
+  } catch (e) {
+    alert('参加の記録を残せませんでした。通信を確かめて、もう一度お試しください。');
+  } finally {
+    _spQuestBusy = false;
+  }
+}
+window._spEvShape = _spEvShape;
+
 async function _spShapeQuest(q, p, mine, gdefs, app) {
   const fb = window.fbLib;
   let people = [], iTook = false, logCount = 0;
@@ -20170,12 +20450,12 @@ async function _spShapeQuest(q, p, mine, gdefs, app) {
                                    (ls || []).map(function (l) { return l.author; })));
   /* 自分が完走したか（運営が認めた＝自分の受けた記録に approved が立っている）。
      宿題では、完走したクエストを「終わったこと」に移すのに使う。 */
-  let iDone = false, iDoneAt = 0, myRounds = 0;
+  let iDone = false, iDoneAt = 0, myRounds = 0, myCommit = null;
   if (cs) {
     cs.forEach(function (c) {
       people.push(_spNameFor(c.id, c.name));
       if (mine && String(c.id || '').toLowerCase() === mine) {
-        iTook = true;
+        iTook = true; myCommit = c;
         if (c.approved === true) { iDone = true; iDoneAt = Number(c.approvedAt) || 0; }
         myRounds = Math.max(c.approved === true ? 1 : 0, Number(c.approvedRounds) || 0);
       }
@@ -20210,6 +20490,11 @@ async function _spShapeQuest(q, p, mine, gdefs, app) {
      Quest #000（原点）は、どのギルドにも属さない。 */
   const qGuildId = SpQuestStore.isFounder(q) ? '' : SpGuildStore.guildIdOf(q, gdefs);
   const qGuild = qGuildId ? SpGuildStore.byId(gdefs, qGuildId) : null;
+  /* 日程から参加するクエスト（CONNECT #004 など）。日を選ぶ・会場/URL・感想の形にする */
+  const ev = _spEvCandidate(Object.assign({}, q, { guildId: qGuildId }))
+    ? await _spEvShape(Object.assign({}, q, { guildId: qGuildId }), myCommit, iTook, iWisdom,
+        logs.filter(function (l) { return mine && String(l.author || '').toLowerCase() === mine; })).catch(function () { return null; })
+    : null;
   const fromId = SpQuestStore.isFounder(q) ? '' : String(q.fromProposalId || '');
   const isLearn001 = q.series === 'general' && Number(q.questNumber) === 1 && qGuildId === 'learn';
   let rewardBudget = null;
@@ -20345,7 +20630,10 @@ async function _spShapeQuest(q, p, mine, gdefs, app) {
       : '今日やったことを書く',
     /* 完了にできるのは、出した本人だけ */
     isMine: !!(p && (p.isOwner || (mine && String(q.owner || '').toLowerCase() === mine))),
-    logs: logs.map(function (l) { return _spLogView(l, logs); })
+    logs: logs.map(function (l) { return _spLogView(l, logs); }),
+    /* 日程から参加するクエストは、手順と①の名前を置き換え、カレンダーの欄を足す */
+    eventMode: false,
+    ...(ev || {})
   };
 }
 
@@ -21291,6 +21579,15 @@ window.spQuestFinish = async function (questId, app) {
   const did = (logs || []).filter(function (l) {
     return l && l.kind === 'やってみた' && String(l.author || '').toLowerCase() === me;
   }).sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); })[0];
+  /* 日程から参加するクエスト：② は「感想」。会の前には出せない */
+  const evShaped = (((app && app.state) || {}).quests || []).filter(function (x) { return x.id === questId; })[0];
+  const isEv = !!(evShaped && evShaped.eventMode);
+  if (isEv && !did) { alert('先に「① 参加する日を選ぶ」から、参加する回を選んでください。'); window.spQuestEventOpen(questId, app); return; }
+  if (isEv && took.sessionDate && took.sessionStart
+      && Date.parse(took.sessionDate + 'T' + took.sessionStart + ':00+09:00') > Date.now()) {
+    alert('まだ会の前です（' + (took.sessionLabel || took.sessionDate) + '）。\n\n会に参加したあとで、感想を出してください。');
+    return;
+  }
   if (!did) { alert('先に「' + spQuestFirstStep(q) + '」を出してください。\n\nそのあと、ここで、つまずいたところと学びを出します。'); return; }
   /* 前の周がまだ認められていないなら止める（報告だけ残って知恵カードで断られないように） */
   const approved = took.approved === true ? Math.max(0, Number(took.approvedRounds) || 0) : 0;
@@ -21318,10 +21615,42 @@ window.spQuestFinish = async function (questId, app) {
   text('sfDid', 'はじめに書いたこと：' + String(did.body || '').slice(0, 120) + (String(did.body || '').length > 120 ? '…' : ''));
   text('sfStuckGuide', rg && rg.kind !== 'trial' && rg.steps['つまずいた'] ? rg.steps['つまずいた'].ask : '');
   text('sfInsightGuide', (rg && rg.wisdom) || '');
+  if (typeof _spFinishLabels === 'function') _spFinishLabels(isEv, did);
   const btn = document.getElementById('sfSubmit');
   if (btn) { btn.disabled = false; btn.textContent = '出す'; }
   document.body.classList.add('sp-finish-open');
 };
+/* ② の見出し・欄の名前。日程から参加するクエストは「参加の感想」にする（11/30） */
+const _SP_FINISH_DEFAULT = {};
+function _spFinishLabels(isEv, did) {
+  const pick = function (sel) { return document.querySelector(sel); };
+  const parts = { title: pick('#sfTitleLabel'), stuck: pick('label[for="sfStuck"]'), insight: pick('label[for="sfInsight"]'),
+    stuckIn: pick('#sfStuck'), insightIn: pick('#sfInsight') };
+  if (!_SP_FINISH_DEFAULT.title && parts.title) {
+    _SP_FINISH_DEFAULT.title = parts.title.textContent;
+    _SP_FINISH_DEFAULT.stuck = parts.stuck ? parts.stuck.textContent : '';
+    _SP_FINISH_DEFAULT.insight = parts.insight ? parts.insight.textContent : '';
+    _SP_FINISH_DEFAULT.stuckPh = parts.stuckIn ? parts.stuckIn.placeholder : '';
+    _SP_FINISH_DEFAULT.insightPh = parts.insightIn ? parts.insightIn.placeholder : '';
+  }
+  const T = isEv ? { title: '参加の感想', stuck: '参加してみて、戸惑ったこと・思っていたのと違ったこと（なければ空のままで大丈夫）',
+      insight: '会で得たこと（知恵カードになります・200字まで）',
+      stuckPh: '例：最初は話に入りにくかった。みんな自己紹介が短くて、何を話せばいいか迷った。',
+      insightPh: '例：「最近やってみたこと」を一つ話すと、会話が続きやすい。' }
+    : { title: _SP_FINISH_DEFAULT.title, stuck: _SP_FINISH_DEFAULT.stuck, insight: _SP_FINISH_DEFAULT.insight,
+      stuckPh: _SP_FINISH_DEFAULT.stuckPh, insightPh: _SP_FINISH_DEFAULT.insightPh };
+  if (parts.title && T.title) parts.title.textContent = T.title;
+  if (parts.stuck && T.stuck) parts.stuck.textContent = T.stuck;
+  if (parts.insight && T.insight) parts.insight.textContent = T.insight;
+  if (parts.stuckIn && T.stuckPh) parts.stuckIn.placeholder = T.stuckPh;
+  if (parts.insightIn && T.insightPh) parts.insightIn.placeholder = T.insightPh;
+  if (isEv) {
+    const didEl = document.getElementById('sfDid');
+    if (didEl) didEl.textContent = String(did && did.body || '').slice(0, 120);
+    const sg = document.getElementById('sfStuckGuide'); if (sg) sg.hidden = true;
+    const ig = document.getElementById('sfInsightGuide'); if (ig) { ig.textContent = '次に誰とつながりたいかも書くと、知恵カードが読みやすくなります。'; ig.hidden = false; }
+  }
+}
 /* ② の「紐づけるEmuの投稿」。投稿の一覧は ① の札と同じ読み口・同じ控え（_spLogPosts）を使う。 */
 function _spFinishShowPosts() {
   const f = _spFinish, box = document.getElementById('sfPostBox');

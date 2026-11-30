@@ -125,7 +125,9 @@ test('完走までの手順は ① と ② の2つ。クエストの詳細のボ
   assert.ok(steps.includes("{ no: '3', head: '② '"));
   assert.equal((steps.match(/\{ no: '/g) || []).length, 2, '手順は2つ');
   assert.ok(DAO.includes('onClick="{{ cur.logDid }}"') && DAO.includes('>{{ cur.firstLabel }}</div>'));
-  assert.ok(DAO.includes('onClick="{{ cur.finish }}"') && DAO.includes('>② つまずいたところと学び</div>'));
+  /* ② の名前は、ふつうは「② つまずいたところと学び」。日程から参加するクエスト（CONNECT #004）だけ「② 感想を出す」（11/30） */
+  assert.ok(DAO.includes('onClick="{{ cur.finish }}"') && DAO.includes('>{{ cur.finishLabel }}</div>'));
+  assert.ok(DAO.includes("finishLabel: e.eventMode ? '② 感想を出す' : '② つまずいたところと学び',"));
   assert.ok(DAO.includes("finish: () => { try { window.parent.spQuestFinish(e.id, this); } catch (err) {} },"));
   assert.ok(!DAO.includes('{{ cur.logStuck }}') && !DAO.includes('{{ cur.logFound }}'), '3回に分けるボタンは出さない');
   assert.ok(!DAO.includes('onClick="{{ cur.wisdom }}"'), '知恵カードだけを置くボタンは出さない（② で置く）');

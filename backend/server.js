@@ -349,6 +349,9 @@ const economy = require("./economy/router").createEconomyRouter({
 });
 app.use("/api/economy", economy.router);
 app.use("/api/schoolpark/quest-completions", questCompletion);
+/* 日程から参加するクエスト（11/30 オーナー：CONNECT #004 カフェ会・勉強会）。運営が日程を出し、参加する人が日を選ぶ（backend/quest-events.js） */
+app.use("/api/schoolpark/quest-events", rateLimit({ windowMs: 60_000, max: 60, key: "quest-events" }),
+  require("./quest-events").createQuestEventsRouter({ db, requireOwner, requireFirebaseUser }).router);
 /* 返り道（11/9）：Emu の投稿ごとに「やってみた人・知恵カード・クエスト」の数を返す（backend/knowledge-trials.js）。 */
 app.use("/api/emu/knowledge-trials", require("./knowledge-trials").createKnowledgeTrialsRouter({ db }).router);
 /* 冷蔵庫くんに整えてもらう（11/9）：投稿の本文の自動校正。1人1日3回（backend/proofread.js）。 */

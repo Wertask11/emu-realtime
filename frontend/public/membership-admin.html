@@ -7,6 +7,7 @@
 <script src="/reaction-recovery-admin.js" defer></script>
 <script src="/first-post-recovery-admin.js" defer></script>
 <script src="/jpyc-gifts-admin.js" defer></script>
+<script src="/quest-events-admin.js" defer></script>
 <script src="/community-admin.js" defer></script>
 <script src="/post-audit-admin.js" defer></script>
 <script src="/emu-gifts-admin.js" defer></script>
@@ -200,6 +201,22 @@ async function api(path, options) {
    path as this page.  Keeping it outside this large legacy file makes the
    reward rollout auditable without disturbing SchoolPark administration. */
 window.emuerV2AdminApi = function (path, options) { return api("/api/emuer/v2" + path, options); };
+/* 交流の日程（11/30 オーナー：CONNECT #004 カフェ会・勉強会）。日程を出す口と、CONNECT のクエストの一覧（quest-events-admin.js が使う） */
+window.questEventsAdminApi = function (path, options) { return api("/api/schoolpark/quest-events" + path, options); };
+window.questEventsListQuests = async function () {
+  const opt = (app && app.options) || {};
+  const u = auth.currentUser;
+  if (!opt.projectId || !opt.apiKey || !u) throw new Error("LOGIN_REQUIRED");
+  const token = await u.getIdToken();
+  const url = "https://firestore.googleapis.com/v1/projects/" + opt.projectId + "/databases/(default)/documents/sp_quests?pageSize=200"
+    + ["title", "guildId", "series", "questNumber", "status"].map(function (k) { return "&mask.fieldPaths=" + k; }).join("") + "&key=" + opt.apiKey;
+  const r = await fetch(url, { cache: "no-store", headers: { Authorization: "Bearer " + token } });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json();
+  return ((j && j.documents) || []).map(function (d) {
+    return Object.assign({ id: String(d.name || "").split("/").pop() }, ydFromRestFields(d.fields || {}));
+  });
+};
 /* 外に置いたパネル（投稿の記録など）が、同じオーナーの通り道を使う */
 window.emuAdminApi = function (path, options) { return api(path, options); };
 
