@@ -4550,11 +4550,15 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
     return (sameDay ? '本日 ' : '明日 ') + time + ' ごろ（日本時間）に再開する予定です。';
   }
   /* 出す。ログイン中の覆い・ログイン画面は隠す（後ろで動いても見えないように）。 */
-  function show(retryAt) {
+  /* why … 予定したメンテナンス（maintenance.json の message）のときだけ、理由の文を差しかえる。
+     ないときは、今までどおり上限（混み合い）の文。 */
+  function show(retryAt, why) {
     var el = document.getElementById('emuMaintenance');
     if (!el) return;
     var label = document.getElementById('emuMaintenanceWhen');
     if (label) label.textContent = when(retryAt);
+    var whyEl = el.querySelector('.emu-mt-why');
+    if (whyEl && typeof why === 'string' && why.trim()) whyEl.textContent = why.trim().slice(0, 200);
     el.hidden = false;
     document.body.classList.add('emu-maintenance-open');
     try { if (typeof _cancelSpLoadingOverlay === 'function') _cancelSpLoadingOverlay(); } catch (e) {}
@@ -4603,10 +4607,39 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
   };
   var early = rememberedUntil();
   if (early) show(early);
+  /* 11/30 オーナー「明日午前中だけメンテナンスにして、運営以外誰も入れないようにして」：
+     maintenance.json に from（始まり）・operatorsOnly（運営は入れる）・message（理由の文）を足せるようにした。
+       from が先なら、その時刻になったら出す（開いたままの画面にも出る）。until を過ぎたら自然に外れる。
+       operatorsOnly のとき、運営のアドレス（下の SP_OWNER_ADDRS と同じ）でログインしている端末には出さない。
+     画面を出さないだけで、データやサーバーは止めない。 */
+  window.SP_OPERATOR_ADDRS = [
+    "0xdcc687c05f130e57597a8525771299a4efb6edf7",  // 実ウォレット
+    "0x195f4478ee3865ee1dd360b79e121c638bdd42ac",   // SchoolParkパスポート
+    "0x66a676fdb1d45914472d3e0b53c75c8d0cfd2a98", "0x8ab838ebb2e3bf160bc61b7182d348a8500b35f7" // スマホの運営パスポート
+  ];
+  function isOperator() {
+    try {
+      var a = String(localStorage.getItem('emuWallet') || window.connectedAccount || '').toLowerCase();
+      return !!a && window.SP_OPERATOR_ADDRS.indexOf(a) >= 0;
+    } catch (e) { return false; }
+  }
+  window.emuPlannedMaintenance = function (d, now) {
+    now = Number(now) || Date.now();
+    var until = d && d.until ? Date.parse(d.until) : 0;
+    if (!until || !(until > now)) return 'none';
+    if (d.operatorsOnly && isOperator()) return 'operator';
+    var from = d.from ? Date.parse(d.from) : 0;
+    var why = typeof d.message === 'string' ? d.message : '';
+    if (from && from > now) {
+      if (from - now < 2147483000) setTimeout(function () { if (!(d.operatorsOnly && isOperator())) show(until, why); }, from - now);
+      return 'scheduled';
+    }
+    show(until, why);
+    return 'shown';
+  };
   try {
     fetch('/maintenance.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      var until = d && d.until ? Date.parse(d.until) : 0;
-      if (until && until > Date.now()) show(until);
+      window.emuPlannedMaintenance(d);
     }).catch(function () {});
   } catch (e) {}
 })();
@@ -6761,7 +6794,8 @@ const mainApp = document.getElementById("mainApp");
    同じ人なのに番号が2つあるので、どちらも運営として扱う。
    SP_OWNER は署名やメンテ解除など「実ウォレットであること」が要る場所で使う。 */
 const SP_OWNER = "0xdcc687c05f130e57597a8525771299a4efb6edf7";
-const SP_OWNER_ADDRS = [
+/* 一覧はメンテナンスの判定（ページのいちばん上）と同じものを使う（11/30）。2か所に書くと直し漏れる */
+const SP_OWNER_ADDRS = window.SP_OPERATOR_ADDRS || [
   "0xdcc687c05f130e57597a8525771299a4efb6edf7",  // 実ウォレット
   "0x195f4478ee3865ee1dd360b79e121c638bdd42ac",   // SchoolParkパスポート
   "0x66a676fdb1d45914472d3e0b53c75c8d0cfd2a98", "0x8ab838ebb2e3bf160bc61b7182d348a8500b35f7" // スマホの運営パスポート

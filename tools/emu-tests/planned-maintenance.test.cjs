@@ -1,0 +1,89 @@
+'use strict';
+/* 11/30 オーナー「明日午前中だけメンテナンスにして、運営以外誰も入れないようにして」。
+   maintenance.json の from〜until のあいだ、運営以外にはメンテナンス中の画面を出す（理由の文は message）。
+   運営のアドレスでログインしている端末には出さない。from より前に開いた画面にも、from になったら出す。until を過ぎたら出さない。
+   本物の index.html から、メンテナンスの画面と出し方の部分を切り出して確かめる。 */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const ROOT = path.join(__dirname, '../../frontend/public');
+const INDEX = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const start = INDEX.indexOf('<div id="emuMaintenance"');
+const end = INDEX.indexOf('</script>', INDEX.indexOf("window.emuPlannedMaintenance = function")) + '</script>'.length;
+const BLOCK = INDEX.slice(start, end);
+const PLANNED = JSON.parse(fs.readFileSync(path.join(ROOT, 'maintenance.json'), 'utf8'));
+
+let server, base, browser, served = {};
+before(async () => {
+  server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/maintenance.json') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(served)); }
+    res.setHeader('content-type', 'text/html; charset=utf-8');
+    const wallet = url.searchParams.get('wallet');
+    res.end(`<!doctype html><meta charset="utf-8"><body><script>${wallet ? `localStorage.setItem('emuWallet', ${JSON.stringify(wallet)});` : 'localStorage.clear();'}</script>${BLOCK}</body>`);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+});
+after(async () => { await browser?.close(); server?.close(); });
+
+const iso = (ms) => new Date(ms).toISOString();
+async function open(json, wallet) {
+  served = json;
+  const page = await browser.newPage();
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  await page.goto(base + '/' + (wallet ? '?wallet=' + wallet : ''));
+  await page.waitForTimeout(400);
+  return page;
+}
+const shown = (page) => page.evaluate(() => !document.getElementById('emuMaintenance').hidden);
+
+test('明日の分（maintenance.json）：12/1 0:00〜12:00・運営は入れる・理由は冬の模様替え', () => {
+  assert.equal(PLANNED.from, '2026-12-01T00:00:00+09:00');
+  assert.equal(PLANNED.until, '2026-12-01T12:00:00+09:00');
+  assert.equal(PLANNED.operatorsOnly, true);
+  assert.match(PLANNED.message, /冬の模様替え/);
+});
+
+test('あいだ：運営以外には出す。理由の文と再開の時刻を出す。運営のアドレスの端末には出さない', async () => {
+  const now = Date.now();
+  const json = { from: iso(now - 60000), until: iso(now + 3600000), operatorsOnly: true, message: '冬の模様替え中です。' };
+  let page = await open(json);
+  try {
+    assert.equal(await shown(page), true, 'ログインしていない人');
+    assert.equal(await page.locator('.emu-mt-why').innerText(), '冬の模様替え中です。');
+    assert.match(await page.locator('#emuMaintenanceWhen').innerText(), /ごろ（日本時間）に再開する予定です/);
+  } finally { await page.close(); }
+  page = await open(json, '0x' + 'a'.repeat(40));
+  try { assert.equal(await shown(page), true, '運営でない人'); } finally { await page.close(); }
+  page = await open(json, '0x195f4478ee3865ee1dd360b79e121c638bdd42ac');
+  try { assert.equal(await shown(page), false, '運営（SchoolParkパスポート）は入れる'); } finally { await page.close(); }
+  page = await open(json, '0xDCC687C05F130E57597A8525771299A4EFB6EDF7');
+  try { assert.equal(await shown(page), false, '運営（実ウォレット・大文字でも）は入れる'); } finally { await page.close(); }
+});
+
+test('始まる前に開いた画面にも、始まったら出す。終わったあとは出さない', async () => {
+  const now = Date.now();
+  let page = await open({ from: iso(now + 1500), until: iso(now + 3600000), operatorsOnly: true, message: 'x' });
+  try {
+    assert.equal(await shown(page), false, 'まだ始まっていない');
+    await page.waitForFunction(() => !document.getElementById('emuMaintenance').hidden, null, { timeout: 5000 });
+  } finally { await page.close(); }
+  page = await open({ from: iso(now - 7200000), until: iso(now - 1000), operatorsOnly: true });
+  try { assert.equal(await shown(page), false, '終わったら出さない'); } finally { await page.close(); }
+  page = await open({});
+  try { assert.equal(await shown(page), false, '何も無ければ出さない'); } finally { await page.close(); }
+});
+
+test('上限（無料枠）のときの文は今までどおり（理由を渡さなければ差しかえない）', async () => {
+  const page = await open({});
+  try {
+    await page.evaluate(() => window.emuShowMaintenance(Date.now() + 3600000));
+    assert.match(await page.locator('.emu-mt-why').innerText(), /混み合いました/);
+  } finally { await page.close(); }
+});
