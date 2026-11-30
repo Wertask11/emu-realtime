@@ -111,7 +111,7 @@ test('「運営の方はこちら」：ログイン画面に進める。運営�
   try {
     await page.getByRole('button', { name: '運営の方はこちら（ログイン）' }).click();
     await page.evaluate(() => { window.connectedAccount = '0x' + 'b'.repeat(40); });
-    await page.waitForFunction(() => !document.getElementById('emuMaintenance').hidden, null, { timeout: 3000 });
+    await page.waitForFunction(() => !document.getElementById('emuMaintenance').hidden, null, { timeout: 13000 }); /* パスポートIDが届くのを最大10秒待ってから決める */
     assert.match(await page.locator('#emuMaintenance').innerText(), /このアカウントは運営ではないため、再開までお待ちください。/);
     assert.equal(await page.getByRole('button', { name: '運営の方はこちら（ログイン）' }).count(), 1, 'ボタンは1つだけ');
   } finally { await page.close(); }
@@ -123,6 +123,30 @@ test('「運営の方はこちら」：ログイン画面に進める。運営�
     await page.waitForTimeout(400);
     assert.equal(await shown(page), false, '戻ってきてもログイン画面のまま');
     await page.evaluate(() => { localStorage.setItem('emuWallet', '0x' + 'c'.repeat(40)); });
-    await page.waitForFunction(() => !document.getElementById('emuMaintenance').hidden, null, { timeout: 3000 });
+    await page.waitForFunction(() => !document.getElementById('emuMaintenance').hidden, null, { timeout: 13000 }); /* パスポートIDが届くのを最大10秒待ってから決める */
+  } finally { await page.close(); }
+});
+
+/* 11/30 オーナーからパスポートID：アドレスが変わっても、2つのアカウントのパスポートIDなら入れる */
+test('パスポートID（俺たちの青春・メンマ）でも入れる。ほかのパスポートは入れない。あとから届いても閉じる', async () => {
+  const now = Date.now();
+  const json = { from: iso(now - 60000), until: iso(now + 3600000), operatorsOnly: true, message: 'x' };
+  let page = await open(json, '0x' + 'd'.repeat(40));
+  try {
+    assert.equal(await shown(page), true, 'アドレスだけでは分からない');
+    await page.evaluate(() => { window._spIdentity = { schoolParkId: 'SP-MYZH-V5K9-MTVN-X1JX' }; window.dispatchEvent(new CustomEvent('schoolpark-id')); });
+    assert.equal(await shown(page), false, '俺たちの青春のパスポートIDが届いたら閉じる');
+  } finally { await page.close(); }
+  page = await open(json);
+  try {
+    await page.getByRole('button', { name: '運営の方はこちら（ログイン）' }).click();
+    await page.evaluate(() => { window.connectedAccount = '0x' + 'e'.repeat(40); setTimeout(() => { window._spIdentity = { schoolParkId: 'SP-Z29B-SE17-XZRA-7AZS' }; }, 1500); });
+    await page.waitForTimeout(3000);
+    assert.equal(await shown(page), false, 'メンマのパスポートIDが少し遅れて届いても入れる');
+  } finally { await page.close(); }
+  page = await open(json, '0x' + 'f'.repeat(40));
+  try {
+    await page.evaluate(() => { window._spIdentity = { schoolParkId: 'SP-AAAA-BBBB-CCCC-DDDD' }; window.dispatchEvent(new CustomEvent('schoolpark-id')); });
+    assert.equal(await shown(page), true, 'ほかのパスポートは入れない');
   } finally { await page.close(); }
 });
