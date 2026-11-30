@@ -25479,6 +25479,8 @@ function openEchoFieldDirect() {
   if (closeBtn) closeBtn.textContent = "✕ 遊びを閉じる";
   document.body.classList.remove('emu-sky-open');
   closeBtn.style.display = "inline-flex";
+  /* 11/30 オーナー「ECHO FIELD：まず問い合わせボタンは非表示」。星空と同じく遊んでいる間は💬を隠す（closePopup で戻す） */
+  document.body.classList.add('room2-open');
 }
 
 
