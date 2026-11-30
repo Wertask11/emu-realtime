@@ -18,11 +18,14 @@ const { DAYS: JPYC_DAYS } = require("./emuer-v2/jpyc-gifts");
 
 /* 12月の「挑戦納めカレンダー」（ログインボーナス・全員向け。クエストではない）を、日程のカレンダーにも重ねて出す（11/30 オーナー）。
    額は backend/emuer-v2/calendar.js と jpyc-gifts.js がそのまま元（ここで数字を持たない） */
+/* カレンダーのマスに書く短い名前（12月の告知画像と同じ言い方） */
+const SHORT = { "2026-12-05": "週末クエスト", "2026-12-15": "知識シェア", "2026-12-22": "冬至の夜", "2026-12-25": "クリスマス", "2026-12-31": "挑戦納め" };
 function challengeCalendar() {
   return {
     name: "挑戦納めカレンダー", month: december.MONTH, normalEmuer: december.NORMAL,
     special: Object.keys(december.SPECIAL).sort().map((date) => ({
-      date, name: december.SPECIAL[date].name, emuer: december.SPECIAL[date].emuer, jpyc: JPYC_DAYS[date] || 0 }))
+      date, name: december.SPECIAL[date].name, short: SHORT[date] || december.SPECIAL[date].name,
+      emuer: december.SPECIAL[date].emuer, jpyc: JPYC_DAYS[date] || 0 }))
   };
 }
 
