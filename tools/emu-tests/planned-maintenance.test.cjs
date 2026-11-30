@@ -87,3 +87,37 @@ test('上限（無料枠）のときの文は今までどおり（理由を渡�
     assert.match(await page.locator('.emu-mt-why').innerText(), /混み合いました/);
   } finally { await page.close(); }
 });
+
+/* 11/30 オーナー「運営だけ入れてほかは入れない形にして。最初の頃それしてたでしょ」：
+   ログインしていない端末でも、メンテナンス画面の「運営の方はこちら（ログイン）」からログインできる。
+   運営ならそのまま入れて、運営でなければメンテナンス画面に戻す。LINE などで画面を移って戻ってきても、ログインを待つ */
+test('「運営の方はこちら」：ログイン画面に進める。運営なら入れる・運営でなければ戻す。画面を移って戻っても待つ', async () => {
+  const now = Date.now();
+  const json = { from: iso(now - 60000), until: iso(now + 3600000), operatorsOnly: true, message: '冬の模様替え中です。' };
+  let page = await open(json);
+  try {
+    await page.getByRole('button', { name: '運営の方はこちら（ログイン）' }).click();
+    assert.equal(await shown(page), false, 'ログイン画面に進める');
+    await page.evaluate(() => { window.connectedAccount = '0x66a676fdb1d45914472d3e0b53c75c8d0cfd2a98'; });
+    await page.waitForTimeout(1200);
+    assert.equal(await shown(page), false, '運営（スマホの運営パスポート）はそのまま入れる');
+  } finally { await page.close(); }
+  page = await open(json);
+  try {
+    await page.getByRole('button', { name: '運営の方はこちら（ログイン）' }).click();
+    await page.evaluate(() => { window.connectedAccount = '0x' + 'b'.repeat(40); });
+    await page.waitForFunction(() => !document.getElementById('emuMaintenance').hidden, null, { timeout: 3000 });
+    assert.match(await page.locator('#emuMaintenance').innerText(), /このアカウントは運営ではないため、再開までお待ちください。/);
+    assert.equal(await page.getByRole('button', { name: '運営の方はこちら（ログイン）' }).count(), 1, 'ボタンは1つだけ');
+  } finally { await page.close(); }
+  /* LINE のログインで画面を移って戻ってきた（同じタブ・sessionStorage に印）：メンテナンス画面を出さずにログインを待つ */
+  page = await open(json);
+  try {
+    await page.getByRole('button', { name: '運営の方はこちら（ログイン）' }).click();
+    await page.reload();
+    await page.waitForTimeout(400);
+    assert.equal(await shown(page), false, '戻ってきてもログイン画面のまま');
+    await page.evaluate(() => { localStorage.setItem('emuWallet', '0x' + 'c'.repeat(40)); });
+    await page.waitForFunction(() => !document.getElementById('emuMaintenance').hidden, null, { timeout: 3000 });
+  } finally { await page.close(); }
+});
