@@ -62,9 +62,14 @@ test('あいだ：運営以外には出す。理由の文と再開の時刻を�
   page = await open(json, '0x' + 'a'.repeat(40));
   try { assert.equal(await shown(page), true, '運営でない人'); } finally { await page.close(); }
   page = await open(json, '0x195f4478ee3865ee1dd360b79e121c638bdd42ac');
-  try { assert.equal(await shown(page), false, '運営（SchoolParkパスポート）は入れる'); } finally { await page.close(); }
+  try { assert.equal(await shown(page), false, '俺たちの青春（SchoolParkパスポート）は入れる'); } finally { await page.close(); }
+  page = await open(json, '0x8ab838ebb2e3bf160bc61b7182d348a8500b35f7');
+  try { assert.equal(await shown(page), false, 'メンマ（スマホ）は入れる'); } finally { await page.close(); }
+  /* 11/30 オーナー「この２つだけ」：運営のほかのアカウント（単3電池）はメンテナンス中は入れない */
+  page = await open(json, '0x66a676fdb1d45914472d3e0b53c75c8d0cfd2a98');
+  try { assert.equal(await shown(page), true, '単3電池は入れない'); } finally { await page.close(); }
   page = await open(json, '0xDCC687C05F130E57597A8525771299A4EFB6EDF7');
-  try { assert.equal(await shown(page), false, '運営（実ウォレット・大文字でも）は入れる'); } finally { await page.close(); }
+  try { assert.equal(await shown(page), false, '俺たちの青春（実ウォレット・大文字でも）は入れる'); } finally { await page.close(); }
 });
 
 test('始まる前に開いた画面にも、始まったら出す。終わったあとは出さない', async () => {
@@ -98,9 +103,9 @@ test('「運営の方はこちら」：ログイン画面に進める。運営�
   try {
     await page.getByRole('button', { name: '運営の方はこちら（ログイン）' }).click();
     assert.equal(await shown(page), false, 'ログイン画面に進める');
-    await page.evaluate(() => { window.connectedAccount = '0x66a676fdb1d45914472d3e0b53c75c8d0cfd2a98'; });
+    await page.evaluate(() => { window.connectedAccount = '0x8ab838ebb2e3bf160bc61b7182d348a8500b35f7'; });
     await page.waitForTimeout(1200);
-    assert.equal(await shown(page), false, '運営（スマホの運営パスポート）はそのまま入れる');
+    assert.equal(await shown(page), false, 'メンマ（スマホ）はそのまま入れる');
   } finally { await page.close(); }
   page = await open(json);
   try {

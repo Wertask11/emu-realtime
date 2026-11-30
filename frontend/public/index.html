@@ -4617,10 +4617,19 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
     "0x195f4478ee3865ee1dd360b79e121c638bdd42ac",   // SchoolParkパスポート
     "0x66a676fdb1d45914472d3e0b53c75c8d0cfd2a98", "0x8ab838ebb2e3bf160bc61b7182d348a8500b35f7" // スマホの運営パスポート
   ];
+  /* 11/30 オーナー「俺達の青春（PC）とメンマ（スマホ）、この２つだけ入れるようにしてくれたらいいよ メンテナンス中は」：
+     メンテナンス中に入れるのは、この2つのアカウントだけ（運営のほかの権限の一覧 SP_OPERATOR_ADDRS は変えない）。
+       俺たちの青春 … 実ウォレット 0xdcc6… と、同じアカウントのSchoolParkパスポート 0x195f…（PCの画面に出ている番号）
+       メンマ       … スマホの運営パスポート 0x8ab8… */
+  window.SP_MAINTENANCE_ADDRS = [
+    "0xdcc687c05f130e57597a8525771299a4efb6edf7",  // 俺たちの青春（実ウォレット）
+    "0x195f4478ee3865ee1dd360b79e121c638bdd42ac",   // 俺たちの青春（SchoolParkパスポート）
+    "0x8ab838ebb2e3bf160bc61b7182d348a8500b35f7"    // メンマ（スマホ）
+  ];
   function isOperator() {
     try {
       var a = String(localStorage.getItem('emuWallet') || window.connectedAccount || '').toLowerCase();
-      return !!a && window.SP_OPERATOR_ADDRS.indexOf(a) >= 0;
+      return !!a && window.SP_MAINTENANCE_ADDRS.indexOf(a) >= 0;
     } catch (e) { return false; }
   }
   /* 11/30 オーナー「運営だけ入れてほかは入れない形にして。最初の頃それしてたでしょ」：
