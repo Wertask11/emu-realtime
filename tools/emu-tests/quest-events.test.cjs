@@ -13,7 +13,7 @@ const INDEX = readHtml('frontend/public/index.html');
 const DAO = readHtml('frontend/public/schoolpark/dao.html');
 const ADMIN = readHtml('frontend/public/membership-admin.html');
 const START = '/* ═══ 日程から参加するクエスト（11/30 オーナー：CONNECT #004 カフェ会・勉強会） ═══';
-const END = 'window._spEvShape = _spEvShape;';
+const END = '/* ═══ ここまで：日程とカレンダー ═══ */';
 const BLOCK = INDEX.slice(INDEX.indexOf(START), INDEX.indexOf(END) + END.length);
 const ADMIN_JS = fs.readFileSync(path.join(__dirname, '../../frontend/public/quest-events-admin.js'), 'utf8');
 
@@ -59,7 +59,7 @@ async function page() {
     };
     /* index.html の日程の欄（const / let を window に出すため、そのまま script として足す） */
     const s = document.createElement('script');
-    s.textContent = block + '\nwindow.__ev = { _spEvShape, _spEvIs, _spEvLabel, _spEvRender, get state() { return _spEv; } };';
+    s.textContent = block + '\nwindow.__ev = { _spEvShape, _spEvIs, _spEvLabel, _spEvRender, _spCalRender, get state() { return _spEv; }, get cal() { return _spCal; } };';
     document.head.appendChild(s);
   }, { block: BLOCK, sessions: SESSIONS() });
   return { ctx, pg, errors };
@@ -72,9 +72,11 @@ test('CONNECT #004 は日程から参加する形。ほかのクエストは今�
       c004: __ev._spEvIs({ id: 'q4', series: 'general', questNumber: 4, guildId: 'connect' }, { enabled: false }),
       fest: __ev._spEvIs({ id: 'q9', series: 'special', questNumber: 2, guildId: 'connect' }, { enabled: false }),
       festOn: __ev._spEvIs({ id: 'q9', series: 'special', questNumber: 2, guildId: 'connect' }, { enabled: true }),
-      work: __ev._spEvIs({ id: 'q2', series: 'general', questNumber: 2, guildId: 'work' }, { enabled: true })
+      work: __ev._spEvIs({ id: 'q2', series: 'general', questNumber: 2, guildId: 'work' }, { enabled: true }),
+      play: __ev._spEvIs({ id: 'q3', series: 'general', questNumber: 3, guildId: 'play' }, { enabled: false }),
+      playOn: __ev._spEvIs({ id: 'q3', series: 'general', questNumber: 3, guildId: 'play' }, { enabled: true })
     }));
-    assert.deepEqual(r, { c004: true, fest: false, festOn: true, work: false });
+    assert.deepEqual(r, { c004: true, fest: false, festOn: true, work: false, play: false, playOn: true }, 'PLAY も運営が日程を出したら日程から参加する形');
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
@@ -189,7 +191,8 @@ test('管理画面：CONNECT のクエストを選び、日付・時間・やる
       window.questEventsListQuests = async () => [
         { id: 'w2', guildId: 'work', series: 'general', questNumber: 2, title: '仕事' },
         { id: 'q4', guildId: 'connect', series: 'general', questNumber: 4, title: 'カフェ会・勉強会に参加する' },
-        { id: 'fest', guildId: 'connect', series: 'special', questNumber: 2, title: '解剖フェス' }];
+        { id: 'fest', guildId: 'connect', series: 'special', questNumber: 2, title: '解剖フェス' },
+        { id: 'q3', guildId: 'play', series: 'general', questNumber: 3, title: '自分の町で、ゴミを拾う' }];
       let sessions = [{ id: 's_aaaaaaaaaa', date: '2026-12-07', start: '14:00', end: '16:00', title: 'カフェ会', mode: 'real', place: '〇〇カフェ', what: '', url: '', mapUrl: '', note: '', canceled: false }];
       window.questEventsAdminApi = async (p, o) => {
         if (o && o.method === 'PUT') { __puts.push(o.body); sessions = o.body.sessions.map((s, i) => Object.assign({ id: s.id || 's_new' + i + 'xxxxx', canceled: false }, s)); return { sessions }; }
@@ -201,7 +204,7 @@ test('管理画面：CONNECT のクエストを選び、日付・時間・やる
     await pg.click('#qevLoad');
     await pg.waitForSelector('[data-qev-edit]');
     const opts = await pg.locator('#qevQuest option').allInnerTexts();
-    assert.deepEqual(opts, ['一般 #004 カフェ会・勉強会に参加する', '特殊 #002 解剖フェス'], 'CONNECT のクエストだけ。#004 が先');
+    assert.deepEqual(opts, ['CONNECT｜一般 #004 カフェ会・勉強会に参加する', 'CONNECT｜特殊 #002 解剖フェス', 'PLAY｜一般 #003 自分の町で、ゴミを拾う'], 'PLAY と CONNECT のクエスト（WORK は出さない）。#004 が先');
     const body = await pg.locator('#qevBody').innerText();
     assert.match(body, /参加する人 1人：天輝/);
     assert.match(body, /🎄 週末のクエストDay/, '挑戦納めの特別な日に置いた回に印');
@@ -231,4 +234,49 @@ test('管理画面：CONNECT のクエストを選び、日付・時間・やる
     assert.equal(await pg.evaluate(() => __puts[1].sessions[0].canceled), true);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
+});
+
+test('Emu のカレンダー：お知らせ・ログインボーナスの日・PLAY と CONNECT の会が全部並び、会はその場で参加できる', async () => {
+  const { ctx, pg, errors } = await page();
+  try {
+    await pg.evaluate(() => {
+      const d = (n) => new Date(Date.now() + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10);
+      window.__idx = {
+        december: { name: '挑戦納めカレンダー', month: d(5).slice(0, 7), normalEmuer: 20, special: [{ date: d(5), name: '週末のクエストDay', emuer: 60, jpyc: 10 }] },
+        siteEvents: [{ id: 'e_a', date: d(5), end: '', time: '12:00〜', kind: 'notice', title: 'メンテナンスあけ', detail: '再開します' },
+          { id: 'e_b', date: d(4), end: d(6), time: '', kind: 'city', title: 'City に雪', detail: '' }],
+        quests: [
+          { questId: 'q4', title: 'カフェ会・勉強会に参加する', guildId: 'connect', series: 'general', questNumber: 4, sessions: [{ id: 's_aaaaaaaaaa', date: d(5), start: '14:00', end: '16:00', title: 'カフェ会', mode: 'real', place: '〇〇カフェ', joined: 1, canceled: false }] },
+          { questId: 'q3', title: '自分の町で、ゴミを拾う', guildId: 'play', series: 'general', questNumber: 3, sessions: [{ id: 's_pppppppppp', date: d(5), start: '9:00', end: '10:00', title: 'ゴミ拾い', mode: 'real', place: '〇〇公園', joined: 0, canceled: false }] }]
+      };
+      const base = window.fetch;
+      window.fetch = async (url) => (/quest-events\/\?t=/.test(url) ? { ok: true, json: async () => __idx }
+        : /quest-events\/q3/.test(url) ? { ok: true, json: async () => ({ enabled: true, sessions: __idx.quests[1].sessions }) } : base(url));
+    });
+    await pg.evaluate(() => window.spCalendarOpen(null));
+    await pg.waitForSelector('#spCalModal .ev-grid');
+    await pg.evaluate(() => { const d = new Date(Date.now() + 9 * 3600000 + 5 * 86400000).toISOString().slice(0, 10); __ev.cal.month = Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1; __ev.cal.day = d; __ev._spCalRender(); });
+    const t = await pg.locator('#spCalModal .ev-list').innerText();
+    assert.match(t, /🎄 週末のクエストDay：この日のログインボーナス \+60 EMUER ＋ 10 JPYC/);
+    assert.match(t, /📢 メンテナンスあけ/);
+    assert.match(t, /🏙️ City に雪/, '何日か続くお知らせも、その間の日に出る');
+    assert.match(t, /CONNECT[\s\S]*カフェ会[\s\S]*PLAY[\s\S]*ゴミ拾い|PLAY[\s\S]*ゴミ拾い[\s\S]*CONNECT[\s\S]*カフェ会/);
+    assert.equal(await pg.locator('#spCalModal [data-cal-join]').count(), 2, 'PLAY と CONNECT の会に、参加のボタン');
+    /* PLAY の会にカレンダーからそのまま参加する（受けた印に回が付き、「やってみた」が残る） */
+    await pg.click('#spCalModal [data-cal-join="s_pppppppppp"]');
+    await pg.waitForFunction(() => __seen.alerts.length > 0);
+    const seen = await pg.evaluate(() => __seen);
+    assert.equal(seen.commits['0xme'].sessionId, 's_pppppppppp');
+    assert.match(seen.logs[0].body, /^参加する回：.*ゴミ拾い（リアル：〇〇公園）$/);
+    await pg.waitForFunction(() => /✓ あなたの参加する回/.test(document.querySelector('#spCalModal .ev-list').innerText));
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test('入口：アカウントのメニュー・PLAY と CONNECT のギルド・キーボード（9）からカレンダーを開ける', () => {
+  assert.ok(INDEX.includes('onclick="closeAccountMenu(); window.spCalendarOpen && window.spCalendarOpen()">📅 カレンダー</button>'));
+  assert.equal((DAO.match(/onClick="\{\{ gs\.openCal \}\}"/g) || []).length, 2, 'PLAY と CONNECT の画面');
+  assert.ok(DAO.includes("openCal: () => { try { window.parent.spCalendarOpen(this); } catch (e) {} },"));
+  const KEYS = fs.readFileSync(path.join(__dirname, '../../frontend/public/shortcut-keys.js'), 'utf8');
+  assert.ok(KEYS.includes("'9': 'calendar'"));
 });

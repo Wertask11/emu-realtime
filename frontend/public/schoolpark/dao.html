@@ -1115,6 +1115,8 @@ if (window.top === window.self) window.location.replace('/');
                   <sc-for list="{{ gs.pChips }}" as="f" hint-placeholder-count="4"><button type="button" class="sp-wk-chip" aria-pressed="{{ f.on }}" onClick="{{ f.go }}">{{ f.label }}</button></sc-for>
                 </div>
               </section>
+              <!-- 11/30 オーナー「PLAY と CONNECT はカレンダーからも選べるようにしたい」：Emu 全体のカレンダー（親の spCalendarOpen） -->
+              <section class="sp-wk-sec" aria-label="カレンダー"><div class="sp-wk-row" role="button" tabindex="0" onClick="{{ gs.openCal }}"><div class="sp-wk-row-main"><div class="sp-wk-row-title">📅 カレンダーで日を選ぶ</div><div class="sp-wk-row-meta">{{ gs.calText }}</div></div><div class="sp-wk-row-side"><span class="sp-wk-mark">カレンダーを開く →</span></div></div></section>
               <section class="sp-pl-grid" aria-label="遊べるもの">
                 <sc-for list="{{ gs.pCards }}" as="c" hint-placeholder-count="4">
                   <div class="sp-pl-card" data-kind="{{ c.kind }}">
@@ -1189,6 +1191,8 @@ if (window.top === window.self) window.location.replace('/');
                 </sc-if>
               </section>
 
+              <!-- 11/30：交流の予定もカレンダーから選べる（親の spCalendarOpen） -->
+              <section class="sp-wk-sec" aria-label="カレンダー"><div class="sp-wk-row" role="button" tabindex="0" onClick="{{ gs.openCal }}"><div class="sp-wk-row-main"><div class="sp-wk-row-title">📅 カレンダーで日を選ぶ</div><div class="sp-wk-row-meta">{{ gs.calText }}</div></div><div class="sp-wk-row-side"><span class="sp-wk-mark">カレンダーを開く →</span></div></div></section>
               <section class="sp-wk-sec" aria-label="今週の交流">
                 <div class="sp-wk-sec-head"><div class="sp-wk-sec-title">交流の予定</div><div class="sp-wk-sec-sub">カフェ会・勉強会・フェスなど。CONNECT のクエスト</div></div>
                 <sc-if value="{{ gs.cNoQuests }}"><div class="sp-wk-empty">いま受付中の交流の予定はありません。決まったら、ここに並びます。</div></sc-if>
@@ -1992,6 +1996,10 @@ class Component extends DCLogic {
       closeGuildDetail: () => this.setState({guildDetailOpen:false}),
       gs: !def ? {} : Object.assign({
         isWork: def.layout === 'work', isPlay: def.layout === 'play', isConnect: def.layout === 'connect', isWeb3: def.layout === 'web3',
+        /* Emu 全体のカレンダー（11/30）。日程のある PLAY・CONNECT の会を、日付から選んで参加できる。お知らせ・ログインボーナスの日も並ぶ */
+        openCal: () => { try { window.parent.spCalendarOpen(this); } catch (e) {} },
+        calText: def.layout === 'play' ? 'PLAY の会（ゴミ拾いなど）の日を、カレンダーから選んで参加できます。12月の予定もまとめて見られます。'
+          : 'カフェ会・勉強会などの日を、カレンダーから選んで参加できます。12月の予定もまとめて見られます。',
         sub: def.sub || '', hasSub: !!def.sub,
         plainQuests: !def.layout,
         stepsTop: !def.layout, stepsBottom: def.layout === 'work',
