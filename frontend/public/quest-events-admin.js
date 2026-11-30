@@ -64,20 +64,87 @@
       render();
     } catch (e) { body.innerHTML = '<p class="empty" style="text-align:left">' + esc(errText(e)) + "</p>"; }
   }
+  /* 11/30 オーナー：「管理画面のカレンダー小さすぎる」。ブラウザの日付の小窓（とても小さい）をやめ、
+     大きな月のカレンダーを画面の中に出して、日を押して選ぶ。開き方もラジオではなく大きいボタンにする。 */
+  const STYLE = '#questEventsPanel .qev-form label{margin-top:4px}'
+    + '#questEventsPanel .qev-cal{background:#fff;border:1.5px solid #e2dccd;border-radius:12px;padding:12px;max-width:560px}'
+    + '#questEventsPanel .qev-cal-nav{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:16px;margin-bottom:8px}'
+    + '#questEventsPanel .qev-cal-nav button,#questEventsPanel .qev-mode button{font:inherit;cursor:pointer;border-radius:10px;border:1.5px solid #cfc7b4;background:#fff;padding:8px 14px;min-height:42px}'
+    + '#questEventsPanel .qev-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}'
+    + '#questEventsPanel .qev-wd{text-align:center;font-size:13px;font-weight:700;color:#6E695C}#questEventsPanel .qev-wd.sun{color:#B0405A}#questEventsPanel .qev-wd.sat{color:#3b58a3}'
+    + '#questEventsPanel .qev-day{font:inherit;font-size:16px;min-height:52px;border-radius:10px;border:1.5px solid #e8e2d4;background:#fbf9f3;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px}'
+    + '#questEventsPanel .qev-day:hover:not(:disabled){border-color:#B0405A}'
+    + '#questEventsPanel .qev-day:disabled{opacity:.35;cursor:default}'
+    + '#questEventsPanel .qev-day.on{background:#B0405A;border-color:#B0405A;color:#fff;font-weight:700}'
+    + '#questEventsPanel .qev-day.today{border-color:#9A6A2B}'
+    + '#questEventsPanel .qev-day i{font-style:normal;font-size:11px;line-height:1;color:#B0405A}#questEventsPanel .qev-day.on i{color:#fff}'
+    + '#questEventsPanel .qev-picked{margin-top:8px;font-weight:700;font-size:15px}'
+    + '#questEventsPanel .qev-time{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#questEventsPanel .qev-time input{width:auto;min-width:150px;font-size:16px;margin-top:0}'
+    + '#questEventsPanel .qev-mode{display:flex;gap:8px;flex-wrap:wrap}#questEventsPanel .qev-mode button[aria-pressed="true"]{background:#B0405A;border-color:#B0405A;color:#fff;font-weight:700}';
+  function style() {
+    if (document.getElementById("qevStyle")) return;
+    const st = document.createElement("style"); st.id = "qevStyle"; st.textContent = STYLE; document.head.appendChild(st);
+  }
+  const pad = (n) => String(n).padStart(2, "0");
+  const todayJst = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  let pick = { month: 0, date: "" };
+  function calHtml() {
+    const y = Math.floor(pick.month / 12), m = pick.month % 12;
+    const startWd = new Date(Date.UTC(y, m, 1)).getUTCDay(), days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const today = todayJst();
+    const has = {};
+    ((S.data && S.data.sessions) || []).forEach((x) => { if (!x.canceled) has[x.date] = (has[x.date] || 0) + 1; });
+    let cells = WEEK.map((w, i) => '<div class="qev-wd' + (i === 0 ? " sun" : i === 6 ? " sat" : "") + '">' + w + "</div>").join("");
+    for (let i = 0; i < startWd; i++) cells += "<div></div>";
+    for (let d = 1; d <= days; d++) {
+      const key = y + "-" + pad(m + 1) + "-" + pad(d);
+      cells += '<button type="button" class="qev-day' + (key === pick.date ? " on" : "") + (key === today ? " today" : "") + '" data-qev-day="' + key + '"'
+        + (key < today ? " disabled" : "") + ' aria-label="' + (m + 1) + "月" + d + "日" + (has[key] ? "（会が" + has[key] + "回）" : "") + '">'
+        + d + (has[key] ? "<i>● " + has[key] + "回</i>" : "") + "</button>";
+    }
+    const picked = pick.date ? "選んだ日：" + Number(pick.date.slice(5, 7)) + "月" + Number(pick.date.slice(8, 10)) + "日（" + WEEK[new Date(pick.date + "T12:00:00+09:00").getUTCDay()] + "）" : "日付を押して選んでください（● はもう会がある日）";
+    return '<div class="qev-cal-nav"><button type="button" data-qev-month="-1" aria-label="前の月">‹ 前の月</button><span>' + y + "年" + (m + 1) + '月</span><button type="button" data-qev-month="1" aria-label="次の月">次の月 ›</button></div>'
+      + '<div class="qev-cal-grid">' + cells + '</div><div class="qev-picked">' + esc(picked) + "</div>";
+  }
+  function mountForm(root, s) {
+    const t = todayJst();
+    pick = { date: s ? s.date : "", month: 0 };
+    const base = pick.date || t;
+    pick.month = Number(base.slice(0, 4)) * 12 + Number(base.slice(5, 7)) - 1;
+    const cal = root.querySelector("#qevCal");
+    const draw = () => { cal.innerHTML = calHtml(); const h = root.querySelector("#qevDate"); if (h) h.value = pick.date; };
+    draw();
+    cal.onclick = (e) => {
+      const nav = e.target.closest("[data-qev-month]");
+      if (nav) { pick.month += Number(nav.dataset.qevMonth); draw(); return; }
+      const day = e.target.closest("[data-qev-day]");
+      if (day && !day.disabled) { pick.date = day.dataset.qevDay; draw(); }
+    };
+    const modeBox = root.querySelector(".qev-mode");
+    const setMode = (mode) => {
+      modeBox.dataset.mode = mode;
+      modeBox.querySelectorAll("[data-qev-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.qevMode === mode)));
+      root.querySelector("#qevRealBox").hidden = mode !== "real";
+      root.querySelector("#qevOnlineBox").hidden = mode !== "online";
+    };
+    modeBox.onclick = (e) => { const b = e.target.closest("[data-qev-mode]"); if (b) setMode(b.dataset.qevMode); };
+    setMode(s && s.mode === "online" ? "online" : "real");
+  }
   function form(s) {
+    style();
     const v = s || { date: "", start: "14:00", end: "16:00", title: "カフェ会", what: "", mode: "real", place: "", mapUrl: "", url: "", note: "" };
-    return '<div class="qev-form" style="display:grid;gap:8px;background:#faf7f0;border:1px solid #ddd;border-radius:10px;padding:12px;margin:10px 0">'
-      + '<b>' + (s ? "この回を直す" : "新しい回を足す") + "</b>"
-      + '<label>日付 <input type="date" id="qevDate" value="' + esc(v.date) + '"></label>'
-      + '<label>時間 <input type="time" id="qevStart" value="' + esc(v.start) + '"> 〜 <input type="time" id="qevEnd" value="' + esc(v.end) + '">（終わりは空でもよい）</label>'
+    return '<div class="qev-form" style="display:grid;gap:10px;background:#faf7f0;border:1px solid #ddd;border-radius:12px;padding:16px;margin:10px 0">'
+      + '<b style="font-size:16px">' + (s ? "この回を直す" : "新しい回を足す") + "</b>"
+      + '<div><div style="font-weight:700;margin-bottom:6px">日付</div><div class="qev-cal" id="qevCal"></div><input type="hidden" id="qevDate" value="' + esc(v.date) + '"></div>'
+      + '<div><div style="font-weight:700;margin-bottom:6px">時間</div><div class="qev-time"><input type="time" id="qevStart" value="' + esc(v.start) + '" aria-label="始まる時間"> 〜 <input type="time" id="qevEnd" value="' + esc(v.end) + '" aria-label="終わる時間"><small>（終わりは空でもよい）</small></div></div>'
       + '<label>会の名前 <input id="qevTitle" maxlength="40" value="' + esc(v.title) + '" placeholder="カフェ会／勉強会 など"></label>'
-      + '<label>やること <textarea id="qevWhat" maxlength="400" rows="3" style="width:100%" placeholder="例：近況と、最近やってみたことを1人1つずつ話す">' + esc(v.what) + "</textarea></label>"
-      + '<div>開き方 <label><input type="radio" name="qevMode" value="real"' + (v.mode !== "online" ? " checked" : "") + "> リアル（会場）</label> "
-      + '<label><input type="radio" name="qevMode" value="online"' + (v.mode === "online" ? " checked" : "") + "> オンライン（URL）</label></div>"
-      + '<label>会場 <input id="qevPlace" maxlength="120" style="width:100%" value="' + esc(v.place) + '" placeholder="例：〇〇カフェ（〇〇駅 徒歩3分）"></label>'
-      + '<label>会場の地図（任意） <input id="qevMap" maxlength="300" style="width:100%" value="' + esc(v.mapUrl) + '" placeholder="https://maps.google.com/…"></label>'
-      + '<label>オンラインのURL <input id="qevUrl" maxlength="300" style="width:100%" value="' + esc(v.url) + '" placeholder="https://meet.google.com/…（あとからでもよい）"></label>'
-      + '<label>ひとこと（任意） <input id="qevNote" maxlength="200" style="width:100%" value="' + esc(v.note) + '" placeholder="例：飲み物代は各自。初めての人も歓迎"></label>'
+      + '<label>やること <textarea id="qevWhat" maxlength="400" rows="3" placeholder="例：近況と、最近やってみたことを1人1つずつ話す">' + esc(v.what) + "</textarea></label>"
+      + '<div><div style="font-weight:700;margin-bottom:6px">開き方</div><div class="qev-mode" data-mode="' + (v.mode === "online" ? "online" : "real") + '">'
+      + '<button type="button" data-qev-mode="real">🏠 リアル（会場）</button><button type="button" data-qev-mode="online">💻 オンライン（URL）</button></div></div>'
+      + '<div id="qevRealBox"><label>会場 <input id="qevPlace" maxlength="120" value="' + esc(v.place) + '" placeholder="例：〇〇カフェ（〇〇駅 徒歩3分）"></label>'
+      + '<label>会場の地図（任意） <input id="qevMap" maxlength="300" value="' + esc(v.mapUrl) + '" placeholder="https://maps.google.com/…"></label></div>'
+      + '<div id="qevOnlineBox" hidden><label>オンラインのURL <input id="qevUrl" maxlength="300" value="' + esc(v.url) + '" placeholder="https://meet.google.com/…（あとからでもよい）"></label></div>'
+      + '<label>ひとこと（任意） <input id="qevNote" maxlength="200" value="' + esc(v.note) + '" placeholder="例：飲み物代は各自。初めての人も歓迎"></label>'
       + '<div class="actions"><button class="act ok" id="qevSave">' + (s ? "直して保存" : "足して保存") + '</button>' + (s ? '<button class="act neutral" id="qevCancelEdit">やめる</button>' : "") + "</div></div>";
   }
   function render() {
@@ -112,11 +179,11 @@
     body.querySelectorAll("[data-qev-uncancel]").forEach((b) => { b.onclick = () => setCancel(b.dataset.qevUncancel, false); });
     body.querySelectorAll("[data-qev-del]").forEach((b) => { b.onclick = () => remove(b.dataset.qevDel); });
     const save = document.getElementById("qevSave");
-    if (save) save.onclick = () => saveForm(null);
+    if (save) { mountForm(body, null); save.onclick = () => saveForm(null); }
   }
   function readForm() {
     const val = (id) => (document.getElementById(id) || {}).value || "";
-    const mode = (document.querySelector('input[name="qevMode"]:checked') || {}).value || "real";
+    const mode = ((document.querySelector("#questEventsPanel .qev-mode") || {}).dataset || {}).mode === "online" ? "online" : "real";
     return { date: val("qevDate"), start: val("qevStart"), end: val("qevEnd"), title: val("qevTitle").trim() || "カフェ会",
       what: val("qevWhat"), mode, place: val("qevPlace"), mapUrl: val("qevMap").trim(), url: val("qevUrl").trim(), note: val("qevNote") };
   }
@@ -127,6 +194,7 @@
     render();
     const body = document.getElementById("qevBody");
     body.insertAdjacentHTML("afterbegin", form(s));
+    mountForm(body, s);
     document.getElementById("qevSave").onclick = () => saveForm(id);
     document.getElementById("qevCancelEdit").onclick = () => { S.editing = null; render(); };
   }
@@ -147,7 +215,7 @@
   }
   async function saveForm(id) {
     const v = readForm();
-    if (!v.date) { alert(ERR.BAD_DATE); return; }
+    if (!v.date) { alert("カレンダーで日付を押して選んでください。"); return; }
     const list = (S.data.sessions || []).map((s) => (s.id === id ? Object.assign({}, s, v) : s));
     if (!id) list.push(v);
     await put(list, id ? "直しました。" : "足しました。クエストの詳細とカレンダーに出ます。");
