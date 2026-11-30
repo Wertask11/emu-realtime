@@ -24,11 +24,12 @@
     { id: 'reizo', label: '🧊 冷蔵庫くんに聞く', run: call('spReizoOpen') },
     { id: 'lab', label: '🧪 Knowledge Lab', run: call('openEmuKnowledgeLab') },
     { id: 'text', label: '📖 Knowledge Text', run: call('openSpRoom', '/admin/room1/index.html', 'Knowledge Text') },
+    { id: 'calendar', label: '📅 カレンダー', run: call('spCalendarOpen') },
     { id: 'rewards', label: '🎁 報酬・ログインボーナス', run: call('wsOpenRewards') },
     { id: 'me', label: '🙂 名前と写真', run: call('openMeSheet') },
     { id: 'settings', label: '⚙️ 設定', run: call('openSettingsSheet') }
   ];
-  var DEFAULTS = { '1': 'read', '2': 'search', '3': 'practice', '4': 'wisdom', '5': 'city', '6': 'post', '7': 'passport', '8': 'reizo', '9': 'none' };
+  var DEFAULTS = { '1': 'read', '2': 'search', '3': 'practice', '4': 'wisdom', '5': 'city', '6': 'post', '7': 'passport', '8': 'reizo', '9': 'calendar' };
   var byId = {}; ACTIONS.forEach(function (a) { byId[a.id] = a; });
 
   function isPc() {

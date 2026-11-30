@@ -27,7 +27,7 @@ async function open(ctxOpts) {
   await pg.goto('http://emu.test/');
   await pg.evaluate(() => {
     window.__calls = [];
-    for (const n of ['showEmuFeed', 'showEmuRequests', 'showEmuPractice', 'showEmuWisdom', 'showEmuCity', 'openSpPassport', 'spReizoOpen', 'openSettingsSheet'])
+    for (const n of ['showEmuFeed', 'showEmuRequests', 'showEmuPractice', 'showEmuWisdom', 'showEmuCity', 'openSpPassport', 'spReizoOpen', 'openSettingsSheet', 'spCalendarOpen'])
       window[n] = () => __calls.push(n);
     window.openSpRoom = (u) => __calls.push('room:' + u);
   });
@@ -35,13 +35,13 @@ async function open(ctxOpts) {
   return { ctx, pg, errors };
 }
 
-test('パソコン：1〜5 は左のメニューの番号どおり（知識を読む・探す・試す・知恵ライブラリ・City）。6 投稿・7 パスポート・8 冷蔵庫くん', async () => {
+test('パソコン：1〜5 は左のメニューの番号どおり（知識を読む・探す・試す・知恵ライブラリ・City）。6 投稿・7 パスポート・8 冷蔵庫くん・9 カレンダー', async () => {
   const { ctx, pg, errors } = await open();
   try {
     await pg.click('body');
     for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9']) await pg.keyboard.press(k);
-    assert.deepEqual(await pg.evaluate(() => __calls), ['showEmuFeed', 'showEmuRequests', 'showEmuPractice', 'showEmuWisdom', 'showEmuCity', 'post', 'openSpPassport', 'spReizoOpen']);
-    assert.match(await pg.locator('#emuKeyToast').innerText(), /8：冷蔵庫くんに聞く/);
+    assert.deepEqual(await pg.evaluate(() => __calls), ['showEmuFeed', 'showEmuRequests', 'showEmuPractice', 'showEmuWisdom', 'showEmuCity', 'post', 'openSpPassport', 'spReizoOpen', 'spCalendarOpen']);
+    assert.match(await pg.locator('#emuKeyToast').innerText(), /9：カレンダー/);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });

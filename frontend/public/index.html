@@ -5602,6 +5602,7 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
         <button type="button" role="menuitem" onclick="emuAccountLab('mine')">Knowledge Lab の記録</button>
         <button type="button" role="menuitem" onclick="emuAccountLab('writer')">書き手プロフィール</button>
         <!-- 共通の設定（名前 / プロフィール画像もここから） -->
+        <button type="button" role="menuitem" onclick="closeAccountMenu(); window.spCalendarOpen && window.spCalendarOpen()">📅 カレンダー</button>
         <button type="button" role="menuitem" onclick="accountGo('settings')">設定</button>
         <!-- 気づいたことを送る口。スマホでは画面に浮かぶボタンが知識の本文に
              かぶっていたので、こちらへ移した。 -->
@@ -20157,7 +20158,8 @@ const SP_EV_API = 'https://emu-realtime.onrender.com/api/schoolpark/quest-events
 const _spEvCache = new Map();
 const SP_EV_WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 function _spEvCandidate(q) {
-  return !!q && !SpQuestStore.isFounder(q) && String(q.guildId || '') === 'connect';
+  /* 11/30 オーナー「PLAY と CONNECT はカレンダーからも選べるようにしたい」：PLAY も、運営が日程を出したら日程から参加する形 */
+  return !!q && !SpQuestStore.isFounder(q) && ['connect', 'play'].indexOf(String(q.guildId || '')) >= 0;
 }
 /* #004 はいつも日程から選ぶ形。ほかの CONNECT のクエストは、運営が日程を出して「日程から選ぶ」にしたときだけ */
 function _spEvIs(q, data) {
@@ -20250,31 +20252,33 @@ function _spEvStyle() {
   if (document.getElementById('spEvStyle')) return;
   const st = document.createElement('style');
   st.id = 'spEvStyle';
-  st.textContent = '#spEvModal{position:fixed;inset:0;z-index:13000;background:rgba(20,19,16,.5);display:flex;align-items:center;justify-content:center;padding:12px}'
-    + '#spEvModal[hidden]{display:none}'
-    + '#spEvModal .ev-box{background:#FBF9F3;color:#141310;border-radius:16px;width:min(560px,100%);max-height:calc(100dvh - 24px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.7}'
-    + '#spEvModal .ev-head{display:flex;align-items:flex-start;gap:10px}#spEvModal .ev-head h2{margin:0;font-size:17px;flex:1}'
-    + '#spEvModal .ev-sub{font-size:12px;color:#6E695C}'
-    + '#spEvModal button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid rgba(20,19,16,.2);background:#fff;color:#141310;padding:8px 12px;min-height:40px}'
-    + '#spEvModal .ev-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700}'
-    + '#spEvModal .ev-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}'
-    + '#spEvModal .ev-wd{font-size:11px;text-align:center;color:#6E695C}#spEvModal .ev-wd:first-child{color:#B0405A}#spEvModal .ev-wd:last-child{color:#3b58a3}'
-    + '#spEvModal .ev-d{min-height:46px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:9px;border:1px solid transparent;background:transparent;font-size:13px}'
-    + '#spEvModal .ev-d.has{background:#fff;border-color:rgba(176,64,90,.35);font-weight:700}'
-    + '#spEvModal .ev-d.past{opacity:.45}#spEvModal .ev-d.empty{visibility:hidden}'
-    + '#spEvModal .ev-d.sel{outline:2px solid #B0405A;outline-offset:1px}'
-    + '#spEvModal .ev-d i{font-style:normal;font-size:10px;color:#B0405A;line-height:1}#spEvModal .ev-d.mine i{color:#2F7D4F}'
-    + '#spEvModal .ev-list{display:flex;flex-direction:column;gap:10px}'
-    + '#spEvModal .ev-s{background:#fff;border:1px solid rgba(20,19,16,.14);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}'
-    + '#spEvModal .ev-s.mine{border-color:#2F7D4F;box-shadow:0 0 0 1px #2F7D4F inset}'
-    + '#spEvModal .ev-s b{font-size:15px}#spEvModal .ev-s .ev-meta{font-size:13px;color:#3B382F;white-space:pre-wrap;overflow-wrap:anywhere}'
-    + '#spEvModal .ev-s .ev-tag{font-size:11px;font-weight:700;color:#B0405A}#spEvModal .ev-s .ev-ok{font-size:12px;font-weight:700;color:#2F7D4F}'
-    + '#spEvModal .ev-s a{color:#B0405A;font-weight:700}'
-    + '#spEvModal .ev-go{background:#B0405A;color:#fff;border-color:#B0405A;font-weight:700;align-self:flex-start}'
-    + '#spEvModal .ev-go:disabled{opacity:.5;cursor:default}'
-    + '#spEvModal .ev-d.xmas{background:#fff7ec;border-color:rgba(154,106,43,.45)}#spEvModal .ev-d .ev-x{font-size:10px;line-height:1;font-weight:400}'
-    + '#spEvModal .ev-xmas{font-size:13px;background:#fff7ec;border:1px solid rgba(154,106,43,.3);border-radius:10px;padding:8px 12px;color:#6b4a1c}#spEvModal .ev-xmas.on{font-weight:700;border-color:#9A6A2B}'
-    + '#spEvModal .ev-empty{background:#fff;border:1px dashed rgba(20,19,16,.25);border-radius:12px;padding:14px;color:#6E695C}';
+  st.textContent = '.sp-evm{position:fixed;inset:0;z-index:13000;background:rgba(20,19,16,.5);display:flex;align-items:center;justify-content:center;padding:12px}'
+    + '.sp-evm[hidden]{display:none}'
+    + '.sp-evm .ev-box{background:#FBF9F3;color:#141310;border-radius:16px;width:min(560px,100%);max-height:calc(100dvh - 24px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.7}'
+    + '.sp-evm .ev-head{display:flex;align-items:flex-start;gap:10px}.sp-evm .ev-head h2{margin:0;font-size:17px;flex:1}'
+    + '.sp-evm .ev-sub{font-size:12px;color:#6E695C}'
+    + '.sp-evm button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid rgba(20,19,16,.2);background:#fff;color:#141310;padding:8px 12px;min-height:40px}'
+    + '.sp-evm .ev-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700}'
+    + '.sp-evm .ev-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}'
+    + '.sp-evm .ev-wd{font-size:11px;text-align:center;color:#6E695C}.sp-evm .ev-wd:first-child{color:#B0405A}.sp-evm .ev-wd:last-child{color:#3b58a3}'
+    + '.sp-evm .ev-d{min-height:46px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:9px;border:1px solid transparent;background:transparent;font-size:13px}'
+    + '.sp-evm .ev-d.has{background:#fff;border-color:rgba(176,64,90,.35);font-weight:700}'
+    + '.sp-evm .ev-d.past{opacity:.45}.sp-evm .ev-d.empty{visibility:hidden}'
+    + '.sp-evm .ev-d.sel{outline:2px solid #B0405A;outline-offset:1px}'
+    + '.sp-evm .ev-d i{font-style:normal;font-size:10px;color:#B0405A;line-height:1}.sp-evm .ev-d.mine i{color:#2F7D4F}'
+    + '.sp-evm .ev-list{display:flex;flex-direction:column;gap:10px}'
+    + '.sp-evm .ev-s{background:#fff;border:1px solid rgba(20,19,16,.14);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}'
+    + '.sp-evm .ev-s.mine{border-color:#2F7D4F;box-shadow:0 0 0 1px #2F7D4F inset}'
+    + '.sp-evm .ev-s b{font-size:15px}.sp-evm .ev-s .ev-meta{font-size:13px;color:#3B382F;white-space:pre-wrap;overflow-wrap:anywhere}'
+    + '.sp-evm .ev-s .ev-tag{font-size:11px;font-weight:700;color:#B0405A}.sp-evm .ev-s .ev-ok{font-size:12px;font-weight:700;color:#2F7D4F}'
+    + '.sp-evm .ev-s a{color:#B0405A;font-weight:700}'
+    + '.sp-evm .ev-go{background:#B0405A;color:#fff;border-color:#B0405A;font-weight:700;align-self:flex-start}'
+    + '.sp-evm .ev-go:disabled{opacity:.5;cursor:default}'
+    + '.sp-evm .ev-d.xmas{background:#fff7ec;border-color:rgba(154,106,43,.45)}.sp-evm .ev-d .ev-x{font-size:10px;line-height:1;font-weight:400}'
+    + '.sp-evm .ev-xmas{font-size:13px;background:#fff7ec;border:1px solid rgba(154,106,43,.3);border-radius:10px;padding:8px 12px;color:#6b4a1c}.sp-evm .ev-xmas.on{font-weight:700;border-color:#9A6A2B}'
+    + '.sp-evm .cal-dots{display:flex;gap:1px;font-size:9px;line-height:1}.sp-evm .cal-dots i{font-style:normal}'
+    + '.sp-evm .cal-guild{align-self:flex-start;font-size:10px;font-weight:700;letter-spacing:.08em;color:#fff;border-radius:4px;padding:2px 6px}'
+    + '.sp-evm .ev-empty{background:#fff;border:1px dashed rgba(20,19,16,.25);border-radius:12px;padding:14px;color:#6E695C}';
   document.head.appendChild(st);
 }
 window.spQuestEventOpen = async function (questId, app) {
@@ -20283,6 +20287,7 @@ window.spQuestEventOpen = async function (questId, app) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'spEvModal';
+    el.className = 'sp-evm';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', '参加する日を選ぶ');
@@ -20442,6 +20447,158 @@ async function _spEvJoin(sessionId) {
   }
 }
 window._spEvShape = _spEvShape;
+
+/* ═══ Emu 全体のカレンダー（11/30 オーナー：「全部をカレンダーに反映させて。いちいちXとかで確認しなくてもいいように」
+       「PLAY と CONNECT はカレンダーからも選べるようにしたい」） ═══
+   出すもの：運営のお知らせ（メンテナンス・City の催し・Xの抽選など。管理画面で足せる）／ログインボーナスの日（🎄）／
+             日程のある PLAY・CONNECT のクエストの回（押すとその場で参加＝クエストを受ける）。
+   中身はサーバーの /api/schoolpark/quest-events（1か所）から読む。 */
+const SP_CAL_KIND = { notice: '📢', bonus: '🎁', city: '🏙️', x: '🎯', event: '✨' };
+const SP_CAL_GUILD = { connect: { label: 'CONNECT', color: '#B0405A' }, play: { label: 'PLAY', color: '#C2703D' } };
+let _spCal = null;
+function _spCalOn(e, key) { return e.date === key || (e.end && e.date <= key && key <= e.end); }
+window.spCalendarOpen = async function (app) {
+  _spEvStyle();
+  let el = document.getElementById('spCalModal');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'spCalModal';
+    el.className = 'sp-evm';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Emu for SchoolPark のカレンダー');
+    el.hidden = true;
+    el.addEventListener('click', function (e) {
+      if (e.target === el || e.target.closest('[data-ev-close]')) { el.hidden = true; return; }
+      const nav = e.target.closest('[data-ev-month]');
+      if (nav && _spCal) { _spCal.month += Number(nav.dataset.evMonth); _spCalRender(); return; }
+      const day = e.target.closest('[data-ev-day]');
+      if (day && _spCal) { _spCal.day = day.dataset.evDay; _spCalRender(); return; }
+      const go = e.target.closest('[data-cal-join]');
+      if (go && !go.disabled) _spCalJoin(go.dataset.calQuest, go.dataset.calJoin);
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !el.hidden) el.hidden = true; });
+    document.body.appendChild(el);
+  }
+  el.innerHTML = '<div class="ev-box"><div class="ev-sub">カレンダーを読み込んでいます…</div></div>';
+  el.hidden = false;
+  let idx = null;
+  try {
+    const r = await fetch(SP_EV_API + '?t=' + Date.now());
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    idx = await r.json();
+  } catch (e) { idx = { error: true, siteEvents: [], quests: [], december: null }; }
+  /* 自分がどの回を選んでいるか（ログインしているときだけ） */
+  const mine = {};
+  const p = await spPassportLoad().catch(function () { return null; });
+  if (p) {
+    await Promise.all((idx.quests || []).map(function (q) {
+      return _spRestDoc('sp_quests/' + encodeURIComponent(q.questId) + '/commits/' + encodeURIComponent(p.addr), true, true)
+        .then(function (c) { if (c) mine[q.questId] = { sessionId: String(c.sessionId || ''), approved: c.approved === true }; })
+        .catch(function () {});
+    }));
+  }
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const dec = idx.december && idx.december.month;
+  const base = today.slice(0, 7) < (dec || '') ? dec + '-01' : today;
+  _spCal = { idx: idx, mine: mine, app: app || null, month: Number(base.slice(0, 4)) * 12 + Number(base.slice(5, 7)) - 1, day: base };
+  _spCalRender();
+};
+function _spCalSessions(key) {
+  const out = [];
+  ((_spCal.idx && _spCal.idx.quests) || []).forEach(function (q) {
+    (q.sessions || []).forEach(function (s) { if (s.date === key) out.push({ q: q, s: s }); });
+  });
+  return out.sort(function (a, b) { return a.s.start.localeCompare(b.s.start); });
+}
+function _spCalRender() {
+  const el = document.getElementById('spCalModal');
+  if (!el || !_spCal) return;
+  const C = _spCal, esc = _emuEsc, idx = C.idx;
+  const y = Math.floor(C.month / 12), m = C.month % 12;
+  const pad = function (n) { return String(n).padStart(2, '0'); };
+  const startWd = new Date(Date.UTC(y, m, 1)).getUTCDay();
+  const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const site = idx.siteEvents || [];
+  let cells = SP_EV_WEEK.map(function (w) { return '<div class="ev-wd">' + w + '</div>'; }).join('');
+  for (let i = 0; i < startWd; i++) cells += '<div class="ev-d empty"></div>';
+  for (let d = 1; d <= days; d++) {
+    const key = y + '-' + pad(m + 1) + '-' + pad(d);
+    const sp = _spEvSpecial(idx, key);
+    const evs = site.filter(function (e) { return _spCalOn(e, key); });
+    const ss = _spCalSessions(key).filter(function (x) { return !x.s.canceled; });
+    const isMine = ss.some(function (x) { return C.mine[x.q.questId] && C.mine[x.q.questId].sessionId === x.s.id; });
+    const icons = (sp && sp.special ? '🎄' : '') + evs.map(function (e) { return SP_CAL_KIND[e.kind] || '📢'; })
+      .filter(function (v, i, a) { return a.indexOf(v) === i && !(v === '🎁' && sp && sp.special); }).join('');
+    const dots = ss.map(function (x) { return x.q.guildId; }).filter(function (v, i, a) { return a.indexOf(v) === i; })
+      .map(function (g) { return '<i style="color:' + ((SP_CAL_GUILD[g] || {}).color || '#B0405A') + '">●</i>'; }).join('');
+    const cls = ['ev-d', ss.length ? 'has' : '', sp && sp.special ? 'xmas' : '', key < today ? 'past' : '', key === C.day ? 'sel' : '', isMine ? 'mine' : ''].join(' ');
+    cells += '<button type="button" class="' + cls + '" data-ev-day="' + key + '" aria-label="' + (m + 1) + '月' + d + '日'
+      + (evs.length ? '（お知らせ ' + evs.length + '）' : '') + (ss.length ? '（会 ' + ss.length + '）' : '') + '">'
+      + (icons ? '<b class="ev-x">' + icons + '</b>' : '') + d + (isMine ? '<i>★</i>' : dots ? '<span class="cal-dots">' + dots + '</span>' : '') + '</button>';
+  }
+  /* その日の中身 */
+  let list = '';
+  if (C.day) {
+    const sp = _spEvSpecial(idx, C.day);
+    const evs = site.filter(function (e) { return _spCalOn(e, C.day); });
+    const ss = _spCalSessions(C.day);
+    list += '<div style="font-weight:700">' + Number(C.day.slice(5, 7)) + '月' + Number(C.day.slice(8, 10)) + '日（' + SP_EV_WEEK[new Date(C.day + 'T12:00:00+09:00').getUTCDay()] + '）</div>';
+    if (sp) list += '<div class="ev-xmas' + (sp.special ? ' on' : '') + '">' + esc(sp.text) + '</div>';
+    evs.forEach(function (e) {
+      list += '<div class="ev-s"><b>' + (SP_CAL_KIND[e.kind] || '📢') + ' ' + esc(e.title) + '</b>'
+        + (e.time || e.end ? '<div class="ev-sub">' + esc((e.time || '') + (e.end && e.end !== e.date ? (e.time ? '・' : '') + Number(e.end.slice(5, 7)) + '/' + Number(e.end.slice(8, 10)) + 'まで' : '')) + '</div>' : '')
+        + (e.detail ? '<div class="ev-meta">' + esc(e.detail) + '</div>' : '') + '</div>';
+    });
+    const nowMs = Date.now();
+    ss.forEach(function (x) {
+      const q = x.q, s = x.s, g = SP_CAL_GUILD[q.guildId] || { label: q.guildId.toUpperCase(), color: '#B0405A' };
+      const my = C.mine[q.questId], mineS = !!(my && my.sessionId === s.id), past = _spEvEndMs(s) <= nowMs;
+      let btn;
+      if (s.canceled) btn = '<span class="ev-tag">この回は中止になりました</span>';
+      else if (mineS) btn = '<span class="ev-ok">✓ あなたの参加する回（URL・会場はクエストの詳細に出ます）</span>';
+      else if (past) btn = '<span class="ev-sub">終わった回です</span>';
+      else if (my && my.approved) btn = '<span class="ev-sub">このクエストは完走しています</span>';
+      else btn = '<button type="button" class="ev-go" style="background:' + g.color + ';border-color:' + g.color + '" data-cal-quest="' + esc(q.questId) + '" data-cal-join="' + esc(s.id) + '">'
+        + (my ? 'この回に変える' : 'この回に参加する（クエストを受ける）') + '</button>';
+      list += '<div class="ev-s' + (mineS ? ' mine' : '') + '"><span class="cal-guild" style="background:' + g.color + '">' + esc(g.label) + '</span>'
+        + '<b>' + esc(s.start + (s.end ? '〜' + s.end : '〜') + '　' + (s.title || '')) + '</b>'
+        + '<div class="ev-sub">' + esc((q.series === 'special' ? '特殊 ' : '一般 ') + '#' + String(q.questNumber).padStart(3, '0') + ' ' + q.title) + '</div>'
+        + (s.what ? '<div class="ev-meta">やること：' + esc(s.what) + '</div>' : '')
+        + '<div class="ev-meta">' + (s.mode === 'online' ? 'オンライン（URLは参加する人だけに出ます）' : '会場：' + esc(s.place || '追ってお知らせ')
+          + (s.mapUrl ? '　<a href="' + esc(s.mapUrl) + '" target="_blank" rel="noopener noreferrer">地図</a>' : '')) + '</div>'
+        + (s.note ? '<div class="ev-meta">' + esc(s.note) + '</div>' : '')
+        + '<div class="ev-sub">' + (s.joined ? s.joined + '人が参加予定' : 'まだ参加予定の人はいません') + '</div>' + btn + '</div>';
+    });
+    if (!sp && !evs.length && !ss.length) list += '<div class="ev-sub">この日は予定がありません。</div>';
+  }
+  const g = function (k) { return '<i style="font-style:normal;color:' + SP_CAL_GUILD[k].color + '">●</i> ' + SP_CAL_GUILD[k].label; };
+  el.innerHTML = '<div class="ev-box">'
+    + '<div class="ev-head"><div style="flex:1"><h2>📅 カレンダー</h2><div class="ev-sub">Emu for SchoolPark の予定（お知らせ・ログインボーナス・PLAY と CONNECT の会）</div></div><button type="button" data-ev-close aria-label="閉じる">✕</button></div>'
+    + (idx.error ? '<div class="ev-empty">カレンダーを読み込めませんでした。通信を確かめて、もう一度開いてください。</div>' : '')
+    + '<div class="ev-nav"><button type="button" data-ev-month="-1" aria-label="前の月">‹</button><span>' + y + '年' + (m + 1) + '月</span><button type="button" data-ev-month="1" aria-label="次の月">›</button></div>'
+    + '<div class="ev-grid">' + cells + '</div>'
+    + '<div class="ev-sub">🎄 ログインボーナスが増える日　📢 お知らせ　🏙️ City の催し　🎯 Xの抽選　✨ イベント　' + g('connect') + '・' + g('play') + ' の会（押して参加できます）　★ あなたの参加する回</div>'
+    + '<div class="ev-list">' + list + '</div></div>';
+}
+async function _spCalJoin(questId, sessionId) {
+  const C = _spCal;
+  if (!C) return;
+  const q = (C.idx.quests || []).filter(function (x) { return x.questId === questId; })[0];
+  if (!q) return;
+  /* 参加の流れは、クエストの詳細のカレンダーと同じもの（_spEvJoin）を使う */
+  const data = await _spEvLoad(questId, true);
+  const p = await spPassportLoad().catch(function () { return null; });
+  if (!p) { alert('参加するにはログインが必要です。'); return; }
+  const commit = await _spRestDoc('sp_quests/' + encodeURIComponent(questId) + '/commits/' + encodeURIComponent(p.addr), true, true).catch(function () { return null; });
+  _spEv = { questId: questId, app: C.app, quest: { id: questId, title: q.title }, data: data, commit: commit, mine: commit && commit.sessionId || '', mineUrl: '', month: C.month, day: C.day };
+  await _spEvJoin(sessionId);
+  const after = await _spRestDoc('sp_quests/' + encodeURIComponent(questId) + '/commits/' + encodeURIComponent(p.addr), true, true).catch(function () { return null; });
+  if (after) C.mine[questId] = { sessionId: String(after.sessionId || ''), approved: after.approved === true };
+  _spCalRender();
+}
+/* ═══ ここまで：日程とカレンダー ═══ */
 
 async function _spShapeQuest(q, p, mine, gdefs, app) {
   const fb = window.fbLib;

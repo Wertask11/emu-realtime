@@ -100,3 +100,34 @@ test("12月の挑戦納めカレンダー（ログインボーナスの特別な
     ["2026-12-05", "週末のクエストDay", 60, 10], ["2026-12-15", "知識シェアDay", 60, 10],
     ["2026-12-22", "冬至｜願いの泉の夜", 60, 0], ["2026-12-25", "クリスマス", 100, 30], ["2026-12-31", "挑戦納め", 200, 50]]);
 });
+
+test("Emu 全体のカレンダー：お知らせ（保存前は12月の予定）・ログインボーナスの日・日程のあるクエスト（PLAY も CONNECT も）。お知らせは運営だけが直せる", async () => {
+  const { db, server, call } = await setup();
+  try {
+    await db.collection("sp_quests").doc("q3").set({ series: "general", questNumber: 3, guildId: "play", title: "自分の町で、ゴミを拾う" });
+    let idx = (await call("/")).body;
+    assert.deepEqual(idx.quests, [], "日程がまだ無い");
+    assert.ok(idx.siteEvents.some(e => e.date === "2026-12-01" && /メンテナンス/.test(e.title)), "12/1 のメンテナンス");
+    assert.ok(idx.siteEvents.some(e => e.date === "2026-12-31" && /Xの抽選の締切/.test(e.title)), "Xの抽選の締切");
+    assert.equal(idx.december.special.length, 5);
+    assert.ok(!JSON.stringify(idx).includes("稼げ") && !JSON.stringify(idx).includes("儲か"));
+    /* PLAY のクエストにも日程を出せる */
+    const put = await call("/q3", { method: "PUT", headers: { "x-test-owner": "1" }, body: { sessions: [{ ...REAL, title: "ゴミ拾い", place: "〇〇公園" }] } });
+    assert.equal(put.status, 200);
+    await db.collection("sp_quests").doc("q3").collection("commits").doc(ME).set({ name: "天輝", sessionId: put.body.sessions[0].id });
+    idx = (await call("/")).body;
+    assert.equal(idx.quests.length, 1);
+    assert.equal(idx.quests[0].guildId, "play");
+    assert.equal(idx.quests[0].title, "自分の町で、ゴミを拾う");
+    assert.equal(idx.quests[0].sessions[0].joined, 1);
+    assert.ok(!JSON.stringify(idx).includes("天輝"), "名前は出さない");
+    /* お知らせを直す */
+    assert.equal((await call("/site", { method: "PUT", body: { events: [] } })).status, 403);
+    assert.equal((await call("/site", { method: "PUT", headers: { "x-test-owner": "1" }, body: { events: [{ date: "2026-12-20", title: "" }] } })).body.error, "TITLE_REQUIRED");
+    const site = await call("/site", { method: "PUT", headers: { "x-test-owner": "1" }, body: { events: [{ date: "2026-12-20", time: "19:00〜", kind: "event", title: "年末の大掃除クエストDay", detail: "みんなで片付け" }] } });
+    assert.equal(site.status, 200);
+    assert.match(site.body.events[0].id, /^e_[a-z0-9]+$/);
+    idx = (await call("/")).body;
+    assert.deepEqual(idx.siteEvents.map(e => e.title), ["年末の大掃除クエストDay"], "保存したら、それを出す");
+  } finally { server.close(); }
+});

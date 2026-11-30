@@ -26,6 +26,32 @@ function challengeCalendar() {
   };
 }
 
+/* Emu 全体のカレンダー（11/30 オーナー：「全部をカレンダーに反映させて。いちいちXとかで確認しなくてもいいように」）。
+   ログインボーナスの日（calendar.js）とクエストの日程に加えて、運営のお知らせ（メンテナンス・City の催し・Xの抽選など）を出す。
+   お知らせは管理画面で足したり直したりできる（sp_site_calendar/main）。まだ一度も保存していないときは、下の12月の予定を出す
+   （どれもコードと本番で確かめたもの：maintenance.json・city-time.js・city-shop.js・calendar.js・jpyc-gifts.js）。 */
+const SITE_KINDS = ["notice", "bonus", "city", "x", "event"];
+const DEFAULT_SITE_EVENTS = Object.freeze([
+  { id: "e_mt1201", date: "2026-12-01", end: "", time: "0:00〜12:00", kind: "notice", title: "メンテナンス（冬の模様替え）", detail: "この間は入れません。12:00 に再開します。" },
+  { id: "e_start1201", date: "2026-12-01", end: "", time: "12:00〜", kind: "bonus", title: "挑戦納めカレンダー スタート", detail: "12月は毎日ログインボーナス +20 EMUER（特別な日はもっと）。1日1回、その日のうちに「報酬を受け取る」から受け取れます。毎日受け取ると1人最大 1000 EMUER。" },
+  { id: "e_theme1201", date: "2026-12-01", end: "", time: "", kind: "notice", title: "今月のテーマ「ふりかえる」", detail: "12月のテーマは「ふりかえる」。今年やってみたことを、知識や知恵として残そう。" },
+  { id: "e_toji1222", date: "2026-12-22", end: "", time: "", kind: "city", title: "冬至｜願いの泉の夜（City）", detail: "City の願いの泉で、今年の挑戦をふり返るひとこと。" },
+  { id: "e_xmas1224", date: "2026-12-24", end: "2026-12-25", time: "", kind: "city", title: "City に雪とクリスマスツリー", detail: "街に雪が降り、お店の前にクリスマスツリーが立ちます。" },
+  { id: "e_ny1231", date: "2026-12-31", end: "", time: "", kind: "city", title: "年越しの願い・除夜の鐘・花火（City）", detail: "来年の願いが光になって空へ。夜は除夜の鐘と花火。" },
+  { id: "e_x1231", date: "2026-12-31", end: "", time: "23:59まで", kind: "x", title: "Xの抽選の締切（3,000 JPYC × 3名）", detail: "① @DAO_SchoolPark をフォロー ② 固定ポストをリポスト ③ Emu for SchoolPark か Camellia を使ってみる（無料でOK）。当選した人には1月上旬にDMで連絡し、1月中旬に送ります。" },
+  { id: "e_back0101", date: "2027-01-01", end: "", time: "", kind: "bonus", title: "ログインボーナスがふだんの額に戻る", detail: "1/1 からは1日 1 EMUER です。12月の特別な日の JPYC は、1月中旬にまとめて送ります。" }
+]);
+function cleanSiteEvent(raw, rand) {
+  const r = raw || {};
+  const date = str(r.date, 10), end = str(r.end, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date + "T00:00:00+09:00"))) return { error: "BAD_DATE" };
+  if (end && (!/^\d{4}-\d{2}-\d{2}$/.test(end) || end < date)) return { error: "BAD_END" };
+  const title = str(r.title, 60);
+  if (!title) return { error: "TITLE_REQUIRED" };
+  const id = /^e_[a-z0-9]{4,16}$/.test(String(r.id || "")) ? String(r.id) : "e_" + newId(rand).slice(2);
+  return { event: { id, date, end, time: str(r.time, 20), kind: SITE_KINDS.includes(r.kind) ? r.kind : "notice", title, detail: str(r.detail, 300) } };
+}
+
 const QID = /^[A-Za-z0-9_-]{1,120}$/;
 const SID = /^s_[a-z0-9]{6,16}$/;
 const MAX_SESSIONS = 80;
@@ -109,6 +135,69 @@ function createQuestEventsRouter({ db, requireOwner, requireFirebaseUser, now = 
     return "";
   }
 
+  async function readSite() {
+    const snap = await db.collection("sp_site_calendar").doc("main").get();
+    const d = snap.exists ? (snap.data() || {}) : null;
+    const events = d && Array.isArray(d.events) ? d.events : DEFAULT_SITE_EVENTS.map(e => ({ ...e }));
+    return { events: events.slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), saved: !!d };
+  }
+
+  /* みんな：Emu 全体のカレンダー（お知らせ・ログインボーナスの日・日程のあるクエストの回）。1分は覚えておく（読み取りの枠を守る） */
+  let indexMemo = null;
+  router.get("/", async (_req, res) => {
+    if (!db) return res.status(503).json({ error: "FIRESTORE_UNAVAILABLE" });
+    try {
+      if (!indexMemo || now() - indexMemo.at > 60000) {
+        const site = await readSite();
+        const quests = [];
+        const all = await db.collection("sp_quest_events").get();
+        const docs = [];
+        all.forEach(doc => docs.push({ id: doc.id, ...(doc.data() || {}) }));
+        for (const d of docs) {
+          if (d.enabled === false || !Array.isArray(d.sessions) || !d.sessions.length) continue;
+          const q = await db.collection("sp_quests").doc(d.id).get();
+          if (!q.exists) continue;
+          const qd = q.data() || {};
+          const counts = {};
+          (await commitsOf(d.id)).forEach(c => { if (c.sessionId) counts[c.sessionId] = (counts[c.sessionId] || 0) + 1; });
+          quests.push({ questId: d.id, title: String(qd.title || ""), guildId: String(qd.guildId || ""), series: String(qd.series || ""),
+            questNumber: Number(qd.questNumber) || 0, status: String(qd.status || ""),
+            sessions: sortSessions(d.sessions).map(s => ({ ...publicSession(s), joined: counts[s.id] || 0 })) });
+        }
+        indexMemo = { at: now(), body: { december: challengeCalendar(), siteEvents: site.events, quests } };
+      }
+      res.set("Cache-Control", "public, max-age=30");
+      res.json(indexMemo.body);
+    } catch (e) {
+      console.warn("quest-events index:", e && (e.code || e.message));
+      if (indexMemo) return res.json({ ...indexMemo.body, stale: true });
+      res.status(500).json({ error: "READ_FAILED" });
+    }
+  });
+
+  /* 運営：お知らせの予定をまとめて置き直す */
+  router.put("/site", requireOwner, async (req, res) => {
+    const list = Array.isArray((req.body || {}).events) ? req.body.events : null;
+    if (!list) return res.status(400).json({ error: "EVENTS_REQUIRED" });
+    if (list.length > 120) return res.status(400).json({ error: "TOO_MANY_EVENTS" });
+    const events = [], ids = new Set();
+    for (let i = 0; i < list.length; i++) {
+      const r = cleanSiteEvent(list[i], rand);
+      if (r.error) return res.status(400).json({ error: r.error, index: i });
+      if (ids.has(r.event.id)) r.event.id = "e_" + newId(rand).slice(2);
+      ids.add(r.event.id);
+      events.push(r.event);
+    }
+    try {
+      await db.collection("sp_site_calendar").doc("main").set({ events, updatedAt: now(), updatedBy: String((req.identity && req.identity.walletAddress) || "") });
+      indexMemo = null;
+      res.json({ ok: true, events: (await readSite()).events });
+    } catch (e) {
+      console.warn("quest-events site:", e && (e.code || e.message));
+      res.status(500).json({ error: "SAVE_FAILED" });
+    }
+  });
+
   /* みんな：日程（URL抜き）と、回ごとの参加予定の人数 */
   router.get("/:questId", async (req, res) => {
     if (!db) return res.status(503).json({ error: "FIRESTORE_UNAVAILABLE" });
@@ -187,6 +276,7 @@ function createQuestEventsRouter({ db, requireOwner, requireFirebaseUser, now = 
       const row = { enabled: b.enabled !== false, sessions: sortSessions(sessions), updatedAt: now(),
         updatedBy: String((req.identity && req.identity.walletAddress) || "") };
       await ref(questId).set(row);
+      indexMemo = null;
       res.json({ ok: true, questId, enabled: row.enabled, sessions: row.sessions });
     } catch (e) {
       console.warn("quest-events save:", e && (e.code || e.message));
@@ -197,4 +287,4 @@ function createQuestEventsRouter({ db, requireOwner, requireFirebaseUser, now = 
   return { router, cleanSession, publicSession };
 }
 
-module.exports = { createQuestEventsRouter, cleanSession, publicSession, challengeCalendar };
+module.exports = { createQuestEventsRouter, cleanSession, publicSession, challengeCalendar, cleanSiteEvent, DEFAULT_SITE_EVENTS };
