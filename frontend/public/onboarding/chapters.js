@@ -20,6 +20,7 @@
   function isShown(el) {
     if (!el || !el.isConnected || el.closest('#obCoach,.ob-gift,.ob-preview')) return false;
     var win = el.ownerDocument.defaultView, node = el;
+    if (!win) return false;   // 読み込み直されて、もう使われていない枠の中
     while (node && node.nodeType === 1) {
       var css = win.getComputedStyle(node);
       if (node.hidden || css.display === 'none' || css.visibility === 'hidden') return false;
@@ -48,6 +49,7 @@
   }
   function rectProxy(target) {
     return { getBoundingClientRect: function () {
+      if (!target.isConnected || !target.ownerDocument.defaultView) return { left: 0, top: 0, width: 0, height: 0 };
       var r = target.getBoundingClientRect(), x = r.left, y = r.top, width = r.width, height = r.height, win = target.ownerDocument.defaultView;
       while (win && win.frameElement) {
         var frame = win.frameElement, fr = frame.getBoundingClientRect();
@@ -60,7 +62,7 @@
   // One scoped listener set per instruction, including newly mounted same-origin frames.
   // Retry never completes a chapter. All listeners and timers are removed before the next instruction.
   async function guide(o) {
-    var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false, finished = false, watchError = null, busyShown = false;
+    var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false, finished = false, watchError = null, busyShown = '', busyOrig = null;
     var resolveDone, done = new Promise(function (resolve) { resolveDone = resolve; });
     /* 12/1 夜 オーナー「ちゃんと選ばせて。他の機能とか選べないようにして」：block のときは、光らせたところ・冷蔵庫くん・
        そこから開いた窓（読む画面など）のほかは押せないようにする（押しても何も起きない） */
@@ -90,22 +92,22 @@
     }
     function observe(doc) {
       if (finished || !doc || hooked.has(doc) || !doc.defaultView) return; hooked.add(doc);
-      // defaultView becomes null after an iframe navigates. Keep the original
-      // window for cleanup instead of dereferencing the detached document.
+      /* 12/1 夜（本番で通して原因が分かった「進行不能」）：枠が読み込み直されると doc.defaultView が null になり、後片付けで落ちて場面ごと止まっていた。
+         つけたときの window を覚えておき、後片付けは落ちないように */
       var frameWindow = doc.defaultView;
       // A newly opened frame can become clickable before the next 500ms tick.
       // Attach on load as well so its first real click is not lost.
-      var loaded = function (event) { if (event.target && event.target.tagName === 'IFRAME') docs().forEach(observe); };
+      var loaded = function (event) { if (event.target && event.target.tagName === 'IFRAME') docs().forEach(function (x) { try { observe(x); } catch (e) {} }); };
       doc.addEventListener('load', loaded, true);
-      clean.push(function () { doc.removeEventListener('load', loaded, true); });
-      ['pointerdown', 'mousedown', 'click', 'touchstart'].forEach(function (k) { doc.addEventListener(k, blocker, { capture: true, passive: false }); clean.push(function () { doc.removeEventListener(k, blocker, true); }); });
+      clean.push(function () { try { doc.removeEventListener('load', loaded, true); } catch (e) {} });
+      ['pointerdown', 'mousedown', 'click', 'touchstart'].forEach(function (k) { doc.addEventListener(k, blocker, { capture: true, passive: false }); clean.push(function () { try { doc.removeEventListener(k, blocker, true); } catch (e) {} }); });
       var click = function (event) { var reaction = event.target.closest && event.target.closest('[data-react="good"][data-id]'); if (reaction && o.step.indexOf('⑦') === 0) T.evidence = { postId: reaction.dataset.id }; var current = find(o.find); if (current && current.contains(event.target)) { clicked = true; if (!o.signal && !o.message) resolveDone(true); } };
       var message = function (event) {
         if (!o.message || event.origin !== location.origin || event.source !== frameWindow.parent || doc === d) return;
         if (o.message(event.data || {})) { received = true; resolveDone(true); }
       };
       doc.addEventListener('click', click, true); frameWindow.addEventListener('message', message);
-      clean.push(function () { doc.removeEventListener('click', click, true); frameWindow.removeEventListener('message', message); });
+      clean.push(function () { try { doc.removeEventListener('click', click, true); } catch (e) {} try { frameWindow.removeEventListener('message', message); } catch (e) {} });
     }
     try {
       docs().forEach(function (doc) { try { observe(doc); } catch (e) {} });
@@ -143,10 +145,15 @@
         if (clicked && (o.signal || o.message) && (!o.block || o.block === 'untilClick')) { if (!released) { released = true; T.release(); } }
         else if (target) T.point(function () { var current = find(o.find); return current ? rectProxy(current) : null; });
         /* 押したあと、結果を待つあいだは「〜しているよ。待ってね」に変える（前は「押そう」のままだった） */
+        /* busy は true（busyText を出す）か、出したい文。状態が変わったら言葉を変え、もとに戻ったら元の言葉にもどす */
         if (o.busy) {
-          var nowBusy = !!o.busy({ clicked: clicked }), bx = d.querySelector('#obCoach .text'), ba = d.querySelector('#obCoach .ob-actions');
-          if (nowBusy && !busyShown) { busyShown = bx ? bx.innerHTML : true; if (bx) bx.innerHTML = o.busyText || '待っててね…'; if (ba) ba.hidden = true; }
-          else if (!nowBusy && busyShown) { if (bx && typeof busyShown === 'string') bx.innerHTML = busyShown; if (ba) ba.hidden = false; busyShown = false; }
+          var bv = o.busy({ clicked: clicked }), want = bv ? (typeof bv === 'string' ? bv : (o.busyText || '待っててね…')) : '';
+          var bx = d.querySelector('#obCoach .text'), ba = d.querySelector('#obCoach .ob-actions');
+          if (want !== busyShown) {
+            if (want) { if (busyOrig === null && bx) busyOrig = bx.innerHTML; if (bx) bx.innerHTML = want; if (ba) ba.hidden = true; if (released) T.release(); }
+            else { if (bx && busyOrig !== null) bx.innerHTML = busyOrig; if (ba) ba.hidden = false; busyOrig = null; }
+            busyShown = want;
+          }
         }
         if (o.signal && await o.signal({ clicked: clicked, received: received })) { resolveDone(true); return true; }
         return false;
@@ -166,7 +173,11 @@
       }));
       var result = await T.say({ step: o.step, text: o.text, mode: 'guide', actions: acts, wait: done });
       if (result !== true) throw watchError || new Error('CHAPTER_RETRY');
-    } finally { finished = true; abort.abort(); clean.forEach(function (off) { off(); }); T.point(null); }
+    } finally {
+      finished = true; abort.abort(); clean.forEach(function (off) { try { off(); } catch (e) {} }); T.point(null);
+      /* 「〜しているよ」で隠したボタンの場所を、つぎの吹き出しのためにもどす */
+      if (busyShown) { var bf = d.querySelector('#obCoach .ob-actions'); if (bf) bf.hidden = false; }
+    }
   }
   function call(name) { var f = w[name]; if (typeof f === 'function') { var a = [].slice.call(arguments, 1); return f.apply(w, a); } }
   async function nice(text) { await T.say({ step: '', text: text, actions: [{ label: 'つぎへ ›', primary: true }] }); }
@@ -272,14 +283,22 @@
     /* 12/1 夜 オーナー「投稿演出の後に冷蔵庫くん出して」：投稿できた演出（桜・雪）が終わるのを待つ */
     T.quiet();
     await T.sleep(400);
-    await T.waitFor(function () { var m = d.getElementById('sakuraModal'); return !m || !m.classList.contains('active'); }, 20000);
-    await nice('とどいたよ！<br>きみの言葉が、だれかの「やってみよう」になるかもしれないね。');
+    /* 12/1 夜（本番で通して確認）：演出の窓は「フィードを見る」を押すまで開いたままなので、前は冷蔵庫くんが20秒消えていた。
+       演出を少し見せてから、「フィードを見る」を光らせて押してもらう（「続けて投稿」などほかは押せない） */
+    var sakura = function () { var m = d.getElementById('sakuraModal'); return m && m.classList.contains('active') ? m : null; };
+    if (sakura()) {
+      await T.sleep(1800);
+      if (sakura()) await guide({ step: '⑥ とどいた', text: 'とどいたよ！🎉<br><b>「フィードを見る」</b>を押して、きみの投稿を見てみよう。', find: ['#skBtnFeed'], block: true, signal: function () { return !sakura(); } });
+    }
+    await nice('きみの言葉が、だれかの「やってみよう」になるかもしれないね。');
   } });
 
   /* ⑦ 役に立った */
   CH.push({ step: 's07', run: async function () {
     await guide({ step: '⑦ 役に立った', text: 'つぎは、だれかの投稿に<b>🫶「役に立った」</b>をおくってみよう。<br>読んで「いいな」と思ったら押す。書いた人にちゃんと届くよ。', open: function () { call('showEmuFeed'); },
-      find: [{ sel: '[data-react="good"]', enabled: true }], block: 'untilClick', message: function (m) { return m.type === 'emu-knowledge-reaction-result' && m.ok === true; } });
+      find: [{ sel: '[data-react="good"]', enabled: true }], block: 'untilClick', message: function (m) { return m.type === 'emu-knowledge-reaction-result' && m.ok === true; },
+      /* 12/1 夜（本番で通して確認）：押したあと理由を選ぶ窓が開くのに、「押してみよう」のままだった */
+      busy: function () { return !!find('#emuGoodSheet.open'); }, busyText: '<b>どんなふうに役に立ったか</b>、理由を1つ以上えらんで<b>「Goodを届ける」</b>を押してね。<br><small>ひとことは書かなくてもOK。</small>' });
     await nice('おくれた！🫶 「役に立った」は、書いた人の大きな元気になるんだ。');
   } });
 
@@ -300,7 +319,14 @@
     else await T.say({ step: '⑧ 応援', text: '100 EMUER は、このパスポートで受け取り済みだよ。<br>つぎは、実際に応援を届けてみよう。' });
     if (typeof w.emuerV2RefreshBalance === 'function') await w.emuerV2RefreshBalance();
     var oldPicker = find('[data-cheer-cancel]'); if (oldPicker) oldPicker.click();
-    await guide({ step: '⑧ 応援してみよう', text: '開いた応援画面で<b>1 EMUER 以上</b>を選び、内容を確かめて送ってね。閉じた場合は、💐から開けるよ。', find: [{ sel: '[data-cheer-amount]', enabled: true }, '[data-cheer]'], block: 'untilClick',
+    var pickerSeen = false;
+    await guide({ step: '⑧ 応援してみよう', text: '<b>💐</b>を押して応援画面を開き、<b>1 EMUER 以上</b>を選んで送ってね。', find: [{ sel: '[data-cheer-amount]', enabled: true }, '[data-cheer]'], block: 'untilClick',
+      /* 12/1 夜（本番で通して確認）：金額を押すとすぐ届くが、確かめるまで最大8秒、何も変わらなかった */
+      busy: function () {
+        if (find('[data-cheer-amount]')) { pickerSeen = Date.now(); return 'いくら応援する？<br><b>「1 EMUER」</b>を押してね。押すと、すぐに届くよ。'; }
+        /* 「やめる」で閉じたときに「届けているよ」のままにならないよう、12秒たったら元の言葉にもどす */
+        return pickerSeen && Date.now() - pickerSeen < 12000 ? '<b>応援を届けているよ…💐</b>' : '';
+      },
       signal: (function () { var last = 0; return async function () {
         // Only this small action lookup, and at most once every 8 seconds; never poll the mission scans.
         if (Date.now() - last < 8000) return false; last = Date.now();
@@ -348,6 +374,21 @@
       find: ['[data-tour="mix-toggle"]'], signal: function () { return docs().some(function (doc) { var input = doc.querySelector('#mixMode'); return input && input.checked; }); } });
     await guide({ step: '⑩ ② 枠に入れる', text: '分野を押して開き、知識の<b>「＋ 枠に入れる」</b>を押そう。<br><b>メイン1つ＋掛け合わせ1つ</b>が入れば準備OK。下の空いている枠を押して選んでもいいよ。',
       find: function () { return find(['#mixPick [data-pick]:not(.is-placed)', '#mixItems [data-take]:not(.on)', '#mixFields [data-field]', '#mixSlots [data-slot].is-empty', '[data-tour="mix-toggle"]']); },
+      /* 12/1 夜（本番で通して確認）：1つ入れたところで光が消え、つぎに何をするか言わなかった。2つ入るまで光らせ、ほかは押せない */
+      block: true,
+      allow: function () {
+        var out = [];
+        docs().forEach(function (doc) {
+          out = out.concat([].slice.call(doc.querySelectorAll('#mixFields, #mixItems, #mixPick, #mixSlots')));
+          [].slice.call(doc.querySelectorAll('button, a')).forEach(function (b) { if (/もどる/.test(b.textContent || '')) out.push(b); });
+        });
+        return out;
+      },
+      busy: function () {
+        var all = docs().reduce(function (n, doc) { return n + doc.querySelectorAll('#mixSlots [data-slot]').length; }, 0);
+        var empty = docs().reduce(function (n, doc) { return n + doc.querySelectorAll('#mixSlots [data-slot].is-empty').length; }, 0);
+        return all && all - empty === 1 ? 'メインに入ったね！<br>つぎは、もう1つの知識の<b>「＋ 枠に入れる」</b>を押そう。掛け合わせの枠に入るよ。' : '';
+      },
       signal: function () { return !!find({ sel: '#mixGo', enabled: true }) || noMixLeft(); } });
     if (noMixLeft()) {
       /* 12/1 夜「利用制限もあるからちゃんとして」：今日の分（1日3回）を使い切っているときは、混ぜずに先へ（サーバーが回数を確かめる） */
@@ -361,7 +402,8 @@
       signal: function () { return !!find('#mixStage.done'); } });
     if (find('#mixStage .lx-boom')) await nice('ボン！💥 今回は、新しい発見が出なかったみたい。<br>それも実験のうち！ 知識を入れ替えると、また試せるよ。');
     else if (find('#mixStage.done .mix-result.error')) await nice('うまく混ざらなかったみたい（混み合っているのかも）。<br>掛け合わせは、あとでまた試せるよ。つぎへ進もう！');
-    else await nice('混ざった！⚗️ 新しい発見を読んでみよう。まだ確かめていない仮説だから、試して確かめていけるよ。');
+    /* 12/1 夜（本番で通して確認）：まん中の吹き出しが発見の文にかぶっていた。発見を光らせて、吹き出しは横に */
+    else await show('⑩ 新しい発見', '混ざった！⚗️ これが<b>新しい発見</b>。<br>まだ確かめていない仮説だから、試して確かめていけるよ。', ['#mixStage .mix-result'], 'つぎへ ›');
   } });
 
   /* ⑪ ナレッジテキスト（12/1 夜 オーナー「ナレッジテキストのボタンからちゃんと選ばせて」「ほかは押せないように」「ちゃんと誘導・フォーカス」「役に立った押せない」） */
@@ -487,7 +529,7 @@
   CH.push({ step: 's15', run: async function () {
     var closeBtn = '#city-explorer [data-shop="close"]';
     if (find(closeBtn)) await guide({ step: '⑮ 街を出る', text: '3Dの街から出るときは、左上の<b>「← City」</b>。押してみよう。', find: [closeBtn], block: true, signal: function (st) { return st.clicked || !find(closeBtn); } });
-    await guide({ step: '⑮ MY CITY', text: 'City には<b>マイCity（きみの部屋）</b>があるよ。<br>上の<b>「MY CITY」</b>を押そう。', open: function () { if (!find(closeBtn)) call('showEmuCity'); }, openWait: 1200,
+    await guide({ step: '⑮ MY CITY', text: 'City には<b>マイCity（きみの部屋）</b>があるよ。<br>光っている<b>「MY CITY」</b>を押そう。', open: function () { if (!find(closeBtn)) call('showEmuCity'); }, openWait: 1200,
       find: ['.city-nav [data-action="page"][data-value="my"]', '[data-shop="mycity"]', { text: /^\s*MY CITY\s*$/ }], block: true,
       signal: function (st) { return st.clicked || !!find('[data-room-instance]'); } });
     await T.waitFor(function () { return find('.sp-city-room .room-scene'); }, 8000);
@@ -516,7 +558,7 @@
         return reply && reply.classList.contains('sp-reizo-msg-bot') && !reply.classList.contains('sp-reizo-typing') && !!reply.textContent.trim();
       }
     });
-    await show('⑯ 答え', 'こんなふうに答えるよ！<br>わからないことがあったら、いつでも右下の冷蔵庫くんから呼んでね。', ['#spReizoMessages .sp-reizo-msg-bot:last-child', '#spReizoMessages'], 'わかった');
+    await show('⑯ 答え', 'こんなふうに答えるよ！<br>わからないことがあったら、いつでも<b>右上の冷蔵庫くんのボタン</b>から呼んでね。', ['#spReizoMessages .sp-reizo-msg-bot:last-child', '#spReizoMessages'], 'わかった');
     if (typeof w.spReizoClose === 'function') { try { w.spReizoClose(); } catch (e) {} }
   } });
 

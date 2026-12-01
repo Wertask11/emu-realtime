@@ -138,6 +138,11 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await press('#matome');
     await page.locator('#obCoach .text', { hasText: 'この案を使う' }).waitFor({ timeout: 8000 });
     await press('[data-talk-use]');
+    /* 「タイトル」で、光っているのがタイトルの欄であること（前の「この案を使う」の場所に残らない） */
+    await page.locator('#obCoach .text', { hasText: 'ここがタイトル' }).waitFor({ timeout: 8000 });
+    await page.waitForTimeout(400);
+    { const sp = await page.locator('.ob-spot').boundingBox(), tt = await F.locator('#title').boundingBox();
+      assert.ok(sp && tt && Math.abs(sp.y - (tt.y - 6)) < 4 && Math.abs(sp.x - (tt.x - 6)) < 4, 'タイトルを光らせる ' + JSON.stringify([sp, tt])); }
     await page.locator('#obCoach .text', { hasText: 'タイトル' }).waitFor({ timeout: 10000 }); await next();
     await page.locator('#obCoach .text', { hasText: '本文' }).waitFor(); await next();
     await page.locator('#obCoach .text', { hasText: 'タグ' }).waitFor();
@@ -147,7 +152,7 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.locator('#obCoach .text', { hasText: '整えてもらう' }).waitFor(); await next();
     await page.locator('#obCoach .text', { hasText: '「知識を届ける」を押そう' }).waitFor();
     await press('#publish');
-    await page.locator('#obCoach .text', { hasText: 'とどいたよ' }).waitFor({ timeout: 15000 }); await next();
+    await page.locator('#obCoach .text', { hasText: 'やってみよう」になるかも' }).waitFor({ timeout: 15000 }); await next();
     /* ⑦ 役に立った */
     await press('[data-react="good"]');
     await page.locator('#obCoach .text', { hasText: 'おくれた' }).waitFor(); await next();
