@@ -122,6 +122,45 @@ test('The ordinary Passport invitation remains available outside the adventure',
     assert.match(await page.locator('#spPassportWelcome').innerText(), /クエスト #005/);
   } finally { await context.close(); }
 });
+test('A persistent guide error returns to retry and releases the click blocker', async () => {
+  const { page, context, gifts } = await open(390);
+  try {
+    await page.evaluate(() => {
+      document.getElementById('logoScreen').style.display = 'none';
+      const button = document.createElement('button'); button.id = 'guideTarget'; button.textContent = '対象';
+      button.onclick = () => { window.__clicked = true; }; document.body.append(button);
+      window.__ticks = 0;
+      EmuOnboarding.dom.guide({ step: '⑪ 検証', text: '検証', find: '#guideTarget', block: true,
+        signal() { window.__ticks++; throw new Error('private fixture detail must not be rendered'); }
+      }).catch(e => { window.__guideError = e.message; EmuOnboarding.tools.quiet(); });
+    });
+    await page.waitForFunction(() => window.__guideError);
+    assert.equal(await page.evaluate(() => window.__guideError), 'GUIDE_WATCH_FAILED');
+    assert.equal(await page.evaluate(() => window.__ticks), 3);
+    await page.locator('#guideTarget').click();
+    assert.equal(await page.evaluate(() => window.__clicked), true);
+    assert.equal(gifts(), 0);
+    assert.equal(await page.locator('.ob-spot:not([hidden])').count(), 0);
+  } finally { await context.close(); }
+});
+test('Guide retries stop after three and never mark or grant an unfinished chapter', async () => {
+  const { page, context, writes, gifts } = await open(390, { entered: true, steps: { s05: 1 } });
+  try {
+    await page.evaluate(() => {
+      window.__attempts = 0;
+      EmuOnboarding.chapters.splice(0, 99, { step: 's11', run: async () => { window.__attempts++; throw new Error('GUIDE_WATCH_FAILED'); } });
+    });
+    await passIntro(page);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await page.locator('#obCoach .text', { hasText: 'いっしょにやろう' }).waitFor();
+      assert.equal(await page.evaluate(() => window.__attempts), attempt);
+      await page.locator('#obCoach .primary', { hasText: 'つづける' }).click();
+    }
+    await page.locator('#obCoach small', { hasText: '画面の切り替え' }).waitFor();
+    assert.equal(await page.evaluate(() => window.__attempts), 4);
+    assert.deepEqual(writes(), []); assert.equal(gifts(), 0);
+  } finally { await context.close(); }
+});
 test('MyCity: close the real 3D overlay before pointing at the existing room navigation', async () => {
   const { page, context, gifts } = await open(390);
   try {
