@@ -367,3 +367,34 @@ test('⑩：掛け合わせの今日の回数を使い切っていれば、混�
     assert.equal((await t.call('/step', { method: 'POST', body: { step: 's10' } })).status, 200);
   } finally { t.close(); }
 });
+
+test('引きつぎ券：ゲストの冒険の進みを、入り直した本人のパスポートへ（1回だけ・60分・同じパスポートには使えない。EMUER は動かさない）', async () => {
+  const t = await setup();
+  const { linkIdFor } = require('./identity');
+  try {
+    const G = { user: 'g1', provider: 'anonymous', addr: '0x' + '1'.repeat(40) };
+    await t.db.collection('sp_auth_links').doc(linkIdFor('fb', 'g1')).set({ spid: 'SP-GUEST', subject: 'g1', kind: 'fb' });
+    await t.db.collection('sp_identities').doc('SP-GUEST').set({ spid: 'SP-GUEST', links: [{ kind: 'fb', provider: 'anonymous', subject: 'g1' }] });
+    await t.db.collection('user_profiles').doc(G.addr).set({ displayName: 'からあげ' });
+    for (const s of STEPS) assert.equal((await t.step(s, G)).status, 200, s);
+    assert.equal((await t.call('/carry/ticket', { method: 'POST' })).body.error, 'GUEST_ONLY', 'ふつうのログインは券を作れない');
+    const ticket = (await t.call('/carry/ticket', { method: 'POST', ...G })).body.ticket;
+    assert.match(ticket, /^[0-9a-f]{32}$/);
+    assert.equal((await t.call('/carry', { method: 'POST', body: { ticket }, ...G })).body.error, 'SIGN_IN_REQUIRED', 'ゲストのままでは使えない');
+    const before = rewards(t.db).length;
+    /* u1（ふつうのログイン、まだ冒険していない）が使う */
+    assert.equal((await t.call('/me')).body.onboarding.done, false);
+    const r = await t.call('/carry', { method: 'POST', body: { ticket } });
+    assert.equal(r.status, 200); assert.equal(r.body.onboarding.done, true);
+    const me = (await t.call('/me')).body;
+    assert.equal(me.onboarding.done, true); assert.deepEqual(me.onboarding.gifts, {}, 'プレゼントは引きつがない（このパスポートで受け取る）');
+    assert.equal(rewards(t.db).length, before, 'EMUER は動かさない');
+    assert.equal((await t.call('/carry', { method: 'POST', body: { ticket } })).body.error, 'TICKET_INVALID', '2回は使えない');
+    /* 同じパスポートへは使えない */
+    const t2 = (await t.call('/carry/ticket', { method: 'POST', ...G })).body.ticket;
+    assert.equal((await t.call('/carry', { method: 'POST', body: { ticket: t2 }, user: 'g1' })).body.error, 'SAME_PASSPORT');
+    assert.equal((await t.call('/carry', { method: 'POST', body: { ticket: 'x' } })).body.error, 'BAD_TICKET');
+    /* 300 は、入り直したパスポートで受け取れる */
+    assert.equal((await t.call('/gift', { method: 'POST', body: { kind: 'complete300' } })).body.amount, 300);
+  } finally { t.close(); }
+});

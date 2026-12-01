@@ -31297,11 +31297,12 @@ async function sendEmuFeedback() {
   };
 
   // ───── ログアウト（CHES セッション破棄） ─────
-  CHES.logout = function () {
-    /* 12/1 はじめての冒険：まだどこにもつないでいないゲストのパスポートは、ログアウトすると戻れなくなる */
+  CHES.logout = function (opts) {
+    /* 12/1 はじめての冒険：まだどこにもつないでいないゲストのパスポートは、ログアウトすると戻れなくなる。
+       ただし、冒険の「本人の別のパスポートで入りなおす」（opts.carry：進みは引きつぎ券で移した）ときは聞き直さない */
     try {
       var cu = window.auth && window.auth.currentUser;
-      if (cu && cu.isAnonymous && !(cu.providerData || []).length && window._spPassport && Array.isArray(window._spPassport.spLinks)
+      if (!(opts && opts.carry) && cu && cu.isAnonymous && !(cu.providerData || []).length && window._spPassport && Array.isArray(window._spPassport.spLinks)
           && !window._spPassport.spLinks.some(function (l) { return l && (l.kind === "wallet" || (l.kind === "fb" && l.provider !== "anonymous")); })
           && !window.confirm("このパスポートは、まだ LINE・Google・メール・ウォレットにつないでいません。\nログアウトすると、もう戻れなくなります。\n\nパスポートの「連携ログイン方法」からつないでおくのがおすすめです。\nそれでもログアウトしますか？")) return;
     } catch (e) {}
