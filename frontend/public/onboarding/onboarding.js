@@ -140,7 +140,7 @@
     s.appendChild(wrap);
     var dots = el('div', 'ob-brand-dots');
     for (var i = 0; i < 26; i++) { var dot = el('i'); dot.style.left = (Math.random() * 100) + '%'; dot.style.top = (20 + Math.random() * 60) + '%'; dot.style.background = BRAND[i % BRAND.length][1] || '#f2c230'; dot.style.animationDelay = (1.2 + Math.random() * 0.8) + 's'; dots.appendChild(dot); }
-    s.appendChild(dots); s.appendChild(el('div', 'ob-tap', 'tap to continue'));
+    s.appendChild(dots); s.appendChild(el('div', 'ob-tap', 'タップしてつぎへ'));
     setTimeout(function () { SFX.jingle(); voice(); }, 1400);
     s.focus();
     await tapOrWait(s, 0);
@@ -219,7 +219,7 @@
     if (known && known.displayName) {
       var pic = known.avatar || store.get('ches_avatar') || '';
       await say({ step: '⑤ パスポート', text: 'おかえり！きみの <b>SchoolPark パスポート</b>はもうできているね。<br>今日は、この街の歩き方をいっしょにおさらいしよう。5〜10分くらいだよ。',
-        extra: function (x) { var p = el('div', 'ob-passport'); p.innerHTML = '<div class="pic">' + (pic ? '<img alt="" src="' + esc(pic) + '">' : esc(known.displayName.slice(0, 1))) + '</div><div><small>SCHOOLPARK PASSPORT</small><b>' + esc(known.displayName) + '</b></div>'; x.appendChild(p); } });
+        extra: function (x) { var p = el('div', 'ob-passport'); p.innerHTML = '<div class="pic">' + (pic ? '<img alt="" src="' + esc(pic) + '">' : esc(known.displayName.slice(0, 1))) + '</div><div><small>SchoolPark パスポート</small><b>' + esc(known.displayName) + '</b></div>'; x.appendChild(p); } });
       await mark('s05');
       return;
     }
@@ -260,7 +260,7 @@
     SFX.gift();
     await say({
       step: '⑤ パスポート完成', text: 'できた！これがきみの <b>SchoolPark パスポート</b>だよ。',
-      extra: function (x) { var p = el('div', 'ob-passport'); p.innerHTML = '<div class="pic">' + (picked ? '<img alt="" src="' + picked + '">' : esc(name.slice(0, 1))) + '</div><div><small>SCHOOLPARK PASSPORT</small><b>' + esc(name) + '</b><br><span style="font-size:11px;opacity:.8">' + esc(addr.slice(0, 6) + '…' + addr.slice(-4)) + '</span></div>'; x.appendChild(p); }
+      extra: function (x) { var p = el('div', 'ob-passport'); p.innerHTML = '<div class="pic">' + (picked ? '<img alt="" src="' + picked + '">' : esc(name.slice(0, 1))) + '</div><div><small>SchoolPark パスポート</small><b>' + esc(name) + '</b><br><span style="font-size:11px;opacity:.8">' + esc(addr.slice(0, 6) + '…' + addr.slice(-4)) + '</span></div>'; x.appendChild(p); }
     });
     await mark('s05');
   }

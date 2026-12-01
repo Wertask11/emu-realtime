@@ -15,7 +15,7 @@
 .ob-brand-dots i { position: absolute; width: 12px; height: 12px; border-radius: 50%; opacity: 0; animation: obPop 1.6s ease-out forwards; }
 @keyframes obPop { 0% { opacity: 0; transform: scale(0); } 30% { opacity: 1; transform: scale(1.3); } 100% { opacity: 0; transform: scale(.6) translateY(-40px); } }
 @keyframes obFade { to { opacity: 1; } }
-.ob-tap { position: absolute; bottom: 7vh; left: 0; right: 0; text-align: center; font-size: 12px; letter-spacing: .3em; color: #b4ab9d; opacity: 0; animation: obFade .6s ease 2.4s forwards, obBlink 2s ease-in-out 3s infinite; }
+.ob-tap { position: absolute; bottom: 7vh; left: 0; right: 0; text-align: center; font-size: 13px; letter-spacing: .2em; color: #b4ab9d; opacity: 0; animation: obFade .6s ease 2.4s forwards, obBlink 2s ease-in-out 3s infinite; }
 @keyframes obBlink { 50% { opacity: .35; } }
 
 /* ③ 本がめくれて、光って、扉が開く（Emu の紙・墨・朱） */
