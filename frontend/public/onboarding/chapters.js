@@ -67,6 +67,9 @@
     function allowed(node) {
       if (!node || !node.closest) return true;
       if (node.closest('#obCoach, .ob-gift')) return true;
+      /* 光らせたところ・その場面で使ってよいところ（allow）は、窓の中でも押せる（12/1 夜「押しても先に進まない」：記録の窓の一覧が止まっていた） */
+      var ok = [].concat(o.allow ? o.allow() : [], [find(o.find)]).filter(Boolean);
+      if (ok.some(function (el) { return el === node || (el.contains && el.contains(node)); })) return true;
       var dlg = node.closest('[aria-modal="true"], dialog[open], [role="dialog"]');
       if (dlg) {
         /* 開いた窓の中は、読む・閉じる・その場面で使うボタンだけ（窓の中のほかの機能へは行かせない） */

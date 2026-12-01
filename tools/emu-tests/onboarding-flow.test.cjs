@@ -52,7 +52,7 @@ function fixtureBootstrap() {
       hall.querySelector('#dLearn').onclick = () => { const q = show('<button id="q001">#001 Emuの知識</button>'); q.querySelector('#q001').onclick = () => {
         const page = show('<h2>#001 Emuの知識を、やってみる</h2><button id="accept">このクエストを受ける</button><button class="sp-try-btn">書く</button>');
         page.querySelector('.sp-try-btn').onclick = () => {
-          const sh = document.createElement('div'); sh.id = 'spTrySheet';
+          const sh = document.createElement('div'); sh.id = 'spTrySheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true');
           sh.innerHTML = '<div id="stPicked" hidden>選んだ</div><div id="stPickWrap"><input id="stSearch"><div id="stResults"><button id="pick1">先輩の知識</button></div></div><textarea id="stDid"></textarea><textarea id="stStuck"></textarea><textarea id="stFound"></textarea><button id="stSubmit">記録する</button>';
           document.body.append(sh);
           sh.querySelector('#pick1').onclick = () => { sh.querySelector('#stPicked').hidden = false; };
