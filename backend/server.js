@@ -198,6 +198,9 @@ function rateLimit({ windowMs, max, key }) {
 const uploadRateLimit = rateLimit({ windowMs: 60_000, max: 10, key: "upload" });
 const publicFormRateLimit = rateLimit({ windowMs: 10 * 60_000, max: 5, key: "form" });
 
+// Existing Lab success receipts are scoped to an active adventure; no product data is changed.
+app.use(require("./onboarding-observer").createOnboardingObserver({ db }));
+
 // Conversation only: no identity/Passport/Quest/EMUER writes or model tools.
 app.use('/api/reizo', require('./reizo/chat').createReizoRouter({
   requireFirebaseUser, rateLimit, env: process.env

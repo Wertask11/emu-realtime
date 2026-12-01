@@ -101,6 +101,7 @@
       if (!w.CHES || typeof w.CHES.startLine !== 'function' || !(w.CHES.config && w.CHES.config.lineChannelId)) return { ok: false, error: 'NOT_READY' };
       set(K.line, '1'); w.CHES.startLine(); return { ok: false, error: 'REDIRECT' };
     },
+    rejectLineReturn: function () { del(K.line); remember('line', false, 'STATE_MISMATCH'); },
     lineReturn: async function (code, redirectUri) {
       del(K.line);
       var u = await authReady(15000);

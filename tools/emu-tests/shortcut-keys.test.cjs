@@ -38,7 +38,8 @@ async function open(ctxOpts) {
 test('パソコン：1〜5 は左のメニューの番号どおり（知識を読む・探す・試す・知恵ライブラリ・City）。6 投稿・7 パスポート・8 冷蔵庫くん・9 カレンダー', async () => {
   const { ctx, pg, errors } = await open();
   try {
-    await pg.click('body');
+    // The body's center can land on #txt in Chromium; shortcut suppression while typing is intentional.
+    await pg.click('body', { position: { x: 600, y: 400 } });
     for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9']) await pg.keyboard.press(k);
     assert.deepEqual(await pg.evaluate(() => __calls), ['showEmuFeed', 'showEmuRequests', 'showEmuPractice', 'showEmuWisdom', 'showEmuCity', 'post', 'openSpPassport', 'spReizoOpen', 'spCalendarOpen']);
     assert.match(await pg.locator('#emuKeyToast').innerText(), /9：カレンダー/);

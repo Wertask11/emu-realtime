@@ -19,19 +19,22 @@
   try { if (/[?&]onboarding=1\b/.test(location.search)) store.set(K.force, '1'); if (/[?&]onboarding=0\b/.test(location.search)) store.del(K.force); } catch (e) {}
   /* サーバーに聞けたときだけ全員に出す（聞けない・古いサーバーのときは今までどおり） */
   var rollout = 'owner';
-  var rolloutReady = fetch(API + '/rollout').then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { rollout = v && v.rollout === 'all' ? 'all' : 'owner'; }).catch(function () {});
+  var rolloutReady = fetch(API + '/rollout', { signal: AbortSignal.timeout(8000) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { rollout = v && v.rollout === 'all' ? 'all' : 'owner'; }).catch(function () {});
   function isOwner() {
     var a = String(w.connectedAccount || store.get('emuWallet') || '').toLowerCase();
     var list = (w.SP_OPERATOR_ADDRS || []).map(function (x) { return String(x).toLowerCase(); });
     return !!a && list.indexOf(a) >= 0;
   }
-  function active() { return rollout === 'all' || store.get(K.force) === '1' || isOwner(); }
+  function maintenanceActive() { return d.body && d.body.classList.contains('emu-maintenance-open'); }
+  function operatorLogin() { try { return !!sessionStorage.getItem('emu.opLogin') && !isOwner(); } catch (_) { return false; } }
+  function active() { if (maintenanceActive() || operatorLogin()) return false; return rollout === 'all' || store.get(K.force) === '1' || isOwner(); }
 
   /* ───────── 音（効果音だけ。声は差し替え用のファイルがあれば鳴らす） ─────────
      12/1 夜 オーナー「音がズレてる・割れてる・少し止まってる」：
      - 割れ：音を全部ひとつの出口（コンプレッサー）に通し、重なっても割れないようにする。立ち上がりもなめらかに。
      - ズレ・止まり：setTimeout ではなく、音の時計（AudioContext の時刻）に先に全部予約する。画面が忙しくても遅れない。 */
-  var ac = null, bus = null;
+  var ac = null, bus = null, scheduledSounds = [], voicePlayer = null;
+  function stopSceneSounds() { scheduledSounds.splice(0).forEach(function (sound) { try { sound.stop(); } catch (_) {} }); if (voicePlayer) { voicePlayer.pause(); voicePlayer = null; } }
   function audio() {
     if (!ac) {
       var A = w.AudioContext || w.webkitAudioContext; if (!A) return null;
@@ -51,7 +54,7 @@
     o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
     if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak || 0.12, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + 0.05);
+    scheduledSounds.push(o); o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + 0.05);
   }
   function now0() { var a = audio(); return a ? a.currentTime + (a.baseLatency || 0) : 0; }
   /* 鉄琴のような「ポン」：基音＋2倍音を少し */
@@ -63,13 +66,13 @@
     thud: function (at) { tone(110, at, 0.3, 0.12, 'sine', 60); },
     harp: function (at) { at = at == null ? now0() : at; [523, 659, 784, 988, 1175, 1319, 1568].forEach(function (f, i) { pon(f, at + i * 0.06, 0.06); }); },
     shine: function (at) { at = at == null ? now0() : at; [1319, 1568, 1976, 2637, 3136].forEach(function (f, i) { tone(f, at + i * 0.08, 1.0, 0.05); }); },
-    pad: function (at, len) { at = at == null ? now0() : at; [262, 330, 392, 523].forEach(function (f) { var a = audio(); if (!a) return; var o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.035, at + (len || 2) * 0.5); g.gain.linearRampToValueAtTime(0, at + (len || 2)); o.connect(g); g.connect(bus); o.start(at); o.stop(at + (len || 2) + 0.1); }); },
+    pad: function (at, len) { at = at == null ? now0() : at; [262, 330, 392, 523].forEach(function (f) { var a = audio(); if (!a) return; var o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.035, at + (len || 2) * 0.5); g.gain.linearRampToValueAtTime(0, at + (len || 2)); scheduledSounds.push(o); o.connect(g); g.connect(bus); o.start(at); o.stop(at + (len || 2) + 0.1); }); },
     rise: function (at, len) { at = at == null ? now0() : at; tone(220, at, len || 1.5, 0.06, 'sine', 1320); tone(330, at + 0.1, len || 1.5, 0.04, 'sine', 1980); },
     gift: function () { var at = now0(); [659, 784, 988, 1319, 1568].forEach(function (f, i) { pon(f, at + i * 0.08, 0.11); }); }
   };
   function voice() {
     /* 録音が届いたら /onboarding/schoolpark-voice.mp3 を置く（無ければ鳴らさない） */
-    try { var a = new Audio('/onboarding/schoolpark-voice.mp3'); a.volume = 0.9; a.play().catch(function () {}); } catch (e) {}
+    try { var a = new Audio('/onboarding/schoolpark-voice.mp3'); voicePlayer = a; a.volume = 0.9; a.play().catch(function () {}); } catch (e) {}
   }
 
   /* ───────── 冷蔵庫くん（12/1 オーナー「冷蔵庫くんは勝手に変えないで」：いつもの冷蔵庫くんの絵 /assets/mascot.jpg をそのまま使う） ───────── */
@@ -110,10 +113,10 @@
     return new Promise(function (resolve) {
       (o.actions || [{ label: 'つぎへ ›', primary: true }]).forEach(function (a, i) {
         var btn = el('button', (a.primary ? 'primary ' : '') + (a.cls || ''), a.label); btn.type = 'button';
-        btn.onclick = function () { if (a.onClick) { var r = a.onClick(btn); if (r && typeof r.then === 'function') { r.then(function (ok) { if (ok !== false) resolve(i); }); return; } if (r === false) return; } resolve(i); };
+        btn.onclick = function () { if (a.onClick) { var r = a.onClick(btn); if (r && typeof r.then === 'function') { r.then(function (ok) { if (ok !== false) resolve(i); }).catch(function () { btn.disabled = false; }); return; } if (r === false) return; } resolve(i); };
         box.appendChild(btn);
       });
-      if (o.wait) o.wait.then(function (v) { resolve(v == null ? -1 : v); });
+      if (o.wait) o.wait.then(function (v) { resolve(v == null ? -1 : v); }, function () { resolve('failed'); });
     });
   }
   function quiet() { if (coach) coach.hidden = true; if (dim) dim.hidden = true; point(null); }
@@ -144,25 +147,43 @@
     else { left = cx; top = r.top > H / 2 ? m : H - ch - m; }
     coach.style.left = Math.round(left) + 'px'; coach.style.top = Math.round(top) + 'px';
   }
-  function waitFor(test, ms) {
+  function waitFor(test, ms, signal) {
     return new Promise(function (resolve) {
-      var t0 = Date.now();
-      (function poll() { var v; try { v = test(); } catch (e) {} if (v) return resolve(v); if (ms && Date.now() - t0 > ms) return resolve(null); setTimeout(poll, 400); })();
+      var t0 = Date.now(), timer, stopped = false;
+      function done(value) { if (stopped) return; stopped = true; clearTimeout(timer); if (signal) signal.removeEventListener('abort', abort); resolve(value); }
+      function abort() { done(null); }
+      if (signal) { if (signal.aborted) return done(null); signal.addEventListener('abort', abort, { once: true }); }
+      (async function poll() {
+        var value;
+        try { value = await test(); } catch (e) { done(null); return; }
+        if (stopped) return;
+        if (value) return done(value);
+        if (ms && Date.now() - t0 >= ms) return done(null);
+        timer = setTimeout(poll, 500);
+      })();
     });
   }
 
   /* ───────── サーバー ───────── */
   async function headers() { return typeof w.emuAuthHeaders === 'function' ? await w.emuAuthHeaders(false) : {}; }
   async function api(path, body) {
+    if (sessionChanged()) throw new Error('ACCOUNT_CHANGED');
     var h = Object.assign({ 'Content-Type': 'application/json' }, await headers());
-    var r = await fetch(API + path, body ? { method: 'POST', headers: h, body: JSON.stringify(body) } : { headers: h });
+    var account = String(w.connectedAccount || '');
+    var r = await fetch(API + path, body ? { method: 'POST', headers: h, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) } : { headers: h, signal: AbortSignal.timeout(15000) });
+    if (account !== String(w.connectedAccount || '')) throw new Error('ACCOUNT_CHANGED');
     var v = await r.json().catch(function () { return {}; });
     if (!r.ok) { var e = new Error(v.error || ('HTTP ' + r.status)); e.status = r.status; e.body = v; throw e; }
     return v;
   }
   var me = null;
-  async function load() { me = await api('/me'); return me; }
-  async function mark(step) { try { var v = await api('/step', { step: step }); if (me) me.onboarding = v.onboarding; } catch (e) {} }
+  async function load() { me = await api('/me?summary=1'); return me; }
+  async function mark(step) {
+    point(null);
+    var write = api('/step', { step: step, evidence: TOOLS.evidence || {} });
+    var result = await Promise.all([write, say({ step: '進み具合を保存', text: 'この体験を保存しているよ…', actions: [], wait: write })]);
+    if (me) me.onboarding = result[0].onboarding;
+  }
 
   /* ───────── ② SchoolPark ───────── */
   var BRAND = [['S', '#e8453c'], ['c', '#f08a24'], ['h', '#f2c230'], ['o', '#3cb46e'], ['o', '#2fa9c9'], ['l', '#3b6fd8'], [' ', ''], ['P', '#8a5cd0'], ['a', '#e8457f'], ['r', '#f08a24'], ['k', '#3cb46e']];
@@ -191,9 +212,10 @@
     var dots = el('div', 'ob-brand-dots');
     for (var i = 0; i < 26; i++) { var dot = el('i'); dot.style.left = (Math.random() * 100) + '%'; dot.style.top = (20 + Math.random() * 60) + '%'; dot.style.background = BRAND[i % BRAND.length][1] || '#f2c230'; dot.style.animationDelay = ((allLanded + 250) / 1000 + Math.random() * 0.5) + 's'; dots.appendChild(dot); }
     s.appendChild(dots); var tap = el('div', 'ob-tap', 'タップしてつぎへ'); tap.style.animationDelay = (allLanded + 900) / 1000 + 's, ' + (allLanded + 1500) / 1000 + 's'; s.appendChild(tap);
-    setTimeout(voice, allLanded + 250);
+    var voiceTimer = setTimeout(voice, allLanded + 250);
     s.focus();
     await tapOrWait(s, 0);
+    clearTimeout(voiceTimer); stopSceneSounds();
     s.remove();
   }
 
@@ -275,7 +297,7 @@
       at(B.end, resolve);
       s.addEventListener('click', function () { if (skipped) return; skipped = true; timers.forEach(clearTimeout); white.classList.add('on'); setTimeout(resolve, 500); });
     });
-    s.remove();
+    s.remove(); stopSceneSounds();
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
@@ -373,6 +395,7 @@
   /* ⑤ パスポート：本物の SchoolPark パスポートを開いて、ひとつずつ */
   async function passport() {
     hidePreview();
+    if (w.SpPassportWelcome) w.SpPassportWelcome.close();
     var addr = String(w.connectedAccount || '').toLowerCase();
     var name = (store.get('ches_name') || '').trim();
     var known = null;
@@ -380,7 +403,7 @@
     var opened = await openPassport();
     if (!opened) {
       /* パスポートの画面が開けないとき：吹き出しの中で作る（止まらない） */
-      return passportInBubble(addr, name, known);
+      throw new Error('PASSPORT_SCREEN_UNAVAILABLE');
     }
     var STEP = '⑤ パスポート';
     if (known && known.displayName) {
@@ -429,23 +452,13 @@
     await closePassport();
     await mark('s05');
   }
-  /* パスポートの画面が開けないときの予備（今までの作り） */
-  async function passportInBubble(addr, name, known) {
-    if (known && known.displayName) { await say({ step: '⑤ パスポート', text: 'おかえり！パスポートは、もうできているね。<br>今日は、この街をひとまわり案内させてね。' }); await mark('s05'); return; }
-    var input;
-    await say({ step: '⑤ 名前', text: 'まずは<b>名前</b>。この街で呼ばれる名前だよ。',
-      extra: function (x) { var f = el('div', 'ob-field'); input = el('input'); input.type = 'text'; input.maxLength = 20; input.value = name; input.placeholder = 'ニックネーム'; f.appendChild(input); f.appendChild(el('div', 'ob-msg')); x.appendChild(f); },
-      actions: [{ label: 'これにする', primary: true, onClick: function (btn) { var v = input.value.trim(), msg = btn.closest('.ob-bubble').querySelector('.ob-msg'); if (!v) { msg.textContent = '名前を入れてね'; return false; } btn.disabled = true; return saveProfile(addr, v, null).then(function () { return true; }, function (e) { btn.disabled = false; msg.textContent = e.message || '保存できませんでした'; return false; }); } }] });
-    await mark('s05');
-  }
-
   /* ───────── さいご：パスポートを失くさないように、つなぐ（12/1 夜 オーナー） ─────────
      「体験とか終わって最後に、失くしちゃいけないから繋げとこう！でラインかグーグルかメールかウォレット追加させて」
      つないだら true。LINE・スマホの Google・メールはページを移るので、戻ってきたら（次の run で）結果を見て続ける。 */
   var LINK_LABEL = { line: 'LINE', google: 'Google', email: 'メール', wallet: 'ウォレット' };
-  var LINK_ERR = { IN_USE: 'は、もう別のパスポートで使われているみたい。ほかの方法を選んでね。', CANCELLED: 'は、途中でやめたみたい。もう一度か、ほかの方法を選んでね。', NO_WALLET: 'が、この端末で見つからなかったよ。ほかの方法を選んでね。', NOT_READY: 'は、いま使えないみたい。ほかの方法を選んでね。', FAILED: 'でつなげなかったよ。もう一度か、ほかの方法を選んでね。', BAD_EMAIL: 'アドレスの形がちがうみたい。' };
+  var LINK_ERR = { IN_USE: 'は、もう別のパスポートで使われているみたい。ほかの方法を選んでね。', CANCELLED: 'は、途中でやめたみたい。もう一度か、ほかの方法を選んでね。', NO_WALLET: 'が、この端末で見つからなかったよ。ほかの方法を選んでね。', NOT_READY: 'は、いま使えないみたい。ほかの方法を選んでね。', STATE_MISMATCH: 'から戻ったことを確認できなかったよ。もう一度この画面からつないでね。', FAILED: 'でつなげなかったよ。もう一度か、ほかの方法を選んでね。', BAD_EMAIL: 'アドレスの形がちがうみたい。' };
   async function connect() {
-    var L = w.EmuObLink; if (!L) return true;
+    var L = w.EmuObLink; if (!L) throw new Error('LINK_UNAVAILABLE');
     point(null);
     var prev = L.result(), note = '';
     if (prev) {
@@ -522,78 +535,84 @@
   }
 
   /* ───────── 段取り ───────── */
-  var running = false;
-  var CHAPTERS = [];   // ⑥〜⑯：{ step:'s06', run: async function(api){} }（chapters.js）
-  /* introShown：ロゴのあとで ②③ をもう出したか */
-  async function run(introShown) {
-    if (running) return; running = true;
+  var running = false, entryPending = false, introPromise = null, runOwner = '';
+  function sessionChanged() { return !!runOwner && runOwner !== String(w.connectedAccount || ''); }
+  var CHAPTERS = [];
+  function introduction() {
+    if (!introPromise) introPromise = (async function () {
+      quiet(); hidePreview();
+      if (w.SpPassportWelcome) w.SpPassportWelcome.close();
+      var logo = d.getElementById('logoScreen'); if (logo) logo.style.display = 'none';
+      await brand(); await book();
+    })();
+    return introPromise;
+  }
+  async function run() {
+    if (running) return;
+    running = true;
     try {
+      await introduction();
       if (!entered()) {
-        if (!introShown) { await brand(); await book(); introShown = true; try { sessionStorage.setItem('emuOb.introSession', '1'); } catch (e) {} }
         await welcome();
-        if (!entered()) { running = false; return; }   // メールなどへ進んだ。戻ったら続き
+        if (!entered()) return;
       }
-      /* 12/1 夜 オーナー「全部グレー」「知識を届ける押せない」：④の見本（ぼかした覆い）が残ったまま⑥へ進んでいた。必ず外す */
       hidePreview();
-      await waitFor(function () { return w.connectedAccount && typeof w.emuAuthHeaders === 'function'; }, 20000);
+      if (w.SpPassportWelcome) w.SpPassportWelcome.close();
+      if (!await waitFor(function () { return w.connectedAccount && typeof w.emuAuthHeaders === 'function'; }, 20000)) throw new Error('LOGIN_NOT_READY');
+      runOwner = String(w.connectedAccount || '');
       await load();
-      if (me.onboarding.done && !needsFinale()) { store.set(K.done, '1'); store.del(K.stage); quiet(); running = false; return; }
-      /* ログイン済みで開いた人（ロゴを通らない）：この開き方で一度だけ ②③ */
-      if (!introShown && !me.onboarding.steps.s05 && (function () { try { return sessionStorage.getItem('emuOb.introSession'); } catch (e) { return '1'; } })() !== '1') { try { sessionStorage.setItem('emuOb.introSession', '1'); } catch (e) {} await brand(); await book(); }
+      if (me.onboarding.done && !needsFinale()) { quiet(); return; }
       if (!me.onboarding.steps.s05) await passport();
       for (var i = 0; i < CHAPTERS.length; i++) {
         var ch = CHAPTERS[i];
         if (me.onboarding.steps[ch.step]) continue;
-        hidePreview(); point(null);
-        await ch.run(TOOLS);
-        await mark(ch.step);
+        var experienced = false;
+        for (;;) {
+          hidePreview(); point(null);
+          try { if (!experienced) { await ch.run(TOOLS); experienced = true; } await mark(ch.step); break; }
+          catch (error) {
+            if (sessionChanged()) throw error;
+            if (maintenanceActive()) { quiet(); await waitFor(function () { return !maintenanceActive(); }, 0); continue; }
+            point(null);
+            await say({ step: '続きは保存されています', text: 'まだ完了を確認できなかったよ。<br>通信や画面を確かめて、もう一度やってみよう。プレゼントも、確認できてから渡すね。', actions: [{ label: experienced ? '保存をもう一度確認する' : 'この体験をやり直す', primary: true }] });
+          }
+        }
       }
-      if (STEP_ALL.every(function (s) { return me.onboarding.steps[s]; }) && w.EmuOnboarding.finale) {
-        var fin = await w.EmuOnboarding.finale();
-        if (fin !== false) { store.set(K.done, '1'); store.del(K.stage); }
-      }
+      if (STEP_ALL.every(function (s) { return me.onboarding.steps[s]; }) && w.EmuOnboarding.finale) await w.EmuOnboarding.finale();
       quiet();
     } catch (e) {
-      quiet();
-    } finally { running = false; }
+      if (sessionChanged()) { me = null; runOwner = ''; quiet(); return; }
+      point(null);
+      await say({ step: '続きから再開できます', text: '画面か保存を確認できなかったよ。<br>通信を確かめて、もう一度開こう。完了していない体験は、そのまま残してあるよ。', actions: [{ label: 'もう一度開く', primary: true }] });
+      queueMicrotask(function () { run(); });
+      return;
+    } finally { running = false; runOwner = ''; }
   }
-  /* 全部の場面は終わったが、さいごの「つなぐ」と 300 がまだ（ゲストのまま） */
-  function needsFinale() { var g = (me && me.onboarding.gifts) || {}; return !!me && !g.complete300 && !me.onboarding.carried && (!!me.guest || !!(w.EmuObLink && w.EmuObLink.result())); }
+  function needsFinale() { return !!me && !(me.onboarding.gifts || {}).complete300; }
   var STEP_ALL = ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16'];
-  var TOOLS = { say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, isGuest: isGuest, get me() { return me; } };
+  var TOOLS = { maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, isGuest: isGuest, get me() { return me; } };
 
-  /* ① ロゴをタップしたとき（ログイン前）：今の「ログイン画面」へ行く前に、②〜⑤ を出す */
+  /* 入口はひとつ。ロゴの連打・認証復帰が重なっても演出と案内を二重に開始しない。 */
   d.addEventListener('click', function (e) {
     var logo = d.getElementById('logoScreen');
-    if (!logo || !e.target || !logo.contains(e.target)) return;
-    if (logo.dataset.obPassed) return;
+    if (!logo || !e.target || !logo.contains(e.target) || logo.dataset.obPassed) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    audio();
-    /* 出すかどうかが分かるまで待つ。出さないとき（サーバーに聞けない等）は、今までのロゴの動き（ログイン画面へ）をそのまま。
-       出すときは、ロゴのあとに毎回 ②SchoolPark ③本 を出す（12/1 オーナー「毎回表示して」）。
-       チュートリアルを終えた人は、③のあと今までどおりログイン画面へ */
-    rolloutReady.then(async function () {
+    if (entryPending || running) return;
+    entryPending = true; audio();
+    rolloutReady.then(function () {
+      entryPending = false;
       if (!active()) { logo.dataset.obPassed = '1'; logo.click(); return; }
-      logo.style.display = 'none';
-      if (store.get(K.done) === '1') {
-        await brand(); await book();
-        logo.dataset.obPassed = '1'; logo.style.display = ''; logo.click();
-        return;
-      }
-      run(false);
+      return run();
     });
   }, true);
-  /* ログインのあと（LINE・Google から戻ったとき・すでにログインしていて開いたとき） */
   async function afterEnter() {
     await rolloutReady;
-    var ok = await waitFor(entered, 0);
-    if (!ok || !active()) return;
-    /* つなぐために LINE・Google・メールへ行って戻ってきた人は、終わっていても続き（さいごの 300）へ */
-    if (store.get(K.done) === '1' && !(w.EmuObLink && w.EmuObLink.result())) return;
-    await sleep(1200);
-    run(false);
+    if (!await waitFor(entered, 0) || !active()) return;
+    // 端末の共通 done/introSession は使わない。毎回の入場演出のあと、本人のサーバー記録から再開する。
+    await sleep(500);
+    if (!entryPending) run();
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', afterEnter); else afterEnter();
 
-  w.EmuOnboarding = { run: run, chapters: CHAPTERS, tools: TOOLS, active: active, finale: null, connect: connect, _brand: brand, _book: book, _welcome: welcome, _passport: passport };
+  w.EmuOnboarding = { run: run, chapters: CHAPTERS, tools: TOOLS, active: active, isRunning: function () { return running || entryPending; }, finale: null, connect: connect, _brand: brand, _book: book, _welcome: welcome, _passport: passport };
 })();

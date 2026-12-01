@@ -11,24 +11,48 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const PUB = path.join(__dirname, '../../frontend/public');
 
-const PAGE = `<!doctype html><meta charset=utf-8><body style="margin:0;font-family:sans-serif"><div id="app" style="padding:20px;min-height:100vh"></div>
-<script>
-window.SP_OPERATOR_ADDRS=[]; window.connectedAccount='0x'+'a'.repeat(40); window._chesEntered=true; window.emuAuth={type:'chesFree'};
-window.emuAuthHeaders=async()=>({Authorization:'Bearer t'});
-window.emuProfileOf=async()=>({displayName:'めんま',avatar:''});
-const app=document.getElementById('app'); const show=h=>{app.innerHTML=h;};
-const hit=(n)=>fetch('/fake/'+n,{method:'POST'});
-window.showEmuFeed=()=>show('<button data-compose onclick="document.getElementById(\\'cmp\\').hidden=false">＋ 知識を届ける</button><div id="cmp" hidden><button onclick="hit(\\'post\\')">🗣️ 冷蔵庫くんと話して書く</button></div> <button data-react="good" onclick="hit(\\'good\\');this.disabled=true">🫶</button> <button data-cheer onclick="hit(\\'cheer\\')">💐 応援</button>');
-window.openEmuKnowledgeLab=(v)=>show(v==='research'
-  ?'<form id="researchFind" onsubmit="event.preventDefault();document.getElementById(\\'cands\\').innerHTML=\\'<button data-source>研究に使う</button>\\'"><button type="submit">関連する知識を探す</button></form><div id="cands"></div><button id="compareSources" onclick="document.getElementById(\\'comparison\\').hidden=false">選んだ知識を比較する</button><div id="comparison" hidden>比較</div>'
-  :'<label data-tour="mix-toggle">掛け合わせる</label><button id="mixGo">混ぜる ⚗️</button>');
-window.openSpRoom=()=>show('<button id="r1Helpful" onclick="this.textContent=\\'🫶 役に立った（押しました）\\'">🫶 役に立った</button>');
-window.showEmuPractice=()=>show('<article data-tour="guild-entry"><button onclick="show(\\'<button>LEARN</button><div>#001 Emuの知識</div><button>やってみる</button>\\')">ギルドへ</button></article>');
-window.showEmuWisdom=()=>show('<button>自分の知恵</button>');
-window.showEmuCity=()=>show('<button onclick="show(\\'<canvas width=300 height=200 style=&quot;background:#123&quot;></canvas><button>マイCity</button>\\')">3Dの街へ入る ↗</button>');
-window.spReizoOpen=()=>show('<button>聞く</button>');
-</script>
-<link rel=stylesheet href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script><script src="/onboarding/missions.js"></script>`;
+// Component fixtures deliberately model successful and unsuccessful operations; this is not Production acceptance.
+function fixtureBootstrap() {
+  window.SP_OPERATOR_ADDRS = []; window.connectedAccount = '0x' + 'a'.repeat(40); window._chesEntered = true; window.emuAuth = { type: 'chesFree' };
+  window.emuAuthHeaders = async () => ({ Authorization: 'Bearer component-fixture' });
+  window.emuProfileOf = async () => ({ displayName: 'めんま', avatar: '' });
+  window.openSpPassport = async () => { const p = document.createElement('div'); p.id = 'spPassport'; p.innerHTML = '<div data-tour="pp-id"><div class="spp-num-val">SP-FIXTURE</div></div>'; document.body.append(p); };
+  window.closeSpPassport = () => document.querySelector('#spPassport')?.remove();
+  const hit = n => fetch('/fake/' + n, { method: 'POST' });
+  const send = (type, data = {}) => document.querySelector('iframe').contentWindow.postMessage({ type, ...data }, location.origin);
+  const show = h => { const f = document.querySelector('iframe'); f.contentDocument.body.innerHTML = h; return f.contentDocument; };
+  window.showEmuFeed = () => {
+    const doc = show('<button data-compose>＋ 知識を届ける</button><form id="cmp" hidden><input required aria-label="タイトル"><button id="publish">知識を届ける</button></form><button data-react="good">役に立った</button><button data-cheer>💐 応援</button>');
+    doc.querySelector('[data-compose]').onclick = () => { doc.querySelector('form').hidden = false; };
+    doc.querySelector('form').onsubmit = e => { e.preventDefault(); hit('post').then(() => send('emu-knowledge-post-added', { post: { id: Date.now() } })); };
+    doc.querySelector('[data-react]').onclick = () => hit('good').then(() => send('emu-knowledge-reaction-result', { ok: true }));
+    doc.querySelector('[data-cheer]').onclick = () => { let b = doc.querySelector('[data-cheer-amount]'); if (!b) { b = doc.createElement('button'); b.dataset.cheerAmount = '1'; b.textContent = '1 EMUER'; doc.body.append(b); b.onclick = () => hit('cheer'); } };
+  };
+  window.openEmuKnowledgeLab = v => {
+    const doc = show(v === 'research' ? '<form id="researchFind"><button type="submit">関連する知識を探す</button></form><div id="cands" hidden><button data-source>研究に使う</button><button data-source>研究に使う</button></div><button id="compareSources">選んだ知識を比較する</button><div id="comparison" hidden>比較結果</div>' : '<label data-tour="mix-toggle"><input type="checkbox" id="mixMode">掛け合わせる</label><button id="mixGo">混ぜる ⚗️</button><div id="mixStage" class="burst done" hidden><div class="mix-result">発見</div></div>');
+    if (v === 'research') {
+      doc.querySelector('form').onsubmit = e => { e.preventDefault(); doc.querySelector('#cands').hidden = false; };
+      doc.querySelectorAll('[data-source]').forEach(b => b.onclick = () => { b.textContent = '研究に選択済み'; });
+      doc.querySelector('#compareSources').onclick = () => { doc.querySelector('#comparison').hidden = false; };
+    } else doc.querySelector('#mixGo').onclick = () => { doc.querySelector('#mixStage').hidden = false; };
+  };
+  window.openSpRoom = () => { const doc = show('<button id="r1Helpful">役に立った</button>'); doc.querySelector('button').onclick = e => { e.target.textContent = '役に立った（押しました）'; }; };
+  window.spDaoAppSafe = () => ({ state: { quests: [{ id: 'q001', series: 'general', questNumber: 1 }] } });
+  window.showEmuPractice = () => {
+    const doc = show('<div data-tour="guild-entry"><button>ギルドへ</button></div>');
+    doc.querySelector('button').onclick = () => { show('<button id="learn">LEARN</button><button id="q001">#001 Emuの知識</button><button id="try">やってみる</button>'); doc.querySelector('#try').onclick = () => hit('try'); };
+  };
+  window.showEmuWisdom = () => { const doc = show('<button aria-pressed="false">自分の知恵だけ</button>'); doc.querySelector('button').onclick = e => e.target.setAttribute('aria-pressed', 'true'); };
+  window.showEmuCity = () => {
+    const doc = show('<button>3Dの街へ入る</button>'); doc.querySelector('button').onclick = () => {
+      show('<canvas class="cs-canvas" width=300 height=200 style="background:#123"></canvas><button>マイCity</button>');
+      const canvas = doc.querySelector('canvas'); canvas.dataset.position = JSON.stringify({ x: 0, z: 0 }); canvas.onclick = () => { canvas.dataset.position = JSON.stringify({ x: 3, z: 0 }); };
+      doc.querySelector('button').onclick = () => { const item = doc.createElement('div'); item.dataset.roomInstance = ''; item.textContent = '冷蔵庫くん'; doc.body.append(item); };
+    };
+  };
+  window.spReizoOpen = () => { show('聞く'); const box = document.createElement('div'); box.innerHTML = '<div id="spReizoMessages"></div><input id="spReizoInput"><button id="askSend">送信</button>'; document.body.append(box); box.querySelector('button').onclick = () => { box.querySelector('#spReizoMessages').innerHTML = '<div class="sp-reizo-msg-user">EMUERってなに？</div><div class="sp-reizo-msg-bot">この街で応援に使えます</div>'; }; };
+}
+const PAGE = '<!doctype html><meta charset=utf-8><body style="margin:0;font-family:sans-serif"><iframe name="experience" id="experience" style="width:100%;height:90vh;border:0"></iframe><script>(' + fixtureBootstrap.toString() + ')()</script><link rel=stylesheet href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script><script src="/onboarding/missions.js"></script>';
 
 let browser;
 before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
@@ -36,15 +60,16 @@ after(async () => { await browser?.close(); });
 
 test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押して進む → ⑧ 100・⑰ 300 EMUER → ミッション帳', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 } });
-  const S = { steps: {}, n: { post: 0, good: 0, cheer: 0 }, gifts: [] };
+  const S = { steps: {}, n: { post: 0, good: 0, cheer: 0, try: 0 }, gifts: [] };
   const mission = () => [{ id: 'post1', n: S.n.post, goal: 1 }, { id: 'good10', n: S.n.good, goal: 10 }, { id: 'cheer3', n: S.n.cheer, goal: 3 }].map(m => ({ ...m, title: m.id, desc: '', reward: 30, state: m.n >= m.goal ? 'ready' : 'open' }));
   await ctx.route('https://emu-realtime.onrender.com/**', async r => {
     const u = new URL(r.request().url()), p = u.pathname.replace('/api/emu/onboarding', ''), body = r.request().postDataJSON?.() || {};
     let v = {};
     if (p === '/rollout') v = { rollout: 'all' };
     else if (p === '/me') v = { onboarding: { steps: S.steps, done: false }, missions: mission(), earned: 0, cap: 1000 };
+    else if (p === '/progress') v = { ok:true, completed: u.searchParams.get('step') === 's08' ? S.n.cheer > 0 : S.n.try > 0 };
     else if (p === '/step') { S.steps[body.step] = 1; v = { onboarding: { steps: S.steps } }; }
-    else if (p === '/gift') { S.gifts.push(body.kind); v = { ok: true, amount: body.kind === 'gift100' ? 100 : 300 }; }
+    else if (p === '/gift') { S.gifts.push(body.kind); v = { ok: true, created: true, amount: body.kind === 'gift100' ? 100 : 300 }; }
     await r.fulfill({ contentType: 'application/json', body: JSON.stringify(v), headers: { 'access-control-allow-origin': '*' } });
   });
   await ctx.route('http://emu.test/**', r => { const u = new URL(r.request().url());
@@ -58,7 +83,8 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.goto('http://emu.test/');
     const next = async () => { await page.locator('#obCoach .ob-actions button.primary').first().click(); await page.waitForTimeout(250); };
     const text = () => page.locator('#obCoach .text').innerText();
-    const press = async (sel) => { const el = page.locator(sel).first(); await el.waitFor({ timeout: 8000 }); await page.locator('.ob-spot:not([hidden])').waitFor({ timeout: 8000 }); await page.waitForTimeout(300); await el.click(); };
+    const press = async (sel) => { const el = page.frameLocator('#experience').locator(sel).first(); await el.waitFor({ timeout: 8000 }); await page.locator('.ob-spot:not([hidden])').waitFor({ timeout: 8000 }); await page.waitForTimeout(300); await el.click(); };
+    await page.locator('.ob-brand').click(); await page.locator('.ob-bookfx').click();
     await page.locator('#obCoach:not([hidden])').waitFor({ timeout: 8000 });
     assert.match(await text(), /おかえり/, 'パスポートのある人は名前・画像を聞き直さない');
     await next();
@@ -67,51 +93,56 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     assert.match(await text(), /ひとつ届けてみよう/); await next();
     await page.locator('.ob-spot:not([hidden])').waitFor({ timeout: 5000 });   // 押すところが光る
     await press('[data-compose]');
-    await page.locator('#obCoach .text', { hasText: '話して書く' }).waitFor();
-    await press('text=冷蔵庫くんと話して書く');
+    await page.locator('#obCoach .text', { hasText: 'タイトルと本文' }).waitFor();
+    await page.frameLocator('#experience').locator('input').fill('はじめまして');
+    await press('#publish');
     await page.locator('#obCoach .text', { hasText: 'とどいたよ' }).waitFor({ timeout: 15000 }); await next();
     /* ⑦ 役に立った */
     await press('[data-react="good"]');
     await page.locator('#obCoach .text', { hasText: 'おくれた' }).waitFor(); await next();
     /* ⑧ 応援 → 100 EMUER */
-    assert.match(await text(), /応援/); await next();
+    await press('[data-cheer]');
+    await page.locator('#obCoach .text', { hasText: '一度だけ' }).waitFor(); await next();
     await page.locator('.ob-gift', { hasText: '+100 EMUER' }).waitFor();
     await page.click('.ob-gift button');
-    await press('[data-cheer]');
+    await press('[data-cheer-amount]');
     await page.locator('#obCoach .text', { hasText: '💐' }).waitFor({ timeout: 15000 }); await next();
     /* ⑨ 研究 */
     assert.match(await text(), /ナレッジラボ/); await next();
     await press('#researchFind button[type=submit]');
-    await press('[data-source]');
+    await press('[data-source]'); await press('[data-source]:nth-child(2)');
     await press('#compareSources');
     await page.locator('#obCoach .text', { hasText: 'いい研究' }).waitFor(); await next();
-    /* ⑩ かけ合わせる */
+    /* ⑩ かけ合わせる。オンにしただけでは完了しない */
+    await press('[data-tour="mix-toggle"]');
     await press('#mixGo');
     await page.locator('#obCoach .text', { hasText: '混ざった' }).waitFor(); await next();
     /* ⑪ ナレッジテキスト */
     await press('#r1Helpful');
     await page.locator('#obCoach .text', { hasText: '📘' }).waitFor(); await next();
     /* ⑫ ギルド → LEARN → やってみる */
-    assert.match(await text(), /試してこそ/); await next();
+
     await press('[data-tour="guild-entry"] button');
     await press('text=LEARN');
+    await press('text=#001');
     await press('text=やってみる');
-    await page.locator('#obCoach .text', { hasText: '挑戦スタート' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: '試した記録' }).waitFor(); await next();
     /* ⑬ 知恵ライブラリ */
-    await press('text=自分の知恵');
+    await press('text=自分の知恵だけ');
     await page.locator('#obCoach .text', { hasText: '📚' }).waitFor(); await next();
     /* ⑭ City：入って、少し歩く */
     await press('text=3Dの街へ入る');
-    await page.locator('canvas').waitFor();
-    await page.locator('canvas').click(); for (const k of ['w', 'w', 'a', 'd']) await page.keyboard.press(k);
+    await page.frameLocator('#experience').locator('canvas').waitFor(); await page.waitForTimeout(700);
+    await page.frameLocator('#experience').locator('canvas').click(); for (const k of ['w', 'w', 'a', 'd']) await page.keyboard.press(k);
     await page.locator('#obCoach .text', { hasText: 'じょうず' }).waitFor({ timeout: 10000 }); await next();
     /* ⑮ マイCity */
     assert.match(await text(), /マイCity/); await next();
     await press('text=マイCity');
     await page.locator('#obCoach .text', { hasText: '🏠' }).waitFor(); await next();
     /* ⑯ 聞く */
-    await press('text=聞く');
-    await page.locator('#obCoach .text', { hasText: '🧊' }).waitFor(); await next();
+    await page.locator('#spReizoInput').fill('EMUERってなに？');
+    await page.locator('#askSend').click();
+    await page.locator('#obCoach .text', { hasText: '答えが届いた' }).waitFor(); await next();
     /* ⑰ 300 EMUER */
     await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 8000 });
     await page.click('.ob-gift button');
@@ -120,7 +151,7 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.locator('.emm', { hasText: 'ミッション帳' }).waitFor();
     assert.deepEqual(S.gifts, ['gift100', 'complete300']);
     assert.deepEqual(Object.keys(S.steps).sort(), ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16']);
-    assert.equal(await page.evaluate(() => localStorage.getItem('emuOb.done')), '1');
+    assert.equal(await page.evaluate(() => localStorage.getItem('emuOb.done')), null, '端末共通の完了フラグを認証の代わりにしない');
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
@@ -154,7 +185,7 @@ test('ゲスト：本物のパスポートの画面で ID・名前・写真・�
     else if (p === '/me') v = { onboarding: { steps: S.steps, done: false, gifts: {} }, missions: [], earned: 0, cap: 1000, guest: true, linked: !!S.linked };
     else if (p === '/test/link') { S.linked = true; v = { ok: true }; }
     else if (p === '/step') { S.steps[body.step] = 1; v = { onboarding: { steps: S.steps } }; }
-    else if (p === '/gift') { S.gifts.push(body.kind); v = { ok: true, amount: 300 }; }
+    else if (p === '/gift') { S.gifts.push(body.kind); v = { ok: true, created: true, amount: 300 }; }
     await r.fulfill({ contentType: 'application/json', body: JSON.stringify(v), headers: { 'access-control-allow-origin': '*' } });
   });
   await ctx.route('http://emu.test/**', r => { const u = new URL(r.request().url());
@@ -165,6 +196,7 @@ test('ゲスト：本物のパスポートの画面で ID・名前・写真・�
   try {
     await page.addInitScript(() => { sessionStorage.setItem('emuOb.introSession', '1'); });
     await page.goto('http://emu.test/');
+    await page.locator('.ob-brand').click(); await page.locator('.ob-bookfx').click();
     const text = () => page.locator('#obCoach .text').innerText();
     const next = async () => { await page.locator('#obCoach .ob-actions button.primary').first().click(); await page.waitForTimeout(300); };
     /* 光らせたところと吹き出しが重ならない（ガイドのように、そばへよける） */

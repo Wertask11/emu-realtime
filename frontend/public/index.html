@@ -21457,6 +21457,9 @@ async function _spLogSave(questId, data) {
     }
     try { _spRestDrop(coll); } catch (e) {}
   }
+  if (data.kind === 'やってみた') {
+    try { window.dispatchEvent(new CustomEvent('emu-quest-report-saved', { detail: { questId: questId, logId: ref.id } })); } catch (_) {}
+  }
   return { id: ref.id };
 }
 /* 記録を1件、番号を決めて作る。もうあれば（SDK が先に書けていれば）それでよい。 */
@@ -31126,8 +31129,14 @@ async function sendEmuFeedback() {
     /* 12/1 はじめての冒険：ゲストのパスポートに LINE をつなぐために LINE へ行って戻ってきた。
        ログインし直さない（ゲストのまま、LINE だけパスポートに足す）。onboarding/link.js が続きをする */
     if (localStorage.getItem("emuOb.linkLine") && window.EmuObLink && typeof window.EmuObLink.lineReturn === "function") {
+      var expectedLinkState = localStorage.getItem("ches_line_state");
       localStorage.removeItem("ches_line_state");
       try { window.history.replaceState(null, "", location.origin + location.pathname); } catch (e) {}
+      if (!expectedLinkState || !state || state !== expectedLinkState) {
+        if (typeof window.EmuObLink.rejectLineReturn === 'function') window.EmuObLink.rejectLineReturn();
+        CHES.setupAutoResume();
+        return true;
+      }
       window.EmuObLink.lineReturn(code, CHES.config.lineRedirectUri);
       CHES.setupAutoResume();
       return true;
