@@ -60,8 +60,10 @@ test('?onboarding=1：② SchoolPark → ③ 本と扉 → ④ 見本の上に �
     assert.match(await page.locator('.ob-bubble .text').innerText(), /使ったことはある/);
     await page.click('.ob-actions button:has-text("使ったことがある")'); await page.waitForTimeout(150);
     assert.match(await page.locator('.ob-bubble .text').innerText(), /前と同じ方法/);
-    await page.click('.ob-actions button.line');
-    assert.equal(await page.evaluate(() => window.__line), 1, '今のログインの仕組みを呼ぶ');
+    await page.click('.ob-actions button:has-text("ログイン画面へ")');
+    assert.equal(await page.locator('#walletScreen').isVisible(), true, '今のログイン画面（LINE・Google・メール・ウォレット）を出す');
+    assert.equal(await page.locator('#obCoach:not([hidden])').count(), 0, '冷蔵庫くんはログイン画面にかぶらない');
+    assert.equal(await page.locator('.ob-preview').count(), 0);
     assert.equal(await page.evaluate(() => localStorage.getItem('emuOb.stage')), 'after-login', 'LINE から戻ったら続きから');
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
@@ -82,8 +84,9 @@ test('はじめての人：ゲストのパスポートをその場で作る（LI
       } else {
         await page.locator('.ob-bubble .text', { hasText: 'ごめんね' }).waitFor({ timeout: 8000 });
         await page.click('.ob-actions button.primary');
-        await page.locator('.ob-bubble .text', { hasText: 'どっちで作る' }).waitFor({ timeout: 8000 });
-        assert.equal(await page.locator('.ob-actions button.line').count(), 1);
+        await page.locator('.ob-bubble .text', { hasText: 'どれかで作ろう' }).waitFor({ timeout: 8000 });
+        await page.click('.ob-actions button:has-text("ログイン画面へ")');
+        assert.equal(await page.locator('#walletScreen').isVisible(), true);
       }
       assert.deepEqual(errors, []);
     } finally { await ctx.close(); }

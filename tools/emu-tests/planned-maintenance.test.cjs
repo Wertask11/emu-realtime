@@ -166,3 +166,21 @@ test('運営ではないアカウントでログインしたままの端末：�
     assert.ok(await page.evaluate(() => sessionStorage.getItem('emu.opLogin')), '読み込み直したら、ログイン画面のまま運営のログインを待つ');
   } finally { await page.close(); }
 });
+
+/* 12/1 オーナー「テストのために新しいアカウントを作るとメンテ画面になる」：運営で入ったことのある端末なら、新しいアカウントでも入れる */
+test('運営で入ったことのある端末は、テスト用の新しいアカウントでも入れる（ほかの端末の新しいアカウントは入れない）', async () => {
+  const now = Date.now();
+  const json = { from: iso(now - 60000), until: iso(now + 3600000), operatorsOnly: true, message: '改修中です。' };
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  served = json;
+  try {
+    await page.goto(base + '/?wallet=0x195f4478ee3865ee1dd360b79e121c638bdd42ac'); await page.waitForTimeout(400);
+    assert.equal(await shown(page), false, '俺たちの青春');
+    await page.goto(base + '/?wallet=0x' + 'e'.repeat(40)); await page.waitForTimeout(400);
+    assert.equal(await shown(page), false, '同じ端末で作ったテスト用のアカウント');
+  } finally { await ctx.close(); }
+  const other = await open(json, '0x' + 'e'.repeat(40));
+  try { assert.equal(await shown(other), true, 'ほかの端末'); } finally { await other.close(); }
+});

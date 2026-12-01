@@ -339,15 +339,17 @@
       if (made && entered()) return;
       await say({ step: '⑤ パスポート', text: 'ごめんね、いまはここで作れなかったみたい。<br><b>LINE</b> か <b>Google</b> で作ろう。' });
     }
+    /* 12/1 オーナー「ウォレットで入ろうとしたけど邪魔だ」：ログインは今のログイン画面（LINE・Google・メール・ウォレット）でしてもらう。
+       冷蔵庫くんは、ひとこと言ってから引っこむ（ログイン画面にかぶらない）。入れたら続きから */
     await say({
-      step: '⑤ パスポート', text: used === 0 ? 'どっちで作る？' : 'おかえり！<br>前と同じ方法で入ってね。きみのパスポートに戻れるよ。',
-      actions: [
-        { label: 'LINE', cls: 'line', onClick: function () { if (w.CHES && w.CHES.startLine) w.CHES.startLine(); return false; } },
-        { label: 'Google', primary: true, onClick: function () { if (w.CHES && w.CHES.startGoogle) w.CHES.startGoogle(); return false; } },
-        { label: 'メール・ウォレット', onClick: function () { quiet(); hidePreview(); var ws = d.getElementById('walletScreen'); if (ws) ws.style.display = 'flex'; return true; } }
-      ],
+      step: '⑤ パスポート', text: used === 0 ? '<b>LINE・Google・メール・ウォレット</b>のどれかで作ろう。' : 'おかえり！<br>前と同じ方法で入ってね。きみのパスポートに戻れるよ。',
+      actions: [{ label: 'ログイン画面へ', primary: true }],
       wait: waitFor(entered, 0)
     });
+    if (entered()) return;
+    quiet(); hidePreview();
+    var ws = d.getElementById('walletScreen'); if (ws) ws.style.display = 'flex';
+    await waitFor(entered, 0);
   }
   function entered() { return !!(w._chesEntered || (w.connectedAccount && w.emuAuth)); }
   function isGuest() { var u = w.auth && w.auth.currentUser; return !!(u && u.isAnonymous); }
