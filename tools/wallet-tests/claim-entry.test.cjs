@@ -384,7 +384,9 @@ test('サーバーは、中の鍵を外に出さない', () => {
   const api = fs.readFileSync(path.join(root, 'backend/emuer-v2/router.js'), 'utf8');
   assert.ok(api.indexOf('key.split(":").pop()') < 0, '鍵がそのまま返っています');
   /* 11/28 挑戦納めカレンダーで、今日の日付を today に入れてから返す形にした（額も同じ日で引くため）。返すのは日付だけなのは同じ */
-  assert.match(api, /const today = policy\.dayKey\(Date\.now\(\)\);\s*\n\s*return res\.json\(\{ claimedToday: reward\.exists, date: today,/);
+  /* 12/1：12月は、あいだで今月の受け取り日数・連続日数（month）を数えてから返す。返すのは日付と数だけ（鍵は返さない） */
+  assert.match(api, /const today = policy\.dayKey\(Date\.now\(\)\);[\s\S]{0,1400}?return res\.json\(\{ claimedToday: reward\.exists, date: today,/);
+  assert.match(api, /month = \{ claimedDays: [^}]*streak, earned: [^}]*max: 1000 \}/);
 });
 
 /* ───────── 旧ログインボーナスを消したこと ─────────
