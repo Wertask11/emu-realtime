@@ -88,6 +88,24 @@ test('Native transaction cap: simultaneous eligible mission claims cannot exceed
   assert.equal((await call('/me', user)).body.earned, 1000);
 });
 
+test('Native carry: concurrent retries apply progress once to the same authenticated Passport; no rewards or cross-Passport reuse', async () => {
+  const source = await makeUser();
+  assert.equal((await call('/step', source.user, { step: 's05' })).status, 200);
+  const ticket = (await call('/carry/ticket', source.user, {})).body.ticket;
+  assert.match(ticket, /^[0-9a-f]{32}$/);
+  await linkWithCredential(source.user, EmailAuthProvider.credential('carry-source-' + source.user.uid.toLowerCase() + '@example.test', 'emulator-only-password'));
+  const target = await makeUser();
+  await linkWithCredential(target.user, EmailAuthProvider.credential('carry-target-' + target.user.uid.toLowerCase() + '@example.test', 'emulator-only-password'));
+  assert.notEqual(source.p.spid, target.p.spid);
+  const before = (await db.collection('emuer_v2_rewards').get()).size;
+  const results = await Promise.all([1, 2, 3].map(() => call('/carry', target.user, { ticket })));
+  assert.ok(results.every(r => r.status === 200));
+  assert.equal(results.filter(r => !r.body.reused).length, 1);
+  assert.ok((await call('/me', target.user)).body.onboarding.steps.s05);
+  assert.equal((await call('/carry', source.user, { ticket })).body.error, 'TICKET_INVALID');
+  assert.equal((await db.collection('emuer_v2_rewards').get()).size, before);
+});
+
 test('Firestore Rules: browser credentials cannot forge progress, receipts, Passport totals or rewards', async () => {
   const { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, terminate } = require('../quest-tests/node_modules/firebase/firestore');
   const { user } = await makeUser();

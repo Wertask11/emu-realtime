@@ -377,18 +377,27 @@
     showPreview();
     await sleep(900);
     var carrying = carryPending();
-    /* 12/1 夜 オーナー「入り直してもこれになる」：入りなおした直後は、ログインの読み込み（復帰）が終わる前にここへ来る。
-       前のログインが残っている端末なら、少し待ってから（入れたら何も言わずに続きへ） */
+    // The ordinary login owns authentication. Do not cover it with another
+    // "log in again" dialog while its session is still being restored.
     if (carrying) {
-      var restoring = false;
-      try { restoring = !!(localStorage.getItem('ches_uid') || localStorage.getItem('emuWallet') || (w.auth && w.auth.currentUser)); } catch (e) {}
-      if (restoring) await say({ step: '⑰ 入りなおす', text: 'おかえり！ きみのパスポートを読みこんでいるよ…', actions: [], wait: waitFor(entered, 12000) });
-      if (entered()) return;
-      await say({ step: '⑰ 入りなおす', text: 'おかえり！<br>ログイン画面で <b>' + (LINK_LABEL[carrying.method] || 'きみのパスポートの方法') + '</b> を選んで入ってね。<br>入ったら、冒険の続きから始まるよ。',
-        actions: [{ label: 'ログイン画面へ', primary: true }], wait: waitFor(entered, 0) });
       if (entered()) return;
       quiet(); hidePreview();
+      if (w.CHES && typeof w.CHES.whenAuthStateResolved === 'function') await w.CHES.whenAuthStateResolved();
+      if (entered()) return;
+      var busy = function () { return !!(w._chesBusy || (typeof w.emuWalletLoginInProgress === 'function' && w.emuWalletLoginInProgress())); };
+      var alreadyLoggingIn = busy();
+      if (alreadyLoggingIn) await waitFor(function () { return entered() || !busy(); }, 0);
+      if (entered()) return;
       var cws = d.getElementById('walletScreen'); if (cws) cws.style.display = 'flex';
+      // The wallet was already chosen before the handoff. Reuse that provider,
+      // but never silently sign in as a different currently selected account.
+      if (!alreadyLoggingIn && carrying.method === 'wallet' && carrying.walletKind !== 'walletconnect' && w.ethereum && typeof w.emuStartWalletLogin === 'function') {
+        var accounts = [];
+        try { accounts = await w.ethereum.request({ method: 'eth_accounts' }); } catch (e) {}
+        if (accounts && accounts[0] && (!carrying.address || String(accounts[0]).toLowerCase() === String(carrying.address).toLowerCase())) {
+          await w.emuStartWalletLogin('metamask');
+        }
+      }
       await waitFor(entered, 0); return;
     }
     await say({ step: '⑤ はじめまして', text: 'やあ、はじめまして！ぼくは<b>冷蔵庫くん</b>。<br><b>SchoolPark の頼れる相棒</b>さ！' });
@@ -559,9 +568,9 @@
     var t = null;
     try { t = await api('/carry/ticket', {}); } catch (e) { t = null; }
     if (!t || !t.ticket) { await say({ step: '⑰ つなげよう', text: 'ごめんね、引きつぎの準備ができなかったよ。<br>通信を確かめて、もう一度ためすか、ほかの方法を選んでね。' }); return false; }
-    store.set(K.carry, JSON.stringify({ ticket: t.ticket, method: method, at: Date.now() }));
-    await say({ step: '⑰ 入りなおす', text: 'いったん<b>ログアウト</b>するね。<br>このあとのログイン画面で <b>' + label + '</b> を選んで、きみのパスポートに入ってね。<br>入ったら、冒険の続きから始まるよ。',
-      actions: [{ label: 'ログアウトして入りなおす', primary: true }] });
+    store.set(K.carry, JSON.stringify({ ticket: t.ticket, method: method, at: Date.now(),
+      walletKind: method === 'wallet' && typeof w.emuWalletIsWalletConnect === 'function' && w.emuWalletIsWalletConnect() ? 'walletconnect' : 'metamask',
+      address: method === 'wallet' && r && /^0x[0-9a-fA-F]{40}$/.test(r.address || '') ? r.address : '' }));
     quiet();
     if (w.CHES && typeof w.CHES.logout === 'function') w.CHES.logout({ carry: true }); else location.reload();
     return true;
@@ -570,15 +579,25 @@
   async function carryIn() {
     var c = carryPending(); if (!c) return;
     if (isGuest()) return;   // まだゲストのまま（別のゲストで入った）。券は60分のあいだ残す
-    store.del(K.carry);
-    try {
-      await api('/carry', { ticket: c.ticket });
-      await load();
-      SFX.gift();
-      await say({ step: '⑰ 引きつぎ', text: 'おかえり！ <b>きみのパスポート</b>に入れたよ。<br>ここまでの冒険の進みを、こっちに引きついだよ。' });
-    } catch (e) {
-      var same = e && e.body && e.body.error === 'SAME_PASSPORT';
-      await say({ step: '⑰ 引きつぎ', text: same ? 'このパスポートは、さっきのゲストのパスポートと同じみたい。<br>そのまま続けよう。' : 'ごめんね、冒険の進みを引きつげなかったよ。<br>このパスポートで、続きから進めよう。' });
+    var refreshed = false;
+    for (;;) {
+      try {
+        await api('/carry', { ticket: c.ticket });
+        await load();
+        // Keep the ticket until both the acknowledgement and refreshed progress
+        // arrive. A lost response is retried against the same target Passport.
+        store.del(K.carry); return;
+      } catch (e) {
+        if (sessionChanged()) throw e;
+        var code = e && e.body && e.body.error;
+        if (code === 'SAME_PASSPORT' || code === 'TICKET_INVALID' || code === 'BAD_TICKET') {
+          store.del(K.carry);
+          await say({ step: '⑰ 進みの確認', text: code === 'SAME_PASSPORT' ? 'このパスポートで、そのまま続けられるよ。' : '引きつぎ券の期限が切れたか、使えませんでした。<br>いま入っているパスポートの保存済みの続きから進めるよ。', actions: [{ label: '続きへ', primary: true }] });
+          return;
+        }
+        if (e && e.status === 401 && !refreshed) { refreshed = true; await freshToken(); continue; }
+        await say({ step: '⑰ 進みの確認', text: 'ログインはできているよ。冒険の進みの保存を確認できなかったので、<b>入り直さずに</b>もう一度確認しよう。', actions: [{ label: '進みをもう一度確認する', primary: true }] });
+      }
     }
   }
   /* ウォレットで断られたとき：どのウォレット（アドレス）かを見せて、別のアカウントに切り替えればつなげることを言う */
@@ -670,6 +689,9 @@
     running = true;
     try {
       await introduction();
+      // Let the existing authenticated wallet finish its single restoration
+      // before deciding that this person needs the login screen again.
+      if (!entered() && w.emuWalletRestoreReady) await w.emuWalletRestoreReady;
       if (!entered()) {
         await welcome();
         if (!entered()) return;

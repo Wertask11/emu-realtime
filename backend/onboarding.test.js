@@ -394,7 +394,16 @@ test('引きつぎ券：ゲストの冒険の進みを、入り直した本人�
     const me = (await t.call('/me')).body;
     assert.equal(me.onboarding.done, true); assert.deepEqual(me.onboarding.gifts, {}, 'プレゼントは引きつがない（このパスポートで受け取る）');
     assert.equal(rewards(t.db).length, before, 'EMUER は動かさない');
-    assert.equal((await t.call('/carry', { method: 'POST', body: { ticket } })).body.error, 'TICKET_INVALID', '2回は使えない');
+    const retry = await t.call('/carry', { method: 'POST', body: { ticket } });
+    assert.equal(retry.status, 200, '応答を失っても、同じ本人は入り直さずに確認できる');
+    assert.equal(retry.body.reused, true);
+    assert.equal(rewards(t.db).length, before, '再送でEMUERは付与されない');
+    await t.passport('other', '0x' + '9'.repeat(40), 'SP-OTHER');
+    assert.equal((await t.call('/carry', { method: 'POST', user: 'other', body: { ticket } })).body.error, 'TICKET_INVALID', '別のパスポートへ再利用できない');
+    await t.passport('u1-alias', '0x' + '8'.repeat(40), 'SP-u1');
+    assert.equal((await t.call('/carry', { method: 'POST', user: 'u1-alias', body: { ticket } })).body.reused, true, '同じパスポートの別の認証方法でも確認できる');
+    await t.db.collection('sp_onboarding_carry').doc(ticket).set({ expiresAt: 1 }, { merge: true });
+    assert.equal((await t.call('/carry', { method: 'POST', body: { ticket } })).body.error, 'TICKET_INVALID', '再確認でも期限は延長しない');
     /* 同じパスポートへは使えない */
     const t2 = (await t.call('/carry/ticket', { method: 'POST', ...G })).body.ticket;
     assert.equal((await t.call('/carry', { method: 'POST', body: { ticket: t2 }, user: 'g1' })).body.error, 'SAME_PASSPORT');

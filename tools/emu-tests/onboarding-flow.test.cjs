@@ -394,9 +394,7 @@ test('つなぐ方法が本人の別のパスポートのもの → そのパス
     await page.locator('#obCoach .text', { hasText: '別のパスポート' }).waitFor({ timeout: 8000 });
     assert.match(await page.locator('#obCoach .text').innerText(), /この Google/);
     await page.click('#obCoach .ob-actions button:has-text("そのパスポートで入る")');
-    await page.locator('#obCoach .text', { hasText: 'ログアウト' }).waitFor();
-    assert.match(await page.locator('#obCoach .text').innerText(), /Google を選んで/);
-    await next();
+    await page.waitForFunction(() => window.__logout);
     assert.deepEqual(await page.evaluate(() => window.__logout), { carry: true }, 'ゲストのログアウト確認を出さずにログアウト');
     const carry = JSON.parse(await page.evaluate(() => localStorage.getItem('emuOb.carry')));
     assert.equal(carry.ticket, 'a'.repeat(32)); assert.equal(carry.method, 'google');
@@ -407,11 +405,9 @@ test('つなぐ方法が本人の別のパスポートのもの → そのパス
   S.steps = {};
   ({ ctx, page, errors } = await carryRun(() => { sessionStorage.setItem('emuOb.introSession', '1'); localStorage.setItem('emuOb.carry', JSON.stringify({ ticket: 'a'.repeat(32), method: 'google', at: Date.now() })); }, { guest: false, S }));
   try {
-    await page.locator('#obCoach .text', { hasText: '引きついだ' }).waitFor({ timeout: 10000 });
+    await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 10000 });
     assert.equal(S.carried, 'a'.repeat(32));
     assert.equal(await page.evaluate(() => localStorage.getItem('emuOb.carry')), null, '券は1回で消す');
-    await page.locator('#obCoach .ob-actions button.primary').first().click();
-    await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 8000 });
     assert.deepEqual(S.gifts, ['complete300']);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
