@@ -1,0 +1,101 @@
+/* はじめての冒険（12/1 オーナー。docs/plans/09-onboarding-and-missions.md）
+   ②SchoolPark の演出 ③本と扉 ④Emu の見本 ⑤冷蔵庫くんとパスポート … の見た目。
+   既存の画面の上にかぶせるだけ（既存の見た目は変えない）。 */
+.ob-layer { position: fixed; inset: 0; z-index: 100000; font-family: "Zen Kaku Gothic New", "Noto Sans JP", system-ui, sans-serif; }
+.ob-layer[hidden] { display: none !important; }
+
+/* ② SchoolPark（白い背景にブランドカラーの文字） */
+.ob-brand { background: #fff; display: grid; place-items: center; cursor: pointer; overflow: hidden; }
+.ob-brand-word { display: flex; gap: .02em; font-family: "Playfair Display", "Zen Kaku Gothic New", serif; font-weight: 800; font-size: clamp(44px, 12vw, 120px); letter-spacing: .01em; }
+.ob-brand-word span { display: inline-block; transform: translateY(-120vh) rotate(-30deg); animation: obDrop .9s cubic-bezier(.2,1.4,.35,1) forwards; text-shadow: 0 6px 0 rgba(0,0,0,.08); }
+.ob-brand-word span.sp { width: .25em; }
+@keyframes obDrop { 70% { transform: translateY(6px) rotate(2deg); } 100% { transform: none; } }
+.ob-brand-sub { margin-top: 18px; text-align: center; color: #8a8378; letter-spacing: .4em; font-size: 13px; opacity: 0; animation: obFade .8s ease 1.9s forwards; }
+.ob-brand-dots { position: absolute; inset: 0; pointer-events: none; }
+.ob-brand-dots i { position: absolute; width: 12px; height: 12px; border-radius: 50%; opacity: 0; animation: obPop 1.6s ease-out forwards; }
+@keyframes obPop { 0% { opacity: 0; transform: scale(0); } 30% { opacity: 1; transform: scale(1.3); } 100% { opacity: 0; transform: scale(.6) translateY(-40px); } }
+@keyframes obFade { to { opacity: 1; } }
+.ob-tap { position: absolute; bottom: 7vh; left: 0; right: 0; text-align: center; font-size: 12px; letter-spacing: .3em; color: #b4ab9d; opacity: 0; animation: obFade .6s ease 2.4s forwards, obBlink 2s ease-in-out 3s infinite; }
+@keyframes obBlink { 50% { opacity: .35; } }
+
+/* ③ 本がめくれて、光って、扉が開く（Emu の紙・墨・朱） */
+.ob-book { background: radial-gradient(120% 90% at 50% 40%, #fbf3e2, #efe0c2 60%, #d9c39c); display: grid; place-items: center; cursor: pointer; overflow: hidden; perspective: 1600px; }
+.ob-tome { position: relative; width: min(78vw, 620px); aspect-ratio: 1.45; transform-style: preserve-3d; transform: rotateX(18deg); }
+.ob-tome .cover-l, .ob-tome .cover-r { position: absolute; top: 0; bottom: 0; width: 50%; background: #c4552b; border-radius: 6px; box-shadow: 0 30px 60px rgba(80,40,10,.35); }
+.ob-tome .cover-l { left: 0; transform-origin: right; } .ob-tome .cover-r { right: 0; }
+.ob-tome .paper { position: absolute; top: 3%; bottom: 3%; width: 47%; background: linear-gradient(90deg, #fffaf0, #fbf1dc); border-radius: 3px; }
+.ob-tome .paper.l { left: 3%; box-shadow: inset -12px 0 18px rgba(120,80,30,.15); } .ob-tome .paper.r { right: 3%; box-shadow: inset 12px 0 18px rgba(120,80,30,.15); }
+.ob-tome .paper::after, .ob-tome .leaf::after { content: ""; position: absolute; inset: 14% 12%; background: repeating-linear-gradient(180deg, rgba(60,40,20,.22) 0 2px, transparent 2px 16px); }
+.ob-tome .leaf { position: absolute; top: 3%; bottom: 3%; left: 50%; width: 47%; transform-origin: left center; transform: rotateY(0deg);
+  background: linear-gradient(90deg, #fbf1dc, #fffaf0); border-radius: 3px; backface-visibility: visible; box-shadow: 4px 0 12px rgba(80,40,10,.12); }
+.ob-tome .leaf.turn { animation: obTurn var(--d, .5s) cubic-bezier(.45,.05,.3,1) var(--delay, 0s) forwards; }
+@keyframes obTurn { 50% { box-shadow: -18px 0 30px rgba(80,40,10,.25); } to { transform: rotateY(-178deg); } }
+.ob-glow { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%,-50%); background: #fff7d6;
+  box-shadow: 0 0 60px 30px rgba(255,236,170,.9), 0 0 160px 90px rgba(255,210,120,.55); opacity: 0; }
+.ob-glow.on { animation: obGlow 1.4s ease-out forwards; }
+@keyframes obGlow { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.2); } 60% { opacity: 1; transform: translate(-50%,-50%) scale(3); } 100% { opacity: 1; transform: translate(-50%,-50%) scale(5); } }
+.ob-door { position: absolute; left: 50%; top: 50%; width: min(34vw, 220px); aspect-ratio: .62; transform: translate(-50%,-50%) scale(.6); opacity: 0; perspective: 900px; }
+.ob-door.on { animation: obDoorIn .8s cubic-bezier(.2,1.2,.35,1) forwards; }
+@keyframes obDoorIn { to { opacity: 1; transform: translate(-50%,-50%) scale(1); } }
+.ob-door .frame { position: absolute; inset: 0; border-radius: 999px 999px 8px 8px; background: #3a2a20; box-shadow: 0 0 0 6px #c99a48, 0 0 50px rgba(255,220,140,.9); overflow: hidden; }
+.ob-door .light { position: absolute; inset: 6px; border-radius: inherit; background: radial-gradient(circle at 50% 60%, #fffdf2, #ffe7a8 45%, #f2b84b); }
+.ob-door .panel { position: absolute; inset: 6px; border-radius: 999px 999px 4px 4px; transform-origin: left center; transition: transform 1s cubic-bezier(.5,.1,.3,1);
+  background: repeating-linear-gradient(90deg, #8a4a24 0 22px, #7a4020 22px 24px); box-shadow: inset 0 0 0 4px rgba(0,0,0,.2); }
+.ob-door .panel::after { content: ""; position: absolute; right: 16%; top: 55%; width: 10px; height: 10px; border-radius: 50%; background: #f2c25a; box-shadow: 0 0 6px #ffd98a; }
+.ob-door.open .panel { transform: rotateY(-105deg); }
+.ob-door-caption { position: absolute; left: 0; right: 0; bottom: 9vh; text-align: center; color: #6b4a2e; font-family: "Shippori Mincho", serif; font-size: 18px; letter-spacing: .2em; opacity: 0; }
+.ob-door-caption.on { animation: obFade .6s ease forwards; }
+.ob-white { position: absolute; inset: 0; background: #fffdf6; opacity: 0; pointer-events: none; }
+.ob-white.on { animation: obFade .7s ease forwards; }
+
+/* ④ Emu の見本（知識を読む） */
+.ob-preview { background: #f3ead8; }
+.ob-preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; filter: saturate(.95); }
+.ob-preview .veil { position: absolute; inset: 0; background: rgba(40,28,18,.28); backdrop-filter: blur(1.5px); }
+
+/* 冷蔵庫くん（話す） */
+.ob-coach { position: fixed; z-index: 100001; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, calc(100vw - 24px));
+  display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: end; pointer-events: none; }
+.ob-coach[hidden] { display: none; }
+.ob-fridge { width: 92px; height: 112px; pointer-events: none; animation: obBob 2.6s ease-in-out infinite; filter: drop-shadow(0 8px 10px rgba(0,0,0,.3)); }
+.ob-fridge.talk .mouth { animation: obTalk .22s ease-in-out infinite alternate; transform-origin: center; }
+@keyframes obBob { 50% { transform: translateY(-6px); } }
+@keyframes obTalk { to { transform: scaleY(.35); } }
+.ob-bubble { pointer-events: auto; position: relative; background: #fffaf0; color: #3a2a20; border: 2.5px solid #3a2a20; border-radius: 18px; padding: 14px 16px 12px;
+  box-shadow: 4px 5px 0 rgba(58,42,32,.2); line-height: 1.7; font-size: 15px; animation: obBubble .35s cubic-bezier(.2,1.3,.35,1) both; }
+@keyframes obBubble { from { transform: translateY(14px) scale(.96); opacity: 0; } }
+.ob-bubble::before { content: ""; position: absolute; left: -13px; bottom: 22px; border: 8px solid transparent; border-right: 12px solid #3a2a20; }
+.ob-bubble::after { content: ""; position: absolute; left: -8px; bottom: 25px; border: 5px solid transparent; border-right: 8px solid #fffaf0; }
+.ob-bubble .who { font-size: 11px; font-weight: 700; color: #c4552b; letter-spacing: .1em; margin-bottom: 2px; }
+.ob-bubble .text b { color: #c4552b; }
+.ob-bubble .step { position: absolute; right: 12px; top: 10px; font-size: 10px; color: #a8957c; letter-spacing: .1em; }
+.ob-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ob-actions button, .ob-actions a { appearance: none; border: 2px solid #3a2a20; border-radius: 999px; background: #fff; color: #3a2a20; font: inherit; font-size: 14px; font-weight: 700;
+  padding: 9px 16px; cursor: pointer; box-shadow: 2px 3px 0 rgba(58,42,32,.18); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.ob-actions button.primary { background: #c4552b; color: #fff; border-color: #8f3a1a; }
+.ob-actions button.line { background: #06c755; color: #fff; border-color: #048f3d; }
+.ob-actions button:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 rgba(58,42,32,.18); }
+.ob-actions button:disabled { opacity: .55; cursor: default; }
+.ob-field { margin-top: 10px; display: grid; gap: 6px; }
+.ob-field input[type=text] { font: inherit; font-size: 16px; padding: 10px 12px; border: 2px solid #3a2a20; border-radius: 12px; background: #fff; }
+.ob-avatar-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ob-avatar-pick button { width: 52px; height: 52px; border-radius: 50%; border: 2px solid #e2d3b8; padding: 0; overflow: hidden; background: #fff; cursor: pointer; }
+.ob-avatar-pick button[aria-pressed=true] { border-color: #c4552b; box-shadow: 0 0 0 3px rgba(196,85,43,.3); }
+.ob-avatar-pick button img, .ob-avatar-pick button svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ob-msg { font-size: 12px; color: #c4552b; min-height: 16px; margin-top: 4px; }
+.ob-passport { margin-top: 10px; display: grid; grid-template-columns: 54px 1fr; gap: 10px; align-items: center; padding: 10px; border-radius: 14px;
+  background: linear-gradient(135deg, #1a2a4a, #2b3f6b); color: #f6ecd6; border: 1px solid #c99a48; }
+.ob-passport .pic { width: 54px; height: 54px; border-radius: 50%; background: #f6ecd6; overflow: hidden; display: grid; place-items: center; font-weight: 800; color: #1a2a4a; font-size: 20px; }
+.ob-passport .pic img { width: 100%; height: 100%; object-fit: cover; }
+.ob-passport small { display: block; font-size: 10px; letter-spacing: .2em; color: #c99a48; }
+
+/* 指すところ（スポットライト） */
+.ob-spot { position: fixed; z-index: 100000; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(20,12,6,.45), 0 0 0 3px #f2b84b, 0 0 24px 6px rgba(242,184,75,.8);
+  transition: all .35s cubic-bezier(.2,.8,.2,1); animation: obSpot 1.6s ease-in-out infinite; }
+.ob-spot[hidden] { display: none; }
+@keyframes obSpot { 50% { box-shadow: 0 0 0 9999px rgba(20,12,6,.45), 0 0 0 4px #ffd98a, 0 0 34px 10px rgba(242,184,75,.9); } }
+.ob-gift { position: fixed; inset: 0; z-index: 100002; display: grid; place-items: center; background: rgba(20,12,6,.55); }
+.ob-gift .box { background: #fffaf0; border: 3px solid #3a2a20; border-radius: 24px; padding: 26px 28px; text-align: center; box-shadow: 6px 8px 0 rgba(0,0,0,.25); animation: obBubble .5s cubic-bezier(.2,1.4,.35,1) both; }
+.ob-gift .big { font-size: 44px; font-weight: 900; color: #c4552b; }
+@media (prefers-reduced-motion: reduce) { .ob-layer *, .ob-coach * { animation-duration: .01s !important; transition-duration: .01s !important; } }
+@media (max-width: 520px) { .ob-coach { grid-template-columns: 66px 1fr; } .ob-fridge { width: 66px; height: 82px; } .ob-bubble { font-size: 14px; } }
