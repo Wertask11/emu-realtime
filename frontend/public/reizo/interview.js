@@ -32,7 +32,14 @@
     }).slice(-16).map(function (t) { return { role: t.role, text: t.text.slice(0, 800) }; });
   }
 
+  /* 12/1 夜：しばらく使われていないと、最初の1回だけ AI の返事が時間切れ（TIMEOUT）になることがある。
+     質問（ask）は回数に数えないので、時間切れ・混雑のときは1回だけ自分でやり直す */
   async function request(mode, turns, termsIn) {
+    var first = await requestOnce(mode, turns, termsIn);
+    if (!first.ok && mode !== 'draft' && /^(TIMEOUT|BUSY|RATE_LIMITED)$/.test(first.code || '')) return requestOnce(mode, turns, termsIn);
+    return first;
+  }
+  async function requestOnce(mode, turns, termsIn) {
     try {
       var headers = await window.emuAuthHeaders(true);
       var controller = typeof AbortController === 'function' ? new AbortController() : null;

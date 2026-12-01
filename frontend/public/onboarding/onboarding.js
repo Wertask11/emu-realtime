@@ -132,7 +132,8 @@
     if (!spotTarget) { spot.hidden = true; if (coach && coach.classList.contains('ob-guide')) setMode('talk'); return; }
     spot.hidden = false; setMode('guide');
     (function follow() {
-      var t = typeof spotTarget === 'function' ? spotTarget() : spotTarget;
+      /* 光らせる場所を読むときに落ちても、追いかけるのは止めない（止まると光が前の場所に残っていた） */
+      var t = null; try { t = typeof spotTarget === 'function' ? spotTarget() : spotTarget; } catch (e) { t = null; }
       if (t && t.getBoundingClientRect) {
         var r = t.getBoundingClientRect();
         spot.style.left = (r.left - 6) + 'px'; spot.style.top = (r.top - 6) + 'px'; spot.style.width = (r.width + 12) + 'px'; spot.style.height = (r.height + 12) + 'px';
@@ -159,8 +160,21 @@
     if (spot) spot.hidden = true;
     if (!coach || coach.hidden) return;
     setMode('guide');
-    coach.style.left = Math.max(8, innerWidth - coach.offsetWidth - 16) + 'px';
-    coach.style.top = Math.max(8, innerHeight - coach.offsetHeight - 16) + 'px';
+    /* 12/1 夜（本番で通して確認）：右下に置くと、開いた窓の「Goodを届ける」などのボタンにかぶっていた。
+       開いている窓があれば、四すみのうち窓にいちばんかぶらないところへ置く */
+    var cw = coach.offsetWidth, ch = coach.offsetHeight, W = innerWidth, H = innerHeight, m = 12;
+    var corners = [[W - cw - m, H - ch - m], [W - cw - m, m], [m, H - ch - m], [m, m]];
+    var boxes = [].slice.call(d.querySelectorAll('[role="dialog"], [aria-modal="true"], dialog[open]')).map(function (x) {
+      var card = x.querySelector('.emu-sheet-card, .modal-content, [class*="card"]') || x, r = card.getBoundingClientRect();
+      return r.width > 40 && r.height > 40 && r.width < W - 8 ? r : null;
+    }).filter(Boolean);
+    var best = corners[0], bestHit = Infinity;
+    corners.forEach(function (c) {
+      var hit = boxes.reduce(function (s, r) { var w = Math.max(0, Math.min(c[0] + cw, r.right) - Math.max(c[0], r.left)), h = Math.max(0, Math.min(c[1] + ch, r.bottom) - Math.max(c[1], r.top)); return s + w * h; }, 0);
+      if (hit < bestHit) { bestHit = hit; best = c; }
+    });
+    coach.style.left = Math.max(8, best[0]) + 'px';
+    coach.style.top = Math.max(8, best[1]) + 'px';
   }
   function waitFor(test, ms, signal) {
     return new Promise(function (resolve) {
