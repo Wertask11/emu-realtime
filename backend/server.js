@@ -349,6 +349,9 @@ const economy = require("./economy/router").createEconomyRouter({
 });
 app.use("/api/economy", economy.router);
 app.use("/api/schoolpark/quest-completions", questCompletion);
+/* はじめての冒険（チュートリアル）とミッションクエスト（12/1 オーナー。backend/onboarding.js・docs/plans/09） */
+app.use("/api/emu/onboarding", rateLimit({ windowMs: 60_000, max: 60, key: "onboarding" }),
+  require("./onboarding").createOnboardingRouter({ db, requireOwner, requireFirebaseUser }).router);
 /* 日程から参加するクエスト（11/30 オーナー：CONNECT #004 カフェ会・勉強会）。運営が日程を出し、参加する人が日を選ぶ（backend/quest-events.js） */
 app.use("/api/schoolpark/quest-events", rateLimit({ windowMs: 60_000, max: 60, key: "quest-events" }),
   require("./quest-events").createQuestEventsRouter({ db, requireOwner, requireFirebaseUser }).router);
