@@ -5,7 +5,7 @@
   if (window.EmuMissions) return;
   var API = 'https://emu-realtime.onrender.com/api/emu/onboarding';
   var d = document;
-  var ICON = { login3: '🔥', login7: '🗓️', login30: '🌕', post1: '✍️', post5: '🌱', good10: '🫶', cheer3: '💐', tutorial: '🥚' };
+  var ICON = { login3: '🔥', login7: '🗓️', login30: '🌕', post1: '✍️', post5: '🌱', good10: '🫶', cheer3: '💐', try1: '🧪', city3: '🏙️', tutorial: '🥚' };
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   async function headers(i) { return typeof window.emuAuthHeaders === 'function' ? await window.emuAuthHeaders(!!i) : {}; }
   function style() {
@@ -26,22 +26,29 @@
   }
   async function open() {
     style();
+    var previous = d.querySelector('.emm-back'); if (previous && previous._close) previous._close();
     var back = d.createElement('div'); back.className = 'emm-back'; back.setAttribute('role', 'dialog'); back.setAttribute('aria-label', 'ミッション');
     back.innerHTML = '<div class="emm"><div class="emm-head"><span style="font-size:26px">📜</span><h2>ミッション帳</h2><button type="button" aria-label="閉じる">✕</button></div>'
       + '<div class="emm-sub">クリアすると、冷蔵庫くんから EMUER（アプリ内）がもらえるよ。</div><div class="emm-list"><p style="margin:8px">読みこんでいます…</p></div><div class="emm-msg" aria-live="polite"></div></div>';
     d.body.appendChild(back);
-    var close = function () { back.remove(); };
+    var owner = String(window.connectedAccount || '');
+    var close = function () { clearInterval(accountCheck); d.removeEventListener('keydown', keydown); back.remove(); };
+    var accountCheck = setInterval(function () { if (owner !== String(window.connectedAccount || '')) close(); }, 500);
+    var keydown = function (e) { if (e.key === 'Escape') close(); };
+    back._close = close;
     back.querySelector('.emm-head button').onclick = close;
     back.addEventListener('click', function (e) { if (e.target === back) close(); });
-    d.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { close(); d.removeEventListener('keydown', k); } });
+    d.addEventListener('keydown', keydown);
     await paint(back);
   }
   async function paint(back) {
     var list = back.querySelector('.emm-list'), msg = back.querySelector('.emm-msg');
     try {
+      var owner = String(window.connectedAccount || '');
       var r = await fetch(API + '/me', { headers: await headers(false) }), v = await r.json();
       if (!r.ok) throw new Error(v.error || r.status);
-      back.querySelector('.emm-sub').textContent = 'クリアすると、冷蔵庫くんから EMUER（アプリ内）がもらえるよ。もらった合計 ' + (v.earned || 0) + ' / ' + (v.cap || 1000) + ' EMUER';
+      if (!back.isConnected || owner !== String(window.connectedAccount || '')) return;
+      back.querySelector('.emm-sub').textContent = 'クリアすると、冷蔵庫くんから EMUER（アプリ内）がもらえるよ。もらった合計 ' + (v.earned || 0) + ' / ' + (v.cap || 1000) + ' EMUER' + (v.title ? ' ／ 称号「' + v.title + '」' : '');
       list.innerHTML = (v.missions || []).map(function (m) {
         var pct = Math.round(Math.min(1, m.n / m.goal) * 100);
         var btn = m.state === 'claimed' ? '<button type="button" disabled>受け取り済み</button>'
@@ -55,7 +62,8 @@
           try {
             var rr = await fetch(API + '/missions/' + encodeURIComponent(b.dataset.claim) + '/claim', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, await headers(true)) });
             var vv = await rr.json(); if (!rr.ok) throw new Error(vv.error || rr.status);
-            msg.textContent = vv.amount ? '🎉 +' + vv.amount + ' EMUER を受け取りました（アプリ内EMUER）' : 'クリア！';
+            if (!back.isConnected || owner !== String(window.connectedAccount || '')) return;
+            msg.textContent = vv.amount ? '🎉 +' + vv.amount + ' EMUER を受け取りました（アプリ内EMUER）' : b.dataset.claim === 'tutorial' ? '称号「Emuのたまご」を受け取りました！' : 'クリア！';
             try { if (typeof window.emuerV2RefreshBalance === 'function') window.emuerV2RefreshBalance(); } catch (e) {}
             await paint(back);
           } catch (e) { msg.textContent = e.message === 'LINK_REQUIRED' ? 'パスポートを LINE・Google・メール・ウォレットのどれかにつなぐと受け取れます（パスポートの「連携ログイン方法」から）。' : '受け取れませんでした（' + e.message + '）'; b.disabled = false; }
@@ -64,4 +72,27 @@
     } catch (e) { list.innerHTML = '<p style="margin:8px">ミッションを読めませんでした。ログインしてから開いてください。</p>'; }
   }
   window.EmuMissions = { open: open };
+  window.addEventListener('emu-quest-report-saved', function (event) {
+    var v = event.detail || {}, ob = window.EmuOnboarding;
+    if (!ob || !v.questId || !v.logId) return;
+    // IDs only; the server reads the actual log and verifies its author/kind. No automatic reward claim.
+    ob.tools.api('/quest/verify', { questId: v.questId, logId: v.logId }).catch(function () {});
+  });
+  // Only observe rendered movement. No Firestore query/poll; one acknowledged write per owner/day.
+  var pose = null, poseOwner = '', nextWalk = 0;
+  setInterval(async function () {
+    if (d.hidden || Date.now() < nextWalk || !window.EmuOnboarding || !window.EmuOnboarding.dom) return;
+    var owner = String(window.connectedAccount || ''); if (!owner) return;
+    if (poseOwner !== owner) { poseOwner = owner; pose = null; }
+    var canvas = window.EmuOnboarding.dom.find('.cs-canvas[data-position]');
+    if (!canvas) { pose = null; return; }
+    var current; try { current = JSON.parse(canvas.dataset.position); } catch (_) { return; }
+    if (!pose) { pose = current; return; }
+    if (Math.hypot(current.x - pose.x, current.z - pose.z) < 1.5) return;
+    var day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), key = 'emuOb.walk:' + owner + ':' + day;
+    try { if (localStorage.getItem(key)) return; } catch (_) {}
+    nextWalk = Date.now() + 60000;
+    try { var result = await window.EmuOnboarding.tools.api('/city/walk', { start: pose, end: current }); if (result.ok && owner === String(window.connectedAccount || '')) localStorage.setItem(key, '1'); } catch (_) {}
+  }, 3000);
+
 })();

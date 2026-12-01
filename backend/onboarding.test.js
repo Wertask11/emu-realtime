@@ -17,7 +17,7 @@ async function setup() {
   };
   const requireOwner = (req, res, next) => req.headers['x-test-owner'] === '1' ? next() : res.status(403).json({ error: 'OWNER_ONLY' });
   const app = express(); app.use(express.json());
-  app.use('/ob', createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now: () => 1000 }).router);
+  app.use('/ob', createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now: () => Date.parse('2026-12-01T03:00:00Z') }).router);
   const server = app.listen(0, '127.0.0.1'); await new Promise((r) => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}/ob`;
   const call = async (path, { method = 'GET', body, user = 'u1', owner, addr, provider } = {}) => {
@@ -27,7 +27,29 @@ async function setup() {
     const r = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, body: await r.json() };
   };
-  return { db, call, close: () => server.close() };
+  const { linkIdFor } = require('./identity');
+  async function passport(user = 'u1', addr = ME, spid = 'SP-' + user) {
+    await db.collection('sp_auth_links').doc(linkIdFor('fb', user)).set({ spid, subject: user, kind: 'fb' });
+    await db.collection('sp_identities').doc(spid).set({ spid, links: [{ kind: 'fb', provider: 'google', subject: user }] });
+    await db.collection('user_profiles').doc(addr).set({ displayName: '冒険者', avatar: 'data:image/png;base64,test' });
+  }
+  await passport();
+  async function step(s, opts = {}) {
+    const user = opts.user || 'u1', addr = opts.addr || ME;
+    const record = await db.collection('sp_auth_links').doc(linkIdFor('fb', user)).get();
+    if (!record.exists) await passport(user, addr);
+    if (s === 's06') await db.collection('posts').doc('post-' + user).set({ address: addr, title: 'あいさつ', visibility: 'public' });
+    if (s === 's07') await db.collection('posts').doc('good-' + user).set({ address: '0x' + 'c'.repeat(40), goodUsers: [addr] });
+    if (s === 's08') await db.collection('emuer_v2_gift_events').doc('cheer-' + user).set({ kind: 'cheer', from: addr, amount: 1, createdAtMs: Date.parse('2026-12-01T03:00:01Z') });
+    if (['s09', 's10'].includes(s)) await db.collection('sp_onboarding_actions').doc(user + '__' + s).set({ uid: user, step: s });
+    if (s === 's11') await db.collection('room1_helpful').doc(user + '__text').set({ uid: user, contentId: 'text' });
+    if (s === 's12') {
+      await db.collection('sp_quests').doc('q001').set({ series: 'general', questNumber: 1 });
+      await db.collection('sp_quests/q001/logs').doc('log-' + user).set({ author: addr, kind: 'やってみた', body: '試した記録', fromPostId: 'post-' + user });
+    }
+    return call('/step', { method: 'POST', body: { step: s, evidence: { questId: 'q001' } }, ...opts });
+  }
+  return { db, call, step, passport, close: () => server.close() };
 }
 const rewards = (db) => Object.values(db._dump('emuer_v2_rewards'));
 
@@ -38,7 +60,7 @@ test('進み具合：場面の印を残し、全部そろうと done。ログイ
     let me = (await t.call('/me')).body;
     assert.equal(me.onboarding.done, false); assert.deepEqual(me.onboarding.steps, {});
     assert.equal((await t.call('/step', { method: 'POST', body: { step: 's99' } })).status, 400);
-    for (const s of STEPS) assert.equal((await t.call('/step', { method: 'POST', body: { step: s } })).status, 200);
+    for (const s of STEPS) assert.equal((await t.step(s)).status, 200);
     me = (await t.call('/me')).body;
     assert.equal(me.onboarding.done, true);
     assert.equal(me.missions.find((m) => m.id === 'tutorial').state, 'ready');
@@ -49,7 +71,7 @@ test('冷蔵庫くんのプレゼント：100 は ⑤〜⑦ のあと、300 は�
   const t = await setup();
   try {
     assert.equal((await t.call('/gift', { method: 'POST', body: { kind: 'gift100' } })).status, 409, '⑤〜⑦ の前はもらえない');
-    for (const s of ['s05', 's06', 's07']) await t.call('/step', { method: 'POST', body: { step: s } });
+    for (const s of ['s05', 's06', 's07']) await t.step(s);
     let r = await t.call('/gift', { method: 'POST', body: { kind: 'gift100' } });
     assert.equal(r.status, 200); assert.equal(r.body.created, true); assert.equal(r.body.amount, 100);
     r = await t.call('/gift', { method: 'POST', body: { kind: 'gift100' } });
@@ -59,11 +81,11 @@ test('冷蔵庫くんのプレゼント：100 は ⑤〜⑦ のあと、300 は�
     assert.equal(row.status, 'pending'); assert.equal(row.recipient, ME); assert.equal(row.amountWei, (100n * 10n ** 18n).toString());
     assert.equal(row.claimId, keccakId(JSON.stringify(['emuer-v2', 'u1', 'onboarding', 'gift100'])));
     assert.equal((await t.call('/gift', { method: 'POST', body: { kind: 'complete300' } })).status, 409);
-    for (const s of STEPS) await t.call('/step', { method: 'POST', body: { step: s } });
+    for (const s of STEPS) await t.step(s);
     r = await t.call('/gift', { method: 'POST', body: { kind: 'complete300' } });
     assert.equal(r.body.amount, 300); assert.equal(rewards(t.db).length, 2);
     /* 別の人は別に1回 */
-    for (const s of ['s05', 's06', 's07']) await t.call('/step', { method: 'POST', body: { step: s }, user: 'u2' });
+    for (const s of ['s05', 's06', 's07']) await t.step(s, { user: 'u2', addr: '0x' + 'b'.repeat(40) });
     assert.equal((await t.call('/gift', { method: 'POST', body: { kind: 'gift100' }, user: 'u2', addr: '0x' + 'b'.repeat(40) })).body.created, true);
     assert.equal(rewards(t.db).length, 3);
   } finally { t.close(); }
@@ -75,7 +97,7 @@ test('ミッション：サーバーが記録から数える。達成前は受�
     let r = await t.call('/missions/post1/claim', { method: 'POST' });
     assert.equal(r.status, 409, '投稿していないうちは受け取れない');
     await t.db.collection('posts').doc('p1').set({ address: ME, title: 'あいさつ' });
-    for (const d of ['2026-12-01', '2026-12-02', '2026-12-03']) {
+    for (const d of ['2026-11-29', '2026-11-30', '2026-12-01']) {
       const key = JSON.stringify(['emuer-v2', 'u1', 'login', d]);
       await t.db.collection('emuer_v2_rewards').doc(keccakId(key)).set({ kind: 'login', key, uid: 'u1', recipient: ME, amount: '20', status: 'pending' });
     }
@@ -112,12 +134,13 @@ test('ゲストのパスポート：⑧の100は同じ回線から1日3回まで
     const G = { provider: 'anonymous' };
     for (let i = 1; i <= 4; i++) {
       const user = 'g' + i;
-      for (const s of ['s05', 's06', 's07']) await t.call('/step', { method: 'POST', body: { step: s }, user, ...G });
+      await t.passport(user, '0x' + String(i).repeat(40), i === 1 ? 'SP-GUEST' : 'SP-' + user);
+      for (const s of ['s05', 's06', 's07']) await t.step(s, { user, addr: '0x' + String(i).repeat(40), ...G });
       const r = await t.call('/gift', { method: 'POST', body: { kind: 'gift100' }, user, ...G, addr: '0x' + String(i).repeat(40) });
       assert.equal(r.status, i <= 3 ? 200 : 429, 'ゲスト ' + i + ' 人目');
     }
     await link('g1', 'SP-GUEST', [{ kind: 'fb', provider: 'anonymous', subject: 'g1' }]);
-    for (const s of STEPS) await t.call('/step', { method: 'POST', body: { step: s }, user: 'g1', ...G });
+    for (const s of STEPS) await t.step(s, { user: 'g1', ...G, addr: '0x' + '1'.repeat(40) });
     let me = (await t.call('/me', { user: 'g1', ...G })).body;
     assert.equal(me.guest, true); assert.equal(me.linked, false);
     let r = await t.call('/gift', { method: 'POST', body: { kind: 'complete300' }, user: 'g1', ...G });
@@ -135,5 +158,170 @@ test('ゲストのパスポート：⑧の100は同じ回線から1日3回まで
     /* 運営・ふつうのログイン（Google など）は今までどおり */
     me = (await t.call('/me', { user: 'u9' })).body;
     assert.equal(me.guest, false); assert.equal(me.linked, true); assert.equal(me.onboarding.done, false);
+  } finally { t.close(); }
+});
+
+test('未実施を飛ばせない：順番・投稿・他人への役に立った・研究の保存結果を検証', async () => {
+  const t = await setup();
+  try {
+    assert.equal((await t.call('/step', { method: 'POST', body: { step: 's16' } })).body.error, 'PREVIOUS_STEP_REQUIRED');
+    await t.step('s05');
+    assert.equal((await t.call('/step', { method: 'POST', body: { step: 's06' } })).body.error, 'ACTION_NOT_CONFIRMED');
+    await t.db.collection('posts').doc('draft').set({ address: ME, status: 'draft', goodUsers: [ME] });
+    assert.equal((await t.call('/progress?step=s06')).body.completed, false);
+    await t.step('s06');
+    await t.db.collection('posts').doc('self').set({ address: ME, goodUsers: [ME] });
+    assert.equal((await t.call('/step', { method: 'POST', body: { step: 's07' } })).body.error, 'ACTION_NOT_CONFIRMED');
+    await t.step('s07'); await t.step('s08');
+    assert.equal((await t.call('/step', { method: 'POST', body: { step: 's09' } })).body.error, 'ACTION_NOT_CONFIRMED');
+    await t.step('s09');
+    assert.equal((await t.call('/step', { method: 'POST', body: { step: 's10' } })).body.error, 'ACTION_NOT_CONFIRMED');
+    assert.equal((await t.call('/me?summary=1')).body.onboarding.steps.s10, undefined);
+  } finally { t.close(); }
+});
+
+test('並行受取：100は1件、回線枠も1回。別ログインでも同じPassportは再受取不可', async () => {
+  const t = await setup(); const { linkIdFor } = require('./identity');
+  try {
+    for (const s of ['s05', 's06', 's07']) await t.step(s);
+    const results = await Promise.all([1, 2, 3].map(() => t.call('/gift', { method: 'POST', body: { kind: 'gift100' }, provider: 'anonymous' })));
+    assert.equal(results.filter(r => r.body.created).length, 1);
+    assert.equal(rewards(t.db).length, 1);
+    assert.equal(Object.values(t.db._dump('sp_onboarding_guest_gifts'))[0].n, 1);
+    await t.db.collection('sp_auth_links').doc(linkIdFor('fb', 'alias')).set({ spid: 'SP-u1' });
+    await t.db.collection('sp_identities').doc('SP-u1').set({ links: [{ kind: 'fb', subject: 'u1' }, { kind: 'fb', subject: 'alias', provider: 'line' }] });
+    const again = await t.call('/gift', { method: 'POST', user: 'alias', body: { kind: 'gift100' } });
+    assert.equal(again.status, 200); assert.equal(again.body.created, false); assert.equal(rewards(t.db).length, 1);
+    assert.equal((await t.call('/me?summary=1', { user: 'alias' })).body.onboarding.steps.s07 > 0, true);
+  } finally { t.close(); }
+});
+
+test('ミッションの同時受取でも合計1,000を超えない。履歴と報酬は原子的に一致', async () => {
+  const t = await setup();
+  try {
+    await t.db.collection('sp_onboarding').doc('u1').set({ missionEarned: 950 });
+    for (let i = 0; i < 5; i++) await t.db.collection('posts').doc('p' + i).set({ address: ME, title: '投稿' });
+    await t.call('/config', { method: 'PUT', owner: true, body: { amounts: { post1: 100, post5: 100 } } });
+    const results = await Promise.all(['post1', 'post5'].map(id => t.call('/missions/' + id + '/claim', { method: 'POST' })));
+    assert.ok(results.every(r => r.status === 200));
+    assert.equal(results.reduce((n, r) => n + r.body.amount, 0), 50);
+    assert.equal(rewards(t.db).reduce((n, r) => n + Number(r.amount), 0), 50);
+    const canonical = (await t.db.collection('sp_onboarding_passports').doc('SP-u1').get()).data();
+    assert.equal(canonical.missionEarned, 1000); assert.ok(canonical.missions.post1); assert.ok(canonical.missions.post5);
+    assert.equal((await t.call('/missions/post1/claim', { method: 'POST' })).body.amount, 0);
+  } finally { t.close(); }
+});
+
+test('Firestore障害時は保存・贈呈を成功扱いせず、公開範囲もallへ倒さない', async () => {
+  const t = await setup();
+  try {
+    for (const s of ['s05', 's06', 's07']) await t.step(s);
+    t.db._breakAll('RESOURCE_EXHAUSTED');
+    assert.equal((await t.call('/rollout', { user: '' })).status, 503);
+    assert.equal((await t.call('/gift', { method: 'POST', body: { kind: 'gift100' } })).status, 500);
+    assert.equal(rewards(t.db).length, 0);
+    t.db._repair();
+    assert.equal((await t.call('/gift', { method: 'POST', body: { kind: 'gift100' } })).body.created, true);
+  } finally { t.close(); }
+});
+
+test('Questは実際の#001の本人記録だけ：別クエスト・別人・開いただけを拒否', async () => {
+  const t = await setup();
+  try {
+    await t.db.collection('sp_quests').doc('q001').set({ series: 'general', questNumber: 1 });
+    assert.equal((await t.call('/progress?step=s12&questId=q001')).body.completed, false);
+    await t.db.collection('sp_quests/q001/logs').doc('other').set({ author: '0x' + 'c'.repeat(40), kind: 'やってみた', body: '試した', fromPostId: 'p1' });
+    assert.equal((await t.call('/progress?step=s12&questId=q001')).body.completed, false);
+    await t.step('s12'); // Seeds actual owner evidence; marking still fails without preceding steps.
+    assert.equal((await t.call('/progress?step=s12&questId=q001')).body.completed, true);
+    assert.equal((await t.call('/progress?step=s12&questId=../q001')).body.completed, false);
+  } finally { t.close(); }
+});
+
+test('Cityは同じ日に重複加算せず、日付や回数を自己申告できない。移動なしは拒否', async () => {
+  const t = await setup();
+  try {
+    assert.equal((await t.call('/city/walk', { method: 'POST', body: { start: { x: 0, z: 0 }, end: { x: 0, z: 0 } } })).status, 400);
+    const body = { start: { x: 0, z: 0 }, end: { x: 3, z: 0 }, day: '2099-01-01', count: 999 };
+    assert.equal((await t.call('/city/walk', { method: 'POST', body })).status, 200);
+    assert.equal((await t.call('/city/walk', { method: 'POST', body })).status, 200);
+    const row = (await t.db.collection('sp_onboarding_passports').doc('SP-u1').get()).data();
+    assert.deepEqual(Object.keys(row.cityDays), ['2026-12-01']);
+    const me = (await t.call('/me')).body;
+    assert.equal(me.missions.find(m => m.id === 'city3').n, 1);
+    assert.equal(me.missions.find(m => m.id === 'try1').reward, 50);
+  } finally { t.close(); }
+});
+
+test('過去に達成した3日連続のミッションも後から受け取れる', async () => {
+  const t = await setup();
+  try {
+    for (const day of ['2026-11-01', '2026-11-02', '2026-11-03']) {
+      await t.db.collection('emuer_v2_rewards').doc(day).set({ uid: 'u1', kind: 'login', key: JSON.stringify(['emuer-v2', 'u1', 'login', day]) });
+    }
+    const me = (await t.call('/me')).body;
+    assert.equal(me.missions.find(m => m.id === 'login3').n, 3);
+    assert.equal(me.missions.find(m => m.id === 'login7').n, 3);
+  } finally { t.close(); }
+});
+
+test('旧ミッション報酬がある場合も原本を保持して上限を引き継ぐ。停止されたPassportには付与しない', async () => {
+  const t = await setup();
+  try {
+    const key = JSON.stringify(['emuer-v2', 'u1', 'mission', 'login30']);
+    const legacy = { uid: 'u1', kind: 'mission', key, amount: '990', status: 'pending' };
+    await t.db.collection('emuer_v2_rewards').doc(keccakId(key)).set(legacy);
+    await t.db.collection('posts').doc('p1').set({ address: ME });
+    assert.equal((await t.call('/missions/post1/claim', { method: 'POST' })).body.amount, 10);
+    assert.deepEqual((await t.db.collection('emuer_v2_rewards').doc(keccakId(key)).get()).data(), legacy);
+    await t.db.collection('sp_identities').doc('SP-u1').set({ status: 'disabled' }, { merge: true });
+    assert.equal((await t.call('/step', { method: 'POST', body: { step: 's05' } })).body.error, 'PASSPORT_REQUIRED');
+    assert.equal(rewards(t.db).length, 2);
+  } finally { t.close(); }
+});
+
+test('Cityの日数だけ先に保存されても、別ログインの旧冒険・受取・開始日時を失わない', async () => {
+  const t = await setup(); const { linkIdFor } = require('./identity');
+  try {
+    const steps = Object.fromEntries(STEPS.map(s => [s, 123]));
+    await t.db.collection('sp_onboarding').doc('u1').set({ steps, done: true, gifts: { gift100: 123, complete300: 123 }, startedAt: 123 });
+    await t.db.collection('sp_onboarding_passports').doc('SP-u1').set({ cityDays: { '2026-12-01': 456 } });
+    await t.db.collection('sp_auth_links').doc(linkIdFor('fb', 'alias')).set({ spid: 'SP-u1' });
+    await t.db.collection('sp_identities').doc('SP-u1').set({ links: [{ kind: 'fb', subject: 'u1' }, { kind: 'fb', subject: 'alias', provider: 'line' }] });
+    const me = (await t.call('/me?summary=1', { user: 'alias' })).body;
+    assert.equal(me.onboarding.done, true); assert.equal(me.onboarding.gifts.complete300, 123); assert.equal(me.onboarding.startedAt, 123);
+    assert.equal((await t.call('/gift', { method: 'POST', user: 'alias', body: { kind: 'complete300' } })).body.created, false);
+    assert.equal(rewards(t.db).length, 0, '旧履歴をもとに追加の報酬を作らない');
+  } finally { t.close(); }
+});
+
+test('ためしてみたは冒険以外のQuestの実記録でも達成。別人・著者なし・未保存を拒否', async () => {
+  const t = await setup();
+  try {
+    await t.db.collection('sp_quests').doc('q-any').set({ series: 'guild', questNumber: 20 });
+    await t.db.collection('sp_quests/q-any/logs').doc('l1').set({ author: ME, kind: 'やってみた', body: '試した記録' });
+    await t.db.collection('sp_quests/q-any/logs').doc('l2').set({ author: '0x' + 'c'.repeat(40), kind: 'やってみた', body: '他人の記録' });
+    await t.db.collection('sp_quests/q-any/logs').doc('no-author').set({ kind: 'やってみた', body: '著者が無い' });
+    const verify = logId => t.call('/quest/verify', { method: 'POST', body: { questId: 'q-any', logId } });
+    for (const id of ['l2', 'no-author', 'absent']) assert.equal((await verify(id)).status, 409);
+    assert.equal((await verify('l1')).status, 200);
+    assert.equal((await t.call('/me')).body.missions.find(m => m.id === 'try1').state, 'ready');
+    assert.equal((await t.call('/missions/try1/claim', { method: 'POST' })).body.amount, 50);
+    assert.equal((await verify('l1')).status, 200);
+    assert.equal((await t.call('/missions/try1/claim', { method: 'POST' })).body.amount, 0);
+  } finally { t.close(); }
+});
+
+test('古いidentity.linksや進捗にUID・spidが欠けていても、認証リンクの原本から受取を重複させない', async () => {
+  const t = await setup(); const { linkIdFor } = require('./identity');
+  try {
+    const steps = Object.fromEntries(['s05', 's06', 's07'].map(s => [s, 123]));
+    await t.db.collection('sp_onboarding').doc('u1').set({ steps, gifts: { gift100: 123 } });
+    await t.db.collection('sp_auth_links').doc(linkIdFor('fb', 'alias')).set({ spid: 'SP-u1', kind: 'fb', subject: 'alias' });
+    await t.db.collection('sp_identities').doc('SP-u1').set({ links: [] });
+    const me = (await t.call('/me?summary=1', { user: 'alias' })).body;
+    assert.equal(me.onboarding.gifts.gift100, 123);
+    assert.equal((await t.call('/gift', { method: 'POST', user: 'alias', body: { kind: 'gift100' } })).body.created, false);
+    assert.equal(rewards(t.db).length, 0);
   } finally { t.close(); }
 });

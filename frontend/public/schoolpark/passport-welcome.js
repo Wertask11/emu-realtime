@@ -142,6 +142,11 @@
     var d = ev && ev.detail;
     if (!d || !d.isNew || !d.schoolParkId) return;
     if (seen(d.schoolParkId)) return;
+    // 冒険が本物のパスポートを説明する間は、招待の案内窓を重ねない。
+    // 通常の発行・手動での再表示はこれまでどおり。
+    if (window.EmuOnboarding && window.EmuOnboarding.isRunning()) {
+      markSeen(d.schoolParkId); close(); return;
+    }
     markSeen(d.schoolParkId);
     try { paint(d); } catch (e) { }
   });

@@ -27,6 +27,8 @@ const MISSIONS = [
   { id: 'post5', title: '知識の種まき', desc: '知識を5件とどける', goal: 5, reward: 100, count: 'posts' },
   { id: 'good10', title: 'ありがとうの人', desc: '「役に立った」を10回おくる', goal: 10, reward: 30, count: 'goods' },
   { id: 'cheer3', title: '応援団', desc: '応援を3回する', goal: 3, reward: 30, count: 'cheers' },
+  { id: 'try1', title: 'ためしてみた', desc: 'クエストに「やってみた」を1件残す', goal: 1, reward: 50, count: 'tried' },
+  { id: 'city3', title: '街のひと', desc: 'Cityで3日歩く', goal: 3, reward: 30, count: 'cityDays' },
   { id: 'tutorial', title: 'はじめの一歩', desc: 'はじめての冒険をさいごまで', goal: 1, reward: 0, count: 'tutorial' }
 ];
 const MISSION_CAP = 1000;
@@ -34,9 +36,8 @@ const GUEST_GIFTS_PER_DAY = 3;
 const UNIT = 10n ** 18n;
 
 function keccakId(key) {
-  /* emuer-v2 と同じ claimId（ethers.utils.keccak256(toUtf8Bytes(key))）。ethers が無いテストでも同じ値を出す */
-  try { return require('ethers').utils.keccak256(require('ethers').utils.toUtf8Bytes(key)); }
-  catch (_) { return '0x' + crypto.createHash('sha3-256').update(key).digest('hex'); }
+  const { utils } = require('ethers');
+  return utils.keccak256(utils.toUtf8Bytes(key));
 }
 
 function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = () => Date.now() }) {
@@ -49,51 +50,105 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
   const addrOf = (req) => String((req.identity && req.identity.walletAddress) || '').toLowerCase();
 
   async function config() {
-    try { const s = await cfgRef().get(); return s.exists ? (s.data() || {}) : {}; } catch (_) { return {}; }
+    const s = await cfgRef().get(); return s.exists ? (s.data() || {}) : {};
   }
   function missionList(cfg) {
     const amounts = (cfg && cfg.amounts) || {};
-    return MISSIONS.map((m) => ({ ...m, reward: Number.isFinite(Number(amounts[m.id])) ? Math.max(0, Math.min(1000, Math.floor(Number(amounts[m.id])))) : m.reward }));
+    return MISSIONS.map((m) => ({ ...m, reward: m.id === 'tutorial' ? 0 : Number.isFinite(Number(amounts[m.id])) ? Math.max(0, Math.min(1000, Math.floor(Number(amounts[m.id])))) : m.reward }));
   }
 
   /* 数える：ログインの日数・連続日数（今日かきのうまで）、投稿、役に立った、応援 */
-  async function counts(req, state) {
-    const uid = req.identity.uid, addr = addrOf(req), out = { loginDays: 0, loginStreak: 0, posts: 0, goods: 0, cheers: 0, tutorial: state && state.done ? 1 : 0 };
+  async function counts(req, state, only) {
+    const uid = req.identity.uid, addr = addrOf(req), out = { loginDays: 0, loginStreak: 0, posts: 0, goods: 0, cheers: 0, tried: state && (state.triedQuest || (state.verified && state.verified.s12)) ? 1 : 0, cityDays: Object.keys((state && state.cityDays) || {}).length, tutorial: state && state.done ? 1 : 0 };
     const jobs = [];
-    jobs.push(db.collection('emuer_v2_rewards').where('uid', '==', uid).limit(400).get().then((s) => {
+    if (!only || ['loginDays', 'loginStreak'].includes(only)) jobs.push(db.collection('emuer_v2_rewards').where('uid', '==', uid).limit(400).get().then((s) => {
       const days = new Set();
-      s.docs.forEach((d) => { const v = d.data() || {}; if (v.kind !== 'login') return; try { const k = JSON.parse(v.key); days.add(String(k[k.length - 1])); } catch (_) {} });
+      s.docs.forEach((d) => { const v = d.data() || {}; if (v.kind !== 'login') return; try { const k = JSON.parse(v.key); const day = String(k[k.length - 1]); if (/^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day))) days.add(day); } catch (_) {} });
       out.loginDays = days.size;
-      const sorted = [...days].filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
-      let best = 0, run = 0, prev = null;
-      sorted.forEach((d) => { run = prev && Date.parse(d) - Date.parse(prev) === 86400000 ? run + 1 : 1; best = Math.max(best, run); prev = d; });
-      out.loginStreak = best;
-    }).catch(() => {}));
+      const sorted = [...days].sort();
+      let run = 0, previous = null;
+      for (const day of sorted) {
+        run = previous && Date.parse(day) - Date.parse(previous) === 86400000 ? run + 1 : 1;
+        out.loginStreak = Math.max(out.loginStreak, run); previous = day;
+      }
+
+    }));
     if (/^0x[0-9a-f]{40}$/.test(addr)) {
-      jobs.push(db.collection('posts').where('address', '==', addr).limit(50).get().then((s) => { out.posts = s.docs.filter((d) => { const v = d.data() || {}; return !v.deleted && v.status !== 'draft'; }).length; }).catch(() => {}));
-      jobs.push(db.collection('posts').where('goodUsers', 'array-contains', addr).limit(50).get().then((s) => { out.goods = s.size; }).catch(() => {}));
-      jobs.push(db.collection('emuer_v2_gift_events').where('from', '==', addr).limit(50).get().then((s) => { out.cheers = s.docs.filter((d) => (d.data() || {}).kind === 'cheer').length; }).catch(() => {}));
+      if (!only || only === 'posts') jobs.push(db.collection('posts').where('address', '==', addr).limit(50).get().then((s) => { out.posts = s.docs.filter((d) => { const v = d.data() || {}; return publicPost(v); }).length; }));
+      if (!only || only === 'goods') jobs.push(db.collection('posts').where('goodUsers', 'array-contains', addr).limit(50).get().then((s) => { out.goods = s.docs.filter(d => publicPost(d.data()) && String(d.data().address || '').toLowerCase() !== addr).length; }));
+      if (!only || only === 'cheers') jobs.push(db.collection('emuer_v2_gift_events').where('from', '==', addr).limit(50).get().then((s) => { out.cheers = s.docs.filter((d) => (d.data() || {}).kind === 'cheer').length; }));
     }
     await Promise.all(jobs);
+    // Legacy tutorial marks were client assertions. Only an actual #001 report makes the mission eligible.
+    if ((!only || only === 'tried') && !out.tried && state && state.steps && state.steps.s12) {
+      const quests = await db.collection('sp_quests').where('questNumber', '==', 1).limit(10).get();
+      for (const quest of quests.docs) {
+        if (quest.data().series !== 'general' || quest.data().parentQuestId) continue;
+        const logs = await quest.ref.collection('logs').where('author', '==', addr).limit(30).get();
+        if (logs.docs.some(row => row.data().kind === 'やってみた' && String(row.data().body || '').trim())) { out.tried = 1; break; }
+      }
+    }
     return out;
   }
 
-  /* 受け取る前の報酬（アプリ内EMUER）を1回だけ作る。すでにあれば何もしない */
-  async function grant(req, name, amount, kind) {
-    const uid = req.identity.uid, recipient = addrOf(req);
-    if (!/^0x[0-9a-f]{40}$/.test(recipient)) { const e = new Error('PASSPORT_REQUIRED'); e.status = 400; throw e; }
+  // 報酬・上限・回線枠の更新は同じ取引で確定する。ログイン方法が違っても同じ Passport は1回。
+  async function grant(req, name, requestedAmount, kind, needs = []) {
+    const uid = req.identity.uid, recipient = addrOf(req), passport = await passportOf(uid);
+    if (!passport.spid || !/^0x[0-9a-f]{40}$/.test(recipient)) throw Object.assign(new Error('PASSPORT_REQUIRED'), { status: 409 });
+    const ids = await passportUids(passport, uid);
+    const scope = db.collection('sp_onboarding_passports').doc(passport.spid);
     const key = JSON.stringify(['emuer-v2', uid, kind, name]), id = keccakId(key);
-    let created = false;
-    await db.runTransaction(async (tx) => {
-      const prev = await tx.get(rewardRef(id));
-      if (prev.exists) return;
-      tx.create(rewardRef(id), { schema: 'emuer-v2-reward-v1', kind, key, claimId: id, uid, recipient,
-        amountWei: (BigInt(amount) * UNIT).toString(), amount: String(amount), status: 'pending', label: name, createdAt: new Date(now()), updatedAt: new Date(now()) });
-      created = true;
+    const day = new Date(now() + 9 * 3600000).toISOString().slice(0, 10);
+    const ipKey = crypto.createHash('sha256').update('emu-ob-guest:' + String(req.ip || 'unknown')).digest('hex').slice(0, 32) + '_' + day;
+    const ipRef = db.collection('sp_onboarding_guest_gifts').doc(ipKey);
+    return db.runTransaction(async tx => {
+      const [canonical, ...old] = await Promise.all([tx.get(scope), ...ids.map(x => tx.get(ref(x)))]);
+      const v = mergeStates([canonical.exists ? canonical.data() : {}, ...old.map(x => x.exists ? x.data() : {})]);
+      if (canonical.exists && canonical.data().accountingVersion === 1) v.missionEarned = Number(canonical.data().missionEarned || 0);
+      else {
+        // One-time bounded reconciliation of legacy rewards; never invent/modify past reward rows.
+        const missionRewards = await Promise.all(ids.flatMap(x => MISSIONS.map(m => tx.get(rewardRef(keccakId(JSON.stringify(['emuer-v2', x, 'mission', m.id])))))));
+        const actual = missionRewards.reduce((sum, row) => sum + (row.exists ? Number(row.data().amount || 0) : 0), 0);
+        const recorded = old.reduce((sum, row) => sum + Number(row.exists ? row.data().missionEarned || 0 : 0), 0);
+        v.missionEarned = Math.max(actual, recorded);
+      }
+      if (!needs.every(step => (v.steps || {})[step])) throw Object.assign(new Error('STEPS_NOT_DONE'), { status: 409 });
+      const field = kind === 'mission' ? 'missions' : 'gifts';
+      const legacy = await Promise.all(ids.map(x => tx.get(rewardRef(keccakId(JSON.stringify(['emuer-v2', x, kind, name]))))));
+      if ((v[field] || {})[name] || legacy.some(x => x.exists)) {
+        tx.set(scope, { ...v, schemaVersion: 2, accountingVersion: 1, [field]: { ...(v[field] || {}), [name]: now() } }, { merge: true });
+        return { created: false, already: true, amount: 0, claimId: id };
+      }
+      const amount = kind === 'mission' ? Math.min(requestedAmount, Math.max(0, MISSION_CAP - Number(v.missionEarned || 0))) : requestedAmount;
+      let ipCount = null;
+      if (isGuest(req) && name === 'gift100') {
+        const ip = await tx.get(ipRef); ipCount = Number(ip.exists ? ip.data().n : 0);
+        if (ipCount >= GUEST_GIFTS_PER_DAY) throw Object.assign(new Error('GUEST_GIFT_LIMIT'), { status: 429 });
+      }
+      if (amount > 0) tx.create(rewardRef(id), { schema: 'emuer-v2-reward-v1', kind, key, claimId: id, uid, recipient,
+        amountWei: (BigInt(amount) * UNIT).toString(), amount: String(amount), status: 'pending', label: name, schoolParkId: passport.spid,
+        createdAt: new Date(now()), updatedAt: new Date(now()) });
+      const patch = { ...v, schemaVersion: 2, accountingVersion: 1, spid: passport.spid, [field]: { ...(v[field] || {}), [name]: now() }, updatedAt: now() };
+      if (kind === 'mission') patch.missionEarned = Number(v.missionEarned || 0) + amount;
+      if (name === 'tutorial') patch.title = 'Emuのたまご';
+      tx.set(scope, patch, { merge: true }); tx.set(ref(uid), patch, { merge: true });
+      if (ipCount !== null) tx.set(ipRef, { n: ipCount + 1, day, updatedAt: now() });
+      return { created: amount > 0, amount, claimId: id, capped: amount < requestedAmount };
     });
-    return { created, amount, claimId: id };
   }
-
+  function mergeStates(rows) {
+    const result = { steps: {}, gifts: {}, missions: {}, missionEarned: 0, verified: {}, cityDays: {} };
+    for (const row of rows) {
+      Object.assign(result.cityDays, row.cityDays || {}); Object.assign(result.verified, row.verified || {});
+      Object.assign(result.steps, row.steps || {}); Object.assign(result.gifts, row.gifts || {}); Object.assign(result.missions, row.missions || {});
+      result.missionEarned = Math.max(result.missionEarned, Number(row.missionEarned || 0));
+      if (Number(row.startedAt) > 0) result.startedAt = Math.min(result.startedAt || Infinity, Number(row.startedAt));
+      if (row.title) result.title = row.title;
+      if (row.triedQuest) result.triedQuest = row.triedQuest;
+    }
+    result.done = STEPS.every(s => result.steps[s]);
+    return result;
+  }
   async function state(uid) {
     const s = await ref(uid).get();
     return s.exists ? (s.data() || {}) : {};
@@ -107,8 +162,9 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
       const spid = l.exists ? String((l.data() || {}).spid || '') : '';
       if (!spid) return { spid: '', links: [] };
       const i = await db.collection(ID_COL).doc(spid).get();
+      if (!i.exists || (i.data().status && i.data().status !== 'active')) return { spid: '', links: [] };
       return { spid, links: i.exists && Array.isArray((i.data() || {}).links) ? i.data().links : [] };
-    } catch (_) { return { spid: '', links: [] }; }
+    } catch (error) { throw error; }
   }
   /* ゲストのパスポートに、LINE・Google・メール・ウォレットのどれかがつながっているか */
   async function guestLinked(req) {
@@ -117,33 +173,23 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     return p.links.some((l) => l && (l.kind === 'wallet' || (l.kind === 'fb' && l.subject !== req.identity.uid && ['line', 'google', 'email', 'wallet'].includes(String(l.provider || '')))));
   }
   function guestBlocked(res) { return res.status(409).json({ error: 'LINK_REQUIRED', message: 'パスポートを LINE・Google・メール・ウォレットのどれかにつなぐと受け取れます。' }); }
-  /* 同じ回線（IP をハッシュにしたもの）から1日に何回ゲストの ⑧ を出したか */
-  async function guestGiftAllowed(req) {
-    const ip = String(req.ip || (req.headers && req.headers['x-forwarded-for']) || '').split(',')[0].trim() || 'unknown';
-    const day = new Date(now() + 9 * 3600000).toISOString().slice(0, 10);
-    const id = crypto.createHash('sha256').update('emu-ob-guest:' + ip).digest('hex').slice(0, 32) + '_' + day;
-    const r = db.collection('sp_onboarding_guest_gifts').doc(id);
-    let ok = false;
-    await db.runTransaction(async (tx) => {
-      const s = await tx.get(r), n = s.exists ? Number((s.data() || {}).n || 0) : 0;
-      if (n >= GUEST_GIFTS_PER_DAY) return;
-      tx.set(r, { n: n + 1, day, updatedAt: now() }, { merge: true });
-      ok = true;
-    });
-    return ok;
+  async function passportUids(passport, uid) {
+    // Legacy identity.links can be incomplete. Use the server-owned bindings as well,
+    // including old states that predate sp_onboarding.spid. Never issue the gift again for that reason.
+    const bindings = await db.collection(LINK_COL).where('spid', '==', passport.spid).limit(64).get();
+    const subjects = bindings.docs.map(d => d.data() || {}).filter(v => v.kind === 'fb').map(v => v.subject);
+    const ids = [...new Set([uid, ...passport.links.filter(l => l.kind === 'fb').map(l => l.subject), ...subjects])].filter(Boolean);
+    if (bindings.docs.length >= 64 || ids.length > 30) throw Object.assign(new Error('PASSPORT_REVIEW_REQUIRED'), { status: 409 });
+    return ids;
   }
-  /* まだ記録の無いログイン：同じパスポートの別のログインで冒険を終えていれば、終わったことにする */
   async function stateOrCarried(uid) {
-    const st = await state(uid);
-    if (st.steps || st.done) return st;
-    const p = await passportOf(uid);
+    const p = await passportOf(uid), st = await state(uid);
     if (!p.spid) return st;
-    try {
-      const s = await db.collection('sp_onboarding').where('spid', '==', p.spid).limit(5).get();
-      const prev = s.docs.map((d) => d.data() || {}).find((v) => v.done);
-      if (prev) return { steps: prev.steps || {}, done: true, gifts: prev.gifts || {}, carried: true };
-    } catch (_) {}
-    return st;
+    const canonical = await db.collection('sp_onboarding_passports').doc(p.spid).get();
+    if (canonical.exists && canonical.data().schemaVersion === 2) return mergeStates([st, canonical.data()]);
+    const ids = (await passportUids(p, uid)).filter(id => id !== uid);
+    const rows = await Promise.all(ids.map(state));
+    return mergeStates([st, ...rows, canonical.exists ? canonical.data() : {}]);
   }
   function view(st) {
     const steps = st.steps || {};
@@ -151,17 +197,106 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     return { steps, done: !!st.done || done, gifts: st.gifts || {}, startedAt: st.startedAt || null, carried: !!st.carried };
   }
 
+  async function completed(req, step) {
+    const uid = req.identity.uid, address = addrOf(req);
+    if (step === 's05') {
+      const p = await passportOf(uid);
+      const profile = await db.collection('user_profiles').doc(address).get();
+      return !!(p.spid && profile.exists && String(profile.data().displayName || '').trim());
+    }
+    const postId = String(req.body && req.body.evidence && req.body.evidence.postId || '');
+    if (['s06', 's07'].includes(step) && /^[A-Za-z0-9_-]{1,100}$/.test(postId)) {
+      const doc = await db.collection('posts').doc(postId).get(), row = doc.exists && doc.data();
+      if (!row || !publicPost(row)) return false;
+      return step === 's06' ? String(row.address || '').toLowerCase() === address
+        : String(row.address || '').toLowerCase() !== address && (row.goodUsers || []).includes(address);
+    }
+    if (step === 's06') {
+      const q = await db.collection('posts').where('address', '==', address).limit(50).get();
+      return q.docs.some(d => publicPost(d.data()));
+    }
+    if (step === 's07') {
+      const q = await db.collection('posts').where('goodUsers', 'array-contains', address).limit(30).get();
+      return q.docs.some(d => publicPost(d.data()) && String(d.data().address || '').toLowerCase() !== address);
+    }
+    if (step === 's08') {
+      const proof = await db.collection('sp_onboarding_actions').doc(uid + '__s08').get();
+      if (proof.exists) return true;
+      const q = await db.collection('emuer_v2_gift_events').where('from', '==', address).limit(30).get();
+      const st = await state(req.identity.uid);
+      return q.docs.some(d => d.data().kind === 'cheer' && Number(d.data().amount) > 0 && Number(d.data().createdAtMs || 0) >= Number((st.steps || {}).s07 || 0));
+    }
+    if (['s09', 's10'].includes(step)) {
+      const proof = await db.collection('sp_onboarding_actions').doc(uid + '__' + step).get();
+      return proof.exists;
+    }
+    if (step === 's12') {
+      const questId = String((req.body && req.body.evidence && req.body.evidence.questId) || req.query.questId || '');
+      if (!/^[A-Za-z0-9_-]{1,100}$/.test(questId)) return false;
+      const quest = await db.collection('sp_quests').doc(questId).get();
+      if (!quest.exists || quest.data().series !== 'general' || Number(quest.data().questNumber) !== 1 || quest.data().parentQuestId) return false;
+      const rows = await db.collection('sp_quests').doc(questId).collection('logs').where('author', '==', address).limit(30).get();
+      return rows.docs.some(row => row.data().kind === 'やってみた' && String(row.data().body || '').trim() && row.data().fromPostId);
+    }
+    if (step === 's11') return (await db.collection('room1_helpful').where('uid', '==', uid).limit(1).get()).docs.length > 0;
+    return true; // 閲覧・移動の操作はガイドで判定。報酬対象となる投稿・応援・研究は上で保存結果を照合。
+  }
+  function publicPost(v) { return !v.deleted && !v.questOnly && !(v.knowledgeLab && v.knowledgeLab.tombstone) && !['draft', 'scheduled', 'private', 'deleted'].includes(v.status) && v.visibility !== 'private'; }
+  router.post('/quest/verify', requireFirebaseUser, async (req, res) => {
+    const { questId, logId } = req.body || {}, valid = /^[A-Za-z0-9_-]{1,100}$/;
+    if (typeof questId !== 'string' || typeof logId !== 'string' || !valid.test(questId) || !valid.test(logId)) return res.status(400).json({ error: 'BAD_EVIDENCE' });
+    try {
+      const passport = await passportOf(req.identity.uid);
+      if (!passport.spid) return res.status(409).json({ error: 'PASSPORT_REQUIRED' });
+      const quest = db.collection('sp_quests').doc(questId), [q, log] = await Promise.all([quest.get(), quest.collection('logs').doc(logId).get()]);
+      const row = log.exists && log.data();
+      const addresses = [addrOf(req), String(req.identity.account && req.identity.account.chesAddress || '').toLowerCase()].filter(a => /^0x[0-9a-f]{40}$/.test(a));
+      if (!q.exists || q.data().deleted || !row || row.kind !== 'やってみた' || !String(row.body || '').trim() || !addresses.includes(String(row.author || '').toLowerCase())) return res.status(409).json({ error: 'ACTION_NOT_CONFIRMED' });
+      const target = db.collection('sp_onboarding_passports').doc(passport.spid);
+      await db.runTransaction(async tx => {
+        const previous = await tx.get(target);
+        if (previous.exists && previous.data().triedQuest) return;
+        tx.set(target, { triedQuest: { questId, logId, verifiedAt: now() }, updatedAt: now() }, { merge: true });
+      });
+      return res.json({ ok: true });
+    } catch (_) { return res.status(503).json({ error: 'QUEST_PROGRESS_UNAVAILABLE' }); }
+  });
+  // City movement is client-observed (the world has no authoritative physics server).
+  // This endpoint validates the movement sample and records at most one server-dated day per Passport.
+  // It cannot prove that a human performed the movement; no arbitrary dates/counts are accepted.
+  router.post('/city/walk', requireFirebaseUser, async (req, res) => {
+    const { start, end } = req.body || {};
+    if (![start && start.x, start && start.z, end && end.x, end && end.z].every(v => Number.isFinite(v) && Math.abs(v) <= 10000)
+        || Math.hypot(end.x - start.x, end.z - start.z) < 1.5) return res.status(400).json({ error: 'MOVEMENT_REQUIRED' });
+    try {
+      const passport = await passportOf(req.identity.uid);
+      if (!passport.spid) return res.status(409).json({ error: 'PASSPORT_REQUIRED' });
+      const target = db.collection('sp_onboarding_passports').doc(passport.spid), day = new Date(now() + 9 * 3600000).toISOString().slice(0, 10);
+      await db.runTransaction(async tx => {
+        const previous = await tx.get(target), days = previous.exists ? previous.data().cityDays || {} : {};
+        if (days[day] || Object.keys(days).length >= 3) return;
+        tx.set(target, { cityDays: { ...days, [day]: now() }, updatedAt: now() }, { merge: true });
+      });
+      return res.json({ ok: true });
+    } catch (_) { return res.status(503).json({ error: 'CITY_PROGRESS_UNAVAILABLE' }); }
+  });
+  router.get('/progress', requireFirebaseUser, async (req, res) => {
+    const step = String(req.query.step || '');
+    if (!STEPS.includes(step)) return res.status(400).json({ error: 'BAD_STEP' });
+    try { return res.json({ ok: true, completed: await completed(req, step) }); }
+    catch (_) { return res.status(503).json({ error: 'PROGRESS_UNAVAILABLE' }); }
+  });
   router.get('/me', requireFirebaseUser, async (req, res) => {
     try {
       const st = await stateOrCarried(req.identity.uid), v = view(st), cfg = await config();
-      const c = await counts(req, v);
+      const c = req.query.summary === '1' ? null : await counts(req, st);
       const claimed = st.missions || {};
       const missions = missionList(cfg).map((m) => {
-        const n = Math.min(m.goal, Number(c[m.count] || 0));
+        const n = Math.min(m.goal, Number((c && c[m.count]) || 0));
         return { id: m.id, title: m.title, desc: m.desc, goal: m.goal, reward: m.reward, n, state: claimed[m.id] ? 'claimed' : n >= m.goal ? 'ready' : 'open' };
       });
       return res.json({ ok: true, onboarding: v, missions, earned: Number(st.missionEarned || 0), cap: MISSION_CAP, rollout: cfg.rollout || 'all',
-        guest: isGuest(req), linked: await guestLinked(req) });
+        guest: isGuest(req), linked: await guestLinked(req), title: st.title || null });
     } catch (e) { return res.status(500).json({ error: 'ONBOARDING_READ_FAILED' }); }
   });
 
@@ -170,15 +305,24 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     if (!STEPS.includes(step)) return res.status(400).json({ error: 'BAD_STEP' });
     try {
       const uid = req.identity.uid, spid = (await passportOf(uid)).spid;
+      if (!spid) return res.status(409).json({ error: 'PASSPORT_REQUIRED' });
+      const inherited = await stateOrCarried(uid);
+      const needs = STEPS.slice(0, STEPS.indexOf(step));
+      if (!needs.every(k => (inherited.steps || {})[k])) return res.status(409).json({ error: 'PREVIOUS_STEP_REQUIRED' });
+      if (!(inherited.verified || {})[step] && !(await completed(req, step))) return res.status(409).json({ error: 'ACTION_NOT_CONFIRMED' });
       await db.runTransaction(async (tx) => {
         const s = await tx.get(ref(uid)), v = s.exists ? (s.data() || {}) : {};
-        const steps = { ...(v.steps || {}) };
+        const canonicalRef = spid && db.collection('sp_onboarding_passports').doc(spid);
+        const canonical = canonicalRef ? await tx.get(canonicalRef) : null;
+        const saved = canonical && canonical.exists ? canonical.data() : {};
+        const steps = { ...(inherited.steps || {}), ...(saved.steps || {}), ...(v.steps || {}) };
         if (!steps[step]) steps[step] = now();
-        const patch = { steps, updatedAt: now() };
+        const patch = { steps, verified: { ...(inherited.verified || {}), ...(saved.verified || {}), [step]: now() }, updatedAt: now(), schemaVersion: 2 };
         if (spid) patch.spid = spid;
-        if (!v.startedAt) patch.startedAt = now();
+        patch.startedAt = saved.startedAt || v.startedAt || inherited.startedAt || now();
         if (STEPS.every((k) => steps[k])) patch.done = true;
         tx.set(ref(uid), patch, { merge: true });
+        if (canonicalRef) tx.set(canonicalRef, { ...inherited, ...saved, ...patch }, { merge: true });
       });
       return res.json({ ok: true, onboarding: view(await state(uid)) });
     } catch (e) { return res.status(500).json({ error: 'ONBOARDING_WRITE_FAILED' }); }
@@ -189,14 +333,10 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     const name = String((req.body && req.body.kind) || ''), g = GIFTS[name];
     if (!g) return res.status(400).json({ error: 'BAD_GIFT' });
     try {
-      const uid = req.identity.uid, st = view(await state(uid));
+      const uid = req.identity.uid, st = view(await stateOrCarried(uid));
       if (!g.needs.every((k) => st.steps[k])) return res.status(409).json({ error: 'STEPS_NOT_DONE', needs: g.needs.filter((k) => !st.steps[k]) });
-      if (isGuest(req) && !st.gifts[name]) {
-        if (name === 'complete300' && !(await guestLinked(req))) return guestBlocked(res);
-        if (name === 'gift100' && !(await guestGiftAllowed(req))) return res.status(429).json({ error: 'GUEST_GIFT_LIMIT', message: 'きょうは、この回線からのプレゼントがいっぱいです。' });
-      }
-      const r = await grant(req, name, g.amount, 'onboarding');
-      await ref(uid).set({ gifts: { [name]: now() } }, { merge: true });
+      if (name === 'complete300' && !(await guestLinked(req))) return guestBlocked(res);
+      const r = await grant(req, name, g.amount, 'onboarding', g.needs);
       return res.json({ ok: true, ...r });
     } catch (e) { return res.status(e.status || 500).json({ error: e.status ? e.message : 'GIFT_FAILED' }); }
   });
@@ -206,20 +346,13 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     try {
       const cfg = await config(), m = missionList(cfg).find((x) => x.id === req.params.id);
       if (!m) return res.status(404).json({ error: 'NO_MISSION' });
-      const uid = req.identity.uid, st = await state(uid);
+      const uid = req.identity.uid, st = await stateOrCarried(uid);
       if ((st.missions || {})[m.id]) return res.json({ ok: true, already: true, amount: 0 });
       if (!(await guestLinked(req))) return guestBlocked(res);
-      const c = await counts(req, view(st));
+      const c = await counts(req, st, m.count);
       if (Number(c[m.count] || 0) < m.goal) return res.status(409).json({ error: 'NOT_YET', n: Number(c[m.count] || 0), goal: m.goal });
-      const left = Math.max(0, MISSION_CAP - Number(st.missionEarned || 0)), amount = Math.min(m.reward, left);
-      let r = { created: false, amount: 0 };
-      if (amount > 0) r = await grant(req, m.id, amount, 'mission');
-      await db.runTransaction(async (tx) => {
-        const s = await tx.get(ref(uid)), v = s.exists ? (s.data() || {}) : {};
-        if ((v.missions || {})[m.id]) return;
-        tx.set(ref(uid), { missions: { ...(v.missions || {}), [m.id]: now() }, missionEarned: Number(v.missionEarned || 0) + (r.created ? amount : 0) }, { merge: true });
-      });
-      return res.json({ ok: true, amount: r.created ? amount : 0, capped: amount < m.reward });
+      const result = await grant(req, m.id, m.reward, 'mission');
+      return res.json({ ok: true, ...result });
     } catch (e) { return res.status(e.status || 500).json({ error: e.status ? e.message : 'MISSION_CLAIM_FAILED' }); }
   });
 
@@ -240,7 +373,7 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     return res.json({ ok: true, rollout: cfg.rollout || 'all', missions: missionList(cfg) });
   });
   /* だれに出すか（ログイン前でも読める。中身は「owner」か「all」だけ） */
-  router.get('/rollout', async (req, res) => { const cfg = await config(); res.set('Cache-Control', 'public, max-age=60'); return res.json({ rollout: cfg.rollout || 'all' }); });
+  router.get('/rollout', async (req, res) => { try { const cfg = await config(); res.set('Cache-Control', 'public, max-age=60'); return res.json({ rollout: cfg.rollout || 'all' }); } catch (_) { return res.status(503).json({ error: 'CONFIG_UNAVAILABLE', rollout: 'owner' }); } });
 
   return { router };
 }
