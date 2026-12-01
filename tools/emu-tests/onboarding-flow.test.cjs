@@ -56,7 +56,7 @@ function fixtureBootstrap() {
           sh.innerHTML = '<div id="stPicked" hidden>選んだ</div><div id="stPickWrap"><input id="stSearch"><div id="stResults"><button id="pick1">先輩の知識</button></div></div><textarea id="stDid"></textarea><textarea id="stStuck"></textarea><textarea id="stFound"></textarea><button id="stSubmit">記録する</button>';
           document.body.append(sh);
           sh.querySelector('#pick1').onclick = () => { sh.querySelector('#stPicked').hidden = false; };
-          sh.querySelector('#stSubmit').onclick = () => { hit('try'); sh.remove(); };
+          sh.querySelector('#stSubmit').onclick = () => { hit('try'); sh.remove(); const c = document.createElement('div'); c.id = 'spWisdomCelebrate'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); c.innerHTML = '<h2>知恵が、ひとつ残りました</h2><button class="spwc-primary">知恵ライブラリで見る</button>'; c.querySelector('button').onclick = () => { c.hidden = true; }; document.body.append(c); };
         };
       }; };
     };
@@ -187,6 +187,7 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await press('[data-tour="practice-guild"]');
     await page.locator('#obCoach .text', { hasText: 'LEARN の扉' }).waitFor();
     await press('#dLearn');
+    assert.equal(await page.locator('#obCoach .ob-actions button', { hasText: '#001 を開く' }).count(), 1, '読み込めないときの「#001 を開く」');
     await press('text=#001');
     await page.locator('#obCoach .text', { hasText: 'Emu の知識を、やってみる' }).waitFor(); await next();
     await press('.sp-try-btn');
@@ -199,7 +200,8 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.locator('#stFound').fill('続けやすい'); await next();
     await page.locator('#obCoach .text', { hasText: '「記録する」' }).waitFor();
     await page.locator('#stSubmit').click();
-    await page.locator('#obCoach .text', { hasText: '試した記録' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: '知恵ライブラリで見る' }).waitFor({ timeout: 15000 });
+    await page.locator('#spWisdomCelebrate .spwc-primary').click();
     /* ⑬ 知恵ライブラリ */
     await press('text=自分の知恵だけ');
     await page.locator('#obCoach .text', { hasText: '📚' }).waitFor(); await next();
