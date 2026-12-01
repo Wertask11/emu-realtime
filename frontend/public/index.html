@@ -4650,12 +4650,20 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
       return c && c.spid ? String(c.spid).toUpperCase() : '';
     } catch (e) { return ''; }
   }
+  /* 12/1 オーナー「テストのために新しいアカウントを作るとメンテ画面になる」：
+     運営のアカウント（2つ）で入ったことのある端末は「運営の端末」として 30 日覚え、その端末なら
+     テスト用に作った新しいアカウントでもメンテナンス中に入れる（チュートリアルの確かめ用）。
+     メンテナンスの画面を出すかどうかだけに使う（運営の権限・サーバーの確かめには使わない） */
+  var OP_DEVICE = 'emu.opDevice', OP_DEVICE_MS = 30 * 86400000;
+  function opDevice() { try { return Number(localStorage.getItem(OP_DEVICE)) > Date.now(); } catch (e) { return false; } }
+  function rememberOpDevice() { try { localStorage.setItem(OP_DEVICE, String(Date.now() + OP_DEVICE_MS)); } catch (e) {} }
   function isOperator() {
     try {
       var a = String(localStorage.getItem('emuWallet') || window.connectedAccount || '').toLowerCase();
-      if (a && window.SP_MAINTENANCE_ADDRS.indexOf(a) >= 0) return true;
+      if (a && window.SP_MAINTENANCE_ADDRS.indexOf(a) >= 0) { rememberOpDevice(); return true; }
       var id = passportId();
-      return !!id && window.SP_MAINTENANCE_SPIDS.indexOf(id) >= 0;
+      if (!!id && window.SP_MAINTENANCE_SPIDS.indexOf(id) >= 0) { rememberOpDevice(); return true; }
+      return opDevice();
     } catch (e) { return false; }
   }
   /* 11/30 オーナー「運営だけ入れてほかは入れない形にして。最初の頃それしてたでしょ」：
