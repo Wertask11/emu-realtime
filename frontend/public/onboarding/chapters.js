@@ -92,7 +92,7 @@
   async function countOf(id) { try { var m = await T.api('/me'); var x = (m.missions || []).find(function (v) { return v.id === id; }); return x ? x.n : 0; } catch (e) { return -1; } }
   function grew(id, base) { var last = 0; return function () { if (Date.now() - last < 4000) return false; last = Date.now(); countOf(id).then(function (n) { if (n > base) grew['_' + id] = true; }); return !!grew['_' + id]; }; }
   function call(name) { var f = w[name]; if (typeof f === 'function') { var a = [].slice.call(arguments, 1); return f.apply(w, a); } }
-  async function nice(text) { T.sfx.pop(); await T.say({ step: '', text: text, actions: [{ label: 'つぎへ ›', primary: true }] }); }
+  async function nice(text) { await T.say({ step: '', text: text, actions: [{ label: 'つぎへ ›', primary: true }] }); }
   function giftBox(amount, line) {
     return new Promise(function (resolve) {
       T.sfx.gift();
@@ -105,13 +105,23 @@
 
   var CH = OB.chapters;
 
-  /* ⑥ 投稿 */
+  /* ⑥ 投稿：「冷蔵庫くんと話して書く」を使ってもらう（12/1 オーナー）。
+     先に「知識を読む」を出して、読み込み終わるのを待つ（前は真っ白のまま話しはじめていた） */
+  async function feedReady() {
+    call('showEmuFeed');
+    await T.waitFor(function () { var f = d.getElementById('emuKnowledgeFrame'); return !f || f.dataset.ready === 'true'; }, 10000);
+    await T.sleep(600);
+  }
   CH.push({ step: 's06', run: async function () {
+    await feedReady();
     var base = await countOf('post1');
-    await T.say({ step: '⑥ 投稿してみよう', text: 'ここが<b>知識を読む</b>。みんなの「やってみた」が並んでいるよ。<br>まずは、きみも1つ投稿してみよう！<b>あいさつでも、最近やってみたことでも</b>なんでもOK。' });
-    await guide({ step: '⑥ 投稿してみよう', text: '光っている<b>「＋ 知識を届ける」</b>を押して、書いて「知識を届ける」で送ってね。', open: function () { call('showEmuFeed'); },
-      find: ['[data-compose]'], until: 'signal', signal: grew('post1', base), escapeMs: 90000 });
-    await nice('とどいたよ！🎉 きみの言葉が、だれかの「やってみよう」になるかもしれない。');
+    await T.say({ step: '⑥ 知識を届ける', text: 'ここが<b>知識を読む</b>。<br>みんなの「やってみた」が並んでいるよ。' });
+    await T.say({ step: '⑥ 知識を届ける', text: 'きみも、ひとつ届けてみよう。<br>大きな話じゃなくていいよ。あいさつでも、最近やってみたことでも。' });
+    await guide({ step: '⑥ 知識を届ける', text: '<b>「＋ 知識を届ける」</b>を押してみて。', open: feedReady, openWait: 200, find: ['[data-compose]'], escapeMs: 40000 });
+    await guide({ step: '⑥ ぼくと話して書く', text: '書くのがむずかしかったら、ぼくと話しながら書けるよ。<br><b>「冷蔵庫くんと話して書く」</b>を押して、話しかけてみて。話したことを、投稿の形にまとめるね。',
+      find: [{ text: /話して書く/ }], escapeMs: 40000 });
+    await guide({ step: '⑥ 届ける', text: 'まとまったら、<b>「知識を届ける」</b>で送ってね。', until: 'signal', signal: grew('post1', base), escapeMs: 150000 });
+    await nice('とどいたよ！<br>きみの言葉が、だれかの「やってみよう」になるかもしれないね。');
   } });
 
   /* ⑦ 役に立った */

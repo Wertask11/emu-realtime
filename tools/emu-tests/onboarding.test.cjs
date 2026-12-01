@@ -47,13 +47,14 @@ test('?onboarding=1：② SchoolPark → ③ 本と扉 → ④ 見本の上に �
     assert.equal((await page.locator('.ob-brand-word').innerText()).replace(/\s/g, ''), 'SchoolPark');
     await page.waitForTimeout(500);
     await page.click('.ob-brand');
-    await page.locator('.ob-book').waitFor();
+    await page.locator('.ob-bookfx').waitFor();
     await page.locator('.ob-door.open').waitFor({ timeout: 12000 });
     await page.locator('.ob-preview iframe').waitFor({ timeout: 8000 });
     await page.locator('.ob-coach:not([hidden])').waitFor();
     assert.match(await page.locator('.ob-bubble .text').innerText(), /冷蔵庫くん/);
+    assert.equal(await page.locator('#obCoach img.ob-fridge').getAttribute('src'), '/assets/mascot.jpg', 'いつもの冷蔵庫くんの絵');
     for (let i = 0; i < 3; i++) { await page.click('.ob-actions button.primary'); await page.waitForTimeout(150); }
-    assert.match(await page.locator('.ob-bubble .text').innerText(), /どれでつなぐ/);
+    assert.match(await page.locator('.ob-bubble .text').innerText(), /どっちにする/);
     await page.click('.ob-actions button.line');
     assert.equal(await page.evaluate(() => window.__line), 1, '今のログインの仕組みを呼ぶ');
     assert.equal(await page.evaluate(() => localStorage.getItem('emuOb.stage')), 'after-login', 'LINE から戻ったら続きから');

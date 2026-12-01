@@ -99,3 +99,27 @@
 .ob-gift .big { font-size: 44px; font-weight: 900; color: #c4552b; }
 @media (prefers-reduced-motion: reduce) { .ob-layer *, .ob-coach * { animation-duration: .01s !important; transition-duration: .01s !important; } }
 @media (max-width: 520px) { .ob-coach { grid-template-columns: 66px 1fr; } .ob-fridge { width: 66px; height: 82px; } .ob-bubble { font-size: 14px; } }
+
+/* ───── 12/1 夜：オーナーの指摘で直したところ ───── */
+/* 冷蔵庫くん：いつもの絵（/assets/mascot.jpg）をそのまま */
+img.ob-fridge { width: 84px; height: 84px; object-fit: cover; border-radius: 22px; border: 2.5px solid #3a2a20; background: #fff; box-shadow: 3px 4px 0 rgba(58,42,32,.2); filter: none; align-self: end; }
+@media (max-width: 520px) { img.ob-fridge { width: 60px; height: 60px; border-radius: 16px; } }
+/* パソコン：吹き出しは左下（投稿画面などのまん中をふさがない）。指す場所が下のほうなら上へ */
+@media (min-width: 900px) { .ob-coach { left: 24px; transform: none; width: min(460px, 36vw); } }
+.ob-coach.ob-top { bottom: auto; top: max(16px, env(safe-area-inset-top)); }
+
+/* ③ 本：Knowledge Text と同じ絵本の本（/admin/room1/book-fx.css）。机の上のあたたかい明かり */
+.ob-bookfx { background: #f3e6c8 url("/ehon/common/paper-grain.webp"); cursor: pointer; overflow: hidden; }
+.ob-bookfx .bfx-fx { position: absolute; z-index: 1; --bfx-bw: min(34vmin, 240px); cursor: pointer; }
+.ob-bfx .bfx-fx__bg { animation: none !important; opacity: 1; background: radial-gradient(60% 55% at 50% 52%, rgba(255,236,190,.55), rgba(120,80,40,.35) 70%, rgba(58,42,32,.55)); }
+.ob-bfx .bfx-fx__stage { animation: none !important; opacity: 1; }
+.ob-bfx .bfx-fx__zoom { animation: none !important; }
+.ob-bfx .bfx-fx__leaf.ob-still { animation: none !important; transform: translateZ(var(--z0, 2px)); }
+.ob-bfx .bfx-fx__leaf.ob-still .bfx-fx__curl { animation: none !important; }
+.ob-bfx .bfx-fx__page::after { --d: var(--glow, 3s) !important; animation-duration: 2.4s !important; animation-fill-mode: forwards !important; }
+.ob-bfx .bfx-fx__rays { animation-duration: 2.6s !important; }
+.ob-bookfx .ob-door { z-index: 3; width: min(22vmin, 150px); top: 48%; }
+.ob-bookfx .ob-door .frame { box-shadow: 0 0 0 5px #c99a48, 0 0 0 7.5px #3a2a20, 0 0 60px rgba(255,220,140,.95); }
+.ob-bookfx .ob-door .panel { border: 2.5px solid #3a2a20; background: repeating-linear-gradient(90deg, #a8653a 0 20px, #94572f 20px 22px), #a8653a; }
+.ob-bookfx .ob-door-caption { z-index: 3; color: #3a2a20; font-family: "Kiwi Maru", "Shippori Mincho", serif; }
+.ob-bookfx .ob-white { z-index: 4; }

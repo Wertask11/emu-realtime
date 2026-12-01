@@ -50,17 +50,8 @@
     try { var a = new Audio('/onboarding/schoolpark-voice.mp3'); a.volume = 0.9; a.play().catch(function () {}); } catch (e) {}
   }
 
-  /* ───────── 冷蔵庫くん（City の冷蔵庫くんと同じ：赤い箱・つんつん髪・にっこり） ───────── */
-  var FRIDGE = '<svg class="ob-fridge" viewBox="0 0 92 112" aria-hidden="true">'
-    + '<g fill="#2a1d17"><path d="M30 18 L36 2 L42 18Z"/><path d="M42 16 L48 0 L54 16Z"/><path d="M54 18 L62 4 L64 19Z"/></g>'
-    + '<path d="M70 30 Q90 60 78 98 L64 96Z" fill="#2f63c8"/>'
-    + '<rect x="14" y="16" width="64" height="86" rx="8" fill="#e0322b"/><rect x="14" y="16" width="64" height="86" rx="8" fill="url(#obShade)"/>'
-    + '<defs><linearGradient id="obShade" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".15"/></linearGradient></defs>'
-    + '<rect x="14" y="58" width="64" height="2" fill="#a8231d"/><rect x="22" y="30" width="4" height="16" rx="2" fill="#d9dde2"/><rect x="22" y="66" width="4" height="12" rx="2" fill="#d9dde2"/>'
-    + '<ellipse cx="38" cy="38" rx="6" ry="7.5" fill="#1d1715"/><ellipse cx="58" cy="38" rx="6" ry="7.5" fill="#1d1715"/><circle cx="40" cy="35" r="2" fill="#fff"/><circle cx="60" cy="35" r="2" fill="#fff"/>'
-    + '<circle cx="31" cy="48" r="4" fill="#ff8a8a" opacity=".8"/><circle cx="65" cy="48" r="4" fill="#ff8a8a" opacity=".8"/>'
-    + '<path class="mouth" d="M40 47 Q48 56 56 47" stroke="#1d1715" stroke-width="3" fill="none" stroke-linecap="round"/>'
-    + '<rect x="28" y="102" width="8" height="8" rx="2" fill="#3b2a22"/><rect x="56" y="102" width="8" height="8" rx="2" fill="#3b2a22"/></svg>';
+  /* ───────── 冷蔵庫くん（12/1 オーナー「冷蔵庫くんは勝手に変えないで」：いつもの冷蔵庫くんの絵 /assets/mascot.jpg をそのまま使う） ───────── */
+  var FRIDGE = '<img class="ob-fridge" src="/assets/mascot.jpg" alt="冷蔵庫くん">';
 
   /* ───────── 話す・指す・待つ（⑥〜⑰でも使う） ───────── */
   var coach = null, spot = null, spotTarget = null, spotRaf = 0;
@@ -81,8 +72,7 @@
     b.querySelector('.step').textContent = o.step || '';
     var extra = b.querySelector('.ob-extra'); extra.innerHTML = ''; if (o.extra) o.extra(extra);
     var box = b.querySelector('.ob-actions'); box.innerHTML = '';
-    var f = coach.querySelector('.ob-fridge'); f.classList.add('talk'); setTimeout(function () { f.classList.remove('talk'); }, Math.min(2600, 40 * (o.text || '').length + 300));
-    SFX.pop();
+    /* ボタンを押すたびの音は鳴らさない（12/1 オーナー「ボタン押すときの効果音はいらん」） */
     return new Promise(function (resolve) {
       (o.actions || [{ label: 'つぎへ ›', primary: true }]).forEach(function (a, i) {
         var btn = el('button', (a.primary ? 'primary ' : '') + (a.cls || ''), a.label); btn.type = 'button';
@@ -97,13 +87,15 @@
     spotTarget = target || null;
     if (!spot) { spot = el('div', 'ob-spot'); spot.hidden = true; d.body.appendChild(spot); }
     cancelAnimationFrame(spotRaf);
-    if (!spotTarget) { spot.hidden = true; return; }
+    if (!spotTarget) { spot.hidden = true; if (coach) coach.classList.remove('ob-top'); return; }
     spot.hidden = false;
     (function follow() {
       var t = typeof spotTarget === 'function' ? spotTarget() : spotTarget;
       if (t && t.getBoundingClientRect) {
         var r = t.getBoundingClientRect();
         spot.style.left = (r.left - 6) + 'px'; spot.style.top = (r.top - 6) + 'px'; spot.style.width = (r.width + 12) + 'px'; spot.style.height = (r.height + 12) + 'px';
+        /* 指す場所が下のほう（吹き出しと重なる）なら、吹き出しを上へ */
+        if (coach) coach.classList.toggle('ob-top', r.top + r.height > innerHeight - 260);
       }
       spotRaf = requestAnimationFrame(follow);
     })();
@@ -132,75 +124,130 @@
   var BRAND = [['S', '#e8453c'], ['c', '#f08a24'], ['h', '#f2c230'], ['o', '#3cb46e'], ['o', '#2fa9c9'], ['l', '#3b6fd8'], [' ', ''], ['P', '#8a5cd0'], ['a', '#e8457f'], ['r', '#f08a24'], ['k', '#3cb46e']];
   function scene(cls) { var s = el('div', 'ob-layer ' + cls); d.body.appendChild(s); return s; }
   function tapOrWait(node, ms) { return new Promise(function (r) { var done = false; var go = function () { if (done) return; done = true; r(); }; node.addEventListener('click', go); node.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') go(); }); if (ms) setTimeout(go, ms); }); }
+  /* 12/1 オーナー「SchoolParkと音があってない」：文字が着地する瞬間に音を鳴らす。
+     文字は 0.15s + 0.09s×番号 から落ちはじめ、0.9s の動きの 70% で着地する（onboarding.css の obDrop）。
+     キラキラの和音（とあとで入れる声）は、全部の文字がそろったあと */
+  var LETTER_START = 150, LETTER_GAP = 90, LETTER_LAND = 630;
   async function brand() {
     var s = scene('ob-brand'); s.tabIndex = 0; s.setAttribute('aria-label', 'SchoolPark。タップしてつぎへ');
     var word = el('div', 'ob-brand-word'); word.setAttribute('aria-hidden', 'true');
-    BRAND.forEach(function (c, i) { var sp = el('span', c[0] === ' ' ? 'sp' : '', c[0] === ' ' ? '&nbsp;' : c[0]); sp.style.color = c[1]; sp.style.animationDelay = (0.15 + i * 0.09) + 's'; word.appendChild(sp); setTimeout(function () { if (c[0] !== ' ') SFX.letter(i); }, 150 + i * 90 + 500); });
-    var wrap = el('div'); wrap.appendChild(word); wrap.appendChild(el('div', 'ob-brand-sub', 'ようこそ、知恵の街へ'));
+    BRAND.forEach(function (c, i) {
+      var sp = el('span', c[0] === ' ' ? 'sp' : '', c[0] === ' ' ? '&nbsp;' : c[0]); sp.style.color = c[1];
+      sp.style.animationDelay = (LETTER_START + i * LETTER_GAP) / 1000 + 's'; word.appendChild(sp);
+      if (c[0] !== ' ') setTimeout(function () { SFX.letter(i); }, LETTER_START + i * LETTER_GAP + LETTER_LAND);
+    });
+    var allLanded = LETTER_START + (BRAND.length - 1) * LETTER_GAP + LETTER_LAND + 120;
+    var wrap = el('div'); wrap.appendChild(word); wrap.appendChild(el('div', 'ob-brand-sub', 'ようこそ'));
     s.appendChild(wrap);
     var dots = el('div', 'ob-brand-dots');
-    for (var i = 0; i < 26; i++) { var dot = el('i'); dot.style.left = (Math.random() * 100) + '%'; dot.style.top = (20 + Math.random() * 60) + '%'; dot.style.background = BRAND[i % BRAND.length][1] || '#f2c230'; dot.style.animationDelay = (1.2 + Math.random() * 0.8) + 's'; dots.appendChild(dot); }
+    for (var i = 0; i < 26; i++) { var dot = el('i'); dot.style.left = (Math.random() * 100) + '%'; dot.style.top = (20 + Math.random() * 60) + '%'; dot.style.background = BRAND[i % BRAND.length][1] || '#f2c230'; dot.style.animationDelay = (allLanded / 1000 + Math.random() * 0.5) + 's'; dots.appendChild(dot); }
     s.appendChild(dots); s.appendChild(el('div', 'ob-tap', 'タップしてつぎへ'));
-    setTimeout(function () { SFX.jingle(); voice(); }, 1400);
+    setTimeout(function () { SFX.jingle(); voice(); }, allLanded);
     s.focus();
     await tapOrWait(s, 0);
     s.remove();
   }
-  /* ───────── ③ 本がめくれて、光って、扉が開く ───────── */
+
+  /* ───────── ③ 本（Knowledge Text と同じ絵本の本：/admin/room1/book-fx.css の絵と動き）───────── *
+     表紙が開き、紙がパラパラとめくれ、だんだんゆっくりになって、まん中あたりで止まる → 光る → 扉が出て、開く */
+  function bookCss() {
+    return new Promise(function (resolve) {
+      if (d.getElementById('obBookFxCss')) return resolve();
+      var l = d.createElement('link'); l.id = 'obBookFxCss'; l.rel = 'stylesheet'; l.href = '/admin/room1/book-fx.css';
+      l.onload = l.onerror = function () { resolve(); }; d.head.appendChild(l);
+      setTimeout(resolve, 2500);
+    });
+  }
   async function book() {
-    var s = scene('ob-book'); s.setAttribute('aria-label', '本が開いて、扉が現れます');
-    var tome = el('div', 'ob-tome');
-    tome.innerHTML = '<div class="cover-l"></div><div class="cover-r"></div><div class="paper l"></div><div class="paper r"></div>';
-    var n = 14;
-    for (var i = 0; i < n; i++) { var lf = el('div', 'leaf'); lf.style.zIndex = String(n - i); tome.appendChild(lf); }
-    s.appendChild(tome);
-    var glow = el('div', 'ob-glow'), door = el('div', 'ob-door'), cap = el('div', 'ob-door-caption', 'Emu for SchoolPark'), white = el('div', 'ob-white');
-    door.innerHTML = '<div class="frame"><div class="light"></div><div class="panel"></div></div>';
-    s.appendChild(glow); s.appendChild(door); s.appendChild(cap); s.appendChild(white);
-    var skip = false; s.addEventListener('click', function () { skip = true; });
-    var leaves = tome.querySelectorAll('.leaf');
-    /* 左からパラパラ。だんだんゆっくりになって、まん中あたりで止まる */
-    for (var k = 0; k < n - 4; k++) {
-      var dur = 0.18 + k * 0.035;
-      leaves[k].style.setProperty('--d', dur + 's'); leaves[k].classList.add('turn'); SFX.page();
-      await sleep(skip ? 20 : dur * 520);
+    await bookCss();
+    var s = scene('ob-bookfx'); s.setAttribute('aria-label', '本が開いて、扉が現れます');
+    var N = 16, TURN = 9, leaves = '', t = 1.12, times = [];
+    for (var i = 0; i < N; i++) {
+      var anim = i < TURN, dur = 0.5 + i * 0.07;
+      leaves += '<div class="bfx-fx__leaf' + (anim ? '' : ' ob-still') + '" style="--d:' + t.toFixed(2) + 's;--end:' + (-178 + i * 0.6).toFixed(1) + 'deg;--z0:' + (N - i) * 0.6 + 'px;--z1:' + (1 + i * 0.6) + 'px;animation-duration:' + dur.toFixed(2) + 's">'
+        + '<div class="bfx-fx__lf"><i class="bfx-fx__curl" style="animation-duration:' + dur.toFixed(2) + 's"></i></div><div class="bfx-fx__lf bfx-fx__lf--back"></div></div>';
+      if (anim) { times.push(t); t += 0.08 + i * 0.045; }
     }
-    await sleep(skip ? 50 : 500);
-    glow.classList.add('on'); SFX.shine();
-    await sleep(skip ? 100 : 900);
-    door.classList.add('on'); cap.classList.add('on');
-    await sleep(skip ? 150 : 900);
-    door.classList.add('open'); SFX.door();
-    await sleep(skip ? 150 : 1000);
-    white.classList.add('on');
-    await sleep(700);
+    var stopAt = t + 0.5, glowAt = stopAt + 0.15, doorAt = glowAt + 0.9, openAt = doorAt + 1.0, endAt = openAt + 1.1;
+    var rays = '';
+    for (var r = 0; r < 9; r++) rays += '<i class="bfx-fx__ray" style="--a:' + (-64 + r * 16) + 'deg;--len:' + (1.1 + (r % 3) * 0.25) + '"></i>';
+    s.innerHTML = '<div class="bfx-fx ob-bfx" data-theme="blue">'
+      + '<div class="bfx-fx__bg"></div><div class="bfx-fx__stage"><div class="bfx-fx__drop"><div class="bfx-fx__zoom"><div class="bfx-fx__shift"><div class="bfx-fx__book">'
+      + '<div class="bfx-fx__back"></div><div class="bfx-fx__edge-r"></div><div class="bfx-fx__edge-b"></div>'
+      + '<div class="bfx-fx__page" style="--glow:' + glowAt.toFixed(2) + 's"></div><div class="bfx-fx__seam" style="--d:' + glowAt.toFixed(2) + 's"></div>' + leaves
+      + '<div class="bfx-fx__cover"><div class="bfx-fx__cf"><span class="bfx-cov" data-theme="blue"><span class="bfx-cov__frame"><span class="bfx-cov__label">Emu for SchoolPark</span><span class="bfx-cov__title">知恵の街へ</span></span></span></div><div class="bfx-fx__cb"></div><div class="bfx-fx__cedge"></div></div>'
+      + '</div></div></div></div>'
+      + '<div class="bfx-fx__rays ob-rays" style="--d:' + glowAt.toFixed(2) + 's"><i class="bfx-fx__glow"></i>' + rays + '</div></div></div>'
+      + '<div class="ob-door"><div class="frame"><div class="light"></div><div class="panel"></div></div></div><div class="ob-door-caption">Emu for SchoolPark</div><div class="ob-white"></div>';
+    var door = s.querySelector('.ob-door'), cap = s.querySelector('.ob-door-caption'), white = s.querySelector('.ob-white');
+    var skipped = false, timers = [];
+    var at = function (sec, fn) { timers.push(setTimeout(fn, sec * 1000)); };
+    times.forEach(function (tt) { at(tt, SFX.page); });
+    at(glowAt, SFX.shine);
+    at(doorAt, function () { door.classList.add('on'); cap.classList.add('on'); });
+    at(openAt, function () { door.classList.add('open'); SFX.door(); });
+    at(openAt + 0.6, function () { white.classList.add('on'); });
+    await new Promise(function (resolve) {
+      at(endAt, resolve);
+      s.addEventListener('click', function () { if (skipped) return; skipped = true; timers.forEach(clearTimeout); white.classList.add('on'); setTimeout(resolve, 500); });
+    });
     s.remove();
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  /* ───────── ④ Emu の見本（知識を読む） ───────── */
+
+  /* ───────── ④ Emu の見本（知識を読む）─────────
+     知識を読む（knowledge.html）は、投稿を親の画面から受け取って並べる。ログイン前の見本では、ここで
+     公開の投稿（だれでも読める posts）を新しい順に12件読んで渡す（12/1 オーナー「読み込めてないの」） */
   var preview = null;
   function showPreview() {
     if (preview) return preview;
     preview = scene('ob-preview');
     var f = d.createElement('iframe'); f.src = '/knowledge.html'; f.title = '知識を読む（見本）'; f.setAttribute('tabindex', '-1');
     preview.appendChild(f); preview.appendChild(el('div', 'veil'));
+    var onMsg = function (e) {
+      if (!preview || e.source !== f.contentWindow || !e.data || e.data.type !== 'emu-knowledge-ready') return;
+      previewPosts().then(function (posts) {
+        try { f.contentWindow.postMessage({ type: 'emu-knowledge-posts', posts: posts, append: false, hasMore: false, totalCount: posts.length, account: '', isOwner: false,
+          monthlyTheme: String(w.currentTheme || 'ふりかえる'), monthlyCopy: String(w.currentThemeCopy || ''), drafts: [], scheduledCount: 0, helpedCount: 0 }, location.origin); } catch (err) {}
+      });
+    };
+    w.addEventListener('message', onMsg);
+    preview._off = function () { w.removeEventListener('message', onMsg); };
     return preview;
   }
-  function hidePreview() { if (preview) { preview.remove(); preview = null; } }
+  async function previewPosts() {
+    try {
+      var opt = (w.db && w.db.app && w.db.app.options) || {};
+      if (!opt.projectId || !opt.apiKey || typeof w._spRestFields !== 'function') return [];
+      var r = await fetch('https://firestore.googleapis.com/v1/projects/' + opt.projectId + '/databases/(default)/documents:runQuery?key=' + encodeURIComponent(opt.apiKey), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'posts' }], orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }], limit: 16 } }) });
+      var rows = await r.json();
+      return (Array.isArray(rows) ? rows : []).filter(function (x) { return x.document; }).map(function (x) {
+        var v = w._spRestFields(x.document.fields || {}), id = decodeURIComponent(String(x.document.name).split('/').pop());
+        if (v.knowledgeLab && v.knowledgeLab.tombstone) return null;
+        if (v.deleted || v.status === 'draft' || v.questOnly) return null;
+        return { id: id, title: v.title || '', body: v.body || '', tags: v.tags || '', address: v.address || '', displayName: v.displayName || '',
+          userType: v.userType || 'free', imageUrl: v.imageUrl || '', goodCount: Number(v.goodCount) || 0, changeCount: Number(v.changeCount) || 0, acceptedChangeCount: Number(v.acceptedChangeCount) || 0,
+          goodUsers: [], changeUsers: [], facets: [], quotePostId: '', createdAt: v.createdAt || x.document.createTime || '' };
+      }).filter(Boolean).slice(0, 12);
+    } catch (e) { return []; }
+  }
+  function hidePreview() { if (preview) { if (preview._off) preview._off(); preview.remove(); preview = null; } }
 
-  /* ───────── ⑤ 冷蔵庫くん：パスポートの説明 → ログイン ───────── */
+  /* ───────── ⑤ 冷蔵庫くん：はじめまして → パスポート → 作り方 ───────── */
   async function welcome() {
     showPreview();
     await sleep(900);
-    await say({ step: '⑤ はじめまして', text: 'やあ！ぼく、<b>冷蔵庫くん</b>。<br>ここは <b>Emu for SchoolPark</b>。みんなの「やってみた」と知恵が集まる街だよ。' });
-    await say({ step: '⑤ パスポート', text: 'この街で遊ぶには、<b>SchoolPark パスポート</b>がいるんだ。<br>きみの名前と写真、ためた <b>EMUER</b>（この街のお金）や知恵が入る、通行証だよ。' });
-    await say({ step: '⑤ パスポート', text: '作るのはかんたん。いつもの <b>LINE</b> か <b>Google</b> とつなぐだけ。<br>パスワードはいらないよ。勝手に投稿したりもしないから安心してね。' });
+    await say({ step: '⑤ はじめまして', text: 'やあ、はじめまして！ぼくは<b>冷蔵庫くん</b>。<br>この街の案内係だよ。' });
+    await say({ step: '⑤ はじめまして', text: 'ここは <b>Emu for SchoolPark</b>。<br>だれかの「やってみた」が、知識になって集まっている場所なんだ。' });
+    await say({ step: '⑤ パスポート', text: 'まずは、きみの <b>SchoolPark パスポート</b>を作ろう。<br>これがあると、読むだけじゃなくて、書いたり、試したり、だれかとつながったりできるよ。' });
     store.set(K.stage, 'after-login');
     await say({
-      step: '⑤ パスポートを作る', text: 'どれでつなぐ？',
+      step: '⑤ パスポートを作る', text: '<b>LINE</b> か <b>Google</b> で、すぐに作れるよ。どっちにする？',
       actions: [
-        { label: 'LINEでつなぐ', cls: 'line', onClick: function () { if (w.CHES && w.CHES.startLine) w.CHES.startLine(); return false; } },
-        { label: 'Googleでつなぐ', primary: true, onClick: function () { if (w.CHES && w.CHES.startGoogle) w.CHES.startGoogle(); return false; } },
+        { label: 'LINEで作る', cls: 'line', onClick: function () { if (w.CHES && w.CHES.startLine) w.CHES.startLine(); return false; } },
+        { label: 'Googleで作る', primary: true, onClick: function () { if (w.CHES && w.CHES.startGoogle) w.CHES.startGoogle(); return false; } },
         { label: 'メールなど', onClick: function () { quiet(); hidePreview(); var ws = d.getElementById('walletScreen'); if (ws) ws.style.display = 'flex'; return true; } }
       ],
       wait: waitFor(entered, 0)
@@ -218,16 +265,16 @@
     try { known = typeof w.emuProfileOf === 'function' ? await w.emuProfileOf(addr) : null; } catch (e) {}
     if (known && known.displayName) {
       var pic = known.avatar || store.get('ches_avatar') || '';
-      await say({ step: '⑤ パスポート', text: 'おかえり！きみの <b>SchoolPark パスポート</b>はもうできているね。<br>今日は、この街の歩き方をいっしょにおさらいしよう。5〜10分くらいだよ。',
+      await say({ step: '⑤ パスポート', text: 'おかえり！パスポートは、もうできているね。<br>今日は、この街をひとまわり案内させてね。',
         extra: function (x) { var p = el('div', 'ob-passport'); p.innerHTML = '<div class="pic">' + (pic ? '<img alt="" src="' + esc(pic) + '">' : esc(known.displayName.slice(0, 1))) + '</div><div><small>SchoolPark パスポート</small><b>' + esc(known.displayName) + '</b></div>'; x.appendChild(p); } });
       await mark('s05');
       return;
     }
-    await say({ step: '⑤ パスポート', text: 'つながったよ！ありがとう。<br>さあ、きみのパスポートを作ろう。一つずつ、いっしょに決めていくね。' });
+    await say({ step: '⑤ パスポート', text: 'ようこそ！<br>じゃあ、パスポートの中身を、ひとつずつ決めていこう。' });
     /* 名前 */
     var input;
     await say({
-      step: '⑤ 名前を決めよう', text: 'まずは<b>名前</b>を決めよう！<br>この街で呼ばれる名前だよ（あとで変えられる）。',
+      step: '⑤ 名前を決めよう', text: 'まずは<b>名前</b>。この街で呼ばれる名前だよ。<br>あとから変えられるから、気軽にね。',
       extra: function (x) { var f = el('div', 'ob-field'); input = el('input'); input.type = 'text'; input.maxLength = 20; input.value = name; input.placeholder = 'ニックネーム'; input.setAttribute('aria-label', 'ニックネーム'); f.appendChild(input); f.appendChild(el('div', 'ob-msg')); x.appendChild(f); setTimeout(function () { input.focus(); }, 50); },
       actions: [{ label: 'これにする', primary: true, onClick: function (btn) {
         var v = input.value.trim(), msg = btn.closest('.ob-bubble').querySelector('.ob-msg');
@@ -239,7 +286,7 @@
     /* 写真 */
     var picked = null, presets = avatarPresets(name);
     await say({
-      step: '⑤ 画像を決めよう', text: 'つぎは<b>画像</b>！<br>好きなのを選ぶか、自分の写真をのせてね。',
+      step: '⑤ 画像を決めよう', text: 'つぎは<b>画像</b>。好きなのを選んでね。<br>自分の写真でもいいよ。',
       extra: function (x) {
         var row = el('div', 'ob-avatar-pick');
         presets.forEach(function (src, i) { var b = el('button'); b.type = 'button'; b.setAttribute('aria-label', '画像 ' + (i + 1)); b.setAttribute('aria-pressed', 'false'); b.innerHTML = '<img alt="" src="' + src + '">'; b.onclick = function () { row.querySelectorAll('button').forEach(function (z) { z.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); picked = src; }; row.appendChild(b); });
@@ -259,7 +306,7 @@
     /* 完成 */
     SFX.gift();
     await say({
-      step: '⑤ パスポート完成', text: 'できた！これがきみの <b>SchoolPark パスポート</b>だよ。',
+      step: '⑤ パスポート完成', text: 'できた！これがきみの <b>SchoolPark パスポート</b>。<br>じゃあ、いっしょに街をまわろう。',
       extra: function (x) { var p = el('div', 'ob-passport'); p.innerHTML = '<div class="pic">' + (picked ? '<img alt="" src="' + picked + '">' : esc(name.slice(0, 1))) + '</div><div><small>SchoolPark パスポート</small><b>' + esc(name) + '</b><br><span style="font-size:11px;opacity:.8">' + esc(addr.slice(0, 6) + '…' + addr.slice(-4)) + '</span></div>'; x.appendChild(p); }
     });
     await mark('s05');
@@ -289,18 +336,20 @@
   /* ───────── 段取り ───────── */
   var running = false;
   var CHAPTERS = [];   // ⑥〜⑰：{ step:'s06', run: async function(api){} } を続きの段で足す
-  async function run() {
+  /* introShown：ロゴのあとで ②③ をもう出したか */
+  async function run(introShown) {
     if (running) return; running = true;
     try {
       if (!entered()) {
-        if (store.get(K.intro) !== '1') { await brand(); await book(); store.set(K.intro, '1'); }
+        if (!introShown) { await brand(); await book(); introShown = true; try { sessionStorage.setItem('emuOb.introSession', '1'); } catch (e) {} }
         await welcome();
         if (!entered()) { running = false; return; }   // メールなどへ進んだ。戻ったら続き
       }
       await waitFor(function () { return w.connectedAccount && typeof w.emuAuthHeaders === 'function'; }, 20000);
       await load();
       if (me.onboarding.done) { store.set(K.done, '1'); store.del(K.stage); quiet(); running = false; return; }
-      if (store.get(K.intro) !== '1') { await brand(); await book(); store.set(K.intro, '1'); }
+      /* ログイン済みで開いた人（ロゴを通らない）：この開き方で一度だけ ②③ */
+      if (!introShown && (function () { try { return sessionStorage.getItem('emuOb.introSession'); } catch (e) { return '1'; } })() !== '1') { try { sessionStorage.setItem('emuOb.introSession', '1'); } catch (e) {} await brand(); await book(); }
       if (!me.onboarding.steps.s05) await passport();
       for (var i = 0; i < CHAPTERS.length; i++) {
         var ch = CHAPTERS[i];
@@ -324,14 +373,21 @@
   d.addEventListener('click', function (e) {
     var logo = d.getElementById('logoScreen');
     if (!logo || !e.target || !logo.contains(e.target)) return;
-    if (store.get(K.done) === '1' || logo.dataset.obPassed) return;
+    if (logo.dataset.obPassed) return;
     e.stopImmediatePropagation(); e.preventDefault();
     audio();
-    /* 出すかどうかが分かるまで待つ。出さないときは、今までのロゴの動き（ログイン画面へ）をそのまま */
-    rolloutReady.then(function () {
-      if (active()) { logo.style.display = 'none'; run(); return; }
-      logo.dataset.obPassed = '1';
-      logo.click();
+    /* 出すかどうかが分かるまで待つ。出さないとき（サーバーに聞けない等）は、今までのロゴの動き（ログイン画面へ）をそのまま。
+       出すときは、ロゴのあとに毎回 ②SchoolPark ③本 を出す（12/1 オーナー「毎回表示して」）。
+       チュートリアルを終えた人は、③のあと今までどおりログイン画面へ */
+    rolloutReady.then(async function () {
+      if (!active()) { logo.dataset.obPassed = '1'; logo.click(); return; }
+      logo.style.display = 'none';
+      if (store.get(K.done) === '1') {
+        await brand(); await book();
+        logo.dataset.obPassed = '1'; logo.style.display = ''; logo.click();
+        return;
+      }
+      run(false);
     });
   }, true);
   /* ログインのあと（LINE・Google から戻ったとき・すでにログインしていて開いたとき） */
@@ -340,7 +396,7 @@
     var ok = await waitFor(entered, 0);
     if (!ok || !active() || store.get(K.done) === '1') return;
     await sleep(1200);
-    run();
+    run(false);
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', afterEnter); else afterEnter();
 
