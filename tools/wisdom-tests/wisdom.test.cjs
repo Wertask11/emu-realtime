@@ -304,7 +304,9 @@ test('画面に、受けた人ぶんの入口がある', () => {
   assert.ok(DAO.indexOf('spQuestWisdom(e.id') >= 0, '呼び出しが無い');
   /* 11/27 オーナー（「三回も報告はめんどい」）：知恵カードは ②「つまずいたところと学び」で一緒に置く。
      受付中は報告欄の ②、締め切ったあとは横の ② から出せる（締切のあとに書き上げる人がいるため） */
-  assert.ok(DAO.indexOf('>② つまずいたところと学び<') >= 0, 'ボタンが無い');
+  /* 11/30：日程から参加するクエスト（CONNECT #004 など）だけ「② 感想を出す」。ほかは今までどおり「② つまずいたところと学び」 */
+  assert.ok(DAO.indexOf('>{{ cur.finishLabel }}<') >= 0, 'ボタンが無い');
+  assert.ok(DAO.indexOf("finishLabel: e.eventMode ? '② 感想を出す' : '② つまずいたところと学び',") >= 0, '② の名前が無い');
   assert.ok(DAO.indexOf("spQuestFinish(e.id") >= 0, '② の呼び出しが無い');
   assert.ok(DAO.indexOf("canFinishLate: !e.isFounder && !!e.iTook && e.status === 'CLOSED',") >= 0, '締め切ったあとの入口が無い');
   /* 受けたかどうかだけを見る（閉じたあとも置ける） */

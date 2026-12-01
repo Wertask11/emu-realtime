@@ -1950,6 +1950,15 @@ body.free .paid-only {display: none;}
   to   { transform: scale(1) translateY(0); opacity: 1; }
 }
 #sakuraCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* 12月だけの冬版（12/1 オーナー：「投稿した後の演出（今は落ち葉の秋）→ 冬バージョン。一ヶ月だけ。1月はまた替える」）。
+   日本時間の12月に #sakuraModal へ .sk-winter を付ける（_skSeason）。雪の結晶と小さな金の星が舞い、カードは冬の色 */
+#sakuraModal.sk-winter #sakuraCard { background: linear-gradient(180deg, #e9f1fb 0%, #f7fafe 46%, #fff 70%); }
+#sakuraModal.sk-winter #skCheck { background: #dde9f7; }
+#sakuraModal.sk-winter #skBadge { background: #eef3fb; border-color: #b9cbe6; color: #2f4f86; }
+#sakuraModal.sk-winter #skBtnFeed { background: #2f4f86; }
+#sakuraModal.sk-winter #skSeasonNote { display: block; }
+#skSeasonNote { display: none; font-size: 12px; color: #2f4f86; margin: -10px 0 14px; opacity: 0; transition: opacity .4s ease .5s; }
+#skSeasonNote.show { opacity: 1; }
 #skCheck {
   width: 58px; height: 58px; border-radius: 50%;
   background: #fbe8d2; margin: 0 auto 14px;
@@ -3097,7 +3106,8 @@ body.emu-workspace-open[data-emu-screen="guild"] #spDaoPage > .emu-workspace-too
   background:#fff2e5; border:1px solid #f3d3ae; color:#9c5100;
   border-radius:999px; padding:4px 11px; font-size:11px; font-weight:700;
 }
-.eth-wallet-badge.empty { background:#f5f5f5; border-color:#e9e9e9; color:#999; font-weight:400; }
+/* 12/1：.empty だと絵本の見た目の .empty（上に 170px の余白）が当たり、札が 194px の高さになっていた */
+.eth-wallet-badge.is-empty { background:#f5f5f5; border-color:#e9e9e9; color:#999; font-weight:400; }
 .eth-wallet-balance {
   background:linear-gradient(135deg,#fff7ef,#fff2e5);
   border:1px solid #f3d3ae; border-radius:14px; padding:18px 20px;
@@ -24826,7 +24836,7 @@ async function loadEmuWalletCard() {
     try {
       const badges = await getUserBadges(addr);
       if (!badges || !badges.length) {
-        badgesEl.innerHTML = '<span class="eth-wallet-badge empty">' + escapeHtml(emuT('wallet.noBadges')) + '</span>';
+        badgesEl.innerHTML = '<span class="eth-wallet-badge is-empty">' + escapeHtml(emuT('wallet.noBadges')) + '</span>';
       } else {
         badgesEl.innerHTML = badges.map(function (id) {
           const def = (typeof BADGE_DEFINITIONS !== 'undefined' && BADGE_DEFINITIONS[id]) || null;
@@ -28114,6 +28124,7 @@ document.body.insertAdjacentHTML('beforeend', `
     </div>
     <div id="skTitle">投稿を公開しました</div>
     <div id="skSub">あなたの言葉が、誰かの心に届くかもしれない</div>
+    <div id="skSeasonNote">❄ 12月は「ふりかえる」月。今年の「やってみた」を、残してくれてありがとう</div>
     <div id="skBadge">Good / Change をもらうとEMUERを獲得</div>
     <div id="skActions">
       <button id="skBtnFeed" onclick="closeSakuraModal()">フィードを見る</button>
@@ -28136,15 +28147,20 @@ var _skColors = [
 function showSakuraModal() {
   var modal = document.getElementById('sakuraModal');
   modal.classList.add('active');
-  ['skCheck','skTitle','skSub','skBadge','skActions'].forEach(function(id) {
-    document.getElementById(id).classList.remove('show');
+  /* 12月だけ冬版（_skSeason）。チェックの色も冬の紺に */
+  var winter = _skSeason() === 'winter';
+  modal.classList.toggle('sk-winter', winter);
+  var check = modal.querySelector('#skCheck svg');
+  if (check) check.setAttribute('stroke', winter ? '#2f4f86' : '#c46a1c');
+  ['skCheck','skTitle','skSub','skSeasonNote','skBadge','skActions'].forEach(function(id) {
+    var el = document.getElementById(id); if (el) el.classList.remove('show');
   });
   setTimeout(function() {
     document.getElementById('skCheck').classList.add('show');
     _skLaunch();
   }, 80);
   setTimeout(function() { document.getElementById('skTitle').classList.add('show'); }, 340);
-  setTimeout(function() { document.getElementById('skSub').classList.add('show'); }, 490);
+  setTimeout(function() { document.getElementById('skSub').classList.add('show'); var n = document.getElementById('skSeasonNote'); if (n) n.classList.add('show'); }, 490);
   setTimeout(function() { document.getElementById('skBadge').classList.add('show'); }, 640);
   setTimeout(function() { document.getElementById('skActions').classList.add('show'); }, 860);
 }
@@ -28179,6 +28195,69 @@ function _skDrawLeaf(x, y, size, angle, alpha, col) {
   _skCtx.restore();
 }
 
+/* いまの季節の演出。日本時間の12月は冬（雪と星）。それ以外は今までどおり秋（落ち葉）。
+   1月はオーナーが替える予定（12/1）。替えるまでは秋に戻る */
+function _skSeason(now) {
+  var jst = new Date((now || Date.now()) + 9 * 3600000);
+  return jst.getUTCMonth() === 11 ? 'winter' : 'autumn';
+}
+/* 雪の結晶を1つ描く。6本の腕と、腕の先の小さな枝。白は白いカードの上で見えないので、うすい青のふちを付ける */
+function _skDrawSnow(x, y, size, angle, alpha) {
+  var a = Math.max(0, alpha);
+  _skCtx.save();
+  _skCtx.globalAlpha = a;
+  _skCtx.translate(x, y);
+  _skCtx.rotate(angle);
+  _skCtx.lineCap = 'round';
+  for (var pass = 0; pass < 2; pass++) {
+    _skCtx.strokeStyle = pass === 0 ? 'rgba(122,160,212,0.85)' : 'rgba(255,255,255,0.95)';
+    _skCtx.lineWidth = pass === 0 ? Math.max(1.6, size * 0.28) : Math.max(0.8, size * 0.13);
+    for (var k = 0; k < 6; k++) {
+      _skCtx.save();
+      _skCtx.rotate(k * Math.PI / 3);
+      _skCtx.beginPath();
+      _skCtx.moveTo(0, 0); _skCtx.lineTo(0, -size);
+      _skCtx.moveTo(0, -size * 0.55); _skCtx.lineTo(size * 0.28, -size * 0.78);
+      _skCtx.moveTo(0, -size * 0.55); _skCtx.lineTo(-size * 0.28, -size * 0.78);
+      _skCtx.stroke();
+      _skCtx.restore();
+    }
+  }
+  _skCtx.restore();
+}
+/* ふわっとした雪の粒 */
+function _skDrawFlake(x, y, size, alpha) {
+  var a = Math.max(0, alpha);
+  _skCtx.save();
+  _skCtx.globalAlpha = a;
+  var g = _skCtx.createRadialGradient(x, y, 0, x, y, size);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.55, 'rgba(214,229,248,0.9)');
+  g.addColorStop(1, 'rgba(180,205,238,0)');
+  _skCtx.fillStyle = g;
+  _skCtx.beginPath(); _skCtx.arc(x, y, size, 0, Math.PI * 2); _skCtx.fill();
+  _skCtx.restore();
+}
+/* 小さな金の星（5つの角） */
+function _skDrawStar(x, y, size, angle, alpha) {
+  var a = Math.max(0, alpha);
+  _skCtx.save();
+  _skCtx.globalAlpha = a;
+  _skCtx.translate(x, y);
+  _skCtx.rotate(angle);
+  _skCtx.beginPath();
+  for (var k = 0; k < 10; k++) {
+    var r = k % 2 === 0 ? size : size * 0.45, t = -Math.PI / 2 + k * Math.PI / 5;
+    _skCtx.lineTo(Math.cos(t) * r, Math.sin(t) * r);
+  }
+  _skCtx.closePath();
+  _skCtx.fillStyle = 'rgba(232,190,82,1)';
+  _skCtx.fill();
+  _skCtx.strokeStyle = 'rgba(176,132,40,0.7)';
+  _skCtx.lineWidth = 0.8;
+  _skCtx.stroke();
+  _skCtx.restore();
+}
 function _skLaunch() {
   if (_skAnimId) cancelAnimationFrame(_skAnimId);
   _skCanvas = document.getElementById('sakuraCanvas');
@@ -28189,6 +28268,7 @@ function _skLaunch() {
   _skCanvas.height = rect.height || 260;
 
   _skPetals = [];
+  var winter = _skSeason() === 'winter';
   /* 上に向かって弾けさせるのをやめ、上から舞い落ちるようにする。
      ・vy は正（下向き）。夏は負（上向き）で、重力で落としていた
      ・左右のゆれ（sway）を大きく、回転（spin）を遅くして、葉が空気に乗る感じにする
@@ -28198,7 +28278,7 @@ function _skLaunch() {
       x:       Math.random() * _skCanvas.width,
       y:       -16 - Math.random() * 70,
       vx:      0.15 + (Math.random() - 0.35) * 0.7,
-      vy:      1.1 + Math.random() * 1.1,
+      vy:      (winter ? 0.7 : 1.1) + Math.random() * (winter ? 0.8 : 1.1),
       size:    5 + Math.random() * 5,
       angle:   Math.random() * Math.PI * 2,
       spin:    (Math.random() - 0.5) * 0.045,
@@ -28206,6 +28286,8 @@ function _skLaunch() {
       swayAmp: 0.45 + Math.random() * 0.95,
       swaySpd: 0.018 + Math.random() * 0.026,
       color:   _skColors[Math.floor(Math.random() * _skColors.length)],
+      /* 冬：結晶6割・雪の粒3割・金の星1割。秋：落ち葉 */
+      kind:    !winter ? 'leaf' : (function (r) { return r < 0.6 ? 'snow' : r < 0.9 ? 'flake' : 'star'; })(Math.random()),
       delay:   i * 28,
       t:       0
     });
@@ -28229,7 +28311,10 @@ function _skLaunch() {
         a = 1 - (p.y - fadeFrom) / (_skCanvas.height + 24 - fadeFrom);
       }
       if (a <= 0) return;
-      _skDrawLeaf(p.x, p.y, p.size, p.angle, a, p.color.replace('A', a.toFixed(2)));
+      if (p.kind === 'snow') _skDrawSnow(p.x, p.y, p.size * 1.05, p.angle, a);
+      else if (p.kind === 'flake') _skDrawFlake(p.x, p.y, p.size * 0.6, a);
+      else if (p.kind === 'star') _skDrawStar(p.x, p.y, p.size * 0.85, p.angle, a);
+      else _skDrawLeaf(p.x, p.y, p.size, p.angle, a, p.color.replace('A', a.toFixed(2)));
     });
     if (alive) { _skAnimId = requestAnimationFrame(draw); }
     else { _skCtx.clearRect(0, 0, _skCanvas.width, _skCanvas.height); }

@@ -37,7 +37,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
   let world=null,shop=null,main=null,side=null,catalog=null,selected=null,closed=false,busy=false,request=0,loadNumber=0;
   /* その品がどの店のものか（公式店舗・となりのお店・街のお店） */
   function ownerOf(id){return (catalog?.shops||[]).find(s=>s.products?.some(p=>p.id===id))||null;}
-  const time=cityTime(),timeLabel=CITY_TIME_LABEL[time],season=citySeason(cityDay());
+  const time=cityTime(),timeLabel=CITY_TIME_LABEL[time],today=cityDay(),season=citySeason(today);
   const wishText=(season==='newyear'?NEWYEAR_WISH:WISH_TEXT)[time];
   root.id='city-explorer';root.dataset.time=time;root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','SchoolPark City 3Dショールーム');
   let viewPref=store.get('sp-city-view')==='first'?'first':'third';
@@ -314,7 +314,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
       if(module.status!=='fulfilled')throw module.reason;
       world=module.value.createWorld(canvas,{products:main.products,sideProducts:side?.products||[],
         mainSign:main.storeType==='schoolpark_virtual'?'SCHOOLPARK OFFICIAL STORE':main.name,sideSign:side?.name||'',
-        time,season,view:viewPref,plays:playable?PLAYS.map(([id,title])=>[id,title]):[],onSelect:productPanel,onFocus:id=>{
+        time,season,day:today,view:viewPref,plays:playable?PLAYS.map(([id,title])=>[id,title]):[],onSelect:productPanel,onFocus:id=>{
         focusedProduct=id;
         const game=playable&&playTitle(playOf(id));
         const p=game?null:ownerOf(id)?.products.find(p=>p.id===id);pick.hidden=!(p||game)||!panel.hidden;
