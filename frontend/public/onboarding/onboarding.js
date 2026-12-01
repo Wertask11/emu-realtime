@@ -506,7 +506,7 @@
      つないだら true。LINE・スマホの Google・メールはページを移るので、戻ってきたら（次の run で）結果を見て続ける。 */
   var LINK_LABEL = { line: 'LINE', google: 'Google', email: 'メール', wallet: 'ウォレット' };
   var LINK_ERR = { IN_USE: 'は、もう別のパスポートで使われているみたい。ほかの方法を選んでね。', CANCELLED: 'は、途中でやめたみたい。もう一度か、ほかの方法を選んでね。', NO_WALLET: 'が、この端末で見つからなかったよ。ほかの方法を選んでね。', NOT_READY: 'は、いま使えないみたい。ほかの方法を選んでね。', WALLET_PENDING: 'に、確認待ちの画面が残っているみたい。ウォレットを開いて、その画面を閉じてから、もう一度押してね。', STATE_MISMATCH: 'から戻ったことを確認できなかったよ。もう一度この画面からつないでね。', FAILED: 'でつなげなかったよ。もう一度か、ほかの方法を選んでね。', BAD_EMAIL: 'アドレスの形がちがうみたい。' };
-  async function connect() {
+  async function connect(intro) {
     var L = w.EmuObLink; if (!L) throw new Error('LINK_UNAVAILABLE');
     point(null);
     var prev = L.result(), note = '';
@@ -516,7 +516,8 @@
       if (prev.error === 'IN_USE' && await offerSwitch(prev.method, prev)) return new Promise(function () {});
       note = '<span class="ob-msg">' + (LINK_LABEL[prev.method] || '') + (LINK_ERR[prev.error] || LINK_ERR.FAILED) + '</span><br>';
     } else {
-      await say({ step: '⑰ つなげよう', text: 'さいごに、大事なこと。<br>きみのパスポートは、まだ<b>この端末の中だけ</b>にあるんだ。<br>失くしちゃいけないから、<b>つなげとこう！</b>' });
+      if (intro) await say({ step: 'つなげよう', text: intro });
+      else await say({ step: '⑰ つなげよう', text: 'さいごに、大事なこと。<br>きみのパスポートは、まだ<b>この端末の中だけ</b>にあるんだ。<br>失くしちゃいけないから、<b>つなげとこう！</b>' });
     }
     for (;;) {
       var picked = await say({ step: '⑰ つなげよう', text: note + 'どれでつなぐ？<br>つないでおけば、ほかのスマホやパソコンからでも、同じパスポートで入れるよ。',
@@ -734,7 +735,20 @@
     if (currentStep !== (kind === 'post' ? 's06' : 's07')) return false;
     return !(typeof w.emuHasPlan === 'function' && w.emuHasPlan('light'));
   }
-  async function trialPost(data) { return api('/trial/post', data); }
-  async function trialGood(postId, reasons, note) { return api('/trial/good', { postId: postId, reasons: reasons || [], note: note || '' }); }
+  /* 12/1 夜：ゲストのお試し（投稿・役に立った）は、つないでいないと同じ回線から1日3回まで。
+     止まって見えないように、理由を言って、パスポートをつなげばそのまま続けられるようにする */
+  async function trialCall(path, body) {
+    try { return await api(path, body); }
+    catch (e) {
+      if (!(e && e.body && e.body.error === 'TRIAL_LIMIT')) throw e;
+      var label = path === '/trial/post' ? '投稿' : '「役に立った」';
+      await say({ step: path === '/trial/post' ? '⑥ 投稿' : '⑦ 役に立った', text: 'この回線からの、ゲストのお試しの' + label + 'は、今日は3回分になったよ。<br>パスポートを <b>LINE・Google・メール・ウォレット</b>のどれかにつなぐと、このまま続けられるよ。',
+        actions: [{ label: 'このパスポートをつなぐ', primary: true }] });
+      if (!await connect('きみのパスポートは、まだ<b>この端末の中だけ</b>にあるんだ。<br>ここで<b>つなげとこう！</b>')) throw e;
+      return api(path, body);
+    }
+  }
+  async function trialPost(data) { return trialCall('/trial/post', data); }
+  async function trialGood(postId, reasons, note) { return trialCall('/trial/good', { postId: postId, reasons: reasons || [], note: note || '' }); }
   w.EmuOnboarding = { trial: trial, trialPost: trialPost, trialGood: trialGood, run: run, chapters: CHAPTERS, tools: TOOLS, active: active, isRunning: function () { return running || entryPending; }, finale: null, connect: connect, _brand: brand, _book: book, _welcome: welcome, _passport: passport };
 })();

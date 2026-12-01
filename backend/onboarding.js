@@ -101,6 +101,8 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     const day = new Date(now() + 9 * 3600000).toISOString().slice(0, 10);
     const ipKey = crypto.createHash('sha256').update('emu-ob-guest:' + String(req.ip || 'unknown')).digest('hex').slice(0, 32) + '_' + day;
     const ipRef = db.collection('sp_onboarding_guest_gifts').doc(ipKey);
+    /* 12/1 夜：回線ごとの上限は「どこにもつないでいないゲスト」だけ。LINE・ウォレットでつないだゲストはトークンがゲストのままなので、つないだかどうかで見る */
+    const limited = name === 'gift100' && isGuest(req) && !(await guestLinked(req));
     return db.runTransaction(async tx => {
       const [canonical, ...old] = await Promise.all([tx.get(scope), ...ids.map(x => tx.get(ref(x)))]);
       const v = mergeStates([canonical.exists ? canonical.data() : {}, ...old.map(x => x.exists ? x.data() : {})]);
@@ -121,7 +123,7 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
       }
       const amount = kind === 'mission' ? Math.min(requestedAmount, Math.max(0, MISSION_CAP - Number(v.missionEarned || 0))) : requestedAmount;
       let ipCount = null;
-      if (isGuest(req) && name === 'gift100') {
+      if (limited) {
         const ip = await tx.get(ipRef); ipCount = Number(ip.exists ? ip.data().n : 0);
         if (ipCount >= GUEST_GIFTS_PER_DAY) throw Object.assign(new Error('GUEST_GIFT_LIMIT'), { status: 429 });
       }
@@ -287,11 +289,12 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
       const postRef = db.collection('posts').doc(newId);
       const ipRef = db.collection('sp_onboarding_trial_ip').doc(ipDayId(req, 'post'));
       let postId = newId, already = false;
+      const limited = isGuest(req) && !(await guestLinked(req));
       await db.runTransaction(async (tx) => {
         const [p, ip] = await Promise.all([tx.get(trialRef(uid, 'post')), tx.get(ipRef)]);
         if (p.exists) { postId = p.data().postId; already = true; return; }
         const n = ip.exists ? Number(ip.data().n || 0) : 0;
-        if (isGuest(req) && n >= TRIAL_PER_DAY) throw Object.assign(new Error('TRIAL_LIMIT'), { status: 429 });
+        if (limited && n >= TRIAL_PER_DAY) throw Object.assign(new Error('TRIAL_LIMIT'), { status: 429 });
         const at = new Date(now());
         tx.set(postRef, { title, body, tags, userType: 'free', address, displayName, userId: address, createdAt: at, updatedAt: at,
           goodCount: 0, changeCount: 0, goodUsers: [], changeUsers: [], visibility: 'public', onboardingTrial: true });
@@ -313,6 +316,7 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
       const reasons = Array.isArray((req.body || {}).reasons) ? req.body.reasons.slice(0, 5).map((x) => String(x).slice(0, 40)) : [];
       const note = String((req.body || {}).note || '').slice(0, 500);
       let already = false;
+      const limited = isGuest(req) && !(await guestLinked(req));
       await db.runTransaction(async (tx) => {
         const [p, ip, post] = await Promise.all([tx.get(trialRef(uid, 'good')), tx.get(ipRef), tx.get(postRef)]);
         if (p.exists) { already = true; return; }
@@ -322,7 +326,7 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
         const users = Array.isArray(row.goodUsers) ? row.goodUsers : [];
         if (users.map((x) => String(x).toLowerCase()).includes(address)) { already = true; tx.set(trialRef(uid, 'good'), { postId, uid, address, createdAt: now() }); return; }
         const n = ip.exists ? Number(ip.data().n || 0) : 0;
-        if (isGuest(req) && n >= TRIAL_PER_DAY) throw Object.assign(new Error('TRIAL_LIMIT'), { status: 429 });
+        if (limited && n >= TRIAL_PER_DAY) throw Object.assign(new Error('TRIAL_LIMIT'), { status: 429 });
         tx.set(postRef, { goodUsers: users.concat([address]), goodCount: Number(row.goodCount || 0) + 1 }, { merge: true });
         tx.set(db.collection('post_good_impacts').doc(crypto.randomBytes(15).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 20)), { postId, postTitle: String(row.title || ''), postAuthor: String(row.address || '').toLowerCase(), fromAddress: address, reasons, note, createdAt: new Date(now()), onboardingTrial: true });
         tx.set(trialRef(uid, 'good'), { postId, uid, address, createdAt: now() });
