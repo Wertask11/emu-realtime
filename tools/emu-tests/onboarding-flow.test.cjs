@@ -18,7 +18,7 @@ window.emuAuthHeaders=async()=>({Authorization:'Bearer t'});
 window.emuProfileOf=async()=>({displayName:'めんま',avatar:''});
 const app=document.getElementById('app'); const show=h=>{app.innerHTML=h;};
 const hit=(n)=>fetch('/fake/'+n,{method:'POST'});
-window.showEmuFeed=()=>show('<button data-compose onclick="hit(\\'post\\')">＋ 知識を届ける</button> <button data-react="good" onclick="hit(\\'good\\');this.disabled=true">🫶</button> <button data-cheer onclick="hit(\\'cheer\\')">💐 応援</button>');
+window.showEmuFeed=()=>show('<button data-compose onclick="document.getElementById(\\'cmp\\').hidden=false">＋ 知識を届ける</button><div id="cmp" hidden><button onclick="hit(\\'post\\')">🗣️ 冷蔵庫くんと話して書く</button></div> <button data-react="good" onclick="hit(\\'good\\');this.disabled=true">🫶</button> <button data-cheer onclick="hit(\\'cheer\\')">💐 応援</button>');
 window.openEmuKnowledgeLab=(v)=>show(v==='research'
   ?'<form id="researchFind" onsubmit="event.preventDefault();document.getElementById(\\'cands\\').innerHTML=\\'<button data-source>研究に使う</button>\\'"><button type="submit">関連する知識を探す</button></form><div id="cands"></div><button id="compareSources" onclick="document.getElementById(\\'comparison\\').hidden=false">選んだ知識を比較する</button><div id="comparison" hidden>比較</div>'
   :'<label data-tour="mix-toggle">掛け合わせる</label><button id="mixGo">混ぜる ⚗️</button>');
@@ -54,7 +54,7 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     r.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.css') ? 'text/css' : 'text/javascript' }); });
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
   try {
-    await page.addInitScript(() => { localStorage.setItem('emuOb.intro', '1'); });
+    await page.addInitScript(() => { sessionStorage.setItem('emuOb.introSession', '1'); });
     await page.goto('http://emu.test/');
     const next = async () => { await page.locator('#obCoach .ob-actions button.primary').first().click(); await page.waitForTimeout(250); };
     const text = () => page.locator('#obCoach .text').innerText();
@@ -63,9 +63,12 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     assert.match(await text(), /おかえり/, 'パスポートのある人は名前・画像を聞き直さない');
     await next();
     /* ⑥ 投稿 */
-    assert.match(await text(), /投稿してみよう/); await next();
+    await page.locator('#obCoach .text', { hasText: '知識を読む' }).waitFor({ timeout: 15000 }); await next();
+    assert.match(await text(), /ひとつ届けてみよう/); await next();
     await page.locator('.ob-spot:not([hidden])').waitFor({ timeout: 5000 });   // 押すところが光る
     await press('[data-compose]');
+    await page.locator('#obCoach .text', { hasText: '話して書く' }).waitFor();
+    await press('text=冷蔵庫くんと話して書く');
     await page.locator('#obCoach .text', { hasText: 'とどいたよ' }).waitFor({ timeout: 15000 }); await next();
     /* ⑦ 役に立った */
     await press('[data-react="good"]');
