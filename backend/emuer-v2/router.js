@@ -391,8 +391,22 @@ function createEmuerV2Router(deps) {
          鍵は中の作りなので、外に出してはいけない。日付だけを返す。 */
       /* 12月は、今日の額と次の特別な日も返す（受け取る画面とホームのカレンダーに出す） */
       const today = policy.dayKey(Date.now());
+      /* 12/1 オーナー「ログボ受け取った後、同じ場所に次回予告…毎日入ってもらう」：
+         12月のカレンダーのあいだは、今月受け取った日数・いまの連続日数・今月の合計も返す。
+         読むのは今月の1日から今日までの「その日のぶん」の書類だけ（最大31件。12月のあいだだけ） */
+      let month = null;
+      if (calendar.MONTH === today.slice(0, 7)) {
+        const days = [];
+        for (let d = 1; d <= Number(today.slice(8, 10)); d++) days.push(today.slice(0, 8) + String(d).padStart(2, "0"));
+        const snaps = await Promise.all(days.map(day => day === today ? reward
+          : db.collection("emuer_v2_rewards").doc(claimId(JSON.stringify(["emuer-v2", req.identity.uid, "login", day]))).get()));
+        const got = days.map((day, i) => snaps[i].exists ? Number((snaps[i].data() || {}).amount || calendar.loginAmountFor(day)) : 0);
+        let streak = 0;
+        for (let i = got.length - 1 - (got[got.length - 1] ? 0 : 1); i >= 0 && got[i]; i--) streak++;
+        month = { claimedDays: got.filter(Boolean).length, streak, earned: got.reduce((a, b) => a + b, 0), max: 1000 };
+      }
       return res.json({ claimedToday: reward.exists, date: today, amount: reward.exists ? String((reward.data() || {}).amount || "1") : String(calendar.loginAmountFor(today)),
-        calendar: calendar.info(today), jpycToday: require("./jpyc-gifts").amountFor(today) });
+        calendar: calendar.info(today), jpycToday: require("./jpyc-gifts").amountFor(today), month });
     } catch (error) {
       console.error("EMUER v2 login status error:", error.message);
       return res.status(500).json({ error: "REWARD_STATUS_FAILED" });

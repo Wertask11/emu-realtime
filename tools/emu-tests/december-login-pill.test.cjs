@@ -20,6 +20,7 @@ window.connectedAccount = ${JSON.stringify(account)};
 window.opened = 0;
 window.wsOpenRewards = () => { window.opened++; };
 window.emuerV2ConfigOnce = async () => ({ enabled: ${enabled}, chainId: 137 });
+window.calOpened = 0; window.spCalendarOpen = () => { window.calOpened++; };
 </script><script src="/december-login-pill.js"></script></body>`;
 
 let server, base, browser;
@@ -108,5 +109,60 @@ test('札の額はサーバー（calendar.js・jpyc-gifts.js）と同じ', async
     const src = fs.readFileSync(path.join(ROOT, 'december-login-pill.js'), 'utf8');
     const jp = JSON.parse(src.match(/var JPYC = (\{[^}]*\})/)[1].replace(/'/g, '"'));
     assert.deepEqual(jp, { ...JPYC_DAYS });
+  } finally { await ctx.close(); }
+});
+
+/* 12/1 オーナー「ログボ受け取った後、同じ場所に次回予告…次回につながるような導線入れて。毎日入ってもらう」 */
+test('受け取ったら、同じ場所に次回予告：連続日数・あしたの額・次の特別な日まであと何日・今月の合計。カレンダーへ行ける。×の日は出さない', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  const errors = []; p.on('pageerror', e => errors.push(e.message));
+  try {
+    const pill = await openAt(p, { day: '2026-12-02' });
+    await pill.waitFor();
+    const before = await pill.boundingBox();
+    await p.evaluate(() => window.dispatchEvent(new CustomEvent('emu-login-claimed', { detail: { month: { claimedDays: 2, streak: 2, earned: 40, max: 1000 } } })));
+    const next = p.locator('#emuLoginNext');
+    await next.waitFor();
+    assert.equal(await pill.count(), 0, '受け取る札は消える');
+    const text = await next.innerText();
+    assert.match(text, /受け取り済み/);
+    assert.match(text, /🔥 2日連続/);
+    assert.match(text, /あした（12\/3）も \+20 EMUER/);
+    assert.match(text, /次の特別な日：12\/5 週末のクエストDay \+60 EMUER＋10 JPYC（あと3日）/);
+    assert.match(text, /今月 40 \/ 1000 EMUER/);
+    const box = await next.boundingBox();
+    assert.ok(Math.abs(box.y - before.y) < 4, '同じ場所（画面の上）に出す');
+    assert.ok(box.x >= 0 && box.x + box.width <= 390, 'スマホの幅からはみ出さない');
+    await p.locator('[data-login-next-calendar]').click();
+    assert.equal(await p.evaluate(() => window.calOpened), 1, 'カレンダーを開ける');
+    /* 開き直しても、その日はたたんだ形で出す（連続日数は覚えている） */
+    const again = await openAt(p, { day: '2026-12-02' });
+    assert.equal(await again.count(), 0);
+    await next.waitFor();
+    assert.equal(await next.getAttribute('data-folded'), '1');
+    assert.match(await next.innerText(), /🔥2日連続・あした（12\/3）も \+20 EMUER/);
+    await p.locator('[data-login-next-body]').click();
+    assert.equal(await next.getAttribute('data-folded'), '0', '押すと開く');
+    await p.locator('[data-login-next-close]').click();
+    assert.equal(await next.count(), 0);
+    await openAt(p, { day: '2026-12-02' });
+    assert.equal(await p.locator('#emuLoginNext').count(), 0, '×の日は出さない');
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test('次回予告：あしたが特別な日なら大きく知らせる。12/31 は完走のあいさつ', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  try {
+    for (const [day, want] of [['2026-12-24', /あしたは「クリスマス」！ \+100 EMUER＋30 JPYC/], ['2026-12-31', /完走おつかれさま/]]) {
+      await openAt(p, { day });
+      await p.evaluate(() => window.dispatchEvent(new Event('emu-login-claimed')));
+      const next = p.locator('#emuLoginNext');
+      await next.waitFor();
+      assert.match(await next.innerText(), want, day);
+      assert.doesNotMatch(await next.innerText(), /連続|今月/, 'サーバーの数が無いときは出さない');
+    }
   } finally { await ctx.close(); }
 });

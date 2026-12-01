@@ -77,3 +77,68 @@ for (const [label, size] of [['パソコン', { width: 440, height: 760 }], ['�
     }
   });
 }
+
+/* 12/1 夕方 オーナー：「金魚すくい、早い金魚が早いのは良いけどそれ以外も同じ速さになってる」「ヨーヨーも釣れたかどうかわからん」「無音で寂しい」 */
+test('金魚すくい：「はやい金魚」だけが速い（ほかのポイは遅いまま）。ふちに当たったり逃げたりしても、ふだんの速さにもどる', async () => {
+  const avg = async (nth) => {
+    const { ctx, page, frame, inner, errors } = await open('kingyo', { width: 440, height: 760 });
+    try {
+      await frame.locator('.ticket-card').nth(nth).click();
+      await page.waitForTimeout(6000);       // ふちに何度も当たるくらい泳がせる
+      const v = await inner.evaluate(() => { const f = __kingyo.fish; return { base: f.reduce((s, x) => s + x.base, 0) / f.length, now: f.reduce((s, x) => s + x.speed, 0) / f.length }; });
+      assert.deepEqual(errors, []);
+      return v;
+    } finally { await ctx.close(); }
+  };
+  const normal = await avg(0), fast = await avg(2);
+  assert.ok(normal.now < normal.base * 1.5, 'ふつうのポイ：速くなりつづけない ' + JSON.stringify(normal));
+  assert.ok(fast.now > normal.now * 1.5, '「はやい金魚」は速い ' + JSON.stringify({ normal, fast }));
+});
+
+test('ヨーヨー釣り：輪をねらうと金色に光り、釣れると持ち上がって下のひもに並ぶ（数・「つれた！」が出る）。射的：倒すと景品が落ちて点が入る', async () => {
+  let { ctx, page, frame, inner, errors } = await open('yoyo', { width: 440, height: 760 });
+  try {
+    await frame.locator('.hook-card').nth(1).click();
+    await page.waitForTimeout(1500);
+    const box = await frame.locator('#gameCanvas').boundingBox();
+    let banner = '';
+    for (let i = 0; i < 10 && !(await inner.evaluate(() => __yoyo.caught)); i++) {
+      const r = await inner.evaluate(() => __yoyo.ringOf(__yoyo.yoyos.find(y => !y.caught)));
+      await page.mouse.click(box.x + r.x, box.y + r.y);
+      banner = await inner.evaluate(() => document.querySelector('.yatai-banner b')?.textContent || '') || banner;
+      await page.waitForTimeout(450);
+    }
+    assert.ok(await inner.evaluate(() => __yoyo.caught) >= 1, '何度かねらえば釣れる');
+    assert.match(banner + (await inner.evaluate(() => document.getElementById('yataiLive').textContent)), /つれた|やった/);
+    assert.match(await inner.evaluate(() => document.getElementById('caughtVal').textContent), /[1-9]個/);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+  ({ ctx, page, frame, inner, errors } = await open('shageki', { width: 440, height: 760 }));
+  try {
+    await frame.locator('.gun-card').nth(3).click();        // スナイパー（ぶれない）
+    await page.waitForTimeout(1500);
+    const box = await frame.locator('#gameCanvas').boundingBox();
+    const q = await inner.evaluate(() => { const p = __shageki.prizes.find(x => x.id === 'caramel'); return { x: p.x, y: p.y - p.ph * 0.8 }; });
+    await page.mouse.click(box.x + q.x, box.y + q.y);
+    await inner.waitForFunction(() => __shageki.score > 0, null, { timeout: 4000 });
+    await inner.waitForFunction(() => __shageki.prizes.find(x => x.id === 'caramel').gone, null, { timeout: 4000 });
+    assert.equal(await inner.evaluate(() => document.getElementById('hudHit').textContent), '1');
+    assert.equal(await inner.evaluate(() => getComputedStyle(document.getElementById('resultScreen')).display), 'none', '遊んでいるあいだ、結果の札は出ない');
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test('音：右上の 🔊 で消せて、開き直しても覚えている', async () => {
+  const { ctx, page, frame, inner, errors } = await open('kakigori', { width: 440, height: 760 });
+  try {
+    assert.equal(await frame.locator('#yataiSound').textContent(), '🔊');
+    await frame.locator('#yataiSound').click();
+    assert.equal(await frame.locator('#yataiSound').textContent(), '🔇');
+    assert.equal(await frame.locator('#yataiSound').getAttribute('aria-pressed'), 'true');
+    await inner.evaluate(() => location.reload());
+    await page.waitForTimeout(800);
+    const again = page.frames().find(f => f.url().includes('/event/kakigori/'));
+    assert.equal(await again.evaluate(() => document.getElementById('yataiSound').textContent), '🔇');
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});

@@ -121,3 +121,25 @@ test("12月のカレンダー：受け取る画面に出す、今日の額と次
   assert.equal(total, 1000);
   assert.equal(calendar.loginAmountFor("2027-01-01"), 1, "1月からはふだんの 1 EMUER");
 });
+
+/* 12/1 オーナー「ログボ受け取った後、同じ場所に次回予告おいて…毎日入ってもらう」：
+   12月のあいだは、今月受け取った日数・連続日数・今月の合計を返す（受け取ったあとの「次回予告」に出す） */
+test("12月の受け取り状況：今月の日数・連続日数・合計（12/1・12/2・12/4 に受け取り、12/5 に見る）", async () => {
+  const real = Date.now;
+  const t = await setup();
+  try {
+    for (const iso of ["2026-12-01T03:00:00Z", "2026-12-02T03:00:00Z", "2026-12-04T03:00:00Z"]) {
+      Date.now = () => Date.parse(iso);
+      assert.equal((await t.call("POST", "/v2/daily/login", { address: ME, claim: false })).status, 200);
+    }
+    Date.now = () => Date.parse("2026-12-05T03:00:00Z");
+    let st = (await t.call("GET", "/v2/daily/login/status?address=" + ME)).body;
+    assert.equal(st.claimedToday, false);
+    assert.deepEqual(st.month, { claimedDays: 3, streak: 1, earned: 60, max: 1000 }, "受け取る前：きのう（12/4）までの連続は1日");
+    await t.call("POST", "/v2/daily/login", { address: ME, claim: false });
+    st = (await t.call("GET", "/v2/daily/login/status?address=" + ME)).body;
+    assert.deepEqual(st.month, { claimedDays: 4, streak: 2, earned: 120, max: 1000 }, "12/5（60）を受け取ったあと：4日・2日連続・120");
+    Date.now = () => Date.parse("2027-01-02T03:00:00Z");
+    assert.equal((await t.call("GET", "/v2/daily/login/status?address=" + ME)).body.month, null, "12月以外は返さない（読まない）");
+  } finally { Date.now = real; t.close(); }
+});

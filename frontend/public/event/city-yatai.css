@@ -17,8 +17,6 @@ html.city-yatai .menu, html.city-yatai .play-panel { flex: 0 0 auto; }
 html.city-yatai .speech { top: 5% !important; left: 4% !important; right: auto !important; bottom: auto !important; max-width: 70%; white-space: normal; }
 /* 遊ぶ・作る：メニューをしまって、窓いっぱいに */
 html.city-yatai body.yatai-playing .menu, html.city-yatai body.yatai-playing .play-panel { display: none; }
-html.city-yatai body.yatai-playing .speech { display: none; }
-html.city-yatai .game-overlay, html.city-yatai .cook-overlay { overflow-y: auto; }
 /* 値段のかわりに、ひとこと（City の屋台はお金を使わない） */
 html.city-yatai .menu-card .price { font-size: 10.5px; font-weight: 600; letter-spacing: 0; line-height: 1.35; color: #7a6a5a; }
 /* 低い窓（スマホなど）：メニューを小さく */
@@ -30,4 +28,134 @@ html.city-yatai .menu-card .price { font-size: 10.5px; font-weight: 600; letter-
   html.city-yatai .menu-card svg { width: 48px !important; height: 42px !important; }
   html.city-yatai .menu-card .price { display: none; }
   html.city-yatai .ticket-card, html.city-yatai .hook-card, html.city-yatai .gun-card { padding-top: 8px !important; padding-bottom: 8px !important; }
+}
+
+/* ───────── 12/1 夕方：遊ぶ画面の作り直し（オーナー：「クオリティーが低い」「立体感や臨場感」） ───────── */
+/* 右上の音ボタン */
+html.city-yatai .yatai-sound {
+  width: 30px; height: 30px; border-radius: 50%; border: 0; margin-left: auto; margin-right: 6px;
+  background: rgba(42,24,32,.06); cursor: pointer; font-size: 14px; display: grid; place-items: center;
+}
+html.city-yatai .yatai-sound:hover { background: rgba(42,24,32,.12); }
+html.city-yatai .yatai-live { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+html.city-yatai .stage > svg { transition: transform .5s cubic-bezier(.2,.8,.2,1); transform-origin: 50% 60%; }
+
+/* 遊ぶ画面：屋台の中から桶をのぞく。後ろの屋台の絵はぼかして残す（真っ黒にしない） */
+html.city-yatai .game-overlay, html.city-yatai .cook-overlay {
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(255,170,90,.38), rgba(255,140,60,0) 60%),
+    linear-gradient(180deg, rgba(24,10,16,.55), rgba(10,4,10,.78)) !important;
+  backdrop-filter: blur(7px) saturate(1.2); -webkit-backdrop-filter: blur(7px) saturate(1.2);
+  justify-content: flex-start !important; padding: 10px 10px 12px !important; gap: 8px;
+}
+html.city-yatai .cook-overlay { justify-content: center !important; }
+/* 提灯の列（上の飾り） */
+html.city-yatai .game-overlay::before, html.city-yatai .cook-overlay::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 26px; pointer-events: none;
+  background:
+    radial-gradient(9px 11px at 10% 60%, #ffb35c 60%, rgba(255,140,60,0) 62%),
+    radial-gradient(9px 11px at 30% 70%, #ff7a45 60%, rgba(255,140,60,0) 62%),
+    radial-gradient(9px 11px at 50% 74%, #ffcf6a 60%, rgba(255,140,60,0) 62%),
+    radial-gradient(9px 11px at 70% 70%, #ff7a45 60%, rgba(255,140,60,0) 62%),
+    radial-gradient(9px 11px at 90% 60%, #ffb35c 60%, rgba(255,140,60,0) 62%);
+  filter: drop-shadow(0 0 8px rgba(255,160,80,.9)); opacity: .85; animation: yataiFlicker 3.2s ease-in-out infinite;
+}
+@keyframes yataiFlicker { 0%,100% { opacity: .85; } 45% { opacity: .7; } 60% { opacity: .92; } }
+html.city-yatai .game-card {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px;
+  background: none !important; border: 0 !important; box-shadow: none !important; padding: 26px 0 0 !important;
+}
+html.city-yatai .game-title {
+  align-self: center; margin: 0 !important; padding: 5px 14px; border-radius: 999px;
+  background: rgba(255,246,230,.1); border: 1px solid rgba(255,220,170,.25); color: #ffe4b8 !important; font-size: 12px !important;
+}
+html.city-yatai .basin-wrap, html.city-yatai .range-wrap {
+  flex: 1 1 auto; min-height: 0; aspect-ratio: auto !important; border: 0 !important; border-radius: 18px !important;
+  box-shadow: 0 18px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,220,170,.14); background: #1a0f08;
+}
+html.city-yatai .basin-wrap canvas, html.city-yatai .range-wrap canvas { display: block; cursor: none; }
+/* 上の数字（のこり時間・強さ・とれた数）：ガラスの札 */
+html.city-yatai .hud {
+  order: -1; display: flex; align-items: center; gap: 10px; margin: 0 !important; padding: 8px 12px; border-radius: 14px;
+  background: rgba(255,246,230,.08); border: 1px solid rgba(255,220,170,.18); color: #fff6e6;
+}
+html.city-yatai .hud-block { display: flex; flex-direction: column; align-items: center; min-width: 54px; }
+html.city-yatai .hud-label { font-size: 10px; opacity: .7; letter-spacing: .06em; }
+html.city-yatai .hud-val { font-size: 22px !important; font-weight: 900 !important; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgba(0,0,0,.35); display: inline-block; }
+html.city-yatai .hud-val.is-hurry { color: #ff7060 !important; animation: yataiHurry .5s ease-in-out infinite alternate; }
+@keyframes yataiHurry { to { transform: scale(1.15); } }
+html.city-yatai .hud > div:nth-child(2) { flex: 1 1 auto; }
+html.city-yatai .poi-label, html.city-yatai .hook-label, html.city-yatai .ammo-label { font-size: 10px; opacity: .7; margin-bottom: 4px; }
+html.city-yatai .poi-track, html.city-yatai .hook-track { height: 9px !important; border-radius: 99px; background: rgba(0,0,0,.4) !important; overflow: hidden; }
+html.city-yatai .game-msg {
+  margin: 0 !important; min-height: 20px; text-align: center; color: #ffe9c8 !important; font-size: 13px !important; font-weight: 700;
+  text-shadow: 0 1px 0 rgba(0,0,0,.5);
+}
+/* 屋台の人のひとこと：遊んでいるあいだも上に出す */
+html.city-yatai body.yatai-playing .speech {
+  z-index: 12; top: 8px !important; left: 50% !important; transform: translateX(-50%); right: auto !important;
+  font-size: 11px; padding: 5px 10px; max-width: 80%; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.35);
+}
+html.city-yatai body.yatai-playing .speech::before, html.city-yatai body.yatai-playing .speech::after { display: none; }
+html.city-yatai body.yatai-playing .cook-overlay ~ .speech, html.city-yatai body.yatai-playing .speech:has(~ .cook-overlay) { display: none; }
+
+/* 結果：紙の札に */
+html.city-yatai .result-screen:not(.show) { display: none !important; }
+html.city-yatai .result-screen {
+  flex: 0 0 auto !important; margin: auto 0; padding: 22px 18px !important; border-radius: 22px !important;
+  background: linear-gradient(180deg, #fff8ea, #f6e6c8) !important; color: #3a2014 !important;
+  border: 2px solid #e2b866 !important; box-shadow: 0 20px 50px rgba(0,0,0,.55), inset 0 0 0 4px rgba(255,255,255,.5) !important;
+  animation: yataiCard .5s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes yataiCard { from { transform: scale(.85) translateY(20px); opacity: 0; } }
+html.city-yatai .result-title { color: #b8321e !important; font-size: 22px !important; font-weight: 900 !important; }
+html.city-yatai .result-sub, html.city-yatai .result-rank { color: #6a4a30 !important; }
+html.city-yatai .result-score { color: #c23a1a !important; font-size: 34px !important; font-weight: 900 !important; text-shadow: 0 2px 0 rgba(255,255,255,.8); }
+html.city-yatai .result-fish { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+html.city-yatai .result-fish-item { display: flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 99px; background: #fff; border: 1px solid #ecd3a6; font-size: 12px; }
+html.city-yatai .rf-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); }
+html.city-yatai .result-screen .btn.ghost { color: #6a4a30 !important; border-color: #d9b98a !important; }
+
+/* 真ん中の大きな文字・紙吹雪 */
+html.city-yatai .yatai-fx { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
+html.city-yatai .yatai-confetti { position: absolute; inset: 0; width: 100%; height: 100%; }
+html.city-yatai .yatai-banner {
+  position: absolute; left: 50%; top: 44%; transform: translate(-50%,-50%); text-align: center; white-space: nowrap;
+  animation: yataiBanner 1.3s cubic-bezier(.2,.9,.3,1.2) both;
+}
+html.city-yatai .yatai-banner b {
+  display: block; font-size: 38px; font-weight: 900; letter-spacing: .06em; color: #fff;
+  -webkit-text-stroke: 7px #5a1a0c; paint-order: stroke fill;
+  text-shadow: 0 0 22px var(--yb, #ffcc66), 0 4px 0 #3a0f06;
+  font-family: "Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+}
+html.city-yatai .yatai-banner small {
+  display: inline-block; margin-top: 4px; padding: 4px 12px; border-radius: 99px; background: rgba(40,14,6,.78);
+  color: #ffe6a8; font-size: 13px; font-weight: 800; border: 1px solid rgba(255,220,150,.4);
+}
+html.city-yatai .yatai-banner.is-big b { font-size: 46px; color: #ffe066; }
+html.city-yatai .yatai-banner.is-end b { color: #ffd7d0; }
+html.city-yatai .yatai-banner.is-ready b { font-size: 30px; color: #fff3da; }
+html.city-yatai .yatai-banner.is-go b { font-size: 50px; color: #ffef9a; }
+html.city-yatai .yatai-banner.is-food { top: 18%; }
+html.city-yatai .yatai-banner.is-food b { font-size: 28px; }
+@keyframes yataiBanner {
+  0% { transform: translate(-50%,-50%) scale(.3) rotate(-8deg); opacity: 0; }
+  18% { transform: translate(-50%,-50%) scale(1.15) rotate(2deg); opacity: 1; }
+  30% { transform: translate(-50%,-50%) scale(1) rotate(0); }
+  80% { transform: translate(-50%,-56%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%,-70%) scale(.95); opacity: 0; }
+}
+/* 調理の絵の上の湯気・氷・キラキラ */
+html.city-yatai .cook-stage { position: relative; }
+html.city-yatai .yatai-particles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+html.city-yatai .cook-card { transition: transform .25s ease-out; transform-style: preserve-3d; box-shadow: 0 24px 50px rgba(0,0,0,.5) !important; }
+/* メニューのカード：浮き上がる立体感 */
+html.city-yatai .menu-card, html.city-yatai .ticket-card, html.city-yatai .hook-card, html.city-yatai .gun-card { transition: transform .2s ease, box-shadow .2s ease; }
+html.city-yatai .menu-card:hover, html.city-yatai .ticket-card:hover, html.city-yatai .hook-card:hover, html.city-yatai .gun-card:hover {
+  transform: perspective(600px) rotateX(6deg) translateY(-3px); box-shadow: 0 10px 18px rgba(60,20,10,.25), 3px 4px 0 var(--ink, #2a1820);
+}
+@media (prefers-reduced-motion: reduce) {
+  html.city-yatai .yatai-banner { animation-duration: .01s; }
+  html.city-yatai .game-overlay::before { animation: none; }
 }

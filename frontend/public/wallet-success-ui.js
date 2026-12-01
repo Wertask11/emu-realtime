@@ -208,7 +208,7 @@ async function wsDaily(){
        受け取り済みでも「受け取れます」と出ていた。 */
     if(d.claimedToday){b.disabled=true;b.textContent="今日のぶんは受け取り済み";b.onclick=null;if(app)app.hidden=true;
       /* 12月の「今日のログインボーナス」の札（december-login-pill.js）を、その日は出さない */
-      try{window.dispatchEvent(new Event("emu-login-claimed"));}catch(_){}}
+      try{window.dispatchEvent(new CustomEvent("emu-login-claimed",{detail:{date:d.date,amount:d.amount,calendar:d.calendar||null,month:d.month||null}}));}catch(_){}}
     else if(wsCanSign()&&app){
       /* ウォレットへ移せるところでは、どちらで受け取るかを選んでもらう */
       b.disabled=false;b.textContent="今日のぶん +"+wsTodayAmount+" EMUER を実EMUERでウォレットへ";b.onclick=claimEmuV2LoginReward;
@@ -321,6 +321,8 @@ async function wsRecordLoginReward(b){
   if(d.jpyc&&d.jpyc.amountJpyc)wsJpycPanel();
   try{if(typeof window.emuerV2RefreshBalance==="function")await window.emuerV2RefreshBalance();}catch(_){}
   if(typeof wsRenderBreakdown==="function")wsRenderBreakdown(true);
+  /* 12/1：受け取ったら、画面の上に「次回予告」（december-login-pill.js）。連続日数などを読み直して知らせる */
+  try{await wsDaily();}catch(_){}
 }
 /* ウォレットへ移せるところで「アプリ内EMUERで受け取る」を選んだとき。署名は頼まない。
    受け取ったぶんは一覧（受け取る前のEMUER）に出るので、あとでウォレットへ移すこともできる。 */
@@ -360,6 +362,7 @@ async function claimEmuV2LoginReward(){
     try{if(typeof window.emuerV2RefreshBalance==="function")await window.emuerV2RefreshBalance();}catch(_){}
     await wsBalance(wsAccount());
     await wsRewards();
+    try{await wsDaily();}catch(_){}
   }catch(e){
     /* 断った・失敗したときは、2つの選び方をもう一度出す */
     try{await wsDaily();}catch(_){const b=wsLoginBtn();if(b){b.disabled=false;b.textContent="今日のぶん +"+wsTodayAmount+" EMUER を受け取る";b.onclick=claimEmuV2LoginReward;}}

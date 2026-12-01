@@ -86,7 +86,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
     const g=STALL_GAMES[name];if(!g||game)return;
     openMenu(false);resetStick();world?.pause(true);
         /* 閉じるのは屋台の中の ×（旧SchoolParkと同じ知らせ）・外側を押す・Esc。City 側の × は付けない（屋台の × と重なるため） */
-    root.insertAdjacentHTML('beforeend',`<div class="cs-game" role="dialog" aria-label="${esc(g[2])}" data-shop="game-close"><iframe src="/event/${g[0]}/index.html" title="${esc(g[2])}"></iframe></div>`);
+    root.insertAdjacentHTML('beforeend',`<div class="cs-game" role="dialog" aria-label="${esc(g[2])}" data-shop="game-close"><iframe src="/event/${g[0]}/index.html" title="${esc(g[2])}" allow="autoplay"></iframe></div>`);
     game={el:root.querySelector('.cs-game'),close:g[3]};showArcade();showWish();showStall();game.el.querySelector('iframe').focus({preventScroll:true});
   }
   function closeGame(){if(!game)return;game.el.remove();game=null;world?.pause(false);showArcade();showWish();showStall();world?.focus();}
