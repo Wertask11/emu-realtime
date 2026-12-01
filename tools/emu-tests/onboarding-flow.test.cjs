@@ -45,8 +45,12 @@ function fixtureBootstrap() {
   };
   window.spDaoAppSafe = () => ({ state: { quests: [{ id: 'q001', series: 'general', questNumber: 1 }] } });
   window.showEmuPractice = () => {
-    const doc = show('<div data-tour="guild-entry"><button>ギルドへ</button></div>');
-    doc.querySelector('button').onclick = () => { show('<button id="learn">LEARN</button><button id="q001">#001 Emuの知識</button><button id="try">やってみる</button>'); doc.querySelector('#try').onclick = () => hit('try'); };
+    const doc = show('<button id="otherQ">クエストの内容を見る</button><div data-tour="guild-entry"><button data-tour="practice-guild">ギルドの活動を見る →</button></div>');
+    doc.querySelector('#otherQ').onclick = () => { window.__otherQ = 1; };
+    doc.querySelector('[data-tour="practice-guild"]').onclick = () => {
+      const hall = show('<button class="gh-door" id="dWork">WORK</button><button class="gh-door" id="dLearn"><span class="gh-name">LEARN</span></button>');
+      hall.querySelector('#dLearn').onclick = () => { const q = show('<button id="q001">#001 Emuの知識</button><button id="try">やってみる</button>'); q.querySelector('#try').onclick = () => hit('try'); };
+    };
   };
   window.showEmuWisdom = () => { const doc = show('<button aria-pressed="false">自分の知恵だけ</button>'); doc.querySelector('button').onclick = e => e.target.setAttribute('aria-pressed', 'true'); };
   window.showEmuCity = () => {
@@ -56,7 +60,7 @@ function fixtureBootstrap() {
       doc.querySelector('button').onclick = () => { const item = doc.createElement('div'); item.dataset.roomInstance = ''; item.textContent = '冷蔵庫くん'; doc.body.append(item); };
     };
   };
-  window.spReizoOpen = () => { show('聞く'); const box = document.createElement('div'); box.innerHTML = '<div id="spReizoMessages"></div><input id="spReizoInput"><button id="askSend">送信</button>'; document.body.append(box); box.querySelector('button').onclick = () => { box.querySelector('#spReizoMessages').innerHTML = '<div class="sp-reizo-msg-user">EMUERってなに？</div><div class="sp-reizo-msg-bot">この街で応援に使えます</div>'; }; };
+  window.spReizoOpen = () => { show('聞く'); const box = document.createElement('div'); box.id = 'spReizoPanel'; box.innerHTML = '<div id="spReizoMessages"></div><input id="spReizoInput"><button id="askSend">送信</button>'; document.body.append(box); box.querySelector('button').onclick = () => { box.querySelector('#spReizoMessages').innerHTML = '<div class="sp-reizo-msg-user">EMUERってなに？</div><div class="sp-reizo-msg-bot">この街で応援に使えます</div>'; }; };
 }
 const PAGE = '<!doctype html><meta charset=utf-8><body style="margin:0;font-family:sans-serif"><iframe name="experience" id="experience" style="width:100%;height:90vh;border:0"></iframe><script>(' + fixtureBootstrap.toString() + ')()</script><link rel=stylesheet href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script><script src="/onboarding/missions.js"></script>';
 
@@ -166,10 +170,14 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.locator('#obCoach .text', { hasText: 'ゆっくり読んで' }).waitFor();
     await press('#r1Helpful');
     await page.locator('#obCoach .text', { hasText: '📘' }).waitFor(); await next();
-    /* ⑫ ギルド → LEARN → やってみる */
-
-    await press('[data-tour="guild-entry"] button');
-    await press('text=LEARN');
+    /* ⑫ 知識を試す → ギルドホール → LEARN の扉 → #001 → やってみる。ほかは押せない */
+    await page.locator('#obCoach .text', { hasText: '試してこそ' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: 'ギルドホール' }).waitFor();
+    await page.frameLocator('#experience').locator('#otherQ').click({ force: true });
+    assert.equal(await page.evaluate(() => window.__otherQ || 0), 0, 'ほかのボタンは押せない');
+    await press('[data-tour="practice-guild"]');
+    await page.locator('#obCoach .text', { hasText: 'LEARN の扉' }).waitFor();
+    await press('#dLearn');
     await press('text=#001');
     await press('text=やってみる');
     await page.locator('#obCoach .text', { hasText: '試した記録' }).waitFor(); await next();
