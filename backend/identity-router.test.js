@@ -35,7 +35,7 @@ function account(uid, provider, addr) {
   return { uid, provider, walletAddress: addr, chesAddress: addr, createdAt: 1 };
 }
 
-async function startServer(seed) {
+async function startServer(seed, extraDeps) {
   const db = makeFirestore({
     ches_accounts: {
       [LINE_UID]: account(LINE_UID, "line", LINE_ADDR),
@@ -79,7 +79,8 @@ async function startServer(seed) {
   app.use(express.json());
   const api = createIdentityRouter({
     db, identity, requireFirebaseUser, requireOwner,
-    ethers, walletNonces, purgeWalletNonces, walletNonceTtlMs: 5 * 60 * 1000
+    ethers, walletNonces, purgeWalletNonces, walletNonceTtlMs: 5 * 60 * 1000,
+    ...(extraDeps || {})
   });
   app.use("/api/identity", api.router);
 
@@ -93,7 +94,8 @@ async function startServer(seed) {
       method,
       headers: Object.assign(
         { "Content-Type": "application/json" },
-        o.uid ? { "x-test-uid": o.uid } : {}
+        o.uid ? { "x-test-uid": o.uid } : {},
+        o.provider ? { "x-test-provider": o.provider } : {}
       ),
       body: o.body ? JSON.stringify(o.body) : undefined
     });
@@ -581,5 +583,57 @@ test("窓口: 1つのパスポートに足せるログインには上限があ�
     const t2 = await s.call("POST", "/link/ticket", { uid: LINE_UID });
     const again = await s.call("POST", "/link/complete", { uid: "friend-1", body: { ticket: t2.body.ticket } });
     assert.equal(again.status, 200);
+  } finally { await s.close(); }
+});
+
+test("窓口（12/1 はじめての冒険）: ゲストのパスポートに LINE をつなぐ。ブラウザはゲストのまま、次に LINE で入れば同じ番号", async () => {
+  const GUEST = "anonguest1";
+  const verifyLineCode = async ({ code }) => {
+    if (code === "good") return { sub: "U5555" };
+    if (code === "taken") return { sub: "U9999" };
+    const e = new Error("LINE_AUTH_FAILED"); e.status = 401; throw e;
+  };
+  const s = await startServer({
+    ches_accounts: {
+      [GUEST]: account(GUEST, "anonymous", "0x5555555555555555555555555555555555555555"),
+      "line:U5555": account("line:U5555", "line", "0x6666666666666666666666666666666666666666"),
+      [OTHER_UID]: account(OTHER_UID, "line", OTHER_ADDR)
+    }
+  }, { verifyLineCode });
+  try {
+    const mine = await s.call("POST", "/resolve", { uid: GUEST, provider: "anonymous" });
+    assert.equal(mine.status, 200);
+    assert.equal(mine.body.links[0].label, "ゲスト");
+
+    assert.equal((await s.call("POST", "/link/line", { uid: GUEST, provider: "anonymous", body: { code: "bad", redirectUri: "https://x/" } })).status, 401);
+    assert.equal((await s.call("POST", "/link/line", { uid: GUEST, provider: "anonymous", body: {} })).status, 400);
+
+    const linked = await s.call("POST", "/link/line", { uid: GUEST, provider: "anonymous", body: { code: "good", redirectUri: "https://x/" } });
+    assert.equal(linked.status, 200);
+    assert.equal(linked.body.schoolParkId, mine.body.schoolParkId);
+    assert.ok(linked.body.links.some((l) => l.provider === "line"));
+
+    const viaLine = await s.call("POST", "/resolve", { uid: "line:U5555" });
+    assert.equal(viaLine.body.schoolParkId, mine.body.schoolParkId, "LINE で入っても同じパスポート");
+
+    /* すでに別のパスポートを持つ LINE は付け替えない */
+    await s.call("POST", "/resolve", { uid: OTHER_UID });
+    const taken = await s.call("POST", "/link/line", { uid: GUEST, provider: "anonymous", body: { code: "taken", redirectUri: "https://x/" } });
+    assert.equal(taken.status, 409);
+    assert.equal(taken.body.error, "AUTH_LINKED_TO_OTHER");
+  } finally { await s.close(); }
+});
+
+test("窓口（12/1 はじめての冒険）: ゲストを同じ uid のまま Google にしたら、入り方の呼び名がゲストから Google になる", async () => {
+  const GUEST = "anonguest2";
+  const s = await startServer({ ches_accounts: { [GUEST]: account(GUEST, "anonymous", "0x7777777777777777777777777777777777777777") } });
+  try {
+    const first = await s.call("POST", "/resolve", { uid: GUEST, provider: "anonymous" });
+    assert.equal(first.body.links[0].label, "ゲスト");
+    const again = await s.call("POST", "/resolve", { uid: GUEST, provider: "google.com" });
+    assert.equal(again.body.schoolParkId, first.body.schoolParkId, "番号は変わらない");
+    assert.equal(again.body.links.length, 1);
+    assert.equal(again.body.links[0].provider, "google");
+    assert.equal(again.body.links[0].label, "Google");
   } finally { await s.close(); }
 });

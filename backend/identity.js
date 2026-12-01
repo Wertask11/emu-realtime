@@ -157,7 +157,9 @@ function providerOf(uid, account, signInProvider) {
 
 const PROVIDER_LABEL = {
   line: "LINE", google: "Google", email: "メール",
-  wallet: "ウォレット", unknown: "不明"
+  wallet: "ウォレット", unknown: "不明",
+  /* 12/1 はじめての冒険：まだどこにもつないでいないゲストのパスポート（Firebase の匿名ログイン） */
+  anonymous: "ゲスト"
 };
 
 /* そのアカウントが名乗っている名義をぜんぶ集める。
@@ -397,7 +399,10 @@ function createIdentity(deps) {
       const spid = String((existing.data() || {}).spid || "");
       if (isSchoolParkId(spid)) {
         const identity = await readIdentity(spid);
-        if (identity) return { spid, identity, isNew: false };
+        if (identity) {
+          await upgradeGuestLink(spid, identity, existing.data() || {}, o.signInProvider).catch(() => {});
+          return { spid, identity, isNew: false };
+        }
         // 番号の本体が無い（途中で落ちた）。下の取引で直す。
       }
     }
@@ -605,6 +610,19 @@ function createIdentity(deps) {
    * 券だけでは何もできない。使うときにも、足そうとしている
    * ログイン方法の正式な認証（Firebase の ID トークン）が要る。
    */
+  /* 12/1 はじめての冒険：ゲスト（匿名）で作ったパスポートを、同じ uid のまま Google・メールへ格上げしたとき、
+     「入り方」の呼び名をゲストから Google・メールへ書き直す（番号・uid・ほかのつながりは変えない）。 */
+  async function upgradeGuestLink(spid, identity, link, signInProvider) {
+    if (String(link.provider || "") !== "anonymous") return;
+    const now = providerOf(link.subject, null, signInProvider);
+    if (!now || now === "anonymous" || now === "unknown") return;
+    await db.collection(LINK_COL).doc(String(link.linkId || linkIdFor("fb", link.subject))).set({ provider: now }, { merge: true });
+    const links = (Array.isArray(identity.links) ? identity.links : []).map((l) =>
+      l && l.kind === "fb" && l.subject === link.subject && l.provider === "anonymous" ? { ...l, provider: now, label: PROVIDER_LABEL[now] || now } : l);
+    await db.collection(ID_COL).doc(spid).set({ links, updatedAt: Date.now() }, { merge: true });
+    identity.links = links;
+  }
+
   async function issueLinkTicket(spid, uid) {
     if (!db) throw new Error("NO_DB");
     if (!isSchoolParkId(spid)) throw new Error("BAD_SPID");

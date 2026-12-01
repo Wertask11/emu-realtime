@@ -6726,6 +6726,7 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
 <script src="/onboarding/onboarding.js" defer></script>
 <script src="/onboarding/chapters.js" defer></script>
 <script src="/onboarding/missions.js" defer></script>
+<script src="/onboarding/link.js" defer></script>
 <!-- キーボードのショートカット（11/30。旧SchoolParkのカスタムキーを今の画面で。パソコンだけ） -->
 <script src="/shortcut-keys.js" defer></script>
 <!-- 「ウォレットではじめる」でウォレットを選ぶ（MetaMask／WalletConnect で HashPort Wallet など）。 -->
@@ -17197,6 +17198,8 @@ function _sppProviderLabel(provider, uid) {
   if (p.indexOf('google') >= 0) return 'Google';
   if (p === 'password' || p.indexOf('email') >= 0) return 'メール';
   if (p.indexOf('wallet') >= 0) return 'ウォレット';
+  /* 12/1 はじめての冒険：まだどこにもつないでいないパスポート（Firebase の匿名ログイン） */
+  if (p === 'anonymous' || p === 'guest') return 'ゲスト（まだつないでいません）';
   return '不明';
 }
 function _sppDate(ms) {
@@ -17301,6 +17304,16 @@ function _sppNoticeHtml() {
    そのうえで、足す側も正式な認証を通す。名前やメールの一致では結び付けない。 */
 window.sppLinkLogin = async function (method) {
   const label = method === 'line' ? 'LINE' : 'Google';
+  /* 12/1 はじめての冒険：ゲストのパスポートは、ログインし直さずに同じ番号のままつなぐ（onboarding/link.js）。
+     引換券の道だと、この端末がつないだ方のログインに移り、ゲストで作った名前や EMUER が見えなくなるため */
+  const cu = window.auth && window.auth.currentUser;
+  if (cu && cu.isAnonymous && window.EmuObLink) {
+    if (!confirm(label + ' を、このパスポートにつなぎます。\n\nつなぐと、ほかの端末からでも ' + label + ' で同じパスポートに入れます。')) return;
+    const r = await window.EmuObLink[method]();
+    if (r && r.ok) { try { await spPassportLoad(true); if (typeof openSpPassport === 'function') await openSpPassport(); } catch (e) {} alert(label + ' をつなぎました。'); }
+    else if (r && r.error !== 'REDIRECT' && r.error !== 'CANCELLED') alert(r.error === 'IN_USE' ? 'この ' + label + ' は、すでに別の SchoolPark ID で使われています。' : label + ' をつなげませんでした。もう一度お試しください。');
+    return;
+  }
   if (!window.SPID || typeof window.SPID.beginLink !== 'function') return;
   const p = window._spPassport;
   if (!p || !p.spid) {
@@ -28481,7 +28494,8 @@ import {
     getAuth, signInAnonymously,
     GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCustomToken,
     onAuthStateChanged, signOut, setPersistence, browserLocalPersistence,
-    sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink
+    sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink,
+    EmailAuthProvider, linkWithPopup, linkWithRedirect, linkWithCredential
   } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
   // 【本番用】Firebase設定
@@ -28581,7 +28595,9 @@ import {
     GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCustomToken,
     onAuthStateChanged, signOut, setPersistence, browserLocalPersistence,
     // メールのマジックリンク（パスワードを持たせない）
-    sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink
+    sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink,
+    /* 12/1 はじめての冒険：ゲストのパスポートを、同じ番号のまま Google・メールへつなぐ（onboarding/link.js） */
+    EmailAuthProvider, linkWithPopup, linkWithRedirect, linkWithCredential
   };
   // セッションをローカル永続化（再訪時に自動サインイン）
   setPersistence(auth, browserLocalPersistence).catch(() => {});
@@ -30378,6 +30394,8 @@ async function sendEmuFeedback() {
        聞くと、Muse・ChatGPT が「前に使ったことがあります」を押してログアウトさせられることがあった。黙って発行する。 */
     var me = window.auth && window.auth.currentUser;
     if (me && String(me.uid || "").indexOf("writer:") === 0) return SPID.resolve(true);
+    /* 12/1 はじめての冒険のゲスト：「はじめて？」は冷蔵庫くんがもう聞いている（使ったことがある人は LINE などで入る）。黙って発行する */
+    if (me && me.isAnonymous) return SPID.resolve(true);
 
     // 初めて見る入り方 → 一度だけ確かめる
     var yes = await SPID.askFirstTime();
@@ -31032,6 +31050,27 @@ async function sendEmuFeedback() {
     });
   };
 
+  /* ───── ゲストではじめる（12/1 はじめての冒険） ─────
+     LINE・Google などを使わずに、その場で SchoolPark パスポートを作る（Firebase の匿名ログイン。Camellia と同じ）。
+     冒険の最後に「失くさないように」LINE・Google・メール・ウォレットをつなぐ（onboarding/link.js）。
+     失敗したら false を返す（冷蔵庫くんが、今までどおり LINE・Google などで作る道を出す）。 */
+  CHES.startGuest = function () {
+    return new Promise(function (resolve) {
+      whenFirebaseReady(async function () {
+        try {
+          window._chesBusy = true;
+          var cred = await window.fbLib.signInAnonymously(window.auth);
+          await completeCommonFlow(cred.user, "guest");
+          resolve(!!window._chesEntered);
+        } catch (e) {
+          console.warn("[CHES] ゲストのパスポートを作れませんでした:", e && (e.code || e.message || e));
+          window._chesBusy = false; cancelLoading();
+          resolve(false);
+        }
+      }, function () { resolve(false); });
+    });
+  };
+
   // ───── LINE ではじめる（認可コードフロー → バックエンドで custom token 発行） ─────
   CHES.startLine = function () {
     if (!CHES.config.lineChannelId) {
@@ -31063,6 +31102,15 @@ async function sendEmuFeedback() {
     var code = params.get("code");
     var state = params.get("state");
     if (!code) return false; // code が無ければ LINE コールバックではない
+    /* 12/1 はじめての冒険：ゲストのパスポートに LINE をつなぐために LINE へ行って戻ってきた。
+       ログインし直さない（ゲストのまま、LINE だけパスポートに足す）。onboarding/link.js が続きをする */
+    if (localStorage.getItem("emuOb.linkLine") && window.EmuObLink && typeof window.EmuObLink.lineReturn === "function") {
+      localStorage.removeItem("ches_line_state");
+      try { window.history.replaceState(null, "", location.origin + location.pathname); } catch (e) {}
+      window.EmuObLink.lineReturn(code, CHES.config.lineRedirectUri);
+      CHES.setupAutoResume();
+      return true;
+    }
     // CSRF対策の state 照合はベストエフォート。モバイルは LINE アプリ往復で
     // localStorage が別コンテキストになり saved を取得できないことがあるため、
     // 不一致でもブロックしない（code はバックエンドが LINE に問い合わせて検証するので
@@ -31209,6 +31257,13 @@ async function sendEmuFeedback() {
 
   // ───── ログアウト（CHES セッション破棄） ─────
   CHES.logout = function () {
+    /* 12/1 はじめての冒険：まだどこにもつないでいないゲストのパスポートは、ログアウトすると戻れなくなる */
+    try {
+      var cu = window.auth && window.auth.currentUser;
+      if (cu && cu.isAnonymous && !(cu.providerData || []).length && window._spPassport && Array.isArray(window._spPassport.spLinks)
+          && !window._spPassport.spLinks.some(function (l) { return l && (l.kind === "wallet" || (l.kind === "fb" && l.provider !== "anonymous")); })
+          && !window.confirm("このパスポートは、まだ LINE・Google・メール・ウォレットにつないでいません。\nログアウトすると、もう戻れなくなります。\n\nパスポートの「連携ログイン方法」からつないでおくのがおすすめです。\nそれでもログアウトしますか？")) return;
+    } catch (e) {}
     /* SchoolPark ID の控えも捨てる。次に別の人が入ったときに、
        前の人の番号が一瞬でも出ないようにするため。
        番号そのものはサーバーに残るので、入り直せば同じ番号に戻る。 */
@@ -31251,6 +31306,13 @@ async function sendEmuFeedback() {
   // 起動：LINEコールバック → Googleリダイレクト戻り → 自動サインイン の順で処理。
   function boot() {
     if (CHES.handleLineCallback()) return;                 // LINE（?code=&state=）
+    /* 12/1 はじめての冒険：ゲストのパスポートにメールをつなぐリンクで戻ってきた（同じ番号のまま。onboarding/link.js） */
+    if (/[?&]obLink=email\b/.test(location.search) && /[?&]oobCode=/.test(location.search)
+        && window.EmuObLink && typeof window.EmuObLink.emailReturn === "function") {
+      window.EmuObLink.emailReturn(location.href, function () { CHES._resumeEmailSignIn(); });
+      CHES.setupAutoResume();
+      return;
+    }
     // メールのマジックリンクで戻ってきた場合（URLに oobCode が付く）
     if (/[?&](oobCode|emailSignIn)=/.test(location.search)) {
       CHES._resumeEmailSignIn();

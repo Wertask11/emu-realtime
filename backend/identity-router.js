@@ -243,6 +243,42 @@ function createIdentityRouter(deps) {
     }
   });
 
+  /* ───────── ゲストのパスポートに LINE をつなぐ（12/1 はじめての冒険） ─────────
+
+     はじめての冒険では、まずゲストのパスポートを作り、最後に「失くさないように」LINE などをつなぐ。
+     LINE は自前のログイン（uid = line:…）なので、Google やメールのようにゲストのまま格上げできない。
+     そこで、LINE の認可コードをサーバーが確かめ（/api/auth/line と同じ確かめ方）、
+     その LINE を、いまのパスポートへ引換券と同じ道（completeLinkWithTicket）で足す。
+     ブラウザはゲストのまま（ここではログインの証を出さない）。次に LINE で入れば同じパスポートになる。
+     LINE がすでに別のパスポートのものなら、付け替えない（引換券と同じく断る）。 */
+  router.post("/link/line", requireFirebaseUser, limitWrite, async (req, res) => {
+    if (!db || !identity) return unavailable(res);
+    const verifyLineCode = deps.verifyLineCode || require("./line-verify").verifyLineCode;
+    const code = String((req.body && req.body.code) || "").trim();
+    const redirectUri = String((req.body && req.body.redirectUri) || "").trim();
+    if (!code || !redirectUri) return res.status(400).json({ error: "MISSING_CODE" });
+    let profile;
+    try { profile = await verifyLineCode({ code, redirectUri }); }
+    catch (e) { return res.status(e.status === 500 ? 500 : 401).json({ error: e.message === "LINE_NOT_CONFIGURED" ? "LINE_NOT_CONFIGURED" : "LINE_AUTH_FAILED" }); }
+    const lineUid = "line:" + profile.sub;
+    try {
+      const out = await identity.resolveForUid(req.identity.uid, { signInProvider: req.identity.signInProvider, linkedBy: "login" });
+      const ticket = await identity.issueLinkTicket(out.spid, req.identity.uid);
+      if (await loginLimitReached(ticket.ticket, lineUid)) {
+        return res.status(409).json({ error: "LINK_LIMIT_REACHED", message: "このパスポートには、これ以上ログイン方法を足せません。運営にお問い合わせください。" });
+      }
+      const done = await identity.completeLinkWithTicket(ticket.ticket, lineUid, { signInProvider: "custom" });
+      return res.json(await summarize(done.spid, { already: !!done.already }));
+    } catch (e) {
+      const code2 = String(e && e.message || "");
+      if (code2 === "AUTH_LINKED_TO_OTHER") {
+        return res.status(409).json({ error: "AUTH_LINKED_TO_OTHER", message: "この LINE は、すでに別の SchoolPark ID で使われています。" });
+      }
+      console.error("LINE の連携に失敗:", code2);
+      return res.status(500).json({ error: "LINK_FAILED" });
+    }
+  });
+
   /* ───────── ウォレットを連携する ─────────
 
      所有の確認は署名（personal_sign / EIP-191）。手数料はかからない。

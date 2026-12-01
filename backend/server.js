@@ -109,7 +109,14 @@ async function requireFirebaseUser(req, res, next) {
     /* どのログイン方法で入ってきたか。Firebase が付ける値なので、
        ブラウザ側で名乗り変えることはできない。SchoolPark ID の
        「連携済みログイン方法」の表示にだけ使う（権限には使わない）。 */
-    const signInProvider = String((decoded.firebase && decoded.firebase.sign_in_provider) || "");
+    let signInProvider = String((decoded.firebase && decoded.firebase.sign_in_provider) || "");
+    /* 12/1 はじめての冒険：ゲスト（匿名）のパスポートを同じ uid のまま Google・メールへつないだ人。
+       Firebase の identities に Google・メールが入っていれば、そちらの入り方として扱う（表示と記録だけ） */
+    if (signInProvider === "anonymous") {
+      const ids = Object.keys((decoded.firebase && decoded.firebase.identities) || {});
+      if (ids.includes("google.com")) signInProvider = "google.com";
+      else if (ids.includes("email")) signInProvider = "password";
+    }
     /* 投稿の記録（post-audit.js）用。LINE とウォレットは Firebase から見ると "custom" なので、
        サーバーが発行時に付けた provider を見る。authTimeMs は、このログインをした時刻。 */
     const loginMethod = signInProvider === "custom" ? String(decoded.provider || "custom") : signInProvider;
