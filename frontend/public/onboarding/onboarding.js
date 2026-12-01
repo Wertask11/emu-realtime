@@ -15,7 +15,7 @@
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
     del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
-  var K = { done: 'emuOb.done', stage: 'emuOb.stage', intro: 'emuOb.intro', force: 'emuOb.force' };
+  var K = { done: 'emuOb.done', stage: 'emuOb.stage', intro: 'emuOb.intro', force: 'emuOb.force', carry: 'emuOb.carry' };
   try { if (/[?&]onboarding=1\b/.test(location.search)) store.set(K.force, '1'); if (/[?&]onboarding=0\b/.test(location.search)) store.del(K.force); } catch (e) {}
   /* サーバーに聞けたときだけ全員に出す（聞けない・古いサーバーのときは今までどおり） */
   var rollout = 'owner';
@@ -27,7 +27,9 @@
   }
   function maintenanceActive() { return d.body && d.body.classList.contains('emu-maintenance-open'); }
   function operatorLogin() { try { return !!sessionStorage.getItem('emu.opLogin') && !isOwner(); } catch (_) { return false; } }
-  function active() { if (maintenanceActive() || operatorLogin()) return false; return rollout === 'all' || store.get(K.force) === '1' || isOwner(); }
+  function active() { if (maintenanceActive() || operatorLogin()) return false; return rollout === 'all' || store.get(K.force) === '1' || !!carryPending() || isOwner(); }
+  /* 本人の別のパスポートで入り直して、冒険の進みを引きつぐ途中（引きつぎ券は60分） */
+  function carryPending() { try { var c = JSON.parse(store.get(K.carry) || 'null'); if (c && c.ticket && Date.now() - c.at < 3600000) return c; } catch (e) {} store.del(K.carry); return null; }
 
   /* ───────── 音（効果音だけ。声は差し替え用のファイルがあれば鳴らす） ─────────
      12/1 夜 オーナー「音がズレてる・割れてる・少し止まってる」：
@@ -374,6 +376,15 @@
   async function welcome() {
     showPreview();
     await sleep(900);
+    var carrying = carryPending();
+    if (carrying) {
+      await say({ step: '⑰ 入りなおす', text: 'おかえり！<br>ログイン画面で <b>' + (LINK_LABEL[carrying.method] || 'きみのパスポートの方法') + '</b> を選んで入ってね。<br>入ったら、冒険の続きから始まるよ。',
+        actions: [{ label: 'ログイン画面へ', primary: true }], wait: waitFor(entered, 0) });
+      if (entered()) return;
+      quiet(); hidePreview();
+      var cws = d.getElementById('walletScreen'); if (cws) cws.style.display = 'flex';
+      await waitFor(entered, 0); return;
+    }
     await say({ step: '⑤ はじめまして', text: 'やあ、はじめまして！ぼくは<b>冷蔵庫くん</b>。<br><b>SchoolPark の頼れる相棒</b>さ！' });
     await say({ step: '⑤ はじめまして', text: 'ここは <b>Emu for SchoolPark</b>。<br>みんなが経験したことや気づいたことを、<b>知識</b>として届け合う街なんだ。' });
     await say({ step: '⑤ パスポート', text: 'まずは、きみの <b>SchoolPark パスポート</b>を作ろう。<br>名前と顔が入った、世界にひとつだけのパスポート。<br>これを持っていると、街のみんなに「きみ」だって分かってもらえるんだ。' });
@@ -496,6 +507,7 @@
     if (prev) {
       L.clearResult();
       if (prev.ok) return connected(prev.method);
+      if (prev.error === 'IN_USE' && await offerSwitch(prev.method, prev)) return new Promise(function () {});
       note = '<span class="ob-msg">' + (LINK_LABEL[prev.method] || '') + (LINK_ERR[prev.error] || LINK_ERR.FAILED) + '</span><br>';
     } else {
       await say({ step: '⑰ つなげよう', text: 'さいごに、大事なこと。<br>きみのパスポートは、まだ<b>この端末の中だけ</b>にあるんだ。<br>失くしちゃいけないから、<b>つなげとこう！</b>' });
@@ -516,7 +528,44 @@
       if (r && r.error === 'REDIRECT') return new Promise(function () {});   // ページを移る。戻ったら続き
       if (r && r.ok) return connected(method);
       if (r && r.error === 'BACK') { note = ''; continue; }
+      if (r && r.error === 'IN_USE') { if (await offerSwitch(method, r)) return new Promise(function () {}); note = ''; continue; }
       note = '<span class="ob-msg">' + (method === 'email' && r && r.error === 'BAD_EMAIL' ? LINK_ERR.BAD_EMAIL : walletNote(method, r) || LINK_LABEL[method] + (LINK_ERR[(r && r.error) || 'FAILED'] || LINK_ERR.FAILED)) + '</span><br>';
+    }
+  }
+  /* 12/1 夜 オーナー「俺なんだけど」「ウォレット以外のログインというか連携もちゃんとして」：
+     つなごうとした方法が、もう別のパスポート（たいていは本人が前から使っているもの）のものだったら、
+     そのパスポートで入りなおせるようにする。ここまでの冒険の進みは「引きつぎ券」でそのパスポートへ（EMUER・投稿は動かさない）。
+     入りなおす＝いったんログアウトして、いつものログイン画面でその方法を選ぶ。true ならログアウトへ進んだ */
+  async function offerSwitch(method, r) {
+    var label = LINK_LABEL[method] || '';
+    var a = r && /^0x[0-9a-fA-F]{40}$/.test(r.address || '') ? r.address.slice(0, 6) + '…' + r.address.slice(-4) : '';
+    var which = method === 'wallet' ? 'このウォレット' + (a ? '（' + a + '）' : '') : 'この ' + label;
+    var i = await say({ step: '⑰ つなげよう', text: which + ' は、もう<b>別のパスポート</b>につながっているよ。<br>それが<b>きみのパスポート</b>なら、そっちで入りなおそう。ここまでの<b>冒険の進み</b>は、そのパスポートに引きつぐよ。<br><small>ゲストで書いた投稿やもらった EMUER は、ゲストのパスポートに残るよ。</small>' + (method === 'wallet' ? '<br><small>このゲストのパスポートにつなぎたいときは、ウォレットで<b>別のアカウント</b>に切り替えてね。</small>' : ''),
+      actions: [{ label: 'そのパスポートで入る', primary: true }, { label: 'ほかの方法を選ぶ' }] });
+    if (i !== 0) return false;
+    var t = null;
+    try { t = await api('/carry/ticket', {}); } catch (e) { t = null; }
+    if (!t || !t.ticket) { await say({ step: '⑰ つなげよう', text: 'ごめんね、引きつぎの準備ができなかったよ。<br>通信を確かめて、もう一度ためすか、ほかの方法を選んでね。' }); return false; }
+    store.set(K.carry, JSON.stringify({ ticket: t.ticket, method: method, at: Date.now() }));
+    await say({ step: '⑰ 入りなおす', text: 'いったん<b>ログアウト</b>するね。<br>このあとのログイン画面で <b>' + label + '</b> を選んで、きみのパスポートに入ってね。<br>入ったら、冒険の続きから始まるよ。',
+      actions: [{ label: 'ログアウトして入りなおす', primary: true }] });
+    quiet();
+    if (w.CHES && typeof w.CHES.logout === 'function') w.CHES.logout({ carry: true }); else location.reload();
+    return true;
+  }
+  /* 入りなおしたあと：引きつぎ券を使って、冒険の進みをこのパスポートに足す */
+  async function carryIn() {
+    var c = carryPending(); if (!c) return;
+    if (isGuest()) return;   // まだゲストのまま（別のゲストで入った）。券は60分のあいだ残す
+    store.del(K.carry);
+    try {
+      await api('/carry', { ticket: c.ticket });
+      await load();
+      SFX.gift();
+      await say({ step: '⑰ 引きつぎ', text: 'おかえり！ <b>きみのパスポート</b>に入れたよ。<br>ここまでの冒険の進みを、こっちに引きついだよ。' });
+    } catch (e) {
+      var same = e && e.body && e.body.error === 'SAME_PASSPORT';
+      await say({ step: '⑰ 引きつぎ', text: same ? 'このパスポートは、さっきのゲストのパスポートと同じみたい。<br>そのまま続けよう。' : 'ごめんね、冒険の進みを引きつげなかったよ。<br>このパスポートで、続きから進めよう。' });
     }
   }
   /* ウォレットで断られたとき：どのウォレット（アドレス）かを見せて、別のアカウントに切り替えればつなげることを言う */
@@ -607,6 +656,7 @@
       if (!await waitFor(function () { return w.connectedAccount && typeof w.emuAuthHeaders === 'function'; }, 20000)) throw new Error('LOGIN_NOT_READY');
       runOwner = String(w.connectedAccount || '');
       await load();
+      await carryIn();
       if (me.onboarding.done && !needsFinale()) { quiet(); return; }
       if (!me.onboarding.steps.s05) await passport();
       for (var i = 0; i < CHAPTERS.length; i++) {

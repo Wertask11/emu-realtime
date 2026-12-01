@@ -268,7 +268,7 @@ window.openSpPassport=async()=>{ document.getElementById('spPassport').style.dis
   document.getElementById('sppBody').innerHTML='<div class="spp-num" data-tour="pp-id"><div class="spp-photo" id="sppPhoto" style="width:60px;height:60px;background:#eee"></div><div class="spp-num-main"><div class="spp-num-val">SP-ABCD-1234</div></div><div class="spp-stamp">入門</div></div>'
    +'<dl><div class="spp-row"><dt>名前</dt><dd>'+(n||'—')+'</dd></div><div class="spp-row"><dt>入った日</dt><dd>2026年12月1日</dd></div><div class="spp-row"><dt>入り方</dt><dd>ゲスト（まだつないでいません）</dd></div></dl>'; };
 window.closeSpPassport=()=>{ document.getElementById('spPassport').style.display='none'; };
-window.EmuObLink={ _r:null, result(){return this._r;}, clearResult(){this._r=null;}, async google(){ await fetch('https://emu-realtime.onrender.com/test/link',{method:'POST'}); return {ok:true}; }, line(){ return {ok:false,error:'REDIRECT'}; }, async wallet(){ return {ok:false,error:'IN_USE',address:'0xDCc6800000000000000000000000000000006eF7'}; } };
+window.EmuObLink={ _r:null, result(){return this._r;}, clearResult(){this._r=null;}, async google(){ if (window.__inUse) return {ok:false,error:'IN_USE'}; await fetch('https://emu-realtime.onrender.com/test/link',{method:'POST'}); return {ok:true}; }, line(){ return {ok:false,error:'REDIRECT'}; }, async wallet(){ return {ok:false,error:'IN_USE',address:'0xDCc6800000000000000000000000000000006eF7'}; } };
 </script>
 <link rel=stylesheet href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script><script src="/onboarding/missions.js"></script>`;
 
@@ -327,6 +327,8 @@ test('ゲスト：本物のパスポートの画面で ID・名前・写真・�
     await page.click('#obCoach .ob-actions button:has-text("ウォレット")');
     await page.locator('#obCoach .text', { hasText: '0xDCc6…6eF7' }).waitFor({ timeout: 8000 });
     assert.match(await text(), /別のアカウント/);
+    await page.click('#obCoach .ob-actions button:has-text("ほかの方法を選ぶ")');
+    await page.locator('#obCoach .text', { hasText: 'どれでつなぐ' }).waitFor();
     await page.click('#obCoach .ob-actions button:has-text("Google")');
     await page.locator('#obCoach .text', { hasText: 'つながった' }).waitFor({ timeout: 8000 }); await next();
     /* 受け取れなかったときは、だまって止まらず、理由と「もう一度ためす」 */
@@ -336,6 +338,63 @@ test('ゲスト：本物のパスポートの画面で ID・名前・写真・�
     assert.match(await page.locator('.ob-gift').innerText(), /300 EMUER（応援/);
     assert.deepEqual(S.gifts, ['complete300']);
     assert.ok(S.steps.s05);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+/* 12/1 夜 オーナー「俺なんだけど」：つなごうとした方法が本人の別のパスポートのもの → そのパスポートで入りなおし、冒険の進みを引きつぐ */
+async function carryRun(page0, { guest, S }) {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 } });
+  await ctx.route('https://emu-realtime.onrender.com/**', async r => {
+    const u = new URL(r.request().url()), p = u.pathname.replace('/api/emu/onboarding', ''), body = r.request().postDataJSON?.() || {};
+    let v = {};
+    if (p === '/rollout') v = { rollout: 'all' };
+    else if (p === '/me') v = { onboarding: { steps: S.steps, done: false, gifts: {} }, missions: [], earned: 0, cap: 1000, guest, linked: !guest };
+    else if (p === '/carry/ticket') { S.tickets = (S.tickets || 0) + 1; v = { ok: true, ticket: 'a'.repeat(32) }; }
+    else if (p === '/carry') { S.carried = body.ticket; S.steps = Object.fromEntries(['s05','s06','s07','s08','s09','s10','s11','s12','s13','s14','s15','s16'].map(k => [k, 1])); v = { ok: true }; }
+    else if (p === '/gift') { S.gifts.push(body.kind); v = { ok: true, created: true, amount: 300 }; }
+    else if (p === '/api/emu/gifts/me') v = { ok: true, balance: 300 };
+    await r.fulfill({ contentType: 'application/json', body: JSON.stringify(v), headers: { 'access-control-allow-origin': '*' } });
+  });
+  await ctx.route('http://emu.test/**', r => { const u = new URL(r.request().url());
+    if (u.pathname === '/') return r.fulfill({ contentType: 'text/html', body: guest ? PASS_PAGE : PASS_PAGE.replace('isAnonymous:true', 'isAnonymous:false') });
+    const f = path.join(PUB, u.pathname); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
+    r.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.css') ? 'text/css' : 'text/javascript' }); });
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(page0);
+  await page.goto('http://emu.test/');
+  await page.locator('.ob-brand').click(); await page.locator('.ob-bookfx').click();
+  return { ctx, page, errors };
+}
+test('つなぐ方法が本人の別のパスポートのもの → そのパスポートで入りなおす → 冒険の進みを引きついで 300', async () => {
+  const S = { steps: { s05: 1, s06: 1, s07: 1, s08: 1, s09: 1, s10: 1, s11: 1, s12: 1, s13: 1, s14: 1, s15: 1, s16: 1 }, gifts: [] };
+  let { ctx, page, errors } = await carryRun(() => { sessionStorage.setItem('emuOb.introSession', '1'); window.__inUse = true; window.CHES = { logout(o) { window.__logout = o; } }; }, { guest: true, S });
+  const next = async () => { await page.locator('#obCoach .ob-actions button.primary').first().click(); await page.waitForTimeout(300); };
+  try {
+    await page.locator('#obCoach .text', { hasText: 'つなげとこう' }).waitFor({ timeout: 10000 }); await next();
+    await page.click('#obCoach .ob-actions button:has-text("Google")');
+    await page.locator('#obCoach .text', { hasText: '別のパスポート' }).waitFor({ timeout: 8000 });
+    assert.match(await page.locator('#obCoach .text').innerText(), /この Google/);
+    await page.click('#obCoach .ob-actions button:has-text("そのパスポートで入る")');
+    await page.locator('#obCoach .text', { hasText: 'ログアウト' }).waitFor();
+    assert.match(await page.locator('#obCoach .text').innerText(), /Google を選んで/);
+    await next();
+    assert.deepEqual(await page.evaluate(() => window.__logout), { carry: true }, 'ゲストのログアウト確認を出さずにログアウト');
+    const carry = JSON.parse(await page.evaluate(() => localStorage.getItem('emuOb.carry')));
+    assert.equal(carry.ticket, 'a'.repeat(32)); assert.equal(carry.method, 'google');
+    assert.deepEqual(S.gifts, [], 'ゲストのままでは 300 を渡さない');
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+  /* 入りなおした（ゲストではない本人のパスポート。冒険はまだ） */
+  S.steps = {};
+  ({ ctx, page, errors } = await carryRun(() => { sessionStorage.setItem('emuOb.introSession', '1'); localStorage.setItem('emuOb.carry', JSON.stringify({ ticket: 'a'.repeat(32), method: 'google', at: Date.now() })); }, { guest: false, S }));
+  try {
+    await page.locator('#obCoach .text', { hasText: '引きついだ' }).waitFor({ timeout: 10000 });
+    assert.equal(S.carried, 'a'.repeat(32));
+    assert.equal(await page.evaluate(() => localStorage.getItem('emuOb.carry')), null, '券は1回で消す');
+    await page.locator('#obCoach .ob-actions button.primary').first().click();
+    await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 8000 });
+    assert.deepEqual(S.gifts, ['complete300']);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });

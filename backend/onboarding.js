@@ -419,6 +419,49 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
   });
 
   /* 冷蔵庫くんからのプレゼント（⑧ 100・⑰ 300）。その前の場面が終わっているときだけ */
+  /* 12/1 夜 オーナー「俺なんだけど」「ウォレット以外のログインというか連携もちゃんとして」：
+     ゲストでつなごうとした方法が、もう本人の別のパスポートのものだったとき、そのパスポートで入り直して冒険の進みを引きつぐ。
+     - ゲストが「引きつぎ券」を作る（60分・1回だけ）。進み（steps・verified・cityDays・triedQuest）だけを写す。EMUER・投稿・ミッションは動かさない
+     - 入り直したパスポート（ゲストではない）が券を使うと、そのパスポートの記録に足す（もうある進みは消さない） */
+  const carryRef = (id) => db.collection('sp_onboarding_carry').doc(id);
+  router.post('/carry/ticket', requireFirebaseUser, async (req, res) => {
+    if (!isGuest(req)) return res.status(409).json({ error: 'GUEST_ONLY' });
+    try {
+      const uid = req.identity.uid, passport = await passportOf(uid);
+      if (!passport.spid) return res.status(409).json({ error: 'PASSPORT_REQUIRED' });
+      const st = await stateOrCarried(uid), id = crypto.randomBytes(16).toString('hex');
+      await carryRef(id).set({ fromUid: uid, fromSpid: passport.spid, steps: st.steps || {}, verified: st.verified || {}, cityDays: st.cityDays || {},
+        triedQuest: st.triedQuest || null, createdAt: now(), expiresAt: now() + 60 * 60000, used: false });
+      return res.json({ ok: true, ticket: id });
+    } catch (_) { return res.status(500).json({ error: 'CARRY_FAILED' }); }
+  });
+  router.post('/carry', requireFirebaseUser, async (req, res) => {
+    const id = String((req.body && req.body.ticket) || '');
+    if (!/^[0-9a-f]{32}$/.test(id)) return res.status(400).json({ error: 'BAD_TICKET' });
+    if (isGuest(req)) return res.status(409).json({ error: 'SIGN_IN_REQUIRED' });
+    try {
+      const uid = req.identity.uid, spid = (await passportOf(uid)).spid;
+      if (!spid) return res.status(409).json({ error: 'PASSPORT_REQUIRED' });
+      const inherited = await stateOrCarried(uid);
+      await db.runTransaction(async (tx) => {
+        const t = await tx.get(carryRef(id)), canonicalRef = db.collection('sp_onboarding_passports').doc(spid), c = await tx.get(canonicalRef);
+        const v = t.exists ? t.data() : null;
+        if (!v || v.used || Number(v.expiresAt) < now()) throw Object.assign(new Error('TICKET_INVALID'), { status: 409 });
+        if (v.fromSpid === spid) throw Object.assign(new Error('SAME_PASSPORT'), { status: 409 });
+        const saved = c.exists ? c.data() : {};
+        const steps = { ...(v.steps || {}), ...(inherited.steps || {}), ...(saved.steps || {}) };
+        const patch = { steps, verified: { ...(v.verified || {}), ...(inherited.verified || {}), ...(saved.verified || {}) }, cityDays: { ...(v.cityDays || {}), ...(inherited.cityDays || {}), ...(saved.cityDays || {}) },
+          spid, schemaVersion: 2, updatedAt: now(), carriedFrom: v.fromSpid, startedAt: saved.startedAt || inherited.startedAt || now() };
+        if (!saved.triedQuest && !inherited.triedQuest && v.triedQuest) patch.triedQuest = v.triedQuest;
+        if (STEPS.every((k) => steps[k])) patch.done = true;
+        tx.set(canonicalRef, { ...inherited, ...saved, ...patch }, { merge: true });
+        tx.set(ref(uid), { steps, verified: patch.verified, spid, schemaVersion: 2, updatedAt: now(), ...(patch.done ? { done: true } : {}) }, { merge: true });
+        tx.set(carryRef(id), { used: true, usedAt: now(), toSpid: spid }, { merge: true });
+      });
+      return res.json({ ok: true, onboarding: view(await stateOrCarried(uid)) });
+    } catch (e) { return res.status(e.status || 500).json({ error: e.status ? e.message : 'CARRY_FAILED' }); }
+  });
+
   router.post('/gift', requireFirebaseUser, async (req, res) => {
     const name = String((req.body && req.body.kind) || ''), g = GIFTS[name];
     if (!g) return res.status(400).json({ error: 'BAD_GIFT' });
