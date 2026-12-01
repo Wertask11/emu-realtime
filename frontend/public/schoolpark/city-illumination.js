@@ -58,6 +58,8 @@ export function createIllumination(T, kit) {
   const LAMP_H = 4.2, HEAD_Y = 4.0, HANG_Y = HEAD_Y - .3, LAMP_Z = 8.4;
   const lampXs = [-8.6, -3.6, 2.4, 7.9].concat(sideX ? [sideX - 2.5, sideX + 2.5] : []);
   const lamps = lampXs.map(x => [x, LAMP_Z]);
+  /* 広場のもみの木の場所と大きさ（下の xmas()/newyear() より前に決めておく） */
+  const TREE = { x: 2.0, z: 11.6, H: 7.6, R: 2.05, foot: .55 };
   const postMat = std('#2b3a33'), headMat = night ? basic('#ffe2a8', { toneMapped: false }) : std('#efe6d2');
   for (const [x, z] of lamps) {
     add(new T.CylinderGeometry(.05, .07, LAMP_H, 8), postMat, x, LAMP_H / 2, z);
@@ -134,36 +136,122 @@ export function createIllumination(T, kit) {
   }
 
   /* 広場の木：幹の外にらせん3.5周（暖白2：金1）、金の星（1.5倍）、朱と紺のオーナメント8個（光らない） */
+  /* 広場のもみの木（12/1 オーナー：「もっとリアルに大きく」）。高さ7.6m。
+     段ごとに枝先がぎざぎざに垂れる円すいを9段重ね、下ほど濃い緑。木の桶に立て、根もとに贈り物の箱。
+     置き場所（TREE）：広場とお店の間の右手（2.0, 11.6）。広場の眺めでやぐらの右に大きく見え、通りから広場へ入る道の右わき。
+     はじめは広場の左手前（-9.5, 10.5）だったが、広場の眺めではやぐらの真うしろに隠れ、通りからは見えなかった。
+     最初の立ち位置（7, 11）から5m、街灯(2.4, 8.4)から3.2m、提灯のひも（やぐら→店先）から3m、年越しの門松(0.6, 9.4)から2.6m。 */
+  function treeRadius(y) { return Math.max(0, TREE.R * (TREE.H - .15 - y) / (TREE.H - .15 - TREE.foot)); }
+  /* 枝先のぎざぎざ：下の縁の頂点を、角度に合わせて外へ出し・下へ垂らす（同じ角度の頂点は同じだけ動くので割れない） */
+  function bough(rTop, rBottom, h, tips, turn) {
+    const g = new T.CylinderGeometry(rTop, rBottom, h, tips * 2, 2);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), r = Math.hypot(x, z);
+      if (r < 1e-4) continue;
+      const a = Math.atan2(z, x) + turn, k = (y + h / 2) / h;           // k=0 が下の縁
+      const tip = .5 + .5 * Math.cos(a * tips), jag = 1 + (1 - k) * (.16 * tip - .05) + .03 * Math.sin(a * 3 + turn * 5);
+      pos.setX(i, x * jag); pos.setZ(i, z * jag);
+      pos.setY(i, y - (1 - k) * (.22 * tip + .04));
+    }
+    g.computeVertexNormals();
+    return g;
+  }
   function plazaTree(withLights) {
-    /* 最初の立ち位置（7, 11）・広場・願いの泉・屋台の眺めをふさがない所。提灯のひもから水平に2m以上 */
-    const tx = -9.5, tz = 10.5, H = 3.9;
-    add(new T.CylinderGeometry(.13, .17, .7, 8), std('#6b4a2e'), tx, .35, tz);
-    const leaf = std('#2f5d46', { roughness: .9 });
-    [[1.25, 1.3, 1.25], [1.0, 1.15, 2.05], [.72, 1.0, 2.8], [.42, .85, 3.45]].forEach(([r, h, y]) => add(new T.CylinderGeometry(0, r, h, 10), leaf, tx, y, tz));
-    obstacle?.(tx, tz, 1.2, 1.2);
+    const { x: tx, z: tz, H } = TREE;
+    /* 木の桶（金のたが）と幹 */
+    add(new T.CylinderGeometry(.62, .54, .5, 10), std('#7a5434', { roughness: .85 }), tx, .25, tz);
+    for (const y of [.1, .4]) add(new T.CylinderGeometry(y > .2 ? .625 : .555, y > .2 ? .615 : .545, .05, 10), std('#b48a3c', { roughness: .45, metalness: .5 }), tx, y, tz);
+    add(new T.CylinderGeometry(.16, .2, 1.0, 8), std('#5a3c25'), tx, .85, tz);
+    /* 葉：9段。下の段ほど広く・濃く。段の上の半径は次の段にもぐる大きさ */
+    const greens = ['#1f4634', '#224b37', '#25503a', '#29563e', '#2c5b42', '#2f5d46', '#336349', '#37694d', '#3b6e51'];
+    const tiers = 9;
+    for (let i = 0; i < tiers; i++) {
+      const y0 = TREE.foot + i * (H - TREE.foot - .5) / tiers * .98, h = 1.45 - i * .08;
+      const rB = treeRadius(y0) * (1.08 - i * .012), rT = Math.max(.02, treeRadius(y0 + h) * .55);
+      add(bough(rT, rB, h, 9 - Math.floor(i / 3), i * .61), std(greens[i], { roughness: .92, flatShading: true }), tx, y0 + h / 2, tz);
+    }
+    obstacle?.(tx, tz, 2.6, 2.6);
+    /* 根もとの贈り物（朱・紺・生成り。ひもは金か朱） */
+    [[1.0, .3, .34, C.shu, C.kami, .3], [-.85, .55, .28, C.navy, C.gold, -.5], [.2, -1.05, .4, C.kami, C.shu, .9], [-1.05, -.45, .24, C.shu, C.gold, .2], [.95, -.6, .22, C.navy, C.kami, -.8]]
+      .forEach(([dx, dz, s, box, ribbon, rot]) => {
+        const g = new T.Group(); g.position.set(tx + dx * 1.35, 0, tz + dz * 1.35); g.rotation.y = rot; root.add(g);
+        const m = std(ribbon, { roughness: .5 });
+        add(new T.BoxGeometry(s, s * .9, s), std(box, { roughness: .7 }), 0, s * .45, 0, g);
+        add(new T.BoxGeometry(s * 1.02, s * .92, s * .16), m, 0, s * .45, 0, g);
+        add(new T.BoxGeometry(s * .16, s * .92, s * 1.02), m, 0, s * .45, 0, g);
+      });
+    /* 金の星（5つの角・厚み4cm）。昼も金色、夜は光る */
+    const star = add(starGeometry(.42, .18, .07), night ? basic(C.gold, { toneMapped: false }) : std('#d9b25a', { roughness: .35, metalness: .6 }), tx, H + .2, tz);
+    star.rotation.y = .5;
+    /* オーナメント（朱・紺、光らない）。葉の表面すこし外 */
+    const balls = [[], []];
+    for (let i = 0; i < 34; i++) {
+      const y = 1.25 + (H - 2.2) * (i + .5) / 34, a = i * 2.39996 + (i % 3) * .7, r = treeRadius(y) * .93 + .05;
+      balls[i % 2].push([tx + Math.cos(a) * r, y, tz + Math.sin(a) * r, .085 + ((i * 7) % 3) * .02]);
+    }
+    balls.forEach((list, k) => {
+      const im = noRay(new T.InstancedMesh(keep(new T.SphereGeometry(1, 12, 8)), std(k ? C.navy : C.shu, { roughness: .3, metalness: .35 }), list.length));
+      list.forEach(([x, y, z, r], i) => { dummy.position.set(x, y, z); dummy.scale.setScalar(r); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
+      dummy.scale.setScalar(1); im.renderOrder = 2; root.add(im);
+    });
     if (!withLights) return;
-    const bottom = 1.2, top = H - .3, turns = 3.5, count = 60;
+    /* 電球：幹の外（葉の表面＋6cm）に4.5周のらせん。下端は地面から1.2m、上端は星の下30cm。暖白2：金1 */
+    const bottom = 1.2, top = H - .3, turns = 4.5, count = 96;
     for (let i = 0; i < count; i++) {
-      const t = i / (count - 1), y = bottom + (top - bottom) * t, r = 1.28 * (1 - (y - .6) / (H - .5)) + .05;
+      const t = i / (count - 1), y = bottom + (top - bottom) * t, r = treeRadius(y) * .97 + .06;
       const a = t * turns * Math.PI * 2;
       bulb(tx + Math.cos(a) * r, y, tz + Math.sin(a) * r, i % 3 === 2 ? C.gold : C.warm);
     }
-    const star = add(new T.SphereGeometry(.16, 4, 2), basic(night ? C.gold : '#d9b25a', { toneMapped: false }), tx, H + .05, tz);
-    star.scale.set(1, 1.25, .5);
-    bulb(tx, H + .05, tz, C.gold, 1.5, true);
-    for (let i = 0; i < 8; i++) {
-      const y = 1.3 + (i % 4) * .55, r = 1.1 * (1 - (y - .6) / (H - .5)) + .02, a = i * 2.4;
-      add(new T.SphereGeometry(.07, 10, 8), std(i % 2 ? C.navy : C.shu, { roughness: .4, metalness: .2 }), tx + Math.cos(a) * r, y, tz + Math.sin(a) * r);
+    bulb(tx, H + .2, tz, C.gold, 1.5, true);
+  }
+  /* 星：10角の薄い円柱の頂点を、外・内・外…と出し入れして5つの角にする（軽い版の three.js に BufferGeometry が無いので） */
+  function starGeometry(outer, inner, depth) {
+    const g = new T.CylinderGeometry(1, 1, depth, 10, 1), pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), r = Math.hypot(x, z);
+      if (r < 1e-4) continue;
+      const k = Math.round(Math.atan2(x, z) / (Math.PI / 5)), m = ((k % 2) + 2) % 2 ? inner : outer;
+      pos.setX(i, x / r * m); pos.setZ(i, z / r * m);
     }
+    g.rotateX(Math.PI / 2); g.computeVertexNormals();
+    return g;
   }
 
-  /* 冷蔵庫くん：サンタ帽を右へ12°（朱・縁とぽんぽんは #FFF6E6・光らない） */
+  /* 冷蔵庫くん：サンタ帽（12/1 オーナー：「帽子へん」）。
+     頭は四角い箱（幅.64×奥.52、上面 y=1.30、顔は -z）なので、白い縁も箱に合わせた四角でかぶせる。
+     赤い帽子は縁から立ち上がって右へ12°かたむき、先が右へ折れて垂れ、ぽんぽんが肩の上にぶら下がる。
+     かぶっているあいだ、つんつん髪はしまう（帽子を突きぬけるので）。朱・縁とぽんぽんは #FFF6E6・光らない */
   function santaHat() {
     if (!avatarBody) return;
-    const hat = new T.Group(); hat.position.set(.02, 1.31, 0); hat.rotation.z = -12 * Math.PI / 180; avatarBody.add(hat);
-    add(new T.CylinderGeometry(.33, .33, .08, 20), std(C.kami), 0, 0, 0, hat);
-    const cone = add(new T.CylinderGeometry(0, .3, .5, 20), std(C.shu), 0, .29, 0, hat); cone.rotation.z = -.15;
-    add(new T.SphereGeometry(.075, 12, 10), std(C.kami), .07, .55, 0, hat);
+    avatarBody.children.forEach(o => {
+      const p = o.geometry?.parameters;
+      if (p && p.radiusTop === 0 && p.radialSegments === 6 && o.position.y > 1.25) o.visible = false;
+    });
+    const hat = new T.Group(); hat.position.set(0, 1.30, 0); avatarBody.add(hat);
+    const fur = std(C.kami, { roughness: 1 }), red = std(C.shu, { roughness: .75 });
+    /* ふわふわの縁：四角い帯＋角の丸み */
+    add(new T.BoxGeometry(.6, .12, .6), fur, 0, .035, 0, hat);
+    add(new T.BoxGeometry(.72, .12, .48), fur, 0, .035, 0, hat);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(new T.CylinderGeometry(.06, .06, .12, 10), fur, sx * .3, .035, sz * .24, hat);
+    /* 赤い帽子：1本の円すいを曲げて作る（節を重ねると、つなぎ目がでこぼこに見えた）。
+       根もとは縁の内側いっぱい、右へ12°かたむいて立ち上がり、先は右へ折れて垂れる */
+    const L = .78, g = new T.CylinderGeometry(.035, .31, L, 20, 18), pos = g.attributes.position;
+    const N = 40, cx = [0], cy = [0], th = [12 * Math.PI / 180];
+    const bend = t => 12 * Math.PI / 180 + 2.05 * Math.pow(t, 1.7);
+    for (let k = 1; k <= N; k++) {
+      const t = k / N, a = bend((k - .5) / N);
+      cx.push(cx[k - 1] + Math.sin(a) * L / N); cy.push(cy[k - 1] + Math.cos(a) * L / N); th.push(bend(t));
+    }
+    for (let i = 0; i < pos.count; i++) {
+      const t = (pos.getY(i) + L / 2) / L, k = Math.min(N - 1, Math.floor(t * N)), f = t * N - k;
+      const px = cx[k] + (cx[k + 1] - cx[k]) * f, py = cy[k] + (cy[k + 1] - cy[k]) * f, a = th[k] + (th[k + 1] - th[k]) * f;
+      const x = pos.getX(i), z = pos.getZ(i) * (.82 + .18 * t);
+      pos.setXYZ(i, px + x * Math.cos(a), py - x * Math.sin(a), z);
+    }
+    g.computeVertexNormals();
+    add(g, red, 0, .07, 0, hat);
+    add(new T.SphereGeometry(.085, 14, 10), fur, cx[N] + .01, .07 + cy[N] - .03, 0, hat);
   }
   /* 年越し：鉢巻（白地・朱の結び目を右） */
   function hachimaki() {

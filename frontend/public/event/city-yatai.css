@@ -1,0 +1,33 @@
+/* SchoolPark City の夜祭り（12/1 オーナー：「Cityの夜の屋台、旧SchoolParkで使ってたやつリメイクして使えるようにして」）。
+   旧SchoolPark（開園祭）の6つの屋台を、City の屋台の枠（幅440・高さ最大760の窓）にそのまま収める。
+   - 1画面に収める（上下に動かさない）。屋台の絵は窓の高さに合わせてのびちぢみ、メニューは下にまとめる
+   - 遊んでいる・作っているあいだは、メニューをしまって窓いっぱいに出す（下が見切れていた）
+   各屋台の index.html から読む。屋台そのものの絵・遊び方は変えない。 */
+html.city-yatai, html.city-yatai body { height: 100%; min-height: 0; overflow: hidden; background: #0c0814; }
+html.city-yatai body { display: block; margin: 0; padding: 0 !important; }
+html.city-yatai .modal {
+  height: 100%; max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none;
+  display: flex; flex-direction: column;
+}
+html.city-yatai .modal-top { flex: 0 0 auto; }
+html.city-yatai .stage { flex: 1 1 auto; min-height: 140px; aspect-ratio: auto !important; }
+html.city-yatai .stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+html.city-yatai .menu, html.city-yatai .play-panel { flex: 0 0 auto; }
+/* 吹き出しは屋台の看板にかぶらないよう、空のところ（左上）へ */
+html.city-yatai .speech { top: 5% !important; left: 4% !important; right: auto !important; bottom: auto !important; max-width: 70%; white-space: normal; }
+/* 遊ぶ・作る：メニューをしまって、窓いっぱいに */
+html.city-yatai body.yatai-playing .menu, html.city-yatai body.yatai-playing .play-panel { display: none; }
+html.city-yatai body.yatai-playing .speech { display: none; }
+html.city-yatai .game-overlay, html.city-yatai .cook-overlay { overflow-y: auto; }
+/* 値段のかわりに、ひとこと（City の屋台はお金を使わない） */
+html.city-yatai .menu-card .price { font-size: 10.5px; font-weight: 600; letter-spacing: 0; line-height: 1.35; color: #7a6a5a; }
+/* 低い窓（スマホなど）：メニューを小さく */
+@media (max-height: 700px) {
+  html.city-yatai .menu, html.city-yatai .play-panel { padding-top: 10px !important; padding-bottom: 12px !important; }
+  html.city-yatai .menu-head, html.city-yatai .play-head { margin-bottom: 8px !important; }
+  html.city-yatai .menu-grid, html.city-yatai .ticket-grid, html.city-yatai [class$="-grid"] { gap: 8px !important; }
+  html.city-yatai .menu-card { padding-top: 8px !important; padding-bottom: 8px !important; }
+  html.city-yatai .menu-card svg { width: 48px !important; height: 42px !important; }
+  html.city-yatai .menu-card .price { display: none; }
+  html.city-yatai .ticket-card, html.city-yatai .hook-card, html.city-yatai .gun-card { padding-top: 8px !important; padding-bottom: 8px !important; }
+}

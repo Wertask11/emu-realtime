@@ -27,7 +27,7 @@ const VARIANTS = [
     id: 'blue',
     name: 'ブルーハワイ',
     price: 650,
-    badge: '夏限定',
+    badge: '人気',
     color: '#2a6fdb',
     syrupColor: '#2a6fdb',
     syrupLight: '#7ec0e8',
@@ -133,7 +133,7 @@ function renderMenu() {
       ${v.badge ? `<span class="tag" style="background:${v.color}">${v.badge}</span>` : ''}
       ${variantBowlSvg(v)}
       <div class="name">${v.name}</div>
-      <div class="price">¥${v.price}</div>
+      <div class="price">${v.description}</div>
     </div>
   `).join('');
 
