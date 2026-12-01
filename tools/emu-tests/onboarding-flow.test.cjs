@@ -241,7 +241,7 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     assert.equal(await page.locator('#spReizoPanel').count(), 0, '⑰ の前に冷蔵庫くんの窓を閉じる');
     /* ⑰ 300 EMUER */
     await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 8000 });
-    assert.match(await page.locator('.ob-gift').innerText(), /いまのアプリ内EMUER：400 EMUER/, '受け取ったあとの残高を見せる');
+    assert.match(await page.locator('.ob-gift').innerText(), /アプリの中で使える EMUER：400 EMUER/, '受け取ったあとの残高を見せる');
     await page.click('.ob-gift button');
     assert.match(await text(), /ミッション/);
     await page.locator('#obCoach .ob-actions button.primary').click();
@@ -335,7 +335,7 @@ test('ゲスト：本物のパスポートの画面で ID・名前・写真・�
     await page.locator('#obCoach .text', { hasText: '渡せなかった' }).waitFor({ timeout: 8000 });
     await page.click('#obCoach .ob-actions button:has-text("もう一度ためす")');
     await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 8000 });
-    assert.match(await page.locator('.ob-gift').innerText(), /300 EMUER（応援/);
+    assert.match(await page.locator('.ob-gift').innerText(), /使える EMUER：300 EMUER/);
     assert.deepEqual(S.gifts, ['complete300']);
     assert.ok(S.steps.s05);
     assert.deepEqual(errors, []);
