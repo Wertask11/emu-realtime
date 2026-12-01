@@ -49,7 +49,16 @@ function fixtureBootstrap() {
     doc.querySelector('#otherQ').onclick = () => { window.__otherQ = 1; };
     doc.querySelector('[data-tour="practice-guild"]').onclick = () => {
       const hall = show('<button class="gh-door" id="dWork">WORK</button><button class="gh-door" id="dLearn"><span class="gh-name">LEARN</span></button>');
-      hall.querySelector('#dLearn').onclick = () => { const q = show('<button id="q001">#001 Emuの知識</button><button id="try">やってみる</button>'); q.querySelector('#try').onclick = () => hit('try'); };
+      hall.querySelector('#dLearn').onclick = () => { const q = show('<button id="q001">#001 Emuの知識</button>'); q.querySelector('#q001').onclick = () => {
+        const page = show('<h2>#001 Emuの知識を、やってみる</h2><button id="accept">このクエストを受ける</button><button class="sp-try-btn">書く</button>');
+        page.querySelector('.sp-try-btn').onclick = () => {
+          const sh = document.createElement('div'); sh.id = 'spTrySheet';
+          sh.innerHTML = '<div id="stPicked" hidden>選んだ</div><div id="stPickWrap"><input id="stSearch"><div id="stResults"><button id="pick1">先輩の知識</button></div></div><textarea id="stDid"></textarea><textarea id="stStuck"></textarea><textarea id="stFound"></textarea><button id="stSubmit">記録する</button>';
+          document.body.append(sh);
+          sh.querySelector('#pick1').onclick = () => { sh.querySelector('#stPicked').hidden = false; };
+          sh.querySelector('#stSubmit').onclick = () => { hit('try'); sh.remove(); };
+        };
+      }; };
     };
   };
   window.showEmuWisdom = () => { const doc = show('<button aria-pressed="false">自分の知恵だけ</button>'); doc.querySelector('button').onclick = e => e.target.setAttribute('aria-pressed', 'true'); };
@@ -179,7 +188,17 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.locator('#obCoach .text', { hasText: 'LEARN の扉' }).waitFor();
     await press('#dLearn');
     await press('text=#001');
-    await press('text=やってみる');
+    await page.locator('#obCoach .text', { hasText: 'Emu の知識を、やってみる' }).waitFor(); await next();
+    await press('.sp-try-btn');
+    await page.locator('#obCoach .text', { hasText: '試した知識' }).waitFor();
+    await page.locator('#pick1').click();
+    await page.locator('#obCoach .text', { hasText: 'やったこと' }).waitFor();
+    await page.locator('#stDid').fill('朝5分やってみた'); await next();
+    await page.locator('#obCoach .text', { hasText: 'つまずいたこと' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: '分かったこと' }).waitFor();
+    await page.locator('#stFound').fill('続けやすい'); await next();
+    await page.locator('#obCoach .text', { hasText: '「記録する」' }).waitFor();
+    await page.locator('#stSubmit').click();
     await page.locator('#obCoach .text', { hasText: '試した記録' }).waitFor(); await next();
     /* ⑬ 知恵ライブラリ */
     await press('text=自分の知恵だけ');
