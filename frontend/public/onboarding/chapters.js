@@ -336,8 +336,18 @@
       find: [{ sel: '[data-tour="practice-guild"]' }, { sel: '.sp-qh-hall' }], block: true });
     await guide({ step: '⑫ LEARN の扉', text: 'ギルドは5つ。扉を押すと、そのギルドに入れるよ。<br>まずは学ぶギルド、<b>LEARN の扉</b>を押そう。', find: [{ sel: 'button.gh-door', text: /LEARN/ }, { sel: '.gh-slide', text: /LEARN/ }], block: true });
     await guide({ step: '⑫ #001', text: 'LEARN のクエストが並んでいるよ。<br><b>#001「Emu の知識を、やってみる」</b>を押して開こう。', find: [{ sel: '[data-tour="quest-list"]', text: /Emu.*知識/ }, { text: /#001/ }], block: true });
-    await guide({ step: '⑫ やってみる', text: '<b>「やってみる」</b>を押して、さっき読んだ知識をひとつ選ぼう。<br>実際に小さく試して、やったこと・気づきを自分の言葉で残してね。', block: 'untilClick',
-      find: [{ text: /^\s*やってみる\s*$/ }, '#stSubmit'],
+    /* 12/1 夜 オーナー「説明・誘導・導線・フォーカス不足」「先に進めん」：
+       #001 の画面には「やってみる」ボタンが無い。下の「やってみた記録を書く」から、記録の画面（試した知識・やったこと・分かったこと）を1つずつ */
+    await show('⑫ #001', 'これが <b>#001「Emu の知識を、やってみる」</b>。<br>知識を一度じっさいに試して、やったこと・分かったことを記録するクエストだよ。<br>記録すると、きみの<b>知恵</b>になるんだ。', [{ text: /#001/ }], 'わかった');
+    await guide({ step: '⑫ やってみた記録', text: '下のほうの<b>「やってみた記録を書く」</b>を押そう。<br>記録を出すと、このクエストを受けたことにもなるよ。', find: ['.sp-try-btn'], block: true });
+    var sheet = function () { return d.getElementById('spTrySheet'); };
+    await T.waitFor(function () { return find('#stDid'); }, 8000);
+    await guide({ step: '⑫ 試した知識', text: 'まず<b>試した知識</b>を選ぼう。<br>さっき読んだ知識や、気になった知識を、題名で探して選んでね。', find: ['#stPickWrap', '#stSearch'], block: true, allow: function () { return [sheet()]; },
+      signal: function () { return !!find('#stPicked'); } });
+    await check('⑫ やったこと', '<b>① やったこと</b>。じっさいに何をやったか、ひとことでもいいよ。<br>例：「朝5分だけ、やってみた」', '#stDid');
+    await show('⑫ つまずいたこと', '<b>② つまずいたこと</b>。なければ空のままで大丈夫。', ['#stStuck'], 'つぎへ ›');
+    await check('⑫ 分かったこと', '<b>③ 分かったこと</b>。やる前とやったあとで、変わったことを書こう。', '#stFound');
+    await guide({ step: '⑫ 記録する', text: 'できた！<b>「記録する」</b>を押そう。', find: ['#stSubmit'], block: 'untilClick', allow: function () { return [sheet()]; },
       signal: (function () { var last = 0; return async function () {
         var app = call('spDaoAppSafe'), quests = app && app.state && app.state.quests || [];
         var candidates = quests.filter(function (q) { return q.series === 'general' && Number(q.questNumber) === 1 && !q.parentQuestId; });
