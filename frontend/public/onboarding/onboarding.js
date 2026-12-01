@@ -377,7 +377,13 @@
     showPreview();
     await sleep(900);
     var carrying = carryPending();
+    /* 12/1 夜 オーナー「入り直してもこれになる」：入りなおした直後は、ログインの読み込み（復帰）が終わる前にここへ来る。
+       前のログインが残っている端末なら、少し待ってから（入れたら何も言わずに続きへ） */
     if (carrying) {
+      var restoring = false;
+      try { restoring = !!(localStorage.getItem('ches_uid') || localStorage.getItem('emuWallet') || (w.auth && w.auth.currentUser)); } catch (e) {}
+      if (restoring) await say({ step: '⑰ 入りなおす', text: 'おかえり！ きみのパスポートを読みこんでいるよ…', actions: [], wait: waitFor(entered, 12000) });
+      if (entered()) return;
       await say({ step: '⑰ 入りなおす', text: 'おかえり！<br>ログイン画面で <b>' + (LINK_LABEL[carrying.method] || 'きみのパスポートの方法') + '</b> を選んで入ってね。<br>入ったら、冒険の続きから始まるよ。',
         actions: [{ label: 'ログイン画面へ', primary: true }], wait: waitFor(entered, 0) });
       if (entered()) return;

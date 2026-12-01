@@ -136,7 +136,8 @@
       var h = await w.emuAuthHeaders(false);
       var r = await fetch('https://emu-realtime.onrender.com/api/emu/gifts/me', { headers: h });
       var v = await r.json();
-      return r.ok && v && v.ok ? '<br><small>いまのアプリ内EMUER：<b>' + Number(v.balance || 0).toLocaleString() + ' EMUER</b>（応援や公式ショップに使えるよ）</small>' : '';
+      /* 12/1 夜：左下の EMUER（ウォレットに入っている分）とちがう数字に見えたので、どこの数字かを言う */
+      return r.ok && v && v.ok ? '<br><small>アプリの中で使える EMUER：<b>' + Number(v.balance || 0).toLocaleString() + ' EMUER</b><br>（応援や公式ショップにそのまま使えるよ。左下の EMUER は、ウォレットに入っている分）</small>' : '';
     } catch (e) { return ''; }
   }
   async function giftBox(amount, line) {
