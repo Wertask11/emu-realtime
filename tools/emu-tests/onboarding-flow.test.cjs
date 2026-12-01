@@ -63,13 +63,18 @@ function fixtureBootstrap() {
   };
   window.showEmuWisdom = () => { const doc = show('<button aria-pressed="false">自分の知恵だけ</button>'); doc.querySelector('button').onclick = e => e.target.setAttribute('aria-pressed', 'true'); };
   window.showEmuCity = () => {
-    const doc = show('<button>3Dの街へ入る</button>'); doc.querySelector('button').onclick = () => {
-      show('<canvas class="cs-canvas" width=300 height=200 style="background:#123"></canvas><button>マイCity</button>');
-      const canvas = doc.querySelector('canvas'); canvas.dataset.position = JSON.stringify({ x: 0, z: 0 }); canvas.onclick = () => { canvas.dataset.position = JSON.stringify({ x: 3, z: 0 }); };
-      doc.querySelector('button').onclick = () => { const item = doc.createElement('div'); item.dataset.roomInstance = ''; item.textContent = '冷蔵庫くん'; doc.body.append(item); };
+    const doc = show('<nav class="city-nav"><button data-action="page" data-value="my">MY CITY</button></nav><button id="enter3d">3Dの街へ入る</button>');
+    doc.querySelector('#enter3d').onclick = () => {
+      const ex = doc.createElement('div'); ex.id = 'city-explorer'; ex.innerHTML = '<button data-shop="close">← City</button><canvas class="cs-canvas" width=300 height=200 style="background:#123"></canvas>'; doc.body.append(ex);
+      const canvas = ex.querySelector('canvas'); canvas.dataset.position = JSON.stringify({ x: 0, z: 0 }); canvas.onclick = () => { canvas.dataset.position = JSON.stringify({ x: 3, z: 0 }); };
+      ex.querySelector('[data-shop="close"]').onclick = () => ex.remove();
     };
+    doc.querySelector('[data-value="my"]').onclick = () => show('<section class="sp-city-room"><h2>自分の部屋</h2><div class="room-scene" style="height:180px;background:#fee"><div data-room-instance>冷蔵庫くん</div></div><div class="room-save"><button>配置を保存する</button></div><aside class="room-panel"><h3>持ち物</h3><p>机・椅子・冷蔵庫くん</p></aside></section>');
   };
-  window.spReizoOpen = () => { show('聞く'); const box = document.createElement('div'); box.id = 'spReizoPanel'; box.innerHTML = '<div id="spReizoMessages"></div><input id="spReizoInput"><button id="askSend">送信</button>'; document.body.append(box); box.querySelector('button').onclick = () => { box.querySelector('#spReizoMessages').innerHTML = '<div class="sp-reizo-msg-user">EMUERってなに？</div><div class="sp-reizo-msg-bot">この街で応援に使えます</div>'; }; };
+  window.spReizoOpen = () => { const box = document.createElement('div'); box.id = 'spReizoPanel'; box.style.cssText = 'position:fixed;right:10px;bottom:10px;width:320px;background:#fff';
+    box.innerHTML = '<div class="sp-reizo-header"><button class="sp-reizo-mode">冷蔵庫くん 💬 聞く</button></div><div id="spReizoMessages"><div class="sp-reizo-msg sp-reizo-msg-bot">こんにちは<div id="spReizoOpening"><button>EMUERは？</button></div></div></div><input id="spReizoInput"><button id="askSend">送信</button>';
+    document.body.append(box); box.querySelector('#askSend').onclick = () => { box.querySelector('#spReizoMessages').insertAdjacentHTML('beforeend', '<div class="sp-reizo-msg sp-reizo-msg-user">EMUERってなに？</div><div class="sp-reizo-msg sp-reizo-msg-bot">この街で応援に使えます</div>'); }; };
+  window.spReizoClose = () => document.querySelector('#spReizoPanel')?.remove();
 }
 const PAGE = '<!doctype html><meta charset=utf-8><body style="margin:0;font-family:sans-serif"><iframe name="experience" id="experience" style="width:100%;height:90vh;border:0"></iframe><script>(' + fixtureBootstrap.toString() + ')()</script><link rel=stylesheet href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script><script src="/onboarding/missions.js"></script>';
 
@@ -89,6 +94,7 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     else if (p === '/progress') v = { ok:true, completed: u.searchParams.get('step') === 's08' ? S.n.cheer > 0 : S.n.try > 0 };
     else if (p === '/step') { S.steps[body.step] = 1; v = { onboarding: { steps: S.steps } }; }
     else if (p === '/gift') { S.gifts.push(body.kind); v = { ok: true, created: true, amount: body.kind === 'gift100' ? 100 : 300 }; }
+    else if (p === '/api/emu/gifts/me') v = { ok: true, balance: 400 };
     await r.fulfill({ contentType: 'application/json', body: JSON.stringify(v), headers: { 'access-control-allow-origin': '*' } });
   });
   await ctx.route('http://emu.test/**', r => { const u = new URL(r.request().url());
@@ -205,21 +211,37 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     /* ⑬ 知恵ライブラリ */
     await press('text=自分の知恵だけ');
     await page.locator('#obCoach .text', { hasText: '📚' }).waitFor(); await next();
-    /* ⑭ City：入って、少し歩く */
+    /* ⑭ City：説明 → 入る → ① 歩く → ② 見まわす → ③ お店 */
+    await page.locator('#obCoach .text', { hasText: 'SchoolPark City' }).waitFor(); await next();
     await press('text=3Dの街へ入る');
+    await page.locator('#obCoach .text', { hasText: '① 歩く' }).waitFor();
+    assert.equal(await page.locator('#obCoach kbd').count(), 8, 'パソコンは歩くキーを見せる');
     await page.frameLocator('#experience').locator('canvas').waitFor(); await page.waitForTimeout(700);
-    await page.frameLocator('#experience').locator('canvas').click(); for (const k of ['w', 'w', 'a', 'd']) await page.keyboard.press(k);
+    await page.frameLocator('#experience').locator('canvas').click();
+    await page.locator('#obCoach .text', { hasText: '② 見まわす' }).waitFor({ timeout: 10000 }); await next();
+    await page.locator('#obCoach .text', { hasText: '③ お店' }).waitFor(); await next();
     await page.locator('#obCoach .text', { hasText: 'じょうず' }).waitFor({ timeout: 10000 }); await next();
-    /* ⑮ マイCity */
-    assert.match(await text(), /マイCity/); await next();
-    await press('text=マイCity');
+    /* ⑮ マイCity：← City → MY CITY → 部屋・持ち物・保存 */
+    await page.locator('#obCoach .text', { hasText: '← City' }).waitFor();
+    await press('[data-shop="close"]');
+    await page.locator('#obCoach .text', { hasText: 'MY CITY' }).waitFor();
+    await press('[data-value="my"]');
+    await page.locator('#obCoach .text', { hasText: 'きみの部屋' }).waitFor(); await page.locator('.ob-spot:not([hidden])').waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: '持ち物' }).waitFor(); await page.locator('.ob-spot:not([hidden])').waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: '配置を保存する' }).waitFor(); await next();
     await page.locator('#obCoach .text', { hasText: '🏠' }).waitFor(); await next();
-    /* ⑯ 聞く */
+    /* ⑯ 聞く：説明 → 窓・モード → 質問ボタン → 聞いてみる → 答え → 窓を閉じる */
+    await page.locator('#obCoach .text', { hasText: 'ぼくに聞いて' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: '頼む' }).waitFor(); await page.locator('.ob-spot:not([hidden])').waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: 'ボタンを押すだけ' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: '聞いてみよう' }).waitFor();
     await page.locator('#spReizoInput').fill('EMUERってなに？');
     await page.locator('#askSend').click();
-    await page.locator('#obCoach .text', { hasText: '答えが届いた' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: 'こんなふうに' }).waitFor(); await next();
+    assert.equal(await page.locator('#spReizoPanel').count(), 0, '⑰ の前に冷蔵庫くんの窓を閉じる');
     /* ⑰ 300 EMUER */
     await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 8000 });
+    assert.match(await page.locator('.ob-gift').innerText(), /いまのアプリ内EMUER：400 EMUER/, '受け取ったあとの残高を見せる');
     await page.click('.ob-gift button');
     assert.match(await text(), /ミッション/);
     await page.locator('#obCoach .ob-actions button.primary').click();
@@ -260,7 +282,8 @@ test('ゲスト：本物のパスポートの画面で ID・名前・写真・�
     else if (p === '/me') v = { onboarding: { steps: S.steps, done: false, gifts: {} }, missions: [], earned: 0, cap: 1000, guest: true, linked: !!S.linked };
     else if (p === '/test/link') { S.linked = true; v = { ok: true }; }
     else if (p === '/step') { S.steps[body.step] = 1; v = { onboarding: { steps: S.steps } }; }
-    else if (p === '/gift') { S.gifts.push(body.kind); v = { ok: true, created: true, amount: 300 }; }
+    else if (p === '/gift') { if (!S.failed) { S.failed = 1; return r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"GIFT_FAILED"}', headers: { 'access-control-allow-origin': '*' } }); } S.gifts.push(body.kind); v = { ok: true, created: true, amount: 300 }; }
+    else if (p === '/api/emu/gifts/me') v = { ok: true, balance: 300 };
     await r.fulfill({ contentType: 'application/json', body: JSON.stringify(v), headers: { 'access-control-allow-origin': '*' } });
   });
   await ctx.route('http://emu.test/**', r => { const u = new URL(r.request().url());
@@ -302,7 +325,11 @@ test('ゲスト：本物のパスポートの画面で ID・名前・写真・�
     assert.deepEqual(await page.locator('#obCoach .ob-actions button').allInnerTexts(), ['LINE', 'Google', 'メール', 'ウォレット', 'あとでつなぐ']);
     await page.click('#obCoach .ob-actions button:has-text("Google")');
     await page.locator('#obCoach .text', { hasText: 'つながった' }).waitFor({ timeout: 8000 }); await next();
+    /* 受け取れなかったときは、だまって止まらず、理由と「もう一度ためす」 */
+    await page.locator('#obCoach .text', { hasText: '渡せなかった' }).waitFor({ timeout: 8000 });
+    await page.click('#obCoach .ob-actions button:has-text("もう一度ためす")');
     await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 8000 });
+    assert.match(await page.locator('.ob-gift').innerText(), /300 EMUER（応援/);
     assert.deepEqual(S.gifts, ['complete300']);
     assert.ok(S.steps.s05);
     assert.deepEqual(errors, []);

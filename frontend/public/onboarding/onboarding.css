@@ -175,3 +175,6 @@ img.ob-fridge { display: block; object-fit: cover; background: #fff; border: 3px
 
 /* 12/1 夜 オーナー「ロゴ画面をタップで SchoolPark 画面に（音を出す）」：ログイン済みで開いたときも、押されるまでロゴ画面を前に出しておく */
 html.ob-logo-hold #logoScreen { display: flex !important; position: fixed; inset: 0; z-index: 100004; }
+/* ⑭ 歩くキー（12/1 夜） */
+.ob-keys{display:inline-flex;gap:3px;margin:0 3px;vertical-align:middle}
+.ob-keys kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid #cdb89a;border-bottom-width:3px;border-radius:6px;background:#fffaf0;color:#4a3826;font:700 12px/1.6 ui-monospace,monospace;text-align:center}
