@@ -40,7 +40,7 @@ function fixtureBootstrap() {
       doc.querySelector('form').onsubmit = e => { e.preventDefault(); doc.querySelector('#researchCandidates').innerHTML = '<article class="card"><button data-source="p1">研究に使う</button></article><article class="card"><button data-source="p2">研究に使う</button></article>';
         doc.querySelectorAll('[data-source]').forEach(b => b.onclick = () => { b.textContent = '研究に選択済み'; doc.querySelector('#selectedSources').insertAdjacentHTML('beforeend', '<p><button data-remove-source="' + b.dataset.source + '">外す</button></p>'); }); };
       doc.querySelector('#compareSources').onclick = () => { doc.querySelector('#comparison').hidden = false; };
-    } else doc.querySelector('#mixGo').onclick = () => { doc.querySelector('#mixStage').hidden = false; };
+    } else doc.querySelector('#mixGo').onclick = () => { const st = doc.querySelector('#mixStage'); st.className = 'mix-stage lab mixing'; st.hidden = false; setTimeout(() => { st.className = 'mix-stage lab burst done'; }, 2500); };
   };
   window.showEmuRequests = () => { const doc = show('<button id="labBtn">Knowledge Lab</button><button class="emu-text-entry">Knowledge Textを開く →</button>'); doc.querySelector('.emu-text-entry').onclick = () => window.openSpRoom(); doc.querySelector('#labBtn').onclick = () => { window.__lab = 1; }; };
   window.openSpRoom = () => {
@@ -183,6 +183,12 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await press('[data-tour="mix-toggle"]');
     await page.locator('#obCoach .text', { hasText: '準備できた' }).waitFor({ timeout: 10000 });
     await press('#mixGo');
+    /* 12/1 夜 オーナー：混ぜているあいだは「混ぜているよ」に変わり、左のメニュー（ラボの外）は押せない */
+    await page.locator('#obCoach .text', { hasText: '混ぜているよ' }).waitFor({ timeout: 5000 });
+    await page.evaluate(() => { const b = document.createElement('button'); b.id = 'sideMenu'; b.textContent = '知識を読む'; b.style.cssText = 'position:fixed;left:0;top:0;z-index:5'; b.onclick = () => { window.__side = 1; }; document.body.append(b); });
+    await page.locator('#sideMenu').click({ force: true });
+    assert.equal(await page.evaluate(() => window.__side || 0), 0, '混ぜているあいだ、左のメニューは押せない');
+    await page.evaluate(() => document.getElementById('sideMenu').remove());
     await page.locator('#obCoach .text', { hasText: '混ざった' }).waitFor(); await next();
     /* ⑪ ナレッジテキスト：知識を探す の「Knowledge Textを開く」から → 本棚 → 本 → 読んで役に立った。ほかは押せない */
     await page.locator('#obCoach .text', { hasText: '生きる知識' }).waitFor(); await next();

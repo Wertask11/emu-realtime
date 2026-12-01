@@ -60,7 +60,7 @@
   // One scoped listener set per instruction, including newly mounted same-origin frames.
   // Retry never completes a chapter. All listeners and timers are removed before the next instruction.
   async function guide(o) {
-    var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false, finished = false;
+    var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false, finished = false, busyShown = false;
     var resolveDone, done = new Promise(function (resolve) { resolveDone = resolve; });
     /* 12/1 夜 オーナー「ちゃんと選ばせて。他の機能とか選べないようにして」：block のときは、光らせたところ・冷蔵庫くん・
        そこから開いた窓（読む画面など）のほかは押せないようにする（押しても何も起きない） */
@@ -82,13 +82,14 @@
       return list.some(function (el) { return el === node || (el.contains && el.contains(node)); });
     }
     function blocker(event) {
-      if (!o.block || released || finished || (o.block === 'untilClick' && clicked)) return;
+      /* keepBlock：押したあと（結果を待つあいだ）も、光と暗さは消すが、ほかの場所（左のメニューなど）は押せないまま（12/1 夜「この時ヒダリのやつ押せるからやめて」） */
+      if (!o.block || finished || (!o.keepBlock && (released || (o.block === 'untilClick' && clicked)))) return;
       if (allowed(event.target)) return;
       event.preventDefault(); event.stopImmediatePropagation();
       var b = d.querySelector('#obCoach .ob-bubble'); if (b) { b.classList.remove('ob-nudge'); void b.offsetWidth; b.classList.add('ob-nudge'); }
     }
     function observe(doc) {
-      if (finished || hooked.has(doc)) return; hooked.add(doc);
+      if (finished || hooked.has(doc) || !doc || !doc.defaultView) return; hooked.add(doc);
       ['pointerdown', 'mousedown', 'click', 'touchstart'].forEach(function (k) { doc.addEventListener(k, blocker, { capture: true, passive: false }); clean.push(function () { doc.removeEventListener(k, blocker, true); }); });
       var click = function (event) { var reaction = event.target.closest && event.target.closest('[data-react="good"][data-id]'); if (reaction && o.step.indexOf('⑦') === 0) T.evidence = { postId: reaction.dataset.id }; var current = find(o.find); if (current && current.contains(event.target)) { clicked = true; if (!o.signal && !o.message) resolveDone(true); } };
       var message = function (event) {
@@ -99,7 +100,7 @@
       clean.push(function () { doc.removeEventListener('click', click, true); doc.defaultView.removeEventListener('message', message); });
     }
     try {
-      docs().forEach(observe);
+      docs().forEach(function (doc) { try { observe(doc); } catch (e) {} });
       /* 開く（12/1 夜「画面離れたりしてもちゃんと誘導して」「押したら失敗するの辞めて」）：
          開くのに失敗しても止めない。光らせる場所が見つからない（ほかの画面へ行った）ときは、少し待ってから自分で開き直す */
       var reopen = async function () { if (!o.open) return; labDiscard(); try { await o.open(); } catch (e) {} await T.sleep(o.openWait || 400); };
@@ -110,7 +111,7 @@
       var watching = T.waitFor(async function () { try { return await tick(); } catch (e) { return false; } }, 0, abort.signal);
       async function tick() {
         if (T.sessionChanged() || T.maintenanceActive()) { resolveDone(false); return true; }
-        docs().forEach(observe);
+        docs().forEach(function (doc) { try { observe(doc); } catch (e) {} });
         var next = find(o.find);
         if (!next && !clicked && o.open) {
           if (!missingSince) missingSince = Date.now();
@@ -124,6 +125,12 @@
         /* 押したあと、結果（保存・送信）を待つあいだは光と暗さを消す（理由を選ぶ窓などがグレーに沈まないように） */
         if (clicked && (o.signal || o.message) && (!o.block || o.block === 'untilClick')) { if (!released) { released = true; T.release(); } }
         else if (target) T.point(function () { var current = find(o.find); return current ? rectProxy(current) : null; });
+        /* 押したあと、結果を待つあいだは「〜しているよ。待ってね」に変える（前は「押そう」のままだった） */
+        if (o.busy) {
+          var nowBusy = !!o.busy({ clicked: clicked }), bx = d.querySelector('#obCoach .text'), ba = d.querySelector('#obCoach .ob-actions');
+          if (nowBusy && !busyShown) { busyShown = bx ? bx.innerHTML : true; if (bx) bx.innerHTML = o.busyText || '待っててね…'; if (ba) ba.hidden = true; }
+          else if (!nowBusy && busyShown) { if (bx && typeof busyShown === 'string') bx.innerHTML = busyShown; if (ba) ba.hidden = false; busyShown = false; }
+        }
         if (o.signal && await o.signal({ clicked: clicked, received: received })) { resolveDone(true); return true; }
         return false;
       }
@@ -309,6 +316,7 @@
       allow: function () { return [find('#selectedSources')]; },
       signal: function () { var n = picked(); var live = d.querySelector('#obCoach .ob-live'); if (live) live.textContent = n; return n >= 2; } });
     await guide({ step: '⑨ ③ くらべる', text: '2つ選べた！<b>「選んだ知識を比較する」</b>を押そう。<br>2つの経験の、共通点とちがいが並ぶよ。', find: ['#compareSources'], block: true,
+      busy: function (st) { return st.clicked; }, busyText: '<b>くらべているよ…🔍</b><br>結果が出るまで、少し待ってね。',
       signal: function () { var c = find('#comparison'); return c && !c.hidden && c.textContent.trim(); } });
     await show('⑨ 研究の結果', 'これが研究の結果！<br>共通点とちがいを見て、「自分ならどうする？」を考えるのが研究なんだ。下の問いも、ヒントにしてね。', ['#comparison'], 'わかった');
     await nice('いい研究！🔬 ちがう経験をくらべると、ひとりでは気づけないことが見えるんだ。');
@@ -329,9 +337,14 @@
       await T.say({ step: '⑩ 掛け合わせる', text: '今日は、もう3回混ぜたみたい（掛け合わせは1日3回まで）。<br>明日になったら、また混ぜられるよ。今日は、つぎへ進もう！' });
       return;
     }
-    await guide({ step: '⑩ ③ 混ぜる', text: '準備できた！<b>「混ぜる ⚗️」</b>を押そう。<br>AI に送る内容の説明が出たら、読んで決めてね。結果ができるまで少し待とう。', find: [{ sel: '#mixGo', enabled: true }], block: 'untilClick',
-      signal: function () { return !!find('#mixStage.burst.done .mix-result:not(.error)'); } });
-    await nice('混ざった！⚗️ 新しい発見を読んでみよう。まだ確かめていない仮説だから、試して確かめていけるよ。');
+    var labBodies = function () { return docs().filter(function (doc) { return doc !== d && doc.querySelector('#mixGo, #mixStage'); }).map(function (doc) { return doc.body; }); };
+    await guide({ step: '⑩ ③ 混ぜる', text: '準備できた！<b>「混ぜる ⚗️」</b>を押そう。<br>結果ができるまで、少し待ってね。', find: [{ sel: '#mixGo', enabled: true }], block: 'untilClick', keepBlock: true, allow: labBodies,
+      busy: function () { return !!find('#mixStage.lab:not(.done)'); }, busyText: '<b>ぐるぐる混ぜているよ…⚗️</b><br>新しい発見ができるまで、少し待ってね。',
+      /* 12/1 夜：発見が出なかった（爆発）・うまく混ざらなかったときも、ここで止めない（前は発見が出たときしか進まなかった） */
+      signal: function () { return !!find('#mixStage.done'); } });
+    if (find('#mixStage .lx-boom')) await nice('ボン！💥 今回は、新しい発見が出なかったみたい。<br>それも実験のうち！ 知識を入れ替えると、また試せるよ。');
+    else if (find('#mixStage.done .mix-result.error')) await nice('うまく混ざらなかったみたい（混み合っているのかも）。<br>掛け合わせは、あとでまた試せるよ。つぎへ進もう！');
+    else await nice('混ざった！⚗️ 新しい発見を読んでみよう。まだ確かめていない仮説だから、試して確かめていけるよ。');
   } });
 
   /* ⑪ ナレッジテキスト（12/1 夜 オーナー「ナレッジテキストのボタンからちゃんと選ばせて」「ほかは押せないように」「ちゃんと誘導・フォーカス」「役に立った押せない」） */
