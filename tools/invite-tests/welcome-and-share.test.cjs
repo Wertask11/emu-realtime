@@ -149,6 +149,8 @@ test('「クエスト #005 を見る」は、クエストの一覧から #005 �
       addEventListener() { },
       openEmuPractice: (screen) => { calls.push('practice:' + screen); return Promise.resolve(true); },
       spQuestOpen: (a, id) => { calls.push('quest:' + id); },
+      /* 11/29 から、枠の中を読むのは index.html の spDaoAppSafe（電波が悪くて枠が開けないときに英語のエラーを出さない） */
+      spDaoAppSafe: () => app,
       openSpDao: () => { calls.push('openSpDao'); }
     }
   });

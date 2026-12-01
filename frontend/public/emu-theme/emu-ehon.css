@@ -59,6 +59,9 @@ a{color:var(--ehon-shu-dark)}a:hover{color:var(--ehon-ink)}
   background:var(--ehon-cream-2)!important;border:1.5px dashed #b9a17c!important;border-radius:var(--ehon-r-sm)!important}
 /* カードの左の色帯（ギルドのカードなど）は残す */
 .sp-ux-guild-card[style*="border-left"]{border-left-width:8px!important}
+/* 12/1：クエストの「参加前に確認」の見出し（締切・所要時間・配分予算）が薄い緑（濃い背景向けの色）のままで、紙の上ではほとんど読めなかった */
+.sp-ux-before-accept,.sp-ux-before-accept dd{color:var(--ehon-ink)!important}
+.sp-ux-before-accept dt{color:var(--ehon-muted)!important;font-weight:600}
 .card h3{font-size:22px!important;line-height:1.55!important}
 .body,.side-card p,.mix-item p,[style*="color:#6E695C"],[style*="color:#3B382F"]{color:var(--ehon-ink-2)!important}
 [style*="color:#9A9484"],small,.side-card small{color:var(--ehon-muted)!important}
