@@ -699,11 +699,13 @@
             if (maintenanceActive()) { quiet(); await waitFor(function () { return !maintenanceActive(); }, 0); continue; }
             /* 12/1 夜 オーナー「何故か進行不能になる」：画面がいっしゅん変わった（読み込み直し・ログインの更新）だけなら、
                「完了を確認できなかった」で止めずに、その場面をもう一度いっしょにやる */
-            if (!experienced && error && ['CHAPTER_RETRY', 'GUIDE_WATCH_FAILED', 'TEXT_NOT_READY', 'FEED_NOT_READY'].indexOf(error.message) >= 0 && (retries[ch.step] = (retries[ch.step] || 0) + 1) <= 3) {
+            /* 12/1 夜 オーナー「なんでなん。ちゃんとして」：体験の途中で思わぬことが起きても、まず「もう一度いっしょに」で続ける（3回まで）。
+               それでもだめなときだけ下の「確認できなかった」を出し、理由を小さく見せる（スクショで原因が分かるように） */
+            if (!experienced && (retries[ch.step] = (retries[ch.step] || 0) + 1) <= 3) {
               point(null); await say({ step: '', text: 'あれ、画面が変わったみたい。<br>もう一度、いっしょにやろう！', actions: [{ label: 'つづける', primary: true }] }); continue;
             }
             point(null);
-            await say({ step: '続きは保存されています', text: 'まだ完了を確認できなかったよ。<br>通信や画面を確かめて、もう一度やってみよう。プレゼントも、確認できてから渡すね。<br><small>' + retryReason(error) + '</small>', actions: [{ label: experienced ? '保存をもう一度確認する' : 'この体験をやり直す', primary: true }] });
+            await say({ step: '続きは保存されています', text: 'まだ完了を確認できなかったよ。<br>通信や画面を確かめて、もう一度やってみよう。プレゼントも、確認できてから渡すね。<br><small>（' + ch.step + '）' + retryReason(error) + '</small>', actions: [{ label: experienced ? '保存をもう一度確認する' : 'この体験をやり直す', primary: true }] });
           }
         }
       }
