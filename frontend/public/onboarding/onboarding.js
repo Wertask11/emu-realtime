@@ -3,7 +3,7 @@
 
    - 既存の画面・ログイン・ガイド（reizo-tour）は変えない。上にかぶせて「話す・指す・待つ」だけ。
    - 進み具合はサーバー（/api/emu/onboarding）。LINE・Google のログインで画面が移っても続きから。
-   - 全部できるまでは、運営と ?onboarding=1 のときだけ出す（サーバーの rollout が 'all' になったら全員）。
+   - 全員に出す（サーバーの rollout。運営が 'owner' にすると運営と ?onboarding=1 だけ）。スキップはできない。
    - 音：②は効果音だけ（声は録音が届いたら /onboarding/schoolpark-voice.mp3 を置けば鳴る）。 */
 (function () {
   'use strict';
@@ -17,8 +17,9 @@
   };
   var K = { done: 'emuOb.done', stage: 'emuOb.stage', intro: 'emuOb.intro', force: 'emuOb.force' };
   try { if (/[?&]onboarding=1\b/.test(location.search)) store.set(K.force, '1'); if (/[?&]onboarding=0\b/.test(location.search)) store.del(K.force); } catch (e) {}
+  /* サーバーに聞けたときだけ全員に出す（聞けない・古いサーバーのときは今までどおり） */
   var rollout = 'owner';
-  var rolloutReady = fetch(API + '/rollout').then(function (r) { return r.json(); }).then(function (v) { rollout = v && v.rollout === 'all' ? 'all' : 'owner'; }).catch(function () {});
+  var rolloutReady = fetch(API + '/rollout').then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { rollout = v && v.rollout === 'all' ? 'all' : 'owner'; }).catch(function () {});
   function isOwner() {
     var a = String(w.connectedAccount || store.get('emuWallet') || '').toLowerCase();
     var list = (w.SP_OPERATOR_ADDRS || []).map(function (x) { return String(x).toLowerCase(); });
@@ -212,6 +213,16 @@
     hidePreview();
     var addr = String(w.connectedAccount || '').toLowerCase();
     var name = (store.get('ches_name') || '').trim();
+    /* すでにパスポートのある人（前から使っている人）：名前と画像は聞き直さない */
+    var known = null;
+    try { known = typeof w.emuProfileOf === 'function' ? await w.emuProfileOf(addr) : null; } catch (e) {}
+    if (known && known.displayName) {
+      var pic = known.avatar || store.get('ches_avatar') || '';
+      await say({ step: '⑤ パスポート', text: 'おかえり！きみの <b>SchoolPark パスポート</b>はもうできているね。<br>今日は、この街の歩き方をいっしょにおさらいしよう。5〜10分くらいだよ。',
+        extra: function (x) { var p = el('div', 'ob-passport'); p.innerHTML = '<div class="pic">' + (pic ? '<img alt="" src="' + esc(pic) + '">' : esc(known.displayName.slice(0, 1))) + '</div><div><small>SCHOOLPARK PASSPORT</small><b>' + esc(known.displayName) + '</b></div>'; x.appendChild(p); } });
+      await mark('s05');
+      return;
+    }
     await say({ step: '⑤ パスポート', text: 'つながったよ！ありがとう。<br>さあ、きみのパスポートを作ろう。一つずつ、いっしょに決めていくね。' });
     /* 名前 */
     var input;
@@ -297,8 +308,9 @@
         await ch.run(TOOLS);
         await mark(ch.step);
       }
-      if (!CHAPTERS.length || !STEP_ALL.every(function (s) { return me.onboarding.steps[s]; })) {
-        await say({ step: '準備中', text: 'ここから先（⑥〜⑰）は、ただいま準備中！<br>できあがったら、続きから案内するね。', actions: [{ label: 'わかった', primary: true }] });
+      if (STEP_ALL.every(function (s) { return me.onboarding.steps[s]; }) && w.EmuOnboarding.finale) {
+        await w.EmuOnboarding.finale();
+        store.set(K.done, '1'); store.del(K.stage);
       }
       quiet();
     } catch (e) {
@@ -312,11 +324,15 @@
   d.addEventListener('click', function (e) {
     var logo = d.getElementById('logoScreen');
     if (!logo || !e.target || !logo.contains(e.target)) return;
-    if (!active() || store.get(K.done) === '1') return;
+    if (store.get(K.done) === '1' || logo.dataset.obPassed) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    logo.style.display = 'none';
     audio();
-    run();
+    /* 出すかどうかが分かるまで待つ。出さないときは、今までのロゴの動き（ログイン画面へ）をそのまま */
+    rolloutReady.then(function () {
+      if (active()) { logo.style.display = 'none'; run(); return; }
+      logo.dataset.obPassed = '1';
+      logo.click();
+    });
   }, true);
   /* ログインのあと（LINE・Google から戻ったとき・すでにログインしていて開いたとき） */
   async function afterEnter() {
@@ -328,5 +344,5 @@
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', afterEnter); else afterEnter();
 
-  w.EmuOnboarding = { run: run, chapters: CHAPTERS, tools: TOOLS, active: active, _brand: brand, _book: book, _welcome: welcome };
+  w.EmuOnboarding = { run: run, chapters: CHAPTERS, tools: TOOLS, active: active, finale: null, _brand: brand, _book: book, _welcome: welcome };
 })();

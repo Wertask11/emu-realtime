@@ -5615,6 +5615,7 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
         <button type="button" role="menuitem" onclick="emuAccountLab('writer')">書き手プロフィール</button>
         <!-- 共通の設定（名前 / プロフィール画像もここから） -->
         <button type="button" role="menuitem" onclick="closeAccountMenu(); window.spCalendarOpen && window.spCalendarOpen()">📅 カレンダー</button>
+        <button type="button" role="menuitem" onclick="closeAccountMenu(); window.EmuMissions && window.EmuMissions.open()">📜 ミッション</button>
         <button type="button" role="menuitem" onclick="accountGo('settings')">設定</button>
         <!-- 気づいたことを送る口。スマホでは画面に浮かぶボタンが知識の本文に
              かぶっていたので、こちらへ移した。 -->
@@ -6720,9 +6721,11 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
 <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
 <script src="/wallet-success-ui.js"></script>
 <script src="/december-login-pill.js" defer></script>
-<!-- はじめての冒険（12/1 オーナー。docs/plans/09）。全部できるまでは運営と ?onboarding=1 のときだけ出る -->
+<!-- はじめての冒険（12/1 オーナー。docs/plans/09）。①〜⑰ とミッション帳。全員に出す（運営の設定で owner にすると運営だけ） -->
 <link rel="stylesheet" href="/onboarding/onboarding.css">
 <script src="/onboarding/onboarding.js" defer></script>
+<script src="/onboarding/chapters.js" defer></script>
+<script src="/onboarding/missions.js" defer></script>
 <!-- キーボードのショートカット（11/30。旧SchoolParkのカスタムキーを今の画面で。パソコンだけ） -->
 <script src="/shortcut-keys.js" defer></script>
 <!-- 「ウォレットではじめる」でウォレットを選ぶ（MetaMask／WalletConnect で HashPort Wallet など）。 -->
@@ -32588,6 +32591,7 @@ async function sendEmuFeedback() {
 <button class="smm-row" type="button" data-unified-view="practice" onclick="closeSpMobileMenu();EmuNavigation.go('practice')"><span>知識を試す</span><span class="smm-go">→</span></button>
 <button class="smm-row" type="button" data-unified-view="wisdom" onclick="closeSpMobileMenu();EmuNavigation.go('wisdom')"><span>知恵ライブラリ</span><span class="smm-go">→</span></button>
 <button class="smm-row" type="button" data-unified-view="city" onclick="closeSpMobileMenu();EmuNavigation.go('city')"><span>City</span><span class="smm-go">→</span></button>
+<button class="smm-row" type="button" onclick="closeSpMobileMenu();window.EmuMissions&&window.EmuMissions.open()"><span>📜 ミッション</span><span class="smm-go">→</span></button>
     <div class="smm-label">こまったとき</div>
     <button type="button" class="smm-row" onclick="closeSpMobileMenu(); toggleContactPanel();">
       <span>お問い合わせ・イベント申込</span><span class="smm-go">→</span>
