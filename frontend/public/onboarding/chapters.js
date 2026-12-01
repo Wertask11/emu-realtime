@@ -79,7 +79,7 @@
       return list.some(function (el) { return el === node || (el.contains && el.contains(node)); });
     }
     function blocker(event) {
-      if (!o.block || released || finished) return;
+      if (!o.block || released || finished || (o.block === 'untilClick' && clicked)) return;
       if (allowed(event.target)) return;
       event.preventDefault(); event.stopImmediatePropagation();
       var b = d.querySelector('#obCoach .ob-bubble'); if (b) { b.classList.remove('ob-nudge'); void b.offsetWidth; b.classList.add('ob-nudge'); }
@@ -97,11 +97,23 @@
     }
     try {
       docs().forEach(observe);
-      if (o.open) { await o.open(); await T.sleep(o.openWait || 400); }
+      /* 開く（12/1 夜「画面離れたりしてもちゃんと誘導して」「押したら失敗するの辞めて」）：
+         開くのに失敗しても止めない。光らせる場所が見つからない（ほかの画面へ行った）ときは、少し待ってから自分で開き直す */
+      var reopen = async function () { if (!o.open) return; labDiscard(); try { await o.open(); } catch (e) {} await T.sleep(o.openWait || 400); };
+      await reopen();
+      var missingSince = 0, lastReopen = Date.now();
       var watching = T.waitFor(async function () {
         if (T.sessionChanged() || T.maintenanceActive()) { resolveDone(false); return true; }
         docs().forEach(observe);
         var next = find(o.find);
+        if (!next && !clicked && o.open) {
+          if (!missingSince) missingSince = Date.now();
+          if (Date.now() - missingSince > 4000 && Date.now() - lastReopen > 9000) {
+            lastReopen = Date.now(); missingSince = 0;
+            var tx = d.querySelector('#obCoach .text'); if (tx && !tx.querySelector('.ob-back')) tx.insertAdjacentHTML('afterbegin', '<span class="ob-back">画面が変わったみたい。もどるね！<br></span>');
+            reopen();
+          }
+        } else missingSince = 0;
         if (next && next !== target) { target = next; target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
         /* 押したあと、結果（保存・送信）を待つあいだは光と暗さを消す（理由を選ぶ窓などがグレーに沈まないように） */
         if (clicked && (o.signal || o.message) && !o.block) { if (!released) { released = true; T.release(); } }
@@ -109,7 +121,7 @@
         if (o.signal && await o.signal({ clicked: clicked, received: received })) { resolveDone(true); return true; }
         return false;
       }, 0, abort.signal);
-      var result = await T.say({ step: o.step, text: o.text, mode: 'guide', actions: [{ label: 'この画面を開き直す', onClick: function () { return true; } }], wait: done });
+      var result = await T.say({ step: o.step, text: o.text, mode: 'guide', actions: o.open ? [{ label: 'この画面にもどる', onClick: function () { reopen(); return false; } }] : [], wait: done });
       if (result !== true) throw new Error('CHAPTER_RETRY');
     } finally { finished = true; abort.abort(); clean.forEach(function (off) { off(); }); T.point(null); }
   }
@@ -126,6 +138,8 @@
   function isPhone() { return matchMedia('(max-width: 760px)').matches; }
 
   OB.dom = { docs: docs, find: find, guide: guide };
+  /* ナレッジラボの「保存していない研究内容があります」を出さない（冒険の中の研究は、次の場面へ進むときに閉じる） */
+  function labDiscard() { docs().forEach(function (doc) { try { var u = doc.defaultView && doc.defaultView.EmuLabUnsaved; if (u && typeof u.discard === 'function') u.discard(); } catch (e) {} }); }
   function filled(sel) { var e = find(sel); return !!(e && String(e.value || '').trim()); }
   /* 入れてもらう欄：光らせて、中身が入っているときだけ「これでOK」で進める（空なら進めない） */
   async function check(step, text, sel) {
@@ -257,12 +271,15 @@
 
   /* ⑩ ナレッジラボ：かけ合わせる */
   CH.push({ step: 's10', run: async function () {
-    await guide({ step: '⑩ 掛け合わせる', text: '<b>「掛け合わせる」</b>をオンにしよう。つぎに、きみが選んだ2つの知識を混ぜてみるよ。', open: function () { return call('openEmuKnowledgeLab', 'mix'); },
+    labDiscard();
+    await T.say({ step: '⑩ 掛け合わせる', text: 'つぎは<b>「掛け合わせ」</b>。<br>メインの知識1つに、ほかの知識を混ぜると、新しい発見（まだ試していないアイデア）が生まれるよ。' });
+    await T.say({ step: '⑩ 掛け合わせる', text: '手順は3つ。<br>① 「掛け合わせる」をオンにする → ② 知識を枠に入れる（メイン1つ＋掛け合わせ1つ）→ ③ 「混ぜる ⚗️」を押す。' });
+    await guide({ step: '⑩ ① オンにする', text: '右上の<b>「掛け合わせる」</b>のスイッチを押して、オンにしよう。', open: function () { return call('openEmuKnowledgeLab', 'mix'); }, block: true,
       find: ['[data-tour="mix-toggle"]'], signal: function () { return docs().some(function (doc) { var input = doc.querySelector('#mixMode'); return input && input.checked; }); } });
-    await guide({ step: '⑩ 材料を選ぶ', text: '好きな分野を開いて、読んだ知識の<b>「＋ 枠に入れる」</b>を押そう。<br><b>メイン1つ＋掛け合わせ1つ以上</b>を入れれば、混ぜられるよ。空の枠からも選べるよ。',
+    await guide({ step: '⑩ ② 枠に入れる', text: '分野を押して開き、知識の<b>「＋ 枠に入れる」</b>を押そう。<br><b>メイン1つ＋掛け合わせ1つ</b>が入れば準備OK。下の空いている枠を押して選んでもいいよ。',
       find: function () { return find(['#mixPick [data-pick]:not(.is-placed)', '#mixItems [data-take]:not(.on)', '#mixFields [data-field]', '#mixSlots [data-slot].is-empty']); },
       signal: function () { return !!find({ sel: '#mixGo', enabled: true }); } });
-    await guide({ step: '⑩ 混ぜてみる', text: '<b>「混ぜる ⚗️」</b>を押そう。外部への送信説明を読んで、使うかどうかはきみが決めてね。<br>結果ができるまで待とう。', find: [{ sel: '#mixGo', enabled: true }],
+    await guide({ step: '⑩ ③ 混ぜる', text: '準備できた！<b>「混ぜる ⚗️」</b>を押そう。<br>AI に送る内容の説明が出たら、読んで決めてね。結果ができるまで少し待とう。', find: [{ sel: '#mixGo', enabled: true }], block: 'untilClick',
       signal: function () { return !!find('#mixStage.burst.done .mix-result:not(.error)'); } });
     await nice('混ざった！⚗️ 新しい発見を読んでみよう。まだ確かめていない仮説だから、試して確かめていけるよ。');
   } });

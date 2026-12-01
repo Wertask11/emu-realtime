@@ -172,3 +172,6 @@ img.ob-fridge { display: block; object-fit: cover; background: #fff; border: 3px
 .ob-bubble.ob-nudge { animation: obNudge .45s ease; }
 @keyframes obNudge { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 .ob-live { display: inline-block; min-width: 1em; text-align: center; color: #c4552b; }
+
+/* 12/1 夜 オーナー「ロゴ画面をタップで SchoolPark 画面に（音を出す）」：ログイン済みで開いたときも、押されるまでロゴ画面を前に出しておく */
+html.ob-logo-hold #logoScreen { display: flex !important; position: fixed; inset: 0; z-index: 100004; }

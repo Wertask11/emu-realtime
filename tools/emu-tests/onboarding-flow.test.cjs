@@ -140,7 +140,11 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await press('#compareSources');
     await page.locator('#obCoach .text', { hasText: '研究の結果' }).waitFor({ timeout: 8000 }).catch(async e => { throw new Error('now: ' + await text() + ' cmp=' + await page.frameLocator('#experience').locator('#comparison').evaluate(e => e.hidden + '|' + e.textContent)); }); await next();
     await page.locator('#obCoach .text', { hasText: 'いい研究' }).waitFor(); await next();
-    /* ⑩ かけ合わせる。オンにしただけでは完了しない */
+    /* ⑩ かけ合わせる。先に説明 → オンにする（ほかは押せない）→ 混ぜる。オンにしただけでは完了しない */
+    await page.locator('#obCoach .text', { hasText: '新しい発見' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: '手順は3つ' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: 'オンにしよう' }).waitFor();
+    assert.equal(await page.locator('#obCoach .ob-actions button', { hasText: 'この画面にもどる' }).count(), 1, '失敗にしない「もどる」');
     await press('[data-tour="mix-toggle"]');
     await press('#mixGo');
     await page.locator('#obCoach .text', { hasText: '混ざった' }).waitFor(); await next();

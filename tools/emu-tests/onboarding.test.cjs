@@ -117,3 +117,24 @@ test('全員に出す設定（rollout=all）：?onboarding=1 が無くても出�
     await page.locator('.ob-brand').waitFor();
   } finally { await ctx.close(); }
 });
+
+/* 12/1 夜 オーナー「ロゴ画面クリック（タップ）で SchoolPark 画面にして。あと音出ない」：ログインしたことのある端末でも、ロゴを押すまで始めない */
+test('ログインしたことのある端末：ロゴ画面を前に出したまま待ち、押したら SchoolPark（押す前に自動で始めない＝音が出せる）', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+  await ctx.addInitScript(() => { localStorage.setItem('ches_uid', 'u1'); });
+  await ctx.route('https://emu-realtime.onrender.com/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ rollout: 'all' }), headers: { 'access-control-allow-origin': '*' } }));
+  await ctx.route('http://emu.test/**', r => { const u = new URL(r.request().url());
+    if (u.pathname === '/') return r.fulfill({ contentType: 'text/html', body: PAGE.replace('<div id="logoScreen" style="position:fixed;inset:0">', '<div id="logoScreen" style="position:fixed;inset:0;display:none">') });
+    const f = path.join(PUB, u.pathname); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
+    r.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.css') ? 'text/css' : 'text/javascript' }); });
+  const page = await ctx.newPage();
+  try {
+    await page.goto('http://emu.test/'); await page.waitForTimeout(1200);
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ob-logo-hold')), true);
+    assert.equal(await page.locator('#logoScreen').isVisible(), true, 'ロゴ画面を前に出す');
+    assert.equal(await page.locator('.ob-brand').count(), 0, '押す前に始めない');
+    await page.click('#logoScreen');
+    await page.locator('.ob-brand').waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ob-logo-hold')), false);
+  } finally { await ctx.close(); }
+});
