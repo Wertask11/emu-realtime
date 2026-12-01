@@ -655,6 +655,16 @@
     })();
     return introPromise;
   }
+  function retryReason(error) {
+    // Only our fixed labels/statuses enter the UI; never echo response bodies,
+    // credentials, personal text or raw exception messages into HTML.
+    if (error && error.status === 429 || error && error.message === 'RESOURCE_EXHAUSTED') return 'いま利用が集中しています。少し待ってからためしてください。';
+    if (error && (error.status === 401 || error.status === 403)) return 'ログインと、このパスポートの状態を確認してください。';
+    if (error && error.status >= 500) return '保存先が応答できませんでした。完了した操作はくり返さず、保存を確認します。';
+    if (error && error.message === 'TEXT_NOT_READY') return 'Knowledge Textを読み込めませんでした。もう一度開いてください。';
+    if (error && error.message === 'FEED_NOT_READY') return '知識の一覧を読み込めませんでした。もう一度開いてください。';
+    return '画面の切り替えを確認できませんでした。同じ体験からやり直せます。';
+  }
   async function run() {
     if (running) return;
     running = true;
@@ -689,11 +699,11 @@
             if (maintenanceActive()) { quiet(); await waitFor(function () { return !maintenanceActive(); }, 0); continue; }
             /* 12/1 夜 オーナー「何故か進行不能になる」：画面がいっしゅん変わった（読み込み直し・ログインの更新）だけなら、
                「完了を確認できなかった」で止めずに、その場面をもう一度いっしょにやる */
-            if (!experienced && error && error.message === 'CHAPTER_RETRY' && (retries[ch.step] = (retries[ch.step] || 0) + 1) <= 3) {
+            if (!experienced && error && ['CHAPTER_RETRY', 'GUIDE_WATCH_FAILED', 'TEXT_NOT_READY', 'FEED_NOT_READY'].indexOf(error.message) >= 0 && (retries[ch.step] = (retries[ch.step] || 0) + 1) <= 3) {
               point(null); await say({ step: '', text: 'あれ、画面が変わったみたい。<br>もう一度、いっしょにやろう！', actions: [{ label: 'つづける', primary: true }] }); continue;
             }
             point(null);
-            await say({ step: '続きは保存されています', text: 'まだ完了を確認できなかったよ。<br>通信や画面を確かめて、もう一度やってみよう。プレゼントも、確認できてから渡すね。', actions: [{ label: experienced ? '保存をもう一度確認する' : 'この体験をやり直す', primary: true }] });
+            await say({ step: '続きは保存されています', text: 'まだ完了を確認できなかったよ。<br>通信や画面を確かめて、もう一度やってみよう。プレゼントも、確認できてから渡すね。<br><small>' + retryReason(error) + '</small>', actions: [{ label: experienced ? '保存をもう一度確認する' : 'この体験をやり直す', primary: true }] });
           }
         }
       }
