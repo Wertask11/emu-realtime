@@ -74,6 +74,11 @@ for (const width of [390, 1440]) {
         await page.locator('#obCoach .step', { hasText: 'お話を開く' }).waitFor();
         await frame.locator(`#detailList .bfx-book[data-title="${blue ? '小さく続ける' : 'お金の記録'}"]`).click();
         await page.locator('#obCoach .step', { hasText: '読んで、役に立った' }).waitFor();
+        if (blue && process.env.ONBOARDING_SCREENSHOTS) {
+          await frame.locator('.bfx-fx').waitFor({ state: 'detached' });
+          fs.mkdirSync(process.env.ONBOARDING_SCREENSHOTS, { recursive: true });
+          await page.screenshot({ path: path.join(process.env.ONBOARDING_SCREENSHOTS, `text-blue-${width}.png`) });
+        }
         await frame.locator('#r1Helpful').click();
         await page.locator('#obCoach .text', { hasText: 'ありがとう' }).waitFor(); await x.next();
         await page.waitForFunction(() => window.__finished);
