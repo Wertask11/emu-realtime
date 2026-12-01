@@ -8,7 +8,8 @@
      鍵が決まっている（["emuer-v2", uid, "onboarding"|"mission", 名前]）ので、何度押しても1つ。
      応援・公式ショップでそのまま使え、あとでウォレットへ移せる（ログインボーナスの「アプリ内EMUERで受け取る」と同じ）。
    - ミッションの達成は、サーバーが記録から数える（自分で「できた」と言っても受け取れない）。
-   - 額は運営が管理画面で変えられる（sp_onboarding_config/main）。1人の合計の上限 1,000（チュートリアルの 400 は別）。 */
+   - 額は運営が管理画面で変えられる（sp_onboarding_config/main）。1人の合計の上限 1,000（チュートリアルの 400 は別）。
+   - だれに出すか（rollout）：ふだんは全員（12/1 オーナー「全員にやらせる（スキップ不可）」）。止めたいときは運営が 'owner' にする。 */
 const crypto = require('crypto');
 
 const STEPS = ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16'];
@@ -105,7 +106,7 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
         const n = Math.min(m.goal, Number(c[m.count] || 0));
         return { id: m.id, title: m.title, desc: m.desc, goal: m.goal, reward: m.reward, n, state: claimed[m.id] ? 'claimed' : n >= m.goal ? 'ready' : 'open' };
       });
-      return res.json({ ok: true, onboarding: v, missions, earned: Number(st.missionEarned || 0), cap: MISSION_CAP, rollout: cfg.rollout || 'owner' });
+      return res.json({ ok: true, onboarding: v, missions, earned: Number(st.missionEarned || 0), cap: MISSION_CAP, rollout: cfg.rollout || 'all' });
     } catch (e) { return res.status(500).json({ error: 'ONBOARDING_READ_FAILED' }); }
   });
 
@@ -164,7 +165,7 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
   /* 運営：額と、だれに出すか（owner：運営だけ／all：全員） */
   router.get('/config', requireOwner, async (req, res) => {
     const cfg = await config();
-    return res.json({ ok: true, rollout: cfg.rollout || 'owner', missions: missionList(cfg), gifts: GIFTS });
+    return res.json({ ok: true, rollout: cfg.rollout || 'all', missions: missionList(cfg), gifts: GIFTS });
   });
   router.put('/config', requireOwner, async (req, res) => {
     const body = req.body || {}, patch = {};
@@ -175,10 +176,10 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     }
     await cfgRef().set({ ...patch, updatedAt: now() }, { merge: true });
     const cfg = await config();
-    return res.json({ ok: true, rollout: cfg.rollout || 'owner', missions: missionList(cfg) });
+    return res.json({ ok: true, rollout: cfg.rollout || 'all', missions: missionList(cfg) });
   });
   /* だれに出すか（ログイン前でも読める。中身は「owner」か「all」だけ） */
-  router.get('/rollout', async (req, res) => { const cfg = await config(); res.set('Cache-Control', 'public, max-age=60'); return res.json({ rollout: cfg.rollout || 'owner' }); });
+  router.get('/rollout', async (req, res) => { const cfg = await config(); res.set('Cache-Control', 'public, max-age=60'); return res.json({ rollout: cfg.rollout || 'all' }); });
 
   return { router };
 }

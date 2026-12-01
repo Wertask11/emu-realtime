@@ -52,11 +52,15 @@
 
 1人の合計の上限：1,000 EMUER（チュートリアル 400 を除く）。額は管理画面で変えられる。
 
-## 作る順
-1. **土台**：サーバー（進み具合・1回だけの報酬・ミッション判定）、冷蔵庫くんの会話の部品、②③④ の演出、⑤（パスポート）。
-2. ⑥〜⑬（Emu の中の体験）。
-3. ⑭〜⑰（City・マイCity・冷蔵庫くんに聞く・最後のプレゼント）＋ミッション帳。
-4. 全員に出す（フラグを外す）。
+## 作ったもの（12/1）
+- 段1（#439）：サーバー `backend/onboarding.js`、②③④⑤ `frontend/public/onboarding/onboarding.js`
+- 段2・3：⑥〜⑰ `frontend/public/onboarding/chapters.js`、ミッション帳 `frontend/public/onboarding/missions.js`（メニューの「📜 ミッション」）
+- 全員に出す：サーバーの rollout はふだん 'all'。止めるときは運営が `PUT /api/emu/onboarding/config {rollout:'owner'}`。
+  サーバーに聞けないとき（古いサーバー・通信できない）は今までどおりの動き（ロゴ → ログイン画面）。
+- ⑥〜⑯ は本物の画面を開き、押すところを光らせて待つ。投稿・役に立った・応援はサーバーの数で確かめる。
+  見つからない・うまく動かないときは、しばらくして「うまくいかないときは、つぎへ」が出る（止まらない）。
+- すでにパスポートのある人は、⑤ で名前・画像を聞き直さない（パスポートを見せて次へ）。
+- テスト：`backend/onboarding.test.js`、`tools/emu-tests/onboarding.test.cjs`、`tools/emu-tests/onboarding-flow.test.cjs`（⑤〜⑰ を通しで）
 
 ## 気をつけること
 - 新しいアカウントを作り直せば 400 EMUER をもらい直せる。LINE・Google・メールの1アカウント＝1回。月の上限（コントラクト）の中。
