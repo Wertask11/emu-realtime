@@ -153,7 +153,7 @@ function renderMenu() {
       ${v.badge ? `<span class="tag" style="background:${v.color}">${v.badge}</span>` : ''}
       ${variantCupSvg(v)}
       <div class="name">${v.name}</div>
-      <div class="price">¥${v.price}</div>
+      <div class="price">${v.description}</div>
     </div>
   `).join('');
 

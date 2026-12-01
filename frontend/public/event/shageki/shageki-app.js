@@ -173,7 +173,7 @@ function startGame(gun) {
   buildTargets();
   updateAmmoUI();
   updateHUD();
-  setMsg('的を狙ってクリック！');
+  setMsg(matchMedia('(pointer: coarse)').matches ? '的を狙ってタップ！' : '的を狙ってクリック！');
 
   gameOverlay.classList.add('show');
 

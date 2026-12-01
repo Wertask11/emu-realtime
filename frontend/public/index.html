@@ -3873,8 +3873,10 @@ body.room3-open .emu-page-close {
 .esn-avatar {
   width:32px; height:32px; flex:0 0 32px; border-radius:50%;
   background:#f08300; color:#fff; font-size:13px; font-weight:700;
-  display:flex; align-items:center; justify-content:center;
+  display:flex; align-items:center; justify-content:center; overflow:hidden;
 }
+.esn-avatar.has-photo { background:#efe9df; }
+.esn-avatar img { width:100%; height:100%; object-fit:cover; display:block; }
 .esn-user-text { display:flex; flex-direction:column; gap:2px; min-width:0; }
 .esn-user-text b { font-size:13px; font-weight:500; color:#3b382f; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .esn-user-text small { font-size:10px; letter-spacing:.1em; color:#c08a3e; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -15200,7 +15202,7 @@ function emuSideNavSync() {
   if (p) {
     set('esnUserName', p.name);
     set('esnUserSub', p.short);
-    set('esnAvatar', p.initial);
+    emuPaintSideAvatar(p.initial);
   }
   /* 名前が分かったので、右上（スマホ）も描き直す */
   try { emuPaintHeaderIdentity(); } catch (e) {}
@@ -16668,8 +16670,42 @@ function _emuPaintIdentityButton(btn) {
   btn.classList.remove('emu-head-has-avatar');
   btn.removeAttribute('aria-label'); btn.removeAttribute('title');
 }
+/* 左タブの下のプロフィール（12/1 オーナー：「プロフィールの画像も反映させて」）。
+   写真があれば丸く切って出し、無ければ・読めなければ名前の頭文字。
+   右上と違って「名前だけ表示」の設定は見ない（知識を読むの左の列と同じ） */
+var _esnInitial = '';
+function emuPaintSideAvatar(initial) {
+  if (typeof initial === 'string' && initial) _esnInitial = initial;
+  const el = document.getElementById('esnAvatar');
+  if (!el) return;
+  let avatar = '';
+  try {
+    const addr = _emuAddress();
+    let me = addr ? emuProfileKnown(addr) : null;
+    if (addr && me === undefined) {
+      const cached = _emuSafeAvatar(localStorage.getItem('ches_avatar') || '');
+      me = cached ? { avatar: cached } : null;
+    }
+    if (me && me.avatar && me.avatar !== _emuHeadBroken) avatar = String(me.avatar);
+  } catch (_) {}
+  const cur = el.querySelector('img');
+  if (avatar) {
+    if (cur && cur.getAttribute('src') === avatar) return;
+    const img = document.createElement('img');
+    img.alt = ''; img.decoding = 'async';
+    img.addEventListener('error', function () { _emuHeadBroken = avatar; emuPaintSideAvatar(); });
+    img.src = avatar;
+    el.replaceChildren(img); el.classList.add('has-photo');
+    return;
+  }
+  const text = _esnInitial || '–';
+  if (cur || el.textContent !== text) { el.textContent = text; el.classList.remove('has-photo'); }
+}
+window.emuPaintSideAvatar = emuPaintSideAvatar;
+
 function emuPaintHeaderIdentity() {
   _emuPaintIdentityButton(document.getElementById('walletAddressButton'));
+  try { emuPaintSideAvatar(); } catch (_) {}
   const buttons = [document.getElementById('emuHeaderProfile')];
   /* SchoolPark は2つの枠のどちらかで開く。ふつうは spDaoFrame。
      「みてみる」「City の公式ショップで使う」などからは spRoomFrame（小部屋）で開く。
