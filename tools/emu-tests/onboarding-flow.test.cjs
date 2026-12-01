@@ -22,8 +22,13 @@ function fixtureBootstrap() {
   const send = (type, data = {}) => document.querySelector('iframe').contentWindow.postMessage({ type, ...data }, location.origin);
   const show = h => { const f = document.querySelector('iframe'); f.contentDocument.body.innerHTML = h; return f.contentDocument; };
   window.showEmuFeed = () => {
-    const doc = show('<button data-compose>＋ 知識を届ける</button><form id="cmp" hidden><details id="composeThemeFold"><summary>テーマ：<b data-theme-now>経験</b></summary><div id="composeThemes"><button type="button" class="active" aria-pressed="true">経験</button><button type="button" id="th2" aria-pressed="false">失敗</button></div></details><input id="title" required aria-label="タイトル"><textarea id="body"></textarea><input id="tags"><button type="button" data-proofread>🧊 冷蔵庫くんに整えてもらう</button><button type="button" id="talk">🗣️ 冷蔵庫くんと話して書く</button><button type="button" id="matome">📝 投稿用にまとめて</button><button id="publish">知識を届ける</button></form><button data-react="good">役に立った</button><button data-cheer>💐 応援</button>');
+    const doc = show('<button data-compose>＋ 知識を届ける</button><form id="cmp" hidden><details id="composeThemeFold"><summary>テーマ：<b data-theme-now>経験</b></summary><div id="composeThemes"><button type="button" class="active" aria-pressed="true">経験</button><button type="button" id="th2" aria-pressed="false">失敗</button></div></details><input id="title" required aria-label="タイトル"><textarea id="body"></textarea><input id="tags"><button type="button" data-proofread>🧊 冷蔵庫くんに整えてもらう</button><button type="button" id="talk">🗣️ 冷蔵庫くんと話して書く</button><div data-talk-panel hidden><div data-talk-log></div><textarea data-talk-input></textarea><button type="button" data-talk-send>送る</button><button type="button" id="matome" data-talk-draft>📝 投稿用にまとめて</button><div data-talk-preview hidden>案<button type="button" data-talk-use>この案を使う</button></div></div><button id="publish">知識を届ける</button></form><button data-react="good">役に立った</button><button data-cheer>💐 応援</button>');
     doc.querySelector('[data-compose]').onclick = () => { doc.querySelector('form').hidden = false; };
+    const P = doc.querySelector('[data-talk-panel]'), L = doc.querySelector('[data-talk-log]'), row = (me, t) => { const r = doc.createElement('div'); if (me) r.setAttribute('style', 'display:flex;justify-content:flex-end'); r.textContent = t; L.append(r); };
+    doc.querySelector('#talk').onclick = () => { P.hidden = false; row(false, 'いっしょに書こう'); };
+    doc.querySelector('[data-talk-send]').onclick = () => { const v = doc.querySelector('[data-talk-input]').value.trim(); if (!v) return; row(true, v); setTimeout(() => row(false, 'いいね！'), 300); };
+    doc.querySelector('[data-talk-draft]').onclick = () => { if (!L.querySelector('[style]')) { row(false, 'まずは話してみてね'); return; } doc.querySelector('[data-talk-preview]').hidden = false; };
+    doc.querySelector('[data-talk-use]').onclick = () => { doc.querySelector('#title').value = 'はじめまして'; doc.querySelector('#body').value = 'よろしくね'; doc.querySelector('[data-talk-preview]').hidden = true; };
     doc.querySelector('form').onsubmit = e => { e.preventDefault(); hit('post').then(() => send('emu-knowledge-post-added', { post: { id: Date.now() } })); };
     doc.querySelector('[data-react]').onclick = () => hit('good').then(() => send('emu-knowledge-reaction-result', { ok: true }));
     doc.querySelector('[data-cheer]').onclick = () => { let b = doc.querySelector('[data-cheer-amount]'); if (!b) { b = doc.createElement('button'); b.dataset.cheerAmount = '1'; b.textContent = '1 EMUER'; doc.body.append(b); b.onclick = () => hit('cheer'); } };
@@ -124,9 +129,15 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await press('#th2');
     await page.locator('#obCoach .text', { hasText: '今回は特別に' }).waitFor();
     await press('#talk');
-    await page.locator('#obCoach .text', { hasText: '投稿用にまとめて' }).waitFor();
-    await F.locator('#title').fill('はじめまして'); await F.locator('#body').fill('よろしくね');
+    /* 12/1 夜 オーナー「話してないのに まとめて はおかしい」：まず話す → 返事 → まとめる → 案を使う */
+    await page.locator('#obCoach .text', { hasText: '話してみよう' }).waitFor().catch(() => {});
+    await page.locator('#obCoach .text', { hasText: '「送る」' }).waitFor();
+    assert.equal(await page.locator('#obCoach .text', { hasText: '投稿用にまとめて' }).count(), 0, '話す前に「まとめて」を出さない');
+    await F.locator('[data-talk-input]').fill('朝ごはんを作った'); await F.locator('[data-talk-send]').click();
+    await page.locator('#obCoach .text', { hasText: '話してくれてありがとう' }).waitFor({ timeout: 8000 });
     await press('#matome');
+    await page.locator('#obCoach .text', { hasText: 'この案を使う' }).waitFor({ timeout: 8000 });
+    await press('[data-talk-use]');
     await page.locator('#obCoach .text', { hasText: 'タイトル' }).waitFor({ timeout: 10000 }); await next();
     await page.locator('#obCoach .text', { hasText: '本文' }).waitFor(); await next();
     await page.locator('#obCoach .text', { hasText: 'タグ' }).waitFor();
@@ -170,6 +181,7 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.locator('#obCoach .text', { hasText: 'オンにしよう' }).waitFor();
     assert.equal(await page.locator('#obCoach .ob-actions button', { hasText: 'この画面にもどる' }).count(), 1, '失敗にしない「もどる」');
     await press('[data-tour="mix-toggle"]');
+    await page.locator('#obCoach .text', { hasText: '準備できた' }).waitFor({ timeout: 10000 });
     await press('#mixGo');
     await page.locator('#obCoach .text', { hasText: '混ざった' }).waitFor(); await next();
     /* ⑪ ナレッジテキスト：知識を探す の「Knowledge Textを開く」から → 本棚 → 本 → 読んで役に立った。ほかは押せない */
@@ -193,7 +205,7 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await press('[data-tour="practice-guild"]');
     await page.locator('#obCoach .text', { hasText: 'LEARN の扉' }).waitFor();
     await press('#dLearn');
-    assert.equal(await page.locator('#obCoach .ob-actions button', { hasText: '#001 を開く' }).count(), 1, '読み込めないときの「#001 を開く」');
+    await page.locator('#obCoach .ob-actions button', { hasText: '#001 を開く' }).waitFor({ timeout: 10000 });
     await press('text=#001');
     await page.locator('#obCoach .text', { hasText: 'Emu の知識を、やってみる' }).waitFor(); await next();
     await press('.sp-try-btn');

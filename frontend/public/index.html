@@ -17722,7 +17722,10 @@ async function spPassportLoad(force) {
       wallet: me.wallet || '', ches: me.ches || '',
       aliases: me.aliases || [],
       name: name, initial: name.slice(0, 1),
-      createdAt: d.createdAt || 0, provider: d.provider || '',
+      /* 12/1 夜 オーナー「入った日が出てない」「入り方が不明はおかしい」：アカウントの記録（ches_accounts）が読めないうち（作った直後）は空になっていた。
+         番号の発行日と、いまのログイン（ゲスト＝匿名）で補う */
+      createdAt: d.createdAt || Number((identityNow && identityNow.createdAt) || 0) || Date.parse((window.auth?.currentUser?.metadata && window.auth.currentUser.metadata.creationTime) || '') || 0,
+      provider: d.provider || (window.auth?.currentUser?.isAnonymous ? 'anonymous' : ''),
       /* パスポートを発行した日。信用スコアの「在籍」をここから数える。
          サーバーが sp_identities に createdAt を、ches_accounts に
          spidLinkedAt を書く。どちらも無い古いアカウントは、
