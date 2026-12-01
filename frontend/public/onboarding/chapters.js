@@ -124,7 +124,7 @@
         if (o.signal && await o.signal({ clicked: clicked, received: received })) { resolveDone(true); return true; }
         return false;
       }, 0, abort.signal);
-      var result = await T.say({ step: o.step, text: o.text, mode: 'guide', actions: o.open ? [{ label: 'この画面にもどる', onClick: function () { reopen(); return false; } }] : [], wait: done });
+      var result = await T.say({ step: o.step, text: o.text, mode: 'guide', actions: (o.open ? [{ label: 'この画面にもどる', onClick: function () { reopen(); return false; } }] : []).concat(o.actions || []), wait: done });
       if (result !== true) throw new Error('CHAPTER_RETRY');
     } finally { finished = true; abort.abort(); clean.forEach(function (off) { off(); }); T.point(null); }
   }
@@ -338,7 +338,12 @@
     await guide({ step: '⑫ ギルドホールへ', text: '<b>ギルドホール</b>に行こう。光っているボタンを押してね。', open: function () { return call('showEmuPractice'); }, openWait: 900,
       find: [{ sel: '[data-tour="practice-guild"]' }, { sel: '.sp-qh-hall' }], block: true });
     await guide({ step: '⑫ LEARN の扉', text: 'ギルドは5つ。扉を押すと、そのギルドに入れるよ。<br>まずは学ぶギルド、<b>LEARN の扉</b>を押そう。', find: [{ sel: 'button.gh-door', text: /LEARN/ }, { sel: '.gh-slide', text: /LEARN/ }], block: true });
-    await guide({ step: '⑫ #001', text: 'LEARN のクエストが並んでいるよ。<br><b>#001「Emu の知識を、やってみる」</b>を押して開こう。', find: [{ sel: '[data-tour="quest-list"]', text: /Emu.*知識/ }, { text: /#001/ }], block: true });
+    /* 12/1 夜 オーナー「読み込めてないとこうなる」：クエストの一覧がまだ読み込めていない（「いま受けられるクエストはありません」）ときも止めない。
+       「#001 を開く」で、読み込めたクエストから #001 を直接開く（読み込めていなければクエストの画面を開き直す） */
+    var q001 = function () { var app = call('spDaoAppSafe'), qs = (app && app.state && app.state.quests) || []; return qs.filter(function (q) { return q.series === 'general' && Number(q.questNumber) === 1 && !q.parentQuestId; })[0] || null; };
+    await guide({ step: '⑫ #001', text: 'LEARN のクエストが並んでいるよ。<br><b>#001「Emu の知識を、やってみる」</b>を押して開こう。<br><small>（読み込み中で出てこないときは、下の「#001 を開く」でもOK）</small>', find: [{ sel: '[data-tour="quest-list"]', text: /Emu.*知識/ }, { text: /#001/ }], block: true,
+      signal: function (st) { return st.clicked || !!find('.sp-try-btn'); },
+      actions: [{ label: '#001 を開く', onClick: function () { var app = call('spDaoAppSafe'), q = q001(); try { if (q && app && typeof app.openExp === 'function') app.openExp(q.id)(); else call('openEmuPractice', 'experiments'); } catch (e) {} return false; } }] });
     /* 12/1 夜 オーナー「説明・誘導・導線・フォーカス不足」「先に進めん」：
        #001 の画面には「やってみる」ボタンが無い。下の「やってみた記録を書く」から、記録の画面（試した知識・やったこと・分かったこと）を1つずつ */
     await show('⑫ #001', 'これが <b>#001「Emu の知識を、やってみる」</b>。<br>知識を一度じっさいに試して、やったこと・分かったことを記録するクエストだよ。<br>記録すると、きみの<b>知恵</b>になるんだ。', [{ text: /#001/ }], 'わかった');
@@ -358,7 +363,12 @@
         if (!quest || Date.now() - last < 8000) return false; last = Date.now(); T.evidence = { questId: quest.id };
         return (await T.api('/progress?step=s12&questId=' + encodeURIComponent(quest.id))).completed;
       }; })() });
-    await nice('試した記録を残せたね！ つぎは知恵ライブラリで見てみよう。');
+    /* 12/1 夜「被ってる」「先に進めない」：記録のあとの「知恵が、ひとつ残りました」の窓に冷蔵庫くんが重なっていた。その窓の「知恵ライブラリで見る」を押してもらう */
+    if (await T.waitFor(function () { var c = d.getElementById('spWisdomCelebrate'); return c && !c.hidden; }, 4000)) {
+      await guide({ step: '⑫ 知恵が残った', text: '試した記録を残せたね！ きみの<b>知恵</b>がひとつ残ったよ。<br><b>「知恵ライブラリで見る」</b>を押してみよう。', find: ['#spWisdomCelebrate .spwc-primary'], block: true });
+    } else {
+      await nice('試した記録を残せたね！ つぎは知恵ライブラリで見てみよう。');
+    }
   } });
 
   /* ⑬ 知恵ライブラリ */
