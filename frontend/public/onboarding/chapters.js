@@ -65,7 +65,8 @@
     var foundWait = T.waitFor(function () { target = find(o.find); return target; }, 15000);
     var escape = new Promise(function (r) { setTimeout(function () { r('escape'); }, o.escapeMs || 40000); });
     var helpNow = false;
-    var says = T.say({ step: o.step, text: o.text, actions: [], wait: (async function () {
+    /* 押してもらうときは、冷蔵庫くんは小さく・押すところのそばへ（12/1 夜 オーナー「ガイドの時みたいに」） */
+    var says = T.say({ step: o.step, text: o.text, mode: 'guide', actions: [], wait: (async function () {
       var t = o.find ? await foundWait : null;
       if (t) T.point(rectProxy(t));
       var signals = [];
@@ -134,7 +135,13 @@
   /* ⑧ 応援（EMUER が無い → 冷蔵庫くんから 100 → 応援してみる） */
   CH.push({ step: 's08', run: async function () {
     await T.say({ step: '⑧ 応援', text: 'もう1つ。投稿に<b>💐「応援」</b>もできるよ。EMUER（この街のお金）を書いた人に贈るんだ。<br>……あれ？きみ、まだ EMUER を持っていないね。' });
-    try { await T.api('/gift', { kind: 'gift100' }); } catch (e) {}
+    var gave = true;
+    try { await T.api('/gift', { kind: 'gift100' }); } catch (e) { if (e && e.status === 429) gave = false; }
+    if (!gave) {
+      /* ゲストのプレゼントは、同じ回線から1日に3回まで（作り直してもらい直すのを防ぐ） */
+      await T.say({ step: '⑧ 応援', text: 'ごめんね、きょうはプレゼントを配りすぎちゃった…。<br>応援は、EMUER がたまったら<b>💐</b>からできるよ。つぎへ行こう！' });
+      return;
+    }
     await giftBox(100, 'とくべつに、ぼくから 100 EMUER をあげる！<br>これで応援してみよう。');
     try { if (typeof w.emuerV2RefreshBalance === 'function') w.emuerV2RefreshBalance(); } catch (e) {}
     var base = await countOf('cheer3');
@@ -217,11 +224,21 @@
   /* ⑰ ぜんぶ終わり → 300 EMUER ＋ ミッション帳 */
   OB.finale = async function () {
     T.point(null);
-    try { await T.api('/gift', { kind: 'complete300' }); } catch (e) {}
+    /* ゲストのパスポートは、さいごに「失くさないように」つなぐ（12/1 夜 オーナー）。つながないと 300 は受け取れない */
+    var L = w.EmuObLink;
+    if (L && L.pending) { await Promise.race([L.pending, T.sleep(20000)]); }
+    var me = null; try { me = await T.load(); } catch (e) {}
+    if ((me && me.guest && !me.linked) || (L && L.result())) {
+      var ok = await T.connect();
+      if (!ok) { T.quiet(); return false; }
+      try { me = await T.load(); } catch (e) {}
+    }
+    try { await T.api('/gift', { kind: 'complete300' }); } catch (e) { if (e && e.body && e.body.error === 'LINK_REQUIRED') { T.quiet(); return false; } }
     await giftBox(300, 'ぜんぶ回ってくれてありがとう！<br>はじめての冒険、クリア！🎉');
     try { if (typeof w.emuerV2RefreshBalance === 'function') w.emuerV2RefreshBalance(); } catch (e) {}
     await T.say({ step: '⑰ クリア', text: 'これからは<b>ミッション</b>に挑戦してね。<br>3日つづけてログイン、知識を投稿… クリアすると EMUER がもらえるよ。<b>メニューの「📜 ミッション」</b>からいつでも見られる。', actions: [{ label: 'ミッションを見る', primary: true }, { label: 'あとで' }] })
       .then(function (i) { if (i === 0 && w.EmuMissions) w.EmuMissions.open(); });
     T.quiet();
+    return true;
   };
 })();

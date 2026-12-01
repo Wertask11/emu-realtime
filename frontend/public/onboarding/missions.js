@@ -58,7 +58,7 @@
             msg.textContent = vv.amount ? '🎉 +' + vv.amount + ' EMUER を受け取りました（アプリ内EMUER）' : 'クリア！';
             try { if (typeof window.emuerV2RefreshBalance === 'function') window.emuerV2RefreshBalance(); } catch (e) {}
             await paint(back);
-          } catch (e) { msg.textContent = '受け取れませんでした（' + e.message + '）'; b.disabled = false; }
+          } catch (e) { msg.textContent = e.message === 'LINK_REQUIRED' ? 'パスポートを LINE・Google・メール・ウォレットのどれかにつなぐと受け取れます（パスポートの「連携ログイン方法」から）。' : '受け取れませんでした（' + e.message + '）'; b.disabled = false; }
         };
       });
     } catch (e) { list.innerHTML = '<p style="margin:8px">ミッションを読めませんでした。ログインしてから開いてください。</p>'; }

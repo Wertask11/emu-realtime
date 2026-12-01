@@ -53,12 +53,56 @@ test('?onboarding=1：② SchoolPark → ③ 本と扉 → ④ 見本の上に �
     await page.locator('.ob-coach:not([hidden])').waitFor();
     assert.match(await page.locator('.ob-bubble .text').innerText(), /冷蔵庫くん/);
     assert.equal(await page.locator('#obCoach img.ob-fridge').getAttribute('src'), '/assets/mascot.jpg', 'いつもの冷蔵庫くんの絵');
+    assert.match(await page.locator('.ob-bubble .text').innerText(), /SchoolPark の頼れる相棒さ/);
+    assert.equal(await page.locator('#obCoach.ob-talk').count(), 1, '話すときは、まん中に大きく');
+    assert.equal(await page.locator('.ob-dim:not([hidden])').count(), 1);
     for (let i = 0; i < 3; i++) { await page.click('.ob-actions button.primary'); await page.waitForTimeout(150); }
-    assert.match(await page.locator('.ob-bubble .text').innerText(), /どっちにする/);
+    assert.match(await page.locator('.ob-bubble .text').innerText(), /使ったことはある/);
+    await page.click('.ob-actions button:has-text("使ったことがある")'); await page.waitForTimeout(150);
+    assert.match(await page.locator('.ob-bubble .text').innerText(), /前と同じ方法/);
     await page.click('.ob-actions button.line');
     assert.equal(await page.evaluate(() => window.__line), 1, '今のログインの仕組みを呼ぶ');
     assert.equal(await page.evaluate(() => localStorage.getItem('emuOb.stage')), 'after-login', 'LINE から戻ったら続きから');
     assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test('はじめての人：ゲストのパスポートをその場で作る（LINE・Google へは行かない）。作れないときは LINE・Google で', async () => {
+  for (const works of [true, false]) {
+    const { ctx, page, errors } = await open('?onboarding=1');
+    try {
+      await page.evaluate((works) => { window.CHES.startGuest = async () => { window.__guest = 1; if (works) { window._chesEntered = true; window.connectedAccount = '0x' + 'b'.repeat(40); } return works; }; }, works);
+      await page.evaluate(() => { window.EmuOnboarding._welcome(); });
+      for (let i = 0; i < 3; i++) { await page.click('.ob-actions button.primary'); await page.waitForTimeout(150); }
+      await page.click('.ob-actions button:has-text("はじめて")');
+      await page.waitForFunction(() => window.__guest === 1);
+      if (works) {
+        await page.waitForFunction(() => window._chesEntered === true);
+        assert.equal(await page.evaluate(() => window.__line || window.__google || 0), 0, 'LINE・Google へは行かない');
+      } else {
+        await page.locator('.ob-bubble .text', { hasText: 'ごめんね' }).waitFor({ timeout: 8000 });
+        await page.click('.ob-actions button.primary');
+        await page.locator('.ob-bubble .text', { hasText: 'どっちで作る' }).waitFor({ timeout: 8000 });
+        assert.equal(await page.locator('.ob-actions button.line').count(), 1);
+      }
+      assert.deepEqual(errors, []);
+    } finally { await ctx.close(); }
+  }
+});
+
+test('② 文字の着地と音：音は音の時計に先に予約し、着地（52%）の瞬間に鳴る。1文字 1.25 秒', async () => {
+  const { ctx, page } = await open('?onboarding=1');
+  try {
+    const js = fs.readFileSync(path.join(PUB, 'onboarding/onboarding.js'), 'utf8');
+    const css = fs.readFileSync(path.join(PUB, 'onboarding/onboarding.css'), 'utf8');
+    const m = js.match(/LETTER_FALL = (\d+), LETTER_LAND = (\d+)/);
+    assert.ok(m); assert.equal(Number(m[2]) / Number(m[1]), 0.52, '着地は obFall の 52%');
+    assert.match(css, /@keyframes obFall[\s\S]*?52%\s*\{ transform: translateY\(0\)/);
+    assert.doesNotMatch(js, /setTimeout\(function \(\) \{ SFX\.letter/, '文字の音は setTimeout で鳴らさない');
+    assert.doesNotMatch(js, /SFX\.page|page: function/, 'めくる音は鳴らさない（12/1 オーナー）');
+    await page.click('#logoScreen');
+    await page.locator('.ob-brand-word span').first().waitFor();
+    assert.equal(await page.locator('.ob-brand-word span').first().evaluate(e => getComputedStyle(e).animationDuration), '1.25s');
   } finally { await ctx.close(); }
 });
 
