@@ -130,11 +130,21 @@
   }
   function call(name) { var f = w[name]; if (typeof f === 'function') { var a = [].slice.call(arguments, 1); return f.apply(w, a); } }
   async function nice(text) { await T.say({ step: '', text: text, actions: [{ label: 'つぎへ ›', primary: true }] }); }
-  function giftBox(amount, line) {
+  /* いまのアプリ内EMUER（応援・ショップに使える。/api/emu/gifts/me） */
+  async function balanceLine() {
+    try {
+      var h = await w.emuAuthHeaders(false);
+      var r = await fetch('https://emu-realtime.onrender.com/api/emu/gifts/me', { headers: h });
+      var v = await r.json();
+      return r.ok && v && v.ok ? '<br><small>いまのアプリ内EMUER：<b>' + Number(v.balance || 0).toLocaleString() + ' EMUER</b>（応援や公式ショップに使えるよ）</small>' : '';
+    } catch (e) { return ''; }
+  }
+  async function giftBox(amount, line) {
+    var bal = await balanceLine();
     return new Promise(function (resolve) {
       T.sfx.gift();
       var g = d.createElement('div'); g.className = 'ob-gift'; g.setAttribute('role', 'dialog');
-      g.innerHTML = '<div class="box"><div style="font-size:42px">🎁</div><div style="font-weight:700;margin:6px 0">冷蔵庫くんからプレゼント</div><div class="big">+' + amount + ' EMUER</div><p style="margin:8px 0 14px;color:#6b5a48">' + line + '</p><div class="ob-actions" style="justify-content:center"><button class="primary" type="button">ありがとう！</button></div></div>';
+      g.innerHTML = '<div class="box"><div style="font-size:42px">🎁</div><div style="font-weight:700;margin:6px 0">冷蔵庫くんからプレゼント</div><div class="big">+' + amount + ' EMUER</div><p style="margin:8px 0 14px;color:#6b5a48">' + line + bal + '</p><div class="ob-actions" style="justify-content:center"><button class="primary" type="button">ありがとう！</button></div></div>';
       d.body.appendChild(g); g.querySelector('button').onclick = function () { g.remove(); resolve(); };
     });
   }
@@ -378,35 +388,50 @@
     await nice('ここに、きみの知恵がたまっていく。📚 たくさん育てようね。');
   } });
 
-  /* ⑭ SchoolPark City：歩く・操作・見方 */
+  /* ⑭ SchoolPark City（12/1 夜 オーナー「説明不足・導線不足・誘導不足・フォーカス不足」） */
+  function keys(list) { return '<span class="ob-keys">' + list.map(function (k) { return '<kbd>' + k + '</kbd>'; }).join('') + '</span>'; }
   CH.push({ step: 's14', run: async function () {
     var origin = null;
-    await guide({ step: '⑭ SchoolPark City', text: 'さいごの場所、<b>SchoolPark City</b>！街を歩いてみよう。<br><b>「3Dの街へ入る」</b>を押してね。', open: function () { call('showEmuCity'); }, openWait: 1600,
+    await T.say({ step: '⑭ SchoolPark City', text: 'さいごの場所、<b>SchoolPark City</b>！<br>みんなが集まる3Dの街だよ。お店や屋台、広場があって、12月はイルミネーションも見られるんだ。' });
+    await guide({ step: '⑭ 街へ入る', text: '<b>「3Dの街へ入る」</b>を押して、街に入ろう。', open: function () { call('showEmuCity'); }, openWait: 1600,
       find: [{ text: /3Dの街へ入る/ }], block: true });
-    await guide({ step: '⑭ 歩く・見る', text: isPhone()
-      ? '<b>右下のスティック</b>で歩くよ。<b>画面をなぞる</b>と見まわせる。お店や屋台に近づくと、ボタンが出るよ。少し歩いてみよう！'
-      : '<b>W A S D（または矢印キー）</b>で歩く、<b>ドラッグ</b>で見まわす。<b>床をクリック</b>するとそこまで歩くよ。お店や屋台に近づくとボタンが出る。少し歩いてみよう！',
+    await guide({ step: '⑭ ① 歩く', text: isPhone()
+      ? '<b>① 歩く</b>：<b>右下のスティック</b>を動かすと歩くよ。少し歩いてみよう！'
+      : '<b>① 歩く</b>：' + keys(['W', 'A', 'S', 'D']) + 'か ' + keys(['↑', '←', '↓', '→']) + ' で歩くよ。<br>少し歩いてみよう！',
       find: isPhone() ? '.cs-stick' : null,
-      until: 'signal', signal: function () { var canvas = find('.cs-canvas[data-position]'); if (!canvas) return false; var pos; try { pos = JSON.parse(canvas.dataset.position); } catch (e) { return false; } if (!origin) { origin = pos; return false; } return Math.hypot(pos.x - origin.x, pos.z - origin.z) >= 1.5; } });
-    await nice('じょうず！🏙️ 夜は縁日の屋台、12月はイルミネーションも見られるよ。');
+      signal: function () { var canvas = find('.cs-canvas[data-position]'); if (!canvas) return false; var pos; try { pos = JSON.parse(canvas.dataset.position); } catch (e) { return false; } if (!origin) { origin = pos; return false; } return Math.hypot(pos.x - origin.x, pos.z - origin.z) >= 1.5; } });
+    await T.say({ step: '⑭ ② 見まわす', mode: 'guide', text: '<b>② 見まわす</b>：' + (isPhone() ? '画面を<b>指でなぞる</b>' : '画面を<b>ドラッグ</b>') + 'すると、まわりを見まわせるよ。<br>' + (isPhone() ? '' : '<b>床をクリック</b>すると、そこまで歩いてくれる。'),
+      actions: [{ label: 'やってみた', primary: true }] });
+    await T.say({ step: '⑭ ③ お店', mode: 'guide', text: '<b>③ お店・屋台</b>：近づくと、入るボタンが出るよ。<br>夜は縁日の屋台で遊べて、12月は広場に大きなツリーがあるんだ。',
+      actions: [{ label: 'わかった', primary: true }] });
+    await nice('じょうず！🏙️ つぎは、きみの部屋「マイCity」へ行ってみよう。');
   } });
 
-  /* ⑮ 冷蔵庫くんのステッカー・マイCity */
+  /* ⑮ マイCity（3D を出る → MY CITY → 部屋と持ち物の説明 → 置いてみる） */
   CH.push({ step: 's15', run: async function () {
-    await T.say({ step: '⑮ マイCity', text: 'City には<b>マイCity</b>（きみの部屋）もあるんだ。<br>はじめから使える冷蔵庫くんの置物もあるよ。好きな場所にかざしたり、部屋を見てみよう。この体験のために、買い物をする必要はないよ。' });
-    await guide({ step: '⑮ マイCity', text: 'まず<b>「← City」</b>で街の入口へ戻って、<b>「MY CITY／自分の部屋」</b>を開こう。',
-      find: function () { return find('#city-explorer [data-shop="close"]') || find(['.city-nav [data-action="page"][data-value="my"]', '[data-shop="mycity"]', { text: /マイCity|マイシティ|部屋/ }]); },
-      block: true, signal: function () { return !!find('[data-room-instance]'); } });
+    var closeBtn = '#city-explorer [data-shop="close"]';
+    if (find(closeBtn)) await guide({ step: '⑮ 街を出る', text: '3Dの街から出るときは、左上の<b>「← City」</b>。押してみよう。', find: [closeBtn], block: true, signal: function (st) { return st.clicked || !find(closeBtn); } });
+    await guide({ step: '⑮ MY CITY', text: 'City には<b>マイCity（きみの部屋）</b>があるよ。<br>上の<b>「MY CITY」</b>を押そう。', open: function () { if (!find(closeBtn)) call('showEmuCity'); }, openWait: 1200,
+      find: ['.city-nav [data-action="page"][data-value="my"]', '[data-shop="mycity"]', { text: /^\s*MY CITY\s*$/ }], block: true,
+      signal: function (st) { return st.clicked || !!find('[data-room-instance]'); } });
+    await T.waitFor(function () { return find('.sp-city-room .room-scene'); }, 8000);
+    await show('⑮ 部屋', 'ここが<b>きみの部屋</b>。家具や置物を置いて、自分だけの部屋にできるよ。<br>置いた道具を選んで<b>ドラッグ</b>すると、好きな場所へ動かせる。', ['.sp-city-room .room-scene', '[data-room-instance]'], 'つぎへ ›');
+    await show('⑮ 持ち物', 'こっちは<b>持ち物</b>。はじめから<b>机・椅子・冷蔵庫くんの置物</b>があるよ（無料）。<br>公式ショップで EMUER と交換すると、もっと増やせるんだ（今は買わなくて大丈夫）。', ['.sp-city-room aside.room-panel'], 'つぎへ ›');
+    await show('⑮ 保存', '動かしたら<b>「配置を保存する」</b>で保存してね。<br>はじめは<b>自分だけ</b>に見える部屋だよ。', ['.sp-city-room .room-save'], 'わかった');
     await nice('自分だけの部屋を、少しずつ育てていこう。🏠');
   } });
 
-  /* ⑯ 冷蔵庫くんに聞く */
+  /* ⑯ 冷蔵庫くんに聞く（12/1 夜 オーナー「説明不足・導線不足・誘導不足・フォーカス不足」） */
   CH.push({ step: 's16', run: async function () {
     if (w.ReizoAsk && w.ReizoAsk.active()) w.ReizoAsk.leave(true);
-    call('spReizoOpen'); await T.sleep(500);
+    await T.say({ step: '⑯ 冷蔵庫くんに聞く', text: 'さいごに、ぼくのこと。<br>こまったら、いつでも<b>ぼくに聞いて</b>！ 画面の使い方や、EMUER のこと、なんでも答えるよ。' });
+    call('spReizoOpen'); await T.sleep(600);
     var messages = d.querySelector('#spReizoMessages'), beforeUser = messages ? messages.querySelectorAll('.sp-reizo-msg-user').length : 0;
-    await guide({ step: '⑯ 冷蔵庫くんに聞く', text: 'こまったら、いつでも<b>ぼくに聞いて</b>！<br>「聞く」に切り替えて、入力欄から質問を送ってみよう。例：<b>「EMUERってなに？」</b>。答えが届いたら次へ進むよ。',
-      find: ['#spReizoInput'], block: true, allow: function () { return [d.getElementById('spReizoPanel'), d.querySelector('#spReizoInput') && d.querySelector('#spReizoInput').closest('form, .sp-reizo-panel, [id^="spReizo"]')]; },
+    var panel = function () { return d.getElementById('spReizoPanel'); };
+    await T.waitFor(function () { return find('#spReizoInput'); }, 4000);
+    await show('⑯ 話す窓', 'これが、ぼくと話す窓だよ。<br>左上の<b>「💬 聞く」</b>が、いまのモード。押すと<b>「📋 頼む」</b>（ぼくに作業をお願いする）にも切り替えられるよ。', ['#spReizoPanel .sp-reizo-mode', '#spReizoPanel .sp-reizo-header'], 'つぎへ ›');
+    await show('⑯ 質問ボタン', 'よくある質問は、<b>ボタンを押すだけ</b>で聞けるよ。', ['#spReizoOpening', '#spReizoMessages'], 'つぎへ ›');
+    await guide({ step: '⑯ 質問してみよう', text: 'じゃあ、聞いてみよう！<br>下の入力欄に質問を書いて<b>「↑」</b>で送るか、上の質問ボタンを押してね。<br>例：<b>「EMUERってなに？」</b>', find: ['#spReizoInput'], block: true, allow: function () { return [panel()]; },
       signal: function () {
         var box = d.querySelector('#spReizoMessages'); if (!box) return false;
         var users = box.querySelectorAll('.sp-reizo-msg-user'); if (users.length <= beforeUser) return false;
@@ -415,12 +440,14 @@
         return reply && reply.classList.contains('sp-reizo-msg-bot') && !reply.classList.contains('sp-reizo-typing') && !!reply.textContent.trim();
       }
     });
-    await nice('答えが届いたね！ 画面の使い方や、気になることをいつでも聞いてね。');
+    await show('⑯ 答え', 'こんなふうに答えるよ！<br>わからないことがあったら、いつでも右下の冷蔵庫くんから呼んでね。', ['#spReizoMessages .sp-reizo-msg-bot:last-child', '#spReizoMessages'], 'わかった');
+    if (typeof w.spReizoClose === 'function') { try { w.spReizoClose(); } catch (e) {} }
   } });
 
   /* ⑰ ぜんぶ終わり → 300 EMUER ＋ ミッション帳 */
   OB.finale = async function () {
     T.point(null);
+    if (typeof w.spReizoClose === 'function') { try { w.spReizoClose(); } catch (e) {} }
     /* ゲストのパスポートは、さいごに「失くさないように」つなぐ（12/1 夜 オーナー）。つながないと 300 は受け取れない */
     var L = w.EmuObLink;
     if (L && L.pending) { await Promise.race([L.pending, T.sleep(20000)]); }
@@ -430,10 +457,24 @@
       if (!ok) { T.quiet(); return false; }
       try { me = await T.load(); } catch (e) {}
     }
-    var gift = await T.api('/gift', { kind: 'complete300' });
-    if (!gift.ok) throw new Error('GIFT_NOT_CONFIRMED');
-    if (gift.created) await giftBox(300, 'ぜんぶ回ってくれてありがとう！<br>はじめての冒険、クリア！🎉');
+    /* 12/1 夜 オーナー「プレゼント貰えない・もらったかわからない」：受け取れたら残高といっしょに見せる。もう受け取っていたら、そう言う。
+       受け取れなかったら、理由を言って、もう一度ためせるようにする（黙って止まらない） */
+    var gift = null;
+    for (;;) {
+      try { gift = await T.api('/gift', { kind: 'complete300' }); if (gift && gift.ok) break; }
+      catch (e) {
+        var why = e && e.body && e.body.error === 'LINK_REQUIRED' ? 'パスポートがまだつながっていないみたい。' : e && e.body && e.body.error === 'STEPS_NOT_DONE' ? 'まだ終わっていない場面があるみたい。' : '通信がうまくいかなかったみたい。';
+        var relink = !!(e && e.body && e.body.error === 'LINK_REQUIRED');
+        var acts = [{ label: 'もう一度ためす', primary: true }].concat(relink ? [{ label: 'つなぎ直す' }] : [], [{ label: 'あとで', cls: 'quiet' }]);
+        var r = (acts[await T.say({ step: '⑰ プレゼント', text: 'あれ、プレゼントを渡せなかったよ。<br>' + why + '<br><small>次に開いたときにも、ここから受け取れるよ。</small>', actions: acts })] || {}).label;
+        if (r === 'あとで') { T.quiet(); return false; }
+        if (r === 'つなぎ直す') { if (!(await T.connect())) { T.quiet(); return false; } }
+        else await T.freshToken();
+      }
+    }
     try { if (typeof w.emuerV2RefreshBalance === 'function') w.emuerV2RefreshBalance(); } catch (e) {}
+    if (gift.created) await giftBox(300, 'ぜんぶ回ってくれてありがとう！<br>はじめての冒険、クリア！🎉');
+    else await T.say({ step: '⑰ プレゼント', text: '300 EMUER のプレゼントは、もう受け取っているよ。' + (await balanceLine()) });
     await T.say({ step: '⑰ クリア', text: 'これからは<b>ミッション</b>に挑戦してね。<br>3日つづけてログイン、知識を投稿… クリアすると EMUER がもらえるよ。<b>メニューの「📜 ミッション」</b>からいつでも見られる。', actions: [{ label: 'ミッションを見る', primary: true }, { label: 'あとで' }] })
       .then(function (i) { if (i === 0 && w.EmuMissions) w.EmuMissions.open(); });
     T.quiet();

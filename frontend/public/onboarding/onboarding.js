@@ -537,7 +537,12 @@
     var res = L.result(); L.clearResult();
     return res && res.ok ? { ok: true } : { ok: false, error: (res && res.error) || 'FAILED' };
   }
+  /* つないだあとのトークンを取り直す（メールのリンクを別のタブで開いたときも、この画面のトークンにつないだ入り方が入るように） */
+  async function freshToken() {
+    try { var u = w.auth && w.auth.currentUser; if (u) { if (typeof u.reload === 'function') await u.reload(); if (typeof u.getIdToken === 'function') await u.getIdToken(true); } } catch (e) {}
+  }
   async function connected(method) {
+    await freshToken();
     SFX.gift();
     try { if (typeof w.spPassportLoad === 'function') await w.spPassportLoad(true); } catch (e) {}
     await say({ step: '⑰ つながった', text: '<b>' + (LINK_LABEL[method] || '') + '</b> につながった！これでもう安心。<br>ほかの端末からでも、' + (LINK_LABEL[method] || 'つないだ方法') + ' で入れば、このパスポートに戻ってこられるよ。' });
@@ -624,7 +629,7 @@
   }
   function needsFinale() { return !!me && !(me.onboarding.gifts || {}).complete300; }
   var STEP_ALL = ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16'];
-  var TOOLS = { release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, isGuest: isGuest, get me() { return me; } };
+  var TOOLS = { release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
 
   /* 入口はひとつ。ロゴの連打・認証復帰が重なっても演出と案内を二重に開始しない。 */
   d.addEventListener('click', function (e) {

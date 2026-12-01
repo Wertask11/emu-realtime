@@ -91,7 +91,9 @@ test('Gift API failure never displays +300 or completes the adventure', async ()
   const { page, context, gifts } = await open(390, { entered: true, steps, giftError: true });
   try {
     await passIntro(page);
-    await page.locator('#obCoach .text', { hasText: '保存を確認できなかった' }).waitFor();
+    /* 12/1 夜：だまって止まらず、理由と「もう一度ためす」を出す。+300 は出さない */
+    await page.locator('#obCoach .text', { hasText: '渡せなかった' }).waitFor();
+    assert.equal(await page.locator('#obCoach .ob-actions button', { hasText: 'もう一度ためす' }).count(), 1);
     assert.equal(gifts(), 1); assert.equal(await page.locator('.ob-gift').count(), 0);
   } finally { await context.close(); }
 });
@@ -128,15 +130,18 @@ test('MyCity: close the real 3D overlay before pointing at the existing room nav
       const host = document.createElement('section'); host.innerHTML = '<nav class="city-nav"><button data-action="page" data-value="my">MY CITY 自分の部屋</button></nav><div id="city-explorer" style="position:fixed;inset:0;z-index:2000;background:#ddd"><button data-shop="close">← City</button></div>';
       document.body.append(host);
       host.querySelector('[data-shop=close]').onclick = () => host.querySelector('#city-explorer').remove();
-      host.querySelector('[data-value=my]').onclick = () => { window.__rooms++; const object = document.createElement('div'); object.dataset.roomInstance = 'reizo'; object.textContent = '冷蔵庫くん'; host.append(object); };
+      host.querySelector('[data-value=my]').onclick = () => { window.__rooms++; const room = document.createElement('div'); room.className = 'sp-city-room'; room.innerHTML = '<div class="room-scene" style="height:120px"><div data-room-instance="reizo">冷蔵庫くん</div></div><div class="room-save"><button>配置を保存する</button></div><aside class="room-panel"><h3>持ち物</h3></aside>'; host.append(room); };
       window.EmuOnboarding.chapters.find(c => c.step === 's15').run().then(() => { window.__roomGuideDone = true; });
     });
-    await page.locator('#obCoach .ob-actions button.primary').click();
+    await page.locator('#obCoach .text', { hasText: '← City' }).waitFor();
     await page.locator('[data-shop=close]').click();
     assert.equal(await page.evaluate(() => window.__rooms), 0);
+    await page.locator('#obCoach .text', { hasText: 'MY CITY' }).waitFor();
     await page.locator('.city-nav [data-value=my]').click();
-    await page.locator('#obCoach .text', { hasText: '自分だけの部屋' }).waitFor();
-    await page.locator('#obCoach .ob-actions button.primary').click();
+    for (const t of ['きみの部屋', '持ち物', '配置を保存する', '自分だけの部屋']) {
+      await page.locator('#obCoach .text', { hasText: t }).waitFor();
+      await page.locator('#obCoach .ob-actions button.primary').click(); await page.waitForTimeout(200);
+    }
     await page.waitForFunction(() => window.__roomGuideDone === true);
     assert.equal(await page.evaluate(() => window.__rooms), 1); assert.equal(gifts(), 0);
   } finally { await context.close(); }
