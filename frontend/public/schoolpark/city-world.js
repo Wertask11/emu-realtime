@@ -5,6 +5,7 @@ import { createAtmosphere, PLAZA } from './city-atmosphere.js';
 import { buildAvatar } from './city-avatar.js';
 import { createWeather } from './city-weather.js';
 import { createWish, WISH_NEAR } from './city-wish.js';
+import { createIllumination } from './city-illumination.js';
 
 const VIEWPOINTS = {
   street:{x:7,z:11,lookX:0,lookZ:1}, entrance:{x:0,z:2.6,lookX:0,lookZ:-3,lookY:1.25},
@@ -37,7 +38,7 @@ const ARCADE_NEAR = 3.9;
    sideSign があるときは、公式店舗と同じ大きさ・同じつくりの店を右どなり（x=+13.5）に建て、
    sideProducts をその店の中の台に並べる（選べる）。 */
 const SIDE_X = 13.5;
-export function createWorld(canvas, { products = [], sideProducts = [], mainSign = 'THE FIELD STORE', sideSign = '', time = 'day', plays = [], season = '', view: startView = 'first', onSelect = () => {}, onFocus = () => {}, onNear = () => {}, onLost = () => {} } = {}) {
+export function createWorld(canvas, { products = [], sideProducts = [], mainSign = 'THE FIELD STORE', sideSign = '', time = 'day', plays = [], season = '', day = '', view: startView = 'first', onSelect = () => {}, onFocus = () => {}, onNear = () => {}, onLost = () => {} } = {}) {
   const renderer = new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.5));
   renderer.outputColorSpace=T.SRGBColorSpace;
@@ -279,6 +280,11 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
   try{weather=createWeather(T,{scene,lights:{hemi,sun,fill},disposables,mode:atmosphere?.mode||time,roofs});canvas.dataset.weather=weather.kind;}
   catch(error){console.warn('City weather unavailable',error);}
   const activeCam=()=>viewMode==='third'?viewCam:camera;
+  /* 12月のイルミネーション（12/1 オーナー：Claude Design の指定書）。12/1〜25 はクリスマス、12/26〜31 は年越し（city-illumination.js） */
+  let illumination=null;
+  try{illumination=createIllumination(T,{scene,camera:activeCam,disposables,obstacle,mode:atmosphere?.mode||time,day,sideX:sideSign?SIDE_X:0,
+    arcade:plays.length?ARCADE:null,avatarBody:avatar.group.children[0],weather:()=>weather?.kind||'clear'});canvas.dataset.illumination=illumination.phase||'';}
+  catch(error){console.warn('City illumination unavailable',error);}
   /* 11/28：願いの泉。広場のまんなかの置物（時間帯で変わる）に近づくと、願いを書ける（city-wish.js） */
   let wish=null,cinema=null;
   if(atmosphere){try{wish=createWish(T,{scene,disposables,texture,at:PLAZA,mode:atmosphere.mode,viewCamera:activeCam,bell:season==='newyear'});}catch(error){console.warn('City wish unavailable',error);}}
@@ -464,6 +470,8 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
     placeViewCam(dt);
     atmosphere?.update(ms);
     weather?.update(ms/1000,dt,camera.position);
+    /* 飾りで何かあっても、街は止めない（そのときは飾りだけ止める） */
+    if(illumination){try{illumination.update(ms);}catch(error){console.warn('City illumination stopped',error);illumination=null;}}
     if(wish){
       wish.update(ms/1000);
       // 願いを届けているあいだは、置物の上の空へ目を向ける（さわったら、そこで止める）
