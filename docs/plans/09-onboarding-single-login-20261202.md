@@ -1,6 +1,6 @@
 # はじめての冒険：ログインを繰り返させない修正（12/2）
 
-基準：main / PR #464 (`2c58730`)。Claudeの通し確認PR #465とは別の修正。Knowledge Lab・City・Camellia・既存台帳・Rulesを変更しない。
+基準：main / PR #464 (`2c58730`)。作業中にmainへ入ったClaudeの通し確認PR #465 (`bded2f4`)も統合した。Knowledge Lab・City・Camellia・既存台帳・Rulesを変更しない。
 
 ## 修正した流れ
 

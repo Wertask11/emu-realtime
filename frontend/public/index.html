@@ -12329,6 +12329,7 @@ async function emuStartWalletLogin(kind) {
 // Restore only an already authenticated, still connected wallet. A localStorage
 // address alone never authorizes a session or triggers a new signature.
 async function _emuRestoreAuthenticatedWallet() {
+  if ((typeof _fpDirectReturn !== 'undefined' && _fpDirectReturn) || (typeof _billingReturn !== 'undefined' && _billingReturn)) return false;
   let saved;
   try { saved = JSON.parse(localStorage.getItem('emu_auth') || 'null'); } catch (_) { return false; }
   if (!saved || saved.type !== 'wallet' || saved.provider === 'walletconnect' || !/^0x[0-9a-f]{40}$/i.test(saved.address || '')) return false;

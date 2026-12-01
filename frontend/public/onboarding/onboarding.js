@@ -605,6 +605,9 @@
         if (sessionChanged()) throw e;
         var code = e && e.body && e.body.error;
         if (code === 'SAME_PASSPORT' || code === 'TICKET_INVALID' || code === 'BAD_TICKET') {
+          // Also recover progress committed by an older server whose successful
+          // response was lost; never repeat it based on the pre-carry snapshot.
+          await load();
           store.del(K.carry);
           await say({ step: '⑰ 進みの確認', text: code === 'SAME_PASSPORT' ? 'このパスポートで、そのまま続けられるよ。' : '引きつぎ券の期限が切れたか、使えませんでした。<br>いま入っているパスポートの保存済みの続きから進めるよ。', actions: [{ label: '続きへ', primary: true }] });
           return;
@@ -705,7 +708,7 @@
       await introduction();
       // Let the existing authenticated wallet finish its single restoration
       // before deciding that this person needs the login screen again.
-      if (!entered() && w.emuWalletRestoreReady) await w.emuWalletRestoreReady;
+      if (w.emuWalletRestoreReady) await w.emuWalletRestoreReady;
       if (!entered()) {
         await welcome();
         if (!entered()) return;

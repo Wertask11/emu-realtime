@@ -59,11 +59,14 @@ test('Authenticated connected MetaMask restores once; stale storage, another acc
     { saved: { type: 'wallet', address: A }, uid: null, account: A, expected: 0 },
     { saved: { type: 'wallet', address: A }, uid: 'wallet:' + A, account: B, expected: 0 },
     { saved: { type: 'wallet', address: A, provider: 'walletconnect' }, uid: 'wallet:' + A, account: A, expected: 0 },
-    { saved: { type: 'chesFree', address: A }, uid: 'wallet:' + A, account: A, expected: 0 }
+    { saved: { type: 'chesFree', address: A }, uid: 'wallet:' + A, account: A, expected: 0 },
+    { saved: { type: 'wallet', address: A }, uid: 'wallet:' + A, account: A, directReturn: true, expected: 0 },
+    { saved: { type: 'wallet', address: A }, uid: 'wallet:' + A, account: A, billingReturn: true, expected: 0 }
   ]) {
     let calls = 0;
     const f = build(INDEX, ['_emuRestoreAuthenticatedWallet'], {
       localStorage: { getItem: () => JSON.stringify(state.saved) },
+      _fpDirectReturn: !!state.directReturn, _billingReturn: !!state.billingReturn,
       window: { CHES: { whenAuthStateResolved: async () => state.uid ? { uid: state.uid } : null }, ethereum: { request: async request => { assert.equal(request.method, 'eth_accounts'); return [state.account]; } } },
       emuStartWalletLogin: async kind => { assert.equal(kind, 'metamask'); calls++; }
     })._emuRestoreAuthenticatedWallet;

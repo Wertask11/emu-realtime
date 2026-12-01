@@ -12,15 +12,15 @@ const STEPS = Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['s' + Str
 let browser;
 before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
 after(async () => { await browser.close(); });
-async function open({ busy = false, selected = A, failure = 0, walletKind = 'metamask', restoreSession = false, noCarry = false } = {}) {
+async function open({ busy = false, selected = A, failure = 0, walletKind = 'metamask', restoreSession = false, noCarry = false, partiallyEntered = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 1100, height: 800 } });
-  const calls = { carry: [], gifts: 0, applied: restoreSession && noCarry }, errors = [];
+  const calls = { carry: [], gifts: 0, reads: 0, applied: restoreSession && noCarry }, errors = [];
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.hostname === 'emu-realtime.onrender.com') {
       const endpoint = url.pathname.replace('/api/emu/onboarding', '');
       let data = { rollout: 'all' }, status = 200;
-      if (endpoint === '/me') data = { onboarding: { steps: calls.applied ? STEPS : {}, done: calls.applied, gifts: { complete300: 1 } }, linked: true, guest: false };
+      if (endpoint === '/me') { calls.reads++; data = { onboarding: { steps: calls.applied ? STEPS : {}, done: calls.applied, gifts: { complete300: 1 } }, linked: true, guest: false }; }
       if (endpoint === '/carry') {
         calls.carry.push(route.request().postDataJSON()); calls.applied = true;
         if (failure && calls.carry.length === 1) { status = failure; data = { error: failure === 401 ? 'AUTH_REQUIRED' : 'CARRY_FAILED' }; }
@@ -39,6 +39,7 @@ async function open({ busy = false, selected = A, failure = 0, walletKind = 'met
       window.CHES={whenAuthStateResolved:async()=>null,logout:()=>{window.__logouts++}};
       window.ethereum={request:async()=>['${selected}']};
       window.emuStartWalletLogin=async()=>{window.__walletLogins++;window.completeLogin()};
+      ${partiallyEntered ? `window.connectedAccount='${A}';window.emuAuth={type:'wallet'};` : ''}
       ${noCarry ? '' : `localStorage.setItem('emuOb.carry',JSON.stringify({ticket:'${'a'.repeat(32)}',method:'wallet',address:'${A}',walletKind:'${walletKind}',at:Date.now()}));`}
       ${restoreSession ? 'window.emuWalletRestoreReady=new Promise(resolve=>{window.finishRestore=()=>{window.completeLogin();resolve(true)}});' : ''}
       </script>`;
@@ -77,10 +78,11 @@ test('Restoration beyond 12 seconds does not demand another login over the exist
   } finally { await x.context.close(); }
 });
 test('Returning wallet session: wait for restoration before showing first-time/login questions', async () => {
-  const x = await open({ restoreSession: true, noCarry: true });
+  const x = await open({ restoreSession: true, noCarry: true, partiallyEntered: true });
   try {
     await x.page.waitForTimeout(1800);
     assert.equal(await x.page.locator('#obCoach:not([hidden])').count(), 0);
+    assert.equal(x.calls.reads, 0, 'wallet address alone is not a finished restoration');
     assert.equal(await x.page.evaluate(() => window.__walletLogins), 0);
     await x.page.evaluate(() => window.finishRestore());
     await x.page.waitForFunction(() => !EmuOnboarding.isRunning());
