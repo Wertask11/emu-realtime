@@ -4681,7 +4681,11 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
       if (!ok && !(window._spIdentity && window._spIdentity.schoolParkId) && Date.now() - loggedAt < 10000) return;
       clearInterval(timer);
       try { sessionStorage.removeItem(OP_KEY); } catch (e) {}
-      if (!ok) showPlanned({ operatorsOnly: true }, until, why, true);
+      if (!ok) {
+        showPlanned({ operatorsOnly: true }, until, why, true);
+        var ob = document.getElementById('emuMaintenanceOp');
+        if (ob) ob.textContent = '運営の方はこちら（いまのアカウントからログアウトして入り直す）';
+      }
     }, 500);
   }
   /* メンテナンス画面が出ていても、あとからパスポートIDが届いて2つのアカウントだと分かったら閉じる */
@@ -4695,13 +4699,22 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
     var b = document.createElement('button');
     b.type = 'button';
     b.id = 'emuMaintenanceOp';
-    b.textContent = '運営の方はこちら（ログイン）';
+    /* 12/1 オーナー：テスト用の別アカウント（運営ではない）でログインしたままメンテナンスになると、運営のアカウントに入り直せなかった。
+       運営ではないアカウントでログインしている端末では、押したらいったんログアウトしてから、運営のログインへ進む */
+    var loggedIn = '';
+    try { loggedIn = String(window.connectedAccount || localStorage.getItem('emuWallet') || ''); } catch (e) {}
+    var swap = !!loggedIn && !isOperator();
+    b.textContent = swap ? '運営の方はこちら（いまのアカウントからログアウトして入り直す）' : '運営の方はこちら（ログイン）';
     /* 絵本の見た目のボタンの形（大きな丸・影）を受けないよう、文字だけのリンクにする */
     [['display','block'],['margin','14px auto 0'],['border','0'],['background','transparent'],['box-shadow','none'],['width','auto'],['min-height','0'],
      ['padding','6px 10px'],['color','#8f7a62'],['font-size','12px'],['font-weight','400'],['text-decoration','underline'],['cursor','pointer']]
       .forEach(function (kv) { b.style.setProperty(kv[0], kv[1], 'important'); });
     b.onclick = function () {
       try { sessionStorage.setItem(OP_KEY, String(until)); } catch (e) {}
+      /* 押した時点でもう一度見る（ボタンを作ったあとで、自動のログインが終わっていることがある） */
+      var nowIn = '';
+      try { nowIn = String(window.connectedAccount || localStorage.getItem('emuWallet') || ''); } catch (e) {}
+      if (nowIn && !isOperator() && window.CHES && typeof window.CHES.logout === 'function') { window.CHES.logout(); return; }   // 読み込み直したあと、ログイン画面のまま運営のログインを待つ
       hide();
       watchLogin(until, why);
     };
