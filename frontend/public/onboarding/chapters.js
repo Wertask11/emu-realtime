@@ -62,7 +62,7 @@
   // One scoped listener set per instruction, including newly mounted same-origin frames.
   // Retry never completes a chapter. All listeners and timers are removed before the next instruction.
   async function guide(o) {
-    var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false, finished = false, busyShown = '', busyOrig = null;
+    var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false, finished = false, watchError = null, busyShown = '', busyOrig = null;
     var resolveDone, done = new Promise(function (resolve) { resolveDone = resolve; });
     /* 12/1 夜 オーナー「ちゃんと選ばせて。他の機能とか選べないようにして」：block のときは、光らせたところ・冷蔵庫くん・
        そこから開いた窓（読む画面など）のほかは押せないようにする（押しても何も起きない） */
@@ -91,18 +91,23 @@
       var b = d.querySelector('#obCoach .ob-bubble'); if (b) { b.classList.remove('ob-nudge'); void b.offsetWidth; b.classList.add('ob-nudge'); }
     }
     function observe(doc) {
-      if (finished || hooked.has(doc) || !doc || !doc.defaultView) return; hooked.add(doc);
+      if (finished || !doc || hooked.has(doc) || !doc.defaultView) return; hooked.add(doc);
+      /* 12/1 夜（本番で通して原因が分かった「進行不能」）：枠が読み込み直されると doc.defaultView が null になり、後片付けで落ちて場面ごと止まっていた。
+         つけたときの window を覚えておき、後片付けは落ちないように */
+      var frameWindow = doc.defaultView;
+      // A newly opened frame can become clickable before the next 500ms tick.
+      // Attach on load as well so its first real click is not lost.
+      var loaded = function (event) { if (event.target && event.target.tagName === 'IFRAME') docs().forEach(function (x) { try { observe(x); } catch (e) {} }); };
+      doc.addEventListener('load', loaded, true);
+      clean.push(function () { try { doc.removeEventListener('load', loaded, true); } catch (e) {} });
       ['pointerdown', 'mousedown', 'click', 'touchstart'].forEach(function (k) { doc.addEventListener(k, blocker, { capture: true, passive: false }); clean.push(function () { try { doc.removeEventListener(k, blocker, true); } catch (e) {} }); });
       var click = function (event) { var reaction = event.target.closest && event.target.closest('[data-react="good"][data-id]'); if (reaction && o.step.indexOf('⑦') === 0) T.evidence = { postId: reaction.dataset.id }; var current = find(o.find); if (current && current.contains(event.target)) { clicked = true; if (!o.signal && !o.message) resolveDone(true); } };
       var message = function (event) {
-        if (!o.message || event.origin !== location.origin || event.source !== win.parent || doc === d) return;
+        if (!o.message || event.origin !== location.origin || event.source !== frameWindow.parent || doc === d) return;
         if (o.message(event.data || {})) { received = true; resolveDone(true); }
       };
-      /* 12/1 夜（本番で通して原因が分かった「進行不能」）：画面の中の枠が読み込み直されると doc.defaultView が null になり、
-         後片付けで落ちて、その場面ごと止まっていた。つけたときの window を覚えておき、後片付けは落ちないように */
-      var win = doc.defaultView;
-      doc.addEventListener('click', click, true); win.addEventListener('message', message);
-      clean.push(function () { try { doc.removeEventListener('click', click, true); } catch (e) {} try { win.removeEventListener('message', message); } catch (e) {} });
+      doc.addEventListener('click', click, true); frameWindow.addEventListener('message', message);
+      clean.push(function () { try { doc.removeEventListener('click', click, true); } catch (e) {} try { frameWindow.removeEventListener('message', message); } catch (e) {} });
     }
     try {
       docs().forEach(function (doc) { try { observe(doc); } catch (e) {} });
@@ -113,7 +118,16 @@
       var missingSince = 0, lastReopen = Date.now();
       /* 12/1 夜 オーナー「何故か進行不能になる」：見張りの中で1回でもエラーになると、見張りが止まって先へ進めなくなっていた。
          エラーはその回だけ飛ばして、見張りは続ける */
-      var watching = T.waitFor(async function () { try { return await tick(); } catch (e) { return false; } }, 0, abort.signal);
+      var watchFailures = 0;
+      var watching = T.waitFor(async function () {
+        try { var ready = await tick(); watchFailures = 0; return ready; }
+        catch (e) {
+          // A transient frame replacement may recover. A persistent exception
+          // must reach the retry UI, never leave an immortal silent watcher.
+          if (++watchFailures < 3) return false;
+          watchError = new Error('GUIDE_WATCH_FAILED'); resolveDone(false); return true;
+        }
+      }, 0, abort.signal);
       async function tick() {
         if (T.sessionChanged() || T.maintenanceActive()) { resolveDone(false); return true; }
         docs().forEach(function (doc) { try { observe(doc); } catch (e) {} });
@@ -158,7 +172,7 @@
         return a.done ? Object.assign({}, a, { onClick: function () { resolveDone(true); return false; } }) : a;
       }));
       var result = await T.say({ step: o.step, text: o.text, mode: 'guide', actions: acts, wait: done });
-      if (result !== true) throw new Error('CHAPTER_RETRY');
+      if (result !== true) throw watchError || new Error('CHAPTER_RETRY');
     } finally {
       finished = true; abort.abort(); clean.forEach(function (off) { try { off(); } catch (e) {} }); T.point(null);
       /* 「〜しているよ」で隠したボタンの場所を、つぎの吹き出しのためにもどす */
@@ -395,20 +409,33 @@
   /* ⑪ ナレッジテキスト（12/1 夜 オーナー「ナレッジテキストのボタンからちゃんと選ばせて」「ほかは押せないように」「ちゃんと誘導・フォーカス」「役に立った押せない」） */
   CH.push({ step: 's11', run: async function () {
     labDiscard();
+    var navigation = function () { return ['.mode-btns', '.kt-swipe', '#list', '#subList', '#bfxSubShelf', '#detailList'].map(function (sel) { return find(sel); }).filter(Boolean); };
     await T.say({ step: '⑪ ナレッジテキスト', text: '「知識を探す」には、もう1つ<b>Knowledge Text</b>があるよ。<br>学校では教わらない「生きる知識」を、運営がまとめた教科書なんだ。' });
     await guide({ step: '⑪ ナレッジテキスト', text: '<b>「Knowledge Textを開く →」</b>を押そう。', open: function () { return call('showEmuRequests'); }, openWait: 900,
       find: ['.emu-text-entry'], block: true });
-    await guide({ step: '⑪ 本棚を選ぶ', text: '本棚は4つ。お金・ネット・くらし・ブルーファイル。<br>上のボタンから、<b>気になる本棚を1つ選んでね</b>。', find: ['.mode-btns'], block: true,
-      signal: function (st) { return st.clicked; } });
-    for (var i = 0; i < 6 && !find('#r1Helpful'); i++) {
-      if (find('#subList li')) {
-        await guide({ step: '⑪ お話を選ぶ', text: '読みたいお話を<b>1つ選んでね</b>。', find: ['#subList'], block: true, signal: function () { return !!find('#r1Helpful') || !find('#subList li'); } });
-      } else if (find('#detailList .bfx-book, #detailList button, #detailList li')) {
-        await guide({ step: '⑪ 本を選ぶ', text: '読みたいものを<b>1つ選んでね</b>。', find: ['#detailList'], block: true, signal: function () { return !!find('#r1Helpful') || !find('#detailList .bfx-book, #detailList button, #detailList li'); } });
+    var shelfMode = function () { var shelf = find('.kt-swipe, .mode-btns'); return shelf && shelf.ownerDocument.defaultView.currentMode; };
+    var initialShelf = shelfMode();
+    await guide({ step: '⑪ 本棚を選ぶ', text: '本棚は4つ。お金・ネット・くらし・ブルーファイル。<br>上のボタン（スマホは4つの点）から、<b>気になる本棚を1つ選んでね</b>。', find: ['.mode-btns', '.kt-swipe'], allow: navigation, block: true,
+      signal: function (st) { return st.clicked || (initialShelf && shelfMode() !== initialShelf) || !!find('#detailList .card, #detailList .bfx-book, #bfxSubShelf .bfx-book, #r1Helpful'); } });
+    while (!find('#r1Helpful')) {
+      if (find('#subList li, #bfxSubShelf .bfx-book')) {
+        await guide({ step: '⑪ お話を選ぶ', text: '読みたいお話を<b>1つ選んでね</b>。', find: ['#subList', '#bfxSubShelf'], allow: navigation, block: true,
+          signal: function (st) { return st.clicked || !!find('#r1Helpful') || !find('#subList li, #bfxSubShelf .bfx-book'); } });
+      } else if (find('#detailList .card, #detailList .bfx-book, #detailList button, #detailList li')) {
+        await guide({ step: '⑪ お話を開く', text: 'お話が見つかったよ。<b>題名を1つ押して、本文を開こう</b>。', find: ['#detailList'], allow: navigation, block: 'untilClick',
+          signal: function () { return !!find('#r1Helpful') || !find('#detailList .card, #detailList .bfx-book, #detailList button, #detailList li'); } });
+      } else if (find('#list .bfx-book, #list .card')) {
+        await guide({ step: '⑪ 本を選ぶ', text: '読みたい本を<b>1冊選んでね</b>。本を押すと、開いて読めるよ。', find: ['#list'], allow: navigation, block: true,
+          signal: function (st) { return st.clicked || !!find('#r1Helpful') || !find('#list .bfx-book, #list .card'); } });
+      } else if (find('#detailList')) {
+        // A published category can have no articles. Keep a real route back;
+        // do not point at the now-hidden #list or invent completion.
+        await guide({ step: '⑪ ほかの本を探す', text: 'この分類のお話は、まだ準備中みたい。<br><b>本棚を選び直す</b>か、<b>「← 戻る」</b>からほかの本を選んでね。',
+          find: ['.mode-btns', '.kt-swipe', '#detail .back-btn'], allow: function () { return navigation().concat([find('#detail .back-btn')]); }, block: true,
+          signal: function () { return !!find('#list .card, #list .bfx-book, #subList li, #bfxSubShelf .bfx-book, #r1Helpful'); } });
       } else {
-        await guide({ step: '⑪ 本を選ぶ', text: '読みたい本を<b>1冊選んでね</b>。本を押すと、開いて読めるよ。', find: ['#list'], block: true, signal: function () { return !!find('#r1Helpful') || !!find('#subList li') || !find('#list .bfx-book, #list .card'); } });
+        throw new Error('TEXT_NOT_READY');
       }
-      await T.sleep(600);
     }
     var helpedOk = function () { var b = find('#r1Helpful'), m = find('#r1HelpfulMsg'); return !!((b && /押しました/.test(b.textContent)) || (m && /届けました|もう押してあります/.test(m.textContent))); };
     var helpedNg = function () { var m = find('#r1HelpfulMsg'); return !!(m && /押せませんでした|ログインすると/.test(m.textContent)); };
@@ -417,12 +444,14 @@
     if (!helpedOk()) {
       /* 押しても届かなかったとき：冷蔵庫くんが同じ窓口（/api/room1/contents/:id/helpful）へ、きみの名前で届ける */
       var btn = find('#r1Helpful'), id = btn && btn.getAttribute('data-id');
+      if (!id) throw new Error('TEXT_NOT_READY');
       await T.say({ step: '⑪ 役に立った', text: 'あれ、うまく届かなかったみたい。<br>ぼくが代わりに届けるね。', actions: [{ label: '届けてもらう', primary: true, onClick: async function (b) {
         b.disabled = true;
         try {
           var h = await w.emuAuthHeaders(true);
           var r = await fetch('https://emu-realtime.onrender.com/api/room1/contents/' + encodeURIComponent(id) + '/helpful', { method: 'POST', headers: h });
-          if (!r.ok) throw new Error('HTTP ' + r.status);
+          var response = await r.json();
+          if (!r.ok || !response || response.ok !== true) throw new Error('HELPFUL_NOT_CONFIRMED');
           return true;
         } catch (e) { b.disabled = false; b.textContent = 'もう一度ためす'; return false; }
       } }] });

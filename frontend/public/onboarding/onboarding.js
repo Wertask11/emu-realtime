@@ -669,6 +669,16 @@
     })();
     return introPromise;
   }
+  function retryReason(error) {
+    // Only our fixed labels/statuses enter the UI; never echo response bodies,
+    // credentials, personal text or raw exception messages into HTML.
+    if (error && error.status === 429 || error && error.message === 'RESOURCE_EXHAUSTED') return 'いま利用が集中しています。少し待ってからためしてください。';
+    if (error && (error.status === 401 || error.status === 403)) return 'ログインと、このパスポートの状態を確認してください。';
+    if (error && error.status >= 500) return '保存先が応答できませんでした。完了した操作はくり返さず、保存を確認します。';
+    if (error && error.message === 'TEXT_NOT_READY') return 'Knowledge Textを読み込めませんでした。もう一度開いてください。';
+    if (error && error.message === 'FEED_NOT_READY') return '知識の一覧を読み込めませんでした。もう一度開いてください。';
+    return '画面の切り替えを確認できませんでした。同じ体験からやり直せます。';
+  }
   async function run() {
     if (running) return;
     running = true;
@@ -708,9 +718,8 @@
             if (!experienced && (retries[ch.step] = (retries[ch.step] || 0) + 1) <= 3) {
               point(null); await say({ step: '', text: 'あれ、画面が変わったみたい。<br>もう一度、いっしょにやろう！', actions: [{ label: 'つづける', primary: true }] }); continue;
             }
-            var why = String((error && (error.body && error.body.error || error.message)) || error || '').replace(/[<>&"']/g, '').slice(0, 80);
             point(null);
-            await say({ step: '続きは保存されています', text: 'まだ完了を確認できなかったよ。<br>通信や画面を確かめて、もう一度やってみよう。プレゼントも、確認できてから渡すね。' + (why ? '<br><small style="color:#9a8670">（' + ch.step + '：' + why + '）</small>' : ''), actions: [{ label: experienced ? '保存をもう一度確認する' : 'この体験をやり直す', primary: true }] });
+            await say({ step: '続きは保存されています', text: 'まだ完了を確認できなかったよ。<br>通信や画面を確かめて、もう一度やってみよう。プレゼントも、確認できてから渡すね。<br><small>（' + ch.step + '）' + retryReason(error) + '</small>', actions: [{ label: experienced ? '保存をもう一度確認する' : 'この体験をやり直す', primary: true }] });
           }
         }
       }
