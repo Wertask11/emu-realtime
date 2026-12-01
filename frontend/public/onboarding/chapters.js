@@ -140,6 +140,7 @@
   OB.dom = { docs: docs, find: find, guide: guide };
   /* ナレッジラボの「保存していない研究内容があります」を出さない（冒険の中の研究は、次の場面へ進むときに閉じる） */
   function labDiscard() { docs().forEach(function (doc) { try { var u = doc.defaultView && doc.defaultView.EmuLabUnsaved; if (u && typeof u.discard === 'function') u.discard(); } catch (e) {} }); }
+  function noMixLeft() { var q = find('#mixQuota'); return !!(q && /もう混ぜられません|準備中/.test(q.textContent)); }
   function filled(sel) { var e = find(sel); return !!(e && String(e.value || '').trim()); }
   /* 入れてもらう欄：光らせて、中身が入っているときだけ「これでOK」で進める（空なら進めない） */
   async function check(step, text, sel) {
@@ -181,7 +182,7 @@
 
     await T.say({ step: '⑥ 知識を届ける', text: 'ここが<b>知識を読む</b>。<br>みんなの「やってみた」が並んでいるよ。' });
     await T.say({ step: '⑥ 知識を届ける', text: 'きみも、ひとつ届けてみよう。<br>大きな話じゃなくていいよ。あいさつでも、最近やってみたことでも。' });
-    await guide({ step: '⑥ 知識を届ける', text: '<b>「＋ 知識を届ける」</b>を押してみて。', open: feedReady, openWait: 200, find: ['[data-compose]'], escapeMs: 40000 });
+    await guide({ step: '⑥ 知識を届ける', text: '<b>「＋ 知識を届ける」</b>を押してみて。', open: feedReady, openWait: 200, find: ['[data-compose]'], block: true });
     /* 12/1 夜 オーナー「それぞれフォーカスして。テーマ→タイトル→本文→タグ」「フォーカスさせてるのは投稿させるためやから、次へ行けるようにしないで」
        「近いものを選ばせて」「今回は特別に、僕がお手伝いするよ！で話して書くを選ばせて、投稿まですぐできるように。整えてもらうの紹介もして」
        ① テーマを実際に選ぶ → ② 話して書く（まとまるとタイトル・本文・タグが入る）→ ③〜⑤ 入った中身を1つずつ確かめる（空なら進めない）
@@ -189,17 +190,17 @@
     await T.waitFor(function () { return find('#title'); }, 10000);
     var fold = find('#composeThemeFold'); if (fold && !fold.open) fold.open = true;
     var themeBefore = (find('#composeThemeFold [data-theme-now]') || {}).textContent || '';
-    await guide({ step: '⑥ テーマ', text: 'まずは<b>テーマ</b>。どんなお話か、<b>近いものを選んでね</b>。', find: ['#composeThemes', '#composeThemeFold'],
+    await guide({ step: '⑥ テーマ', text: 'まずは<b>テーマ</b>。どんなお話か、<b>近いものを選んでね</b>。', find: ['#composeThemes', '#composeThemeFold'], block: true,
       signal: function (st) { return st.clicked && !!find('#composeThemes button.active, #composeThemes [aria-pressed="true"], #composeThemes [aria-checked="true"]') || ((find('#composeThemeFold [data-theme-now]') || {}).textContent || '') !== themeBefore; } });
-    await guide({ step: '⑥ 話して書く', text: '今回は特別に、<b>ぼくがお手伝いするよ！</b><br><b>「冷蔵庫くんと話して書く」</b>を押してね。', find: [{ text: /冷蔵庫くんと話して書く/ }] });
-    await guide({ step: '⑥ 話して書く', text: 'あったこと・やってみたことを、ぼくに話しかけてみて。<br>話せたら<b>「📝 投稿用にまとめて」</b>を押すと、タイトルと本文にまとめるよ。', find: [{ text: /投稿用にまとめて/ }, { text: /冷蔵庫くんと話して書く/ }],
+    await guide({ step: '⑥ 話して書く', text: '今回は特別に、<b>ぼくがお手伝いするよ！</b><br><b>「冷蔵庫くんと話して書く」</b>を押してね。', find: [{ text: /冷蔵庫くんと話して書く/ }], block: true });
+    await guide({ step: '⑥ 話して書く', text: 'あったこと・やってみたことを、ぼくに話しかけてみて。<br>話せたら<b>「📝 投稿用にまとめて」</b>を押すと、タイトルと本文にまとめるよ。<br><small>（まとめるのは1日3回まで。使い切っていたら、タイトルと本文を自分で書いてもOK）</small>', find: [{ text: /投稿用にまとめて/ }, { text: /冷蔵庫くんと話して書く/ }],
       signal: function () { return filled('#title') && filled('#body'); } });
     await check('⑥ タイトル', 'ここが<b>タイトル</b>。何を届けるのかを、ひとことで。<br>直したいところがあれば、直してね。', '#title');
     await check('⑥ 本文', 'ここが<b>本文</b>。あったこと、やってみたこと、わかったこと。<br>読みやすいか、見てみてね。', '#body');
     await check('⑥ タグ', 'ここは<b>タグ</b>。探している人が見つけやすくなる言葉だよ。<br>なければ、ひとつ入れてみよう（例：あいさつ）。', '#tags');
     await show('⑥ 整えてもらう', 'ちなみに、自分で書いたときは<b>「🧊 冷蔵庫くんに整えてもらう」</b>で、誤字や読みにくいところを、ぼくが直してあげる（1日3回まで）。', ['[data-proofread]'], 'わかった');
     await guide({ step: '⑥ 届ける', text: 'じゅんびできた！<b>「知識を届ける」</b>を押そう。<br>きみの言葉が、だれかに届くよ。',
-      find: ['#publish'], message: function (m) { if (m.type === 'emu-knowledge-post-added' && !m.edited && m.post && m.post.id) { T.evidence = { postId: m.post.id }; return true; } return false; } });
+      find: ['#publish'], block: 'untilClick', message: function (m) { if (m.type === 'emu-knowledge-post-added' && !m.edited && m.post && m.post.id) { T.evidence = { postId: m.post.id }; return true; } return false; } });
     /* 12/1 夜 オーナー「投稿演出の後に冷蔵庫くん出して」：投稿できた演出（桜・雪）が終わるのを待つ */
     T.quiet();
     await T.sleep(400);
@@ -210,13 +211,13 @@
   /* ⑦ 役に立った */
   CH.push({ step: 's07', run: async function () {
     await guide({ step: '⑦ 役に立った', text: 'つぎは、だれかの投稿に<b>🫶「役に立った」</b>をおくってみよう。<br>読んで「いいな」と思ったら押す。書いた人にちゃんと届くよ。', open: function () { call('showEmuFeed'); },
-      find: [{ sel: '[data-react="good"]', enabled: true }], message: function (m) { return m.type === 'emu-knowledge-reaction-result' && m.ok === true; } });
+      find: [{ sel: '[data-react="good"]', enabled: true }], block: 'untilClick', message: function (m) { return m.type === 'emu-knowledge-reaction-result' && m.ok === true; } });
     await nice('おくれた！🫶 「役に立った」は、書いた人の大きな元気になるんだ。');
   } });
 
   /* ⑧ 応援（EMUER が無い → 冷蔵庫くんから 100 → 応援してみる） */
   CH.push({ step: 's08', run: async function () {
-    await guide({ step: '⑧ 応援', text: 'もう1つ、投稿に<b>💐「応援」</b>もできるよ。<br>まず開いて、贈る数や必要な EMUER を見てみよう。まだ足りなくても大丈夫。', open: feedReady, find: ['[data-cheer]'] });
+    await guide({ step: '⑧ 応援', text: 'もう1つ、投稿に<b>💐「応援」</b>もできるよ。<br>まず開いて、贈る数や必要な EMUER を見てみよう。まだ足りなくても大丈夫。', open: feedReady, find: ['[data-cheer]'], block: 'untilClick' });
     await T.say({ step: '⑧ 特別なプレゼント', text: '応援に使えるように、ぼくから<b>100 EMUER（アプリ内）</b>を渡すね。このパスポートで一度だけのプレゼントだよ。' });
     var gift;
     try { gift = await T.api('/gift', { kind: 'gift100' }); }
@@ -231,7 +232,7 @@
     else await T.say({ step: '⑧ 応援', text: '100 EMUER は、このパスポートで受け取り済みだよ。<br>つぎは、実際に応援を届けてみよう。' });
     if (typeof w.emuerV2RefreshBalance === 'function') await w.emuerV2RefreshBalance();
     var oldPicker = find('[data-cheer-cancel]'); if (oldPicker) oldPicker.click();
-    await guide({ step: '⑧ 応援してみよう', text: '開いた応援画面で<b>1 EMUER 以上</b>を選び、内容を確かめて送ってね。閉じた場合は、💐から開けるよ。', find: [{ sel: '[data-cheer-amount]', enabled: true }, '[data-cheer]'],
+    await guide({ step: '⑧ 応援してみよう', text: '開いた応援画面で<b>1 EMUER 以上</b>を選び、内容を確かめて送ってね。閉じた場合は、💐から開けるよ。', find: [{ sel: '[data-cheer-amount]', enabled: true }, '[data-cheer]'], block: 'untilClick',
       signal: (function () { var last = 0; return async function () {
         // Only this small action lookup, and at most once every 8 seconds; never poll the mission scans.
         if (Date.now() - last < 8000) return false; last = Date.now();
@@ -278,7 +279,12 @@
       find: ['[data-tour="mix-toggle"]'], signal: function () { return docs().some(function (doc) { var input = doc.querySelector('#mixMode'); return input && input.checked; }); } });
     await guide({ step: '⑩ ② 枠に入れる', text: '分野を押して開き、知識の<b>「＋ 枠に入れる」</b>を押そう。<br><b>メイン1つ＋掛け合わせ1つ</b>が入れば準備OK。下の空いている枠を押して選んでもいいよ。',
       find: function () { return find(['#mixPick [data-pick]:not(.is-placed)', '#mixItems [data-take]:not(.on)', '#mixFields [data-field]', '#mixSlots [data-slot].is-empty']); },
-      signal: function () { return !!find({ sel: '#mixGo', enabled: true }); } });
+      signal: function () { return !!find({ sel: '#mixGo', enabled: true }) || noMixLeft(); } });
+    if (noMixLeft()) {
+      /* 12/1 夜「利用制限もあるからちゃんとして」：今日の分（1日3回）を使い切っているときは、混ぜずに先へ（サーバーが回数を確かめる） */
+      await T.say({ step: '⑩ 掛け合わせる', text: '今日は、もう3回混ぜたみたい（掛け合わせは1日3回まで）。<br>明日になったら、また混ぜられるよ。今日は、つぎへ進もう！' });
+      return;
+    }
     await guide({ step: '⑩ ③ 混ぜる', text: '準備できた！<b>「混ぜる ⚗️」</b>を押そう。<br>AI に送る内容の説明が出たら、読んで決めてね。結果ができるまで少し待とう。', find: [{ sel: '#mixGo', enabled: true }], block: 'untilClick',
       signal: function () { return !!find('#mixStage.burst.done .mix-result:not(.error)'); } });
     await nice('混ざった！⚗️ 新しい発見を読んでみよう。まだ確かめていない仮説だから、試して確かめていけるよ。');
@@ -322,12 +328,15 @@
     await nice('ありがとう！📘 読んで役に立ったら、こうして伝えてね。書いた人の元気になるよ。');
   } });
 
-  /* ⑫ 知識を試す：ギルドホール → LEARN → #001 → やってみる */
+  /* ⑫ 知識を試す（12/1 夜 オーナー「ちゃんとフォーカスとほか押せないように」「進まん」）：
+     知識を試す → 「ギルドの活動を見る」（またはクエストの「ギルドホールへ」）→ LEARN の扉 → #001 → やってみる */
   CH.push({ step: 's12', run: async function () {
-    await guide({ step: '⑫ ギルドホール', text: '<b>知識を試す → ギルドホール</b>に入ってみよう。', open: function () { return call('showEmuPractice'); }, find: [{ sel: '[data-tour="guild-entry"] button' }, { sel: '[data-tour="guild-entry"]' }] });
-    await guide({ step: '⑫ LEARN', text: '<b>LEARN</b>（学ぶギルド）を選ぼう。', find: [{ text: /LEARN/ }] });
-    await guide({ step: '⑫ #001', text: '<b>#001「Emu の知識を、やってみる」</b>を開こう。', find: [{ sel: '[data-tour="quest-list"]', text: /Emu.*知識/ }, { text: /#001/ }] });
-    await guide({ step: '⑫ 試してみる', text: '<b>「やってみる」</b>から、さっき読んだ知識をひとつ選ぼう。実際に小さく試して、やったこと・気づきを自分の言葉で残してね。<br>体験や結果は、ぼくが代わりに作ることはできないんだ。',
+    await T.say({ step: '⑫ 知識を試す', text: '知識は、読むだけじゃなくて<b>試してこそ</b>！<br>「知識を試す」には、同じ興味の仲間が集まる<b>ギルド</b>と、やってみる<b>クエスト</b>があるよ。' });
+    await guide({ step: '⑫ ギルドホールへ', text: '<b>ギルドホール</b>に行こう。光っているボタンを押してね。', open: function () { return call('showEmuPractice'); }, openWait: 900,
+      find: [{ sel: '[data-tour="practice-guild"]' }, { sel: '.sp-qh-hall' }], block: true });
+    await guide({ step: '⑫ LEARN の扉', text: 'ギルドは5つ。扉を押すと、そのギルドに入れるよ。<br>まずは学ぶギルド、<b>LEARN の扉</b>を押そう。', find: [{ sel: 'button.gh-door', text: /LEARN/ }, { sel: '.gh-slide', text: /LEARN/ }], block: true });
+    await guide({ step: '⑫ #001', text: 'LEARN のクエストが並んでいるよ。<br><b>#001「Emu の知識を、やってみる」</b>を押して開こう。', find: [{ sel: '[data-tour="quest-list"]', text: /Emu.*知識/ }, { text: /#001/ }], block: true });
+    await guide({ step: '⑫ やってみる', text: '<b>「やってみる」</b>を押して、さっき読んだ知識をひとつ選ぼう。<br>実際に小さく試して、やったこと・気づきを自分の言葉で残してね。', block: 'untilClick',
       find: [{ text: /^\s*やってみる\s*$/ }, '#stSubmit'],
       signal: (function () { var last = 0; return async function () {
         var app = call('spDaoAppSafe'), quests = app && app.state && app.state.quests || [];
@@ -335,15 +344,14 @@
         var quest = candidates.find(function (q) { return q.id === app.state.expId; }) || candidates.sort(function (a, b) { return Number(String(a.status).toUpperCase() === 'CLOSED') - Number(String(b.status).toUpperCase() === 'CLOSED'); })[0];
         if (!quest || Date.now() - last < 8000) return false; last = Date.now(); T.evidence = { questId: quest.id };
         return (await T.api('/progress?step=s12&questId=' + encodeURIComponent(quest.id))).completed;
-      }; })()
-    });
+      }; })() });
     await nice('試した記録を残せたね！ つぎは知恵ライブラリで見てみよう。');
   } });
 
   /* ⑬ 知恵ライブラリ */
   CH.push({ step: 's13', run: async function () {
-    await guide({ step: '⑬ 知恵ライブラリ', text: 'ここが<b>知恵ライブラリ</b>。きみがやってみて「わかったこと」が、知恵として本棚に並ぶ場所だよ。<br><b>自分が出したもの</b>を見てみよう。', open: function () { call('showEmuWisdom'); }, openWait: 1500,
-      find: [{ text: /^自分の知恵だけ$/ }], signal: function () { var b = find({ text: /^自分の知恵だけ$/ }); return b && b.getAttribute('aria-pressed') === 'true'; }, escapeMs: 25000 });
+    await guide({ step: '⑬ 知恵ライブラリ', text: 'ここが<b>知恵ライブラリ</b>。きみがやってみて「わかったこと」が、知恵として本棚に並ぶ場所だよ。<br><b>「自分の知恵だけ」</b>を押して、自分が出したものを見てみよう。', open: function () { call('showEmuWisdom'); }, openWait: 1500,
+      find: [{ text: /^自分の知恵だけ$/ }], block: true, signal: function () { var b = find({ text: /^自分の知恵だけ$/ }); return b && b.getAttribute('aria-pressed') === 'true'; } });
     await nice('ここに、きみの知恵がたまっていく。📚 たくさん育てようね。');
   } });
 
@@ -351,7 +359,7 @@
   CH.push({ step: 's14', run: async function () {
     var origin = null;
     await guide({ step: '⑭ SchoolPark City', text: 'さいごの場所、<b>SchoolPark City</b>！街を歩いてみよう。<br><b>「3Dの街へ入る」</b>を押してね。', open: function () { call('showEmuCity'); }, openWait: 1600,
-      find: [{ text: /3Dの街へ入る/ }], escapeMs: 30000 });
+      find: [{ text: /3Dの街へ入る/ }], block: true });
     await guide({ step: '⑭ 歩く・見る', text: isPhone()
       ? '<b>右下のスティック</b>で歩くよ。<b>画面をなぞる</b>と見まわせる。お店や屋台に近づくと、ボタンが出るよ。少し歩いてみよう！'
       : '<b>W A S D（または矢印キー）</b>で歩く、<b>ドラッグ</b>で見まわす。<b>床をクリック</b>するとそこまで歩くよ。お店や屋台に近づくとボタンが出る。少し歩いてみよう！',
@@ -365,7 +373,7 @@
     await T.say({ step: '⑮ マイCity', text: 'City には<b>マイCity</b>（きみの部屋）もあるんだ。<br>はじめから使える冷蔵庫くんの置物もあるよ。好きな場所にかざしたり、部屋を見てみよう。この体験のために、買い物をする必要はないよ。' });
     await guide({ step: '⑮ マイCity', text: 'まず<b>「← City」</b>で街の入口へ戻って、<b>「MY CITY／自分の部屋」</b>を開こう。',
       find: function () { return find('#city-explorer [data-shop="close"]') || find(['.city-nav [data-action="page"][data-value="my"]', '[data-shop="mycity"]', { text: /マイCity|マイシティ|部屋/ }]); },
-      signal: function () { return !!find('[data-room-instance]'); } });
+      block: true, signal: function () { return !!find('[data-room-instance]'); } });
     await nice('自分だけの部屋を、少しずつ育てていこう。🏠');
   } });
 
@@ -375,12 +383,13 @@
     call('spReizoOpen'); await T.sleep(500);
     var messages = d.querySelector('#spReizoMessages'), beforeUser = messages ? messages.querySelectorAll('.sp-reizo-msg-user').length : 0;
     await guide({ step: '⑯ 冷蔵庫くんに聞く', text: 'こまったら、いつでも<b>ぼくに聞いて</b>！<br>「聞く」に切り替えて、入力欄から質問を送ってみよう。例：<b>「EMUERってなに？」</b>。答えが届いたら次へ進むよ。',
-      find: ['#spReizoInput'],
+      find: ['#spReizoInput'], block: true, allow: function () { return [d.getElementById('spReizoPanel'), d.querySelector('#spReizoInput') && d.querySelector('#spReizoInput').closest('form, .sp-reizo-panel, [id^="spReizo"]')]; },
       signal: function () {
         var box = d.querySelector('#spReizoMessages'); if (!box) return false;
         var users = box.querySelectorAll('.sp-reizo-msg-user'); if (users.length <= beforeUser) return false;
         var reply = users[users.length - 1].nextElementSibling;
-        return reply && reply.classList.contains('sp-reizo-msg-bot') && !reply.classList.contains('sp-reizo-typing') && reply.textContent.trim() && !/いまはAIの会話を使えない|時間がかかりすぎ|少し混んで/.test(reply.textContent);
+        /* 12/1 夜「利用制限もあるからちゃんとして」：AI が混んでいる・上限のときの返事でも、聞けたことにする（止めない） */
+        return reply && reply.classList.contains('sp-reizo-msg-bot') && !reply.classList.contains('sp-reizo-typing') && !!reply.textContent.trim();
       }
     });
     await nice('答えが届いたね！ 画面の使い方や、気になることをいつでも聞いてね。');

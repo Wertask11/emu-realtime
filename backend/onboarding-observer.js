@@ -14,6 +14,11 @@ function createOnboardingObserver({ db, now = () => Date.now() }) {
     res.json = function (body) {
       res.json = send;
       const uid = req.identity && req.identity.uid;
+      /* 掛け合わせ（AI）が、利用の上限・AI の停止で使えなかったとき：押して断られたことを記録する（冒険の ⑩ で止めない） */
+      if (uid && step === 's10' && body && /QUOTA|LIMIT|EXHAUSTED|AI_DISABLED|AI_PROVIDER_UNAVAILABLE|AI_MODEL_UNAVAILABLE/.test(String(body.error || ''))) {
+        db.collection('sp_onboarding_actions').doc(uid + '__s10').set({ uid, step, limited: String(body.error).slice(0, 60), completedAt: now(), schemaVersion: 1 }, { merge: true }).catch(() => {});
+        return send.call(res, body);
+      }
       if (!uid || res.statusCode >= 400 || !body || body.error) return send.call(res, body);
       if (step === 's08') {
         if (body.ok !== true || body.already || !(Number(body.amount) > 0)) return send.call(res, body);

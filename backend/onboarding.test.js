@@ -355,3 +355,15 @@ test('冒険の中だけ：はじめての投稿1件・「役に立った」1回
     assert.deepEqual(codes, [200, 200, 429]);
   } finally { t.close(); }
 });
+
+/* 12/1 夜 オーナー「利用制限もあるからちゃんとして」：掛け合わせ（AI・1日3回）を使い切った人は ⑩ で止めない */
+test('⑩：掛け合わせの今日の回数を使い切っていれば、混ぜられなくても進める（使い切っていなければ進めない）', async () => {
+  const t = await setup();
+  try {
+    for (const s of ['s05', 's06', 's07', 's08', 's09']) await t.step(s);
+    assert.equal((await t.call('/step', { method: 'POST', body: { step: 's10' } })).status, 409, 'まだ混ぜていない・回数も残っている');
+    const m = require('./knowledge-lab/model');
+    await t.db.collection('knowledge_lab_ai_user_usage').doc(m.id(m.hash(['2026-12-01', 'SP-u1']))).set({ analysis: 3 });
+    assert.equal((await t.call('/step', { method: 'POST', body: { step: 's10' } })).status, 200);
+  } finally { t.close(); }
+});

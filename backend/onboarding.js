@@ -156,6 +156,16 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
 
   /* ゲストかどうか（Firebase が付ける値。ブラウザから名乗り変えられない） */
   const isGuest = (req) => String((req.identity && req.identity.signInProvider) || '') === 'anonymous';
+  async function mixExhausted(uid) {
+    try {
+      const p = await passportOf(uid);
+      if (!p.spid) return false;
+      const m = require('./knowledge-lab/model');
+      const ref = (col, key) => db.collection('knowledge_lab_' + col).doc(m.id(key));
+      const usage = await require('./knowledge-lab/ai-budget').createBudget({ db, ref, now }).usage({ spid: p.spid }, 'analysis');
+      return usage.remaining === 0;
+    } catch (_) { return false; }
+  }
   async function passportOf(uid) {
     try {
       const l = await db.collection(LINK_COL).doc(linkIdFor('fb', uid)).get();
@@ -228,7 +238,10 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     }
     if (['s09', 's10'].includes(step)) {
       const proof = await db.collection('sp_onboarding_actions').doc(uid + '__' + step).get();
-      return proof.exists;
+      if (proof.exists) return true;
+      /* 12/1 夜 オーナー「利用制限もあるからちゃんとして」：掛け合わせ（AI）は1人1日3回。今日の分を使い切った人は、⑩で止めない */
+      if (step === 's10') return mixExhausted(uid);
+      return false;
     }
     if (step === 's12') {
       const questId = String((req.body && req.body.evidence && req.body.evidence.questId) || req.query.questId || '');
