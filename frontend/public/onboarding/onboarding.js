@@ -47,8 +47,11 @@
     return ac;
   }
   /* at：音の時計の時刻（秒）。省略で今 */
+  /* 12/1 夜 オーナー「本が開くときに SchoolPark の音が鳴ってる」：音が止められている（まだ押していない）ときに予約した音は、
+     あとで遅れて鳴ってしまう。止められているときは予約しない。場面が終わったら、その場面の残りの音は切る（stopSceneSounds） */
   function tone(f, at, dur, peak, type, glideTo) {
     var a = audio(); if (!a) return;
+    if (a.state !== 'running') return;
     var t = Math.max(a.currentTime, at == null ? a.currentTime : at);
     var o = a.createOscillator(), g = a.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
@@ -66,7 +69,7 @@
     thud: function (at) { tone(110, at, 0.3, 0.12, 'sine', 60); },
     harp: function (at) { at = at == null ? now0() : at; [523, 659, 784, 988, 1175, 1319, 1568].forEach(function (f, i) { pon(f, at + i * 0.06, 0.06); }); },
     shine: function (at) { at = at == null ? now0() : at; [1319, 1568, 1976, 2637, 3136].forEach(function (f, i) { tone(f, at + i * 0.08, 1.0, 0.05); }); },
-    pad: function (at, len) { at = at == null ? now0() : at; [262, 330, 392, 523].forEach(function (f) { var a = audio(); if (!a) return; var o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.035, at + (len || 2) * 0.5); g.gain.linearRampToValueAtTime(0, at + (len || 2)); scheduledSounds.push(o); o.connect(g); g.connect(bus); o.start(at); o.stop(at + (len || 2) + 0.1); }); },
+    pad: function (at, len) { at = at == null ? now0() : at; [262, 330, 392, 523].forEach(function (f) { var a = audio(); if (!a) return; if (a.state !== 'running') return; var o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.035, at + (len || 2) * 0.5); g.gain.linearRampToValueAtTime(0, at + (len || 2)); scheduledSounds.push(o); o.connect(g); g.connect(bus); o.start(at); o.stop(at + (len || 2) + 0.1); }); },
     rise: function (at, len) { at = at == null ? now0() : at; tone(220, at, len || 1.5, 0.06, 'sine', 1320); tone(330, at + 0.1, len || 1.5, 0.04, 'sine', 1980); },
     gift: function () { var at = now0(); [659, 784, 988, 1319, 1568].forEach(function (f, i) { pon(f, at + i * 0.08, 0.11); }); }
   };
@@ -565,6 +568,7 @@
       quiet(); hidePreview();
       if (w.SpPassportWelcome) w.SpPassportWelcome.close();
       var logo = d.getElementById('logoScreen'); if (logo) logo.style.display = 'none';
+      d.documentElement.classList.remove('ob-logo-hold');
       await brand(); await book();
     })();
     return introPromise;
@@ -634,11 +638,15 @@
     var hadSession = false;
     try { hadSession = !!(localStorage.getItem('ches_uid') || localStorage.getItem('emuWallet')); } catch (e) {}
     await Promise.race([rolloutReady, sleep(2500)]);
-    if (hadSession && active() && !entryPending && !running) introduction();
+    /* 12/1 夜 オーナー「ロゴ画面クリック（タップ）で SchoolPark 画面にして。あと音出ない」：
+       自動で始めると、ブラウザが音を止める（押すまで音を出せない決まり）。読み込みのあいだはロゴ画面を前に出したままにして、
+       押したら SchoolPark →本・扉（音あり）。押されるまでは読み込み・知識を読むの画面を見せない */
+    if (hadSession && active() && !entryPending && !running) d.documentElement.classList.add('ob-logo-hold');
     await rolloutReady;
     if (!await waitFor(entered, 0) || !active()) return;
     // 端末の共通 done/introSession は使わない。毎回の入場演出のあと、本人のサーバー記録から再開する。
     await sleep(500);
+    if (d.documentElement.classList.contains('ob-logo-hold')) return;   // ロゴが押されたら、そこから始まる
     if (!entryPending) run();
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', afterEnter); else afterEnter();
