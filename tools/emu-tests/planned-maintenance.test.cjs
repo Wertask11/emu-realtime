@@ -43,11 +43,11 @@ async function open(json, wallet) {
 }
 const shown = (page) => page.evaluate(() => !document.getElementById('emuMaintenance').hidden);
 
-test('明日の分（maintenance.json）：12/1 0:00〜12:00・運営は入れる・理由は冬の模様替え', () => {
+test('いまの分（maintenance.json）：12/1 夕方からの大規模改修・運営は入れる・データは消えていない', () => {
   assert.equal(PLANNED.from, '2026-12-01T00:00:00+09:00');
-  assert.equal(PLANNED.until, '2026-12-01T12:00:00+09:00');
+  assert.ok(Date.parse(PLANNED.until) > Date.parse('2026-12-02T00:00:00+09:00'));
   assert.equal(PLANNED.operatorsOnly, true);
-  assert.match(PLANNED.message, /冬の模様替え/);
+  assert.match(PLANNED.message, /改修/); assert.match(PLANNED.message, /データは消えていません/);
 });
 
 test('あいだ：運営以外には出す。理由の文と再開の時刻を出す。運営のアドレスの端末には出さない', async () => {
@@ -113,7 +113,8 @@ test('「運営の方はこちら」：ログイン画面に進める。運営�
     await page.evaluate(() => { window.connectedAccount = '0x' + 'b'.repeat(40); });
     await page.waitForFunction(() => !document.getElementById('emuMaintenance').hidden, null, { timeout: 13000 }); /* パスポートIDが届くのを最大10秒待ってから決める */
     assert.match(await page.locator('#emuMaintenance').innerText(), /このアカウントは運営ではないため、再開までお待ちください。/);
-    assert.equal(await page.getByRole('button', { name: '運営の方はこちら（ログイン）' }).count(), 1, 'ボタンは1つだけ');
+    assert.equal(await page.locator('#emuMaintenanceOp').count(), 1, 'ボタンは1つだけ');
+    assert.match(await page.locator('#emuMaintenanceOp').innerText(), /ログアウトして入り直す/, '運営ではないアカウントのときは、ログアウトして入り直す');
   } finally { await page.close(); }
   /* LINE のログインで画面を移って戻ってきた（同じタブ・sessionStorage に印）：メンテナンス画面を出さずにログインを待つ */
   page = await open(json);
@@ -148,5 +149,20 @@ test('パスポートID（俺たちの青春・メンマ）でも入れる。ほ
   try {
     await page.evaluate(() => { window._spIdentity = { schoolParkId: 'SP-AAAA-BBBB-CCCC-DDDD' }; window.dispatchEvent(new CustomEvent('schoolpark-id')); });
     assert.equal(await shown(page), true, 'ほかのパスポートは入れない');
+  } finally { await page.close(); }
+});
+
+/* 12/1 オーナー：テスト用の別アカウント（緑茶）でログインしたままメンテナンスになり、運営のアカウントに入り直せなかった */
+test('運営ではないアカウントでログインしたままの端末：「運営の方はこちら」でいったんログアウトして、運営のログインを待つ', async () => {
+  const now = Date.now();
+  const json = { from: iso(now - 60000), until: iso(now + 3600000), operatorsOnly: true, message: '改修中です。' };
+  const page = await open(json, '0x' + 'd'.repeat(40));
+  try {
+    assert.equal(await shown(page), true);
+    assert.match(await page.locator('#emuMaintenanceOp').innerText(), /ログアウトして入り直す/);
+    await page.evaluate(() => { window.CHES = { logout() { window.__logout = 1; } }; });
+    await page.locator('#emuMaintenanceOp').click();
+    assert.equal(await page.evaluate(() => window.__logout), 1, 'ログアウトする');
+    assert.ok(await page.evaluate(() => sessionStorage.getItem('emu.opLogin')), '読み込み直したら、ログイン画面のまま運営のログインを待つ');
   } finally { await page.close(); }
 });
