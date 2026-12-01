@@ -357,7 +357,13 @@
     if (used === 0) {
       var made = false;
       await say({ step: '⑤ パスポート', text: 'じゃあ、作っていくね！<br><span class="ob-msg" style="color:#8a7764">パスポートを用意しています…</span>', actions: [],
-        wait: (async function () { made = !!(w.CHES && typeof w.CHES.startGuest === 'function' && await w.CHES.startGuest()); if (made) await waitFor(entered, 15000); return 0; })() });
+        /* 12/1 夜 オーナー「遅い」：ログインの後処理（一覧の読み込みなど）が全部終わるのは待たない。入場できた時点で次へ */
+        wait: new Promise(function (resolve) {
+          var failed = false;
+          if (!(w.CHES && typeof w.CHES.startGuest === 'function')) return resolve(0);
+          w.CHES.startGuest().then(function (ok) { if (!ok) failed = true; }, function () { failed = true; });
+          waitFor(function () { return entered() || failed; }, 0).then(function () { made = entered(); resolve(0); });
+        }) });
       if (made && entered()) return;
       await say({ step: '⑤ パスポート', text: 'ごめんね、いまはここで作れなかったみたい。<br><b>LINE</b> か <b>Google</b> で作ろう。' });
     }
@@ -535,7 +541,7 @@
   }
 
   /* ───────── 段取り ───────── */
-  var running = false, entryPending = false, introPromise = null, runOwner = '';
+  var running = false, currentStep = '', entryPending = false, introPromise = null, runOwner = '';
   function sessionChanged() { return !!runOwner && runOwner !== String(w.connectedAccount || ''); }
   var CHAPTERS = [];
   function introduction() {
@@ -566,6 +572,7 @@
       for (var i = 0; i < CHAPTERS.length; i++) {
         var ch = CHAPTERS[i];
         if (me.onboarding.steps[ch.step]) continue;
+        currentStep = ch.step;
         var experienced = false;
         for (;;) {
           hidePreview(); point(null);
@@ -614,5 +621,14 @@
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', afterEnter); else afterEnter();
 
-  w.EmuOnboarding = { run: run, chapters: CHAPTERS, tools: TOOLS, active: active, isRunning: function () { return running || entryPending; }, finale: null, connect: connect, _brand: brand, _book: book, _welcome: welcome, _passport: passport };
+  /* 12/1 夜 オーナー「なんとかして」：無料の人（9/1 から投稿・役に立ったは light 以上）でも、
+     冒険の ⑥ の投稿1件・⑦ の「役に立った」1回だけはサーバー（/trial/post・/trial/good）が本人の名義で書く */
+  function trial(kind) {
+    if (!(running || entryPending)) return false;
+    if (currentStep !== (kind === 'post' ? 's06' : 's07')) return false;
+    return !(typeof w.emuHasPlan === 'function' && w.emuHasPlan('light'));
+  }
+  async function trialPost(data) { return api('/trial/post', data); }
+  async function trialGood(postId, reasons, note) { return api('/trial/good', { postId: postId, reasons: reasons || [], note: note || '' }); }
+  w.EmuOnboarding = { trial: trial, trialPost: trialPost, trialGood: trialGood, run: run, chapters: CHAPTERS, tools: TOOLS, active: active, isRunning: function () { return running || entryPending; }, finale: null, connect: connect, _brand: brand, _book: book, _welcome: welcome, _passport: passport };
 })();

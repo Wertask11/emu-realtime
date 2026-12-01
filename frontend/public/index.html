@@ -13657,7 +13657,9 @@ async function attachReactionHandlers(postElement) {
       }
       /* 「役に立った」を送るのは light 以上（9/1から。ルールの canWriteAs(1)）。
          先に確かめないと、送ってから断られて「まだ保存できませんでした」になる。 */
-      if (!await emuReactionAllowed(postId, 'good')) return;
+      /* 12/1 夜 オーナー：はじめての冒険の ⑦ の1回だけは、無料の人もサーバーが本人の名義で書く（/trial/good） */
+      const _obTrialGood = !!(window.EmuOnboarding && typeof window.EmuOnboarding.trial === 'function' && window.EmuOnboarding.trial('good'));
+      if (!_obTrialGood && !await emuReactionAllowed(postId, 'good')) return;
 
       // 【不正防止1】自分の投稿には押せない（別名義で書いた投稿も自分と見なす）
       if (emuIsMine(postData.address, me)) {
@@ -13673,6 +13675,7 @@ async function attachReactionHandlers(postElement) {
       /* やり直せるように、書き込みを関数にしておく。
          名義は毎回その時点の本人から取る（途中で直ることがあるため）。 */
       const writeGood = async () => {
+        if (_obTrialGood) { await window.EmuOnboarding.trialGood(postId, reasons, note); return; }
         const mine = emuIdentityNow() || me;
         const postRef = window.fbLib.doc(window.db, "posts", postId);
         const impactRef = window.fbLib.doc(window.fbLib.collection(window.db, "post_good_impacts"));
@@ -14110,14 +14113,22 @@ const editingId = editingPostId;
       postData.changeCount = 0;
       /* 投稿と、回数の記録を同じ一括処理で書く。
          別々に書くと、片方だけ通ってしまう余地が残る。 */
+      let _labPostRef = window.fbLib.doc(window.fbLib.collection(window.db, "posts"));
+      /* 12/1 夜 オーナー：無料の人（9/1 から投稿は light 以上）も、はじめての冒険の ⑥ の1件だけは
+         サーバーが本人の名義で書く（onboarding/onboarding.js の trial・backend/onboarding.js の /trial/post）。
+         ルールと回数の記録は変えない。冒険の外・light 以上の人は今までどおり */
+      if (!_questId && window.EmuOnboarding && typeof window.EmuOnboarding.trial === 'function' && window.EmuOnboarding.trial('post')) {
+        const _trial = await window.EmuOnboarding.trialPost({ title: postData.title, body: postData.body, tags: postData.tags, displayName: postData.displayName });
+        _labPostRef = { id: _trial.postId };
+      } else {
       const _postBatch = window.fbLib.writeBatch(window.db);
-      const _labPostRef = window.fbLib.doc(window.fbLib.collection(window.db, "posts"));
       _postBatch.set(_labPostRef, postData);
       /* クエストのための投稿は回数に数えない。
          数えないので、回数の記録も増やさない。増やすと決まりの側の
          「ちょうど1つ増えていること」と食い違って、書き込みごと弾かれる。 */
       if (!_questId) await _emuAddUsage(_postBatch, 'post');
       await _postBatch.commit();
+      }
       _shownId = _labPostRef.id;
       window.emuLabSyncIndex?.(_labPostRef.id);
       window.EmuAnalytics?.track('post_publish', { surface:'feed' }, _labPostRef.id);

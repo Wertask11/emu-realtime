@@ -101,6 +101,13 @@
   function isPhone() { return matchMedia('(max-width: 760px)').matches; }
 
   OB.dom = { docs: docs, find: find, guide: guide };
+  /* 指して説明する（つぎへ を押すまで）。見つからなければ、話すだけ */
+  async function show(step, text, q) {
+    var t = await T.waitFor(function () { return find(q); }, 6000);
+    if (t) { try { t.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) {} T.point(rectProxy(t)); }
+    await T.say({ step: step, text: text, mode: t ? 'guide' : 'talk' });
+    T.point(null);
+  }
   var CH = OB.chapters;
 
   /* ⑥ 投稿：あいさつでもよいので本当に届ける。話して書く機能は任意。
@@ -119,7 +126,17 @@
     await T.say({ step: '⑥ 知識を届ける', text: 'ここが<b>知識を読む</b>。<br>みんなの「やってみた」が並んでいるよ。' });
     await T.say({ step: '⑥ 知識を届ける', text: 'きみも、ひとつ届けてみよう。<br>大きな話じゃなくていいよ。あいさつでも、最近やってみたことでも。' });
     await guide({ step: '⑥ 知識を届ける', text: '<b>「＋ 知識を届ける」</b>を押してみて。', open: feedReady, openWait: 200, find: ['[data-compose]'], escapeMs: 40000 });
-    await guide({ step: '⑥ 届ける', text: 'タイトルと本文を、きみの言葉で入れてね。<br>あいさつでも大丈夫！ 最後に<b>「知識を届ける」</b>を押そう。<br>「話して書く」は、使いたいときだけでいいよ。',
+    /* 12/1 夜 オーナー「それぞれフォーカスして。テーマ→タイトル→本文→タグ」
+       「今回は特別に、僕がお手伝いするよ！で冷蔵庫くんと話して書くを選ばせて、投稿まですぐできるように。整えてもらうの紹介もして」 */
+    await T.waitFor(function () { return find('#title'); }, 10000);
+    await show('⑥ テーマ', 'ここは<b>テーマ</b>。どんなお話か、近いものを選ぶところだよ。<br>今月のテーマもあるよ。', [{ sel: '#composeThemeFold summary' }, { sel: '#composeThemeFold' }]);
+    await show('⑥ タイトル', 'ここは<b>タイトル</b>。何を届けるのかを、ひとことで。', ['#title']);
+    await show('⑥ 本文', 'ここが<b>本文</b>。あったこと、やってみたこと、わかったことを書くところ。', ['#body']);
+    await show('⑥ タグ', 'ここは<b>タグ</b>。探している人が見つけやすくなる言葉を入れるよ。', ['#tags']);
+    await show('⑥ 整えてもらう', '書いたあとは<b>「🧊 冷蔵庫くんに整えてもらう」</b>で、誤字や読みにくいところを、ぼくが直してあげる（1日3回まで）。', ['[data-proofread]']);
+    await guide({ step: '⑥ 話して書く', text: '今回は特別に、<b>ぼくがお手伝いするよ！</b><br><b>「冷蔵庫くんと話して書く」</b>を押して、ぼくに話しかけてみて。話したことを、そのまま投稿の形にまとめるね。',
+      find: [{ text: /冷蔵庫くんと話して書く/ }] });
+    await guide({ step: '⑥ 届ける', text: 'まとまったら、<b>「知識を届ける」</b>を押そう！<br>あいさつでも大丈夫。きみの言葉が、だれかに届くよ。',
       find: ['#publish'], message: function (m) { if (m.type === 'emu-knowledge-post-added' && !m.edited && m.post && m.post.id) { T.evidence = { postId: m.post.id }; return true; } return false; } });
     await nice('とどいたよ！<br>きみの言葉が、だれかの「やってみよう」になるかもしれないね。');
   } });
