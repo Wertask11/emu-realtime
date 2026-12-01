@@ -22,7 +22,7 @@ function fixtureBootstrap() {
   const send = (type, data = {}) => document.querySelector('iframe').contentWindow.postMessage({ type, ...data }, location.origin);
   const show = h => { const f = document.querySelector('iframe'); f.contentDocument.body.innerHTML = h; return f.contentDocument; };
   window.showEmuFeed = () => {
-    const doc = show('<button data-compose>＋ 知識を届ける</button><form id="cmp" hidden><details id="composeThemeFold"><summary>テーマ：経験</summary></details><input id="title" required aria-label="タイトル"><textarea id="body"></textarea><input id="tags"><button type="button" data-proofread>🧊 冷蔵庫くんに整えてもらう</button><button type="button" id="talk">🗣️ 冷蔵庫くんと話して書く</button><button id="publish">知識を届ける</button></form><button data-react="good">役に立った</button><button data-cheer>💐 応援</button>');
+    const doc = show('<button data-compose>＋ 知識を届ける</button><form id="cmp" hidden><details id="composeThemeFold"><summary>テーマ：<b data-theme-now>経験</b></summary><div id="composeThemes"><button type="button" class="active" aria-pressed="true">経験</button><button type="button" id="th2" aria-pressed="false">失敗</button></div></details><input id="title" required aria-label="タイトル"><textarea id="body"></textarea><input id="tags"><button type="button" data-proofread>🧊 冷蔵庫くんに整えてもらう</button><button type="button" id="talk">🗣️ 冷蔵庫くんと話して書く</button><button type="button" id="matome">📝 投稿用にまとめて</button><button id="publish">知識を届ける</button></form><button data-react="good">役に立った</button><button data-cheer>💐 応援</button>');
     doc.querySelector('[data-compose]').onclick = () => { doc.querySelector('form').hidden = false; };
     doc.querySelector('form').onsubmit = e => { e.preventDefault(); hit('post').then(() => send('emu-knowledge-post-added', { post: { id: Date.now() } })); };
     doc.querySelector('[data-react]').onclick = () => hit('good').then(() => send('emu-knowledge-reaction-result', { ok: true }));
@@ -93,17 +93,23 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     assert.match(await text(), /ひとつ届けてみよう/); await next();
     await page.locator('.ob-spot:not([hidden])').waitFor({ timeout: 5000 });   // 押すところが光る
     await press('[data-compose]');
-    /* 12/1 夜 オーナー：テーマ→タイトル→本文→タグ→整えてもらう の順に1つずつ光らせて説明 → 今回は特別に「話して書く」 */
-    for (const word of ['テーマ', 'タイトル', '本文', 'タグ', '整えてもらう']) {
-      await page.locator('#obCoach .text', { hasText: word }).waitFor();
-      await page.locator('.ob-spot:not([hidden])').waitFor();
-      assert.equal(await page.locator('#obCoach.ob-guide').count(), 1);
-      await next();
-    }
+    /* 12/1 夜 オーナー：テーマを選ぶ → 今回は特別に「話して書く」→ タイトル・本文・タグを確かめる（空なら進めない）→ 整えてもらうの紹介 → 届ける */
+    const F = page.frameLocator('#experience');
+    await page.locator('#obCoach .text', { hasText: '近いものを選んで' }).waitFor();
+    await press('#th2');
     await page.locator('#obCoach .text', { hasText: '今回は特別に' }).waitFor();
     await press('#talk');
+    await page.locator('#obCoach .text', { hasText: '投稿用にまとめて' }).waitFor();
+    await F.locator('#title').fill('はじめまして'); await F.locator('#body').fill('よろしくね');
+    await press('#matome');
+    await page.locator('#obCoach .text', { hasText: 'タイトル' }).waitFor({ timeout: 10000 }); await next();
+    await page.locator('#obCoach .text', { hasText: '本文' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: 'タグ' }).waitFor();
+    await page.locator('#obCoach .ob-actions button.primary').click(); await page.waitForTimeout(300);
+    assert.match(await page.locator('#obCoach .ob-msg').innerText(), /空っぽ/, '空のままでは進めない');
+    await F.locator('#tags').fill('あいさつ'); await next();
+    await page.locator('#obCoach .text', { hasText: '整えてもらう' }).waitFor(); await next();
     await page.locator('#obCoach .text', { hasText: '「知識を届ける」を押そう' }).waitFor();
-    await page.frameLocator('#experience').locator('#title').fill('はじめまして');
     await press('#publish');
     await page.locator('#obCoach .text', { hasText: 'とどいたよ' }).waitFor({ timeout: 15000 }); await next();
     /* ⑦ 役に立った */

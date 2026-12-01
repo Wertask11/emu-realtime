@@ -140,12 +140,22 @@
   function place(r) {
     var cw = coach.offsetWidth, ch = coach.offsetHeight, W = innerWidth, H = innerHeight, g = 14, m = 8, left, top;
     var cx = Math.min(Math.max(r.left + r.width / 2 - cw / 2, m), W - cw - m);
-    if (H - (r.top + r.height) - g >= ch + m) { top = r.top + r.height + g; left = cx; }
-    else if (r.top - g >= ch + m) { top = r.top - g - ch; left = cx; }
-    else if (W - (r.left + r.width) - g >= cw + m) { left = r.left + r.width + g; top = Math.min(Math.max(r.top, m), H - ch - m); }
+    /* 12/1 夜 オーナー「被ってる」：横に置ける広さがあれば、まず横（つぎに入れる欄や、開いた選択肢にかぶらない） */
+    if (W - (r.left + r.width) - g >= cw + m) { left = r.left + r.width + g; top = Math.min(Math.max(r.top, m), H - ch - m); }
     else if (r.left - g >= cw + m) { left = r.left - g - cw; top = Math.min(Math.max(r.top, m), H - ch - m); }
+    else if (H - (r.top + r.height) - g >= ch + m) { top = r.top + r.height + g; left = cx; }
+    else if (r.top - g >= ch + m) { top = r.top - g - ch; left = cx; }
     else { left = cx; top = r.top > H / 2 ? m : H - ch - m; }
     coach.style.left = Math.round(left) + 'px'; coach.style.top = Math.round(top) + 'px';
+  }
+  /* 押してもらったあと（理由を選ぶ窓などが開く）：光とまわりの暗さを消して、吹き出しは右下へよける（12/1 夜「グレーになってわかりにくい」） */
+  function release() {
+    spotTarget = null; cancelAnimationFrame(spotRaf);
+    if (spot) spot.hidden = true;
+    if (!coach || coach.hidden) return;
+    setMode('guide');
+    coach.style.left = Math.max(8, innerWidth - coach.offsetWidth - 16) + 'px';
+    coach.style.top = Math.max(8, innerHeight - coach.offsetHeight - 16) + 'px';
   }
   function waitFor(test, ms, signal) {
     return new Promise(function (resolve) {
@@ -194,9 +204,15 @@
      着地の瞬間の音は、文字を出すのと同じ瞬間に、音の時計へ全部予約する。 */
   var LETTER_START = 300, LETTER_GAP = 150, LETTER_FALL = 1250, LETTER_LAND = 650;
   async function brand() {
-    var a = audio();
-    if (a && a.state !== 'running') { try { await Promise.race([a.resume(), sleep(500)]); } catch (e) {} }
+    /* 12/1 夜 オーナー「読み込み中→知識を読む→SchoolPark でばらばら。文字が出ずに本のときに出る」：
+       先に白い画面でおおってから、文字の書体（Playfair Display）と音の準備を待つ（最大1.5秒）。そろってから落とす */
     var s = scene('ob-brand'); s.tabIndex = 0; s.setAttribute('aria-label', 'SchoolPark。タップしてつぎへ');
+    var a = audio();
+    var ready = [sleep(1500).then(function () { return 'late'; })];
+    var waits = [];
+    if (a && a.state !== 'running') waits.push(Promise.resolve(a.resume()).catch(function () {}));
+    try { if (d.fonts && d.fonts.load) waits.push(d.fonts.load('800 100px "Playfair Display"').catch(function () {})); } catch (e) {}
+    await Promise.race(ready.concat([Promise.all(waits)]));
     var word = el('div', 'ob-brand-word'); word.setAttribute('aria-hidden', 'true');
     var t0 = now0();
     BRAND.forEach(function (c, i) {
@@ -597,7 +613,7 @@
   }
   function needsFinale() { return !!me && !(me.onboarding.gifts || {}).complete300; }
   var STEP_ALL = ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16'];
-  var TOOLS = { maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, isGuest: isGuest, get me() { return me; } };
+  var TOOLS = { release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, isGuest: isGuest, get me() { return me; } };
 
   /* 入口はひとつ。ロゴの連打・認証復帰が重なっても演出と案内を二重に開始しない。 */
   d.addEventListener('click', function (e) {
@@ -613,6 +629,12 @@
     });
   }, true);
   async function afterEnter() {
+    /* 12/1 夜 オーナー「ロゴ→読み込み中→知識を読む→SchoolPark でばらばら」：
+       ログインしたことのある端末は、入場（一覧の読み込み）を待たずに、すぐ SchoolPark →本・扉 でおおう */
+    var hadSession = false;
+    try { hadSession = !!(localStorage.getItem('ches_uid') || localStorage.getItem('emuWallet')); } catch (e) {}
+    await Promise.race([rolloutReady, sleep(2500)]);
+    if (hadSession && active() && !entryPending && !running) introduction();
     await rolloutReady;
     if (!await waitFor(entered, 0) || !active()) return;
     // 端末の共通 done/introSession は使わない。毎回の入場演出のあと、本人のサーバー記録から再開する。

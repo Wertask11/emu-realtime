@@ -60,7 +60,7 @@
   // One scoped listener set per instruction, including newly mounted same-origin frames.
   // Retry never completes a chapter. All listeners and timers are removed before the next instruction.
   async function guide(o) {
-    var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false;
+    var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false;
     var resolveDone, done = new Promise(function (resolve) { resolveDone = resolve; });
     function observe(doc) {
       if (hooked.has(doc)) return; hooked.add(doc);
@@ -80,7 +80,9 @@
         docs().forEach(observe);
         var next = find(o.find);
         if (next && next !== target) { target = next; target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-        if (target) T.point(function () { var current = find(o.find); return current ? rectProxy(current) : null; });
+        /* 押したあと、結果（保存・送信）を待つあいだは光と暗さを消す（理由を選ぶ窓などがグレーに沈まないように） */
+        if (clicked && (o.signal || o.message)) { if (!released) { released = true; T.release(); } }
+        else if (target) T.point(function () { var current = find(o.find); return current ? rectProxy(current) : null; });
         if (o.signal && await o.signal({ clicked: clicked, received: received })) { resolveDone(true); return true; }
         return false;
       }, 0, abort.signal);
@@ -101,11 +103,28 @@
   function isPhone() { return matchMedia('(max-width: 760px)').matches; }
 
   OB.dom = { docs: docs, find: find, guide: guide };
+  function filled(sel) { var e = find(sel); return !!(e && String(e.value || '').trim()); }
+  /* 入れてもらう欄：光らせて、中身が入っているときだけ「これでOK」で進める（空なら進めない） */
+  async function check(step, text, sel) {
+    var t = await T.waitFor(function () { return find(sel); }, 6000);
+    if (!t) return;
+    try { t.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) {}
+    T.point(function () { var c = find(sel); return c ? rectProxy(c) : null; });
+    try { t.focus({ preventScroll: true }); } catch (e) {}
+    await T.say({ step: step, text: text, mode: 'guide', extra: function (x) { var m = d.createElement('div'); m.className = 'ob-msg'; x.appendChild(m); },
+      actions: [{ label: 'これでOK', primary: true, onClick: function (btn) {
+        if (filled(sel)) return true;
+        var m = btn.closest('.ob-bubble').querySelector('.ob-msg'); if (m) m.textContent = 'まだ空っぽだよ。入れてから押してね。';
+        try { find(sel).focus(); } catch (e) {}
+        return false;
+      } }] });
+    T.point(null);
+  }
   /* 指して説明する（つぎへ を押すまで）。見つからなければ、話すだけ */
-  async function show(step, text, q) {
+  async function show(step, text, q, label) {
     var t = await T.waitFor(function () { return find(q); }, 6000);
     if (t) { try { t.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) {} T.point(rectProxy(t)); }
-    await T.say({ step: step, text: text, mode: t ? 'guide' : 'talk' });
+    await T.say({ step: step, text: text, mode: t ? 'guide' : 'talk', actions: [{ label: label || 'つぎへ ›', primary: true }] });
     T.point(null);
   }
   var CH = OB.chapters;
@@ -126,18 +145,28 @@
     await T.say({ step: '⑥ 知識を届ける', text: 'ここが<b>知識を読む</b>。<br>みんなの「やってみた」が並んでいるよ。' });
     await T.say({ step: '⑥ 知識を届ける', text: 'きみも、ひとつ届けてみよう。<br>大きな話じゃなくていいよ。あいさつでも、最近やってみたことでも。' });
     await guide({ step: '⑥ 知識を届ける', text: '<b>「＋ 知識を届ける」</b>を押してみて。', open: feedReady, openWait: 200, find: ['[data-compose]'], escapeMs: 40000 });
-    /* 12/1 夜 オーナー「それぞれフォーカスして。テーマ→タイトル→本文→タグ」
-       「今回は特別に、僕がお手伝いするよ！で冷蔵庫くんと話して書くを選ばせて、投稿まですぐできるように。整えてもらうの紹介もして」 */
+    /* 12/1 夜 オーナー「それぞれフォーカスして。テーマ→タイトル→本文→タグ」「フォーカスさせてるのは投稿させるためやから、次へ行けるようにしないで」
+       「近いものを選ばせて」「今回は特別に、僕がお手伝いするよ！で話して書くを選ばせて、投稿まですぐできるように。整えてもらうの紹介もして」
+       ① テーマを実際に選ぶ → ② 話して書く（まとまるとタイトル・本文・タグが入る）→ ③〜⑤ 入った中身を1つずつ確かめる（空なら進めない）
+       → 整えてもらうの紹介 → 知識を届ける */
     await T.waitFor(function () { return find('#title'); }, 10000);
-    await show('⑥ テーマ', 'ここは<b>テーマ</b>。どんなお話か、近いものを選ぶところだよ。<br>今月のテーマもあるよ。', [{ sel: '#composeThemeFold summary' }, { sel: '#composeThemeFold' }]);
-    await show('⑥ タイトル', 'ここは<b>タイトル</b>。何を届けるのかを、ひとことで。', ['#title']);
-    await show('⑥ 本文', 'ここが<b>本文</b>。あったこと、やってみたこと、わかったことを書くところ。', ['#body']);
-    await show('⑥ タグ', 'ここは<b>タグ</b>。探している人が見つけやすくなる言葉を入れるよ。', ['#tags']);
-    await show('⑥ 整えてもらう', '書いたあとは<b>「🧊 冷蔵庫くんに整えてもらう」</b>で、誤字や読みにくいところを、ぼくが直してあげる（1日3回まで）。', ['[data-proofread]']);
-    await guide({ step: '⑥ 話して書く', text: '今回は特別に、<b>ぼくがお手伝いするよ！</b><br><b>「冷蔵庫くんと話して書く」</b>を押して、ぼくに話しかけてみて。話したことを、そのまま投稿の形にまとめるね。',
-      find: [{ text: /冷蔵庫くんと話して書く/ }] });
-    await guide({ step: '⑥ 届ける', text: 'まとまったら、<b>「知識を届ける」</b>を押そう！<br>あいさつでも大丈夫。きみの言葉が、だれかに届くよ。',
+    var fold = find('#composeThemeFold'); if (fold && !fold.open) fold.open = true;
+    var themeBefore = (find('#composeThemeFold [data-theme-now]') || {}).textContent || '';
+    await guide({ step: '⑥ テーマ', text: 'まずは<b>テーマ</b>。どんなお話か、<b>近いものを選んでね</b>。', find: ['#composeThemes', '#composeThemeFold'],
+      signal: function (st) { return st.clicked && !!find('#composeThemes button.active, #composeThemes [aria-pressed="true"], #composeThemes [aria-checked="true"]') || ((find('#composeThemeFold [data-theme-now]') || {}).textContent || '') !== themeBefore; } });
+    await guide({ step: '⑥ 話して書く', text: '今回は特別に、<b>ぼくがお手伝いするよ！</b><br><b>「冷蔵庫くんと話して書く」</b>を押してね。', find: [{ text: /冷蔵庫くんと話して書く/ }] });
+    await guide({ step: '⑥ 話して書く', text: 'あったこと・やってみたことを、ぼくに話しかけてみて。<br>話せたら<b>「📝 投稿用にまとめて」</b>を押すと、タイトルと本文にまとめるよ。', find: [{ text: /投稿用にまとめて/ }, { text: /冷蔵庫くんと話して書く/ }],
+      signal: function () { return filled('#title') && filled('#body'); } });
+    await check('⑥ タイトル', 'ここが<b>タイトル</b>。何を届けるのかを、ひとことで。<br>直したいところがあれば、直してね。', '#title');
+    await check('⑥ 本文', 'ここが<b>本文</b>。あったこと、やってみたこと、わかったこと。<br>読みやすいか、見てみてね。', '#body');
+    await check('⑥ タグ', 'ここは<b>タグ</b>。探している人が見つけやすくなる言葉だよ。<br>なければ、ひとつ入れてみよう（例：あいさつ）。', '#tags');
+    await show('⑥ 整えてもらう', 'ちなみに、自分で書いたときは<b>「🧊 冷蔵庫くんに整えてもらう」</b>で、誤字や読みにくいところを、ぼくが直してあげる（1日3回まで）。', ['[data-proofread]'], 'わかった');
+    await guide({ step: '⑥ 届ける', text: 'じゅんびできた！<b>「知識を届ける」</b>を押そう。<br>きみの言葉が、だれかに届くよ。',
       find: ['#publish'], message: function (m) { if (m.type === 'emu-knowledge-post-added' && !m.edited && m.post && m.post.id) { T.evidence = { postId: m.post.id }; return true; } return false; } });
+    /* 12/1 夜 オーナー「投稿演出の後に冷蔵庫くん出して」：投稿できた演出（桜・雪）が終わるのを待つ */
+    T.quiet();
+    await T.sleep(400);
+    await T.waitFor(function () { var m = d.getElementById('sakuraModal'); return !m || !m.classList.contains('active'); }, 20000);
     await nice('とどいたよ！<br>きみの言葉が、だれかの「やってみよう」になるかもしれないね。');
   } });
 
