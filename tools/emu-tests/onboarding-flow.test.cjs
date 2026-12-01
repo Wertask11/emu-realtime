@@ -29,10 +29,11 @@ function fixtureBootstrap() {
     doc.querySelector('[data-cheer]').onclick = () => { let b = doc.querySelector('[data-cheer-amount]'); if (!b) { b = doc.createElement('button'); b.dataset.cheerAmount = '1'; b.textContent = '1 EMUER'; doc.body.append(b); b.onclick = () => hit('cheer'); } };
   };
   window.openEmuKnowledgeLab = v => {
-    const doc = show(v === 'research' ? '<form id="researchFind"><button type="submit">関連する知識を探す</button></form><div id="cands" hidden><button data-source>研究に使う</button><button data-source>研究に使う</button></div><button id="compareSources">選んだ知識を比較する</button><div id="comparison" hidden>比較結果</div>' : '<label data-tour="mix-toggle"><input type="checkbox" id="mixMode">掛け合わせる</label><button id="mixGo">混ぜる ⚗️</button><div id="mixStage" class="burst done" hidden><div class="mix-result">発見</div></div>');
+    const doc = show(v === 'research' ? '<button id="otherFeature">ほかの機能</button><form id="researchFind"><div id="researchFields"><label><input type="checkbox" value="a">美容</label><label><input type="checkbox" value="b">教育</label><label><input type="checkbox" value="c">心理</label></div><button type="submit">関連する知識を探す</button></form><div id="researchCandidates"></div><div id="selectedSources"></div><button id="compareSources">選んだ知識を比較する</button><div id="comparison" hidden>比較結果</div>' : '<label data-tour="mix-toggle"><input type="checkbox" id="mixMode">掛け合わせる</label><button id="mixGo">混ぜる ⚗️</button><div id="mixStage" class="burst done" hidden><div class="mix-result">発見</div></div>');
     if (v === 'research') {
-      doc.querySelector('form').onsubmit = e => { e.preventDefault(); doc.querySelector('#cands').hidden = false; };
-      doc.querySelectorAll('[data-source]').forEach(b => b.onclick = () => { b.textContent = '研究に選択済み'; });
+      doc.querySelector('#otherFeature').onclick = () => { window.__other = 1; };
+      doc.querySelector('form').onsubmit = e => { e.preventDefault(); doc.querySelector('#researchCandidates').innerHTML = '<article class="card"><button data-source="p1">研究に使う</button></article><article class="card"><button data-source="p2">研究に使う</button></article>';
+        doc.querySelectorAll('[data-source]').forEach(b => b.onclick = () => { b.textContent = '研究に選択済み'; doc.querySelector('#selectedSources').insertAdjacentHTML('beforeend', '<p><button data-remove-source="' + b.dataset.source + '">外す</button></p>'); }); };
       doc.querySelector('#compareSources').onclick = () => { doc.querySelector('#comparison').hidden = false; };
     } else doc.querySelector('#mixGo').onclick = () => { doc.querySelector('#mixStage').hidden = false; };
   };
@@ -124,9 +125,20 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.locator('#obCoach .text', { hasText: '💐' }).waitFor({ timeout: 15000 }); await next();
     /* ⑨ 研究 */
     assert.match(await text(), /ナレッジラボ/); await next();
+    assert.match(await text(), /3つの手順/); await next();
+    /* ほかの機能は押せない */
+    await page.locator('#obCoach .text', { hasText: '2つか3つ' }).waitFor();
+    await page.frameLocator('#experience').locator('#otherFeature').click({ force: true });
+    assert.equal(await page.evaluate(() => window.__other || 0), 0, '光らせたところ以外は押せない');
+    await page.frameLocator('#experience').locator('#researchFields input').nth(0).check();
+    await page.frameLocator('#experience').locator('#researchFields input').nth(1).check();
+    await page.locator('#obCoach .text', { hasText: '関連する知識を探す' }).waitFor();
     await press('#researchFind button[type=submit]');
-    await press('[data-source]'); await press('[data-source]:nth-child(2)');
+    await page.locator('#obCoach .text', { hasText: '研究に使う' }).waitFor({ timeout: 8000 }).catch(async () => { throw new Error('now2: ' + await text() + ' n=' + await page.frameLocator('#experience').locator('#researchCandidates .card').count()); });
+    await press('[data-source="p1"]'); await press('[data-source="p2"]');
+    await page.locator('#obCoach .text', { hasText: '2つ選べた' }).waitFor();
     await press('#compareSources');
+    await page.locator('#obCoach .text', { hasText: '研究の結果' }).waitFor({ timeout: 8000 }).catch(async e => { throw new Error('now: ' + await text() + ' cmp=' + await page.frameLocator('#experience').locator('#comparison').evaluate(e => e.hidden + '|' + e.textContent)); }); await next();
     await page.locator('#obCoach .text', { hasText: 'いい研究' }).waitFor(); await next();
     /* ⑩ かけ合わせる。オンにしただけでは完了しない */
     await press('[data-tour="mix-toggle"]');

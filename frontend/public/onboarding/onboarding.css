@@ -165,3 +165,10 @@ img.ob-fridge { display: block; object-fit: cover; background: #fff; border: 3px
   border: 2px solid #3a2a20 !important; border-radius: 12px !important; padding: 10px 12px !important; background: #fff !important; box-shadow: none !important; outline-offset: 2px; }
 .ob-guide .ob-bubble { padding: 14px 16px 14px; }
 .ob-guide .ob-avatar-pick button { width: 48px; height: 48px; }
+
+/* 12/1 夜 オーナー「被ってて先に行けない」：光らせる場所がまだ無いとき・押したあとは、吹き出しを右下へ（画面のまん中の下にあるボタンをふさがない） */
+.ob-coach.ob-guide:not([style*="top"]) { left: auto; right: 16px; margin-left: 0; }
+/* 光らせたところ以外を押したとき：冷蔵庫くんの吹き出しを小さくゆらして知らせる */
+.ob-bubble.ob-nudge { animation: obNudge .45s ease; }
+@keyframes obNudge { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.ob-live { display: inline-block; min-width: 1em; text-align: center; color: #c4552b; }
