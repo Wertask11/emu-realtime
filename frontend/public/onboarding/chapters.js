@@ -105,7 +105,10 @@
       var reopen = async function () { if (!o.open) return; labDiscard(); try { await o.open(); } catch (e) {} await T.sleep(o.openWait || 400); };
       await reopen();
       var missingSince = 0, lastReopen = Date.now();
-      var watching = T.waitFor(async function () {
+      /* 12/1 夜 オーナー「何故か進行不能になる」：見張りの中で1回でもエラーになると、見張りが止まって先へ進めなくなっていた。
+         エラーはその回だけ飛ばして、見張りは続ける */
+      var watching = T.waitFor(async function () { try { return await tick(); } catch (e) { return false; } }, 0, abort.signal);
+      async function tick() {
         if (T.sessionChanged() || T.maintenanceActive()) { resolveDone(false); return true; }
         docs().forEach(observe);
         var next = find(o.find);
@@ -123,8 +126,21 @@
         else if (target) T.point(function () { var current = find(o.find); return current ? rectProxy(current) : null; });
         if (o.signal && await o.signal({ clicked: clicked, received: received })) { resolveDone(true); return true; }
         return false;
-      }, 0, abort.signal);
-      var result = await T.say({ step: o.step, text: o.text, mode: 'guide', actions: (o.open ? [{ label: 'この画面にもどる', onClick: function () { reopen(); return false; } }] : []).concat(o.actions || []), wait: done });
+      }
+      /* 12/1 夜 オーナー「ちゃんと画面転移してから進んで（掛け合わせのときもそう）」：光らせる場所が出て、動きが止まってから話す */
+      if (o.find) {
+        var last = '', same = 0, t0 = Date.now();
+        while (same < 2 && Date.now() - t0 < (last ? 2000 : 3000)) {
+          var el0 = null; try { el0 = find(o.find); } catch (e) {}
+          var r0 = el0 ? el0.getBoundingClientRect() : null, key = r0 ? [r0.left, r0.top, r0.width, r0.height].map(Math.round).join(',') : '';
+          same = key && key === last ? same + 1 : 0; last = key;
+          await T.sleep(150);
+        }
+      }
+      var acts = (o.open ? [{ label: 'この画面にもどる', onClick: function () { reopen(); return false; } }] : []).concat((o.actions || []).map(function (a) {
+        return a.done ? Object.assign({}, a, { onClick: function () { resolveDone(true); return false; } }) : a;
+      }));
+      var result = await T.say({ step: o.step, text: o.text, mode: 'guide', actions: acts, wait: done });
       if (result !== true) throw new Error('CHAPTER_RETRY');
     } finally { finished = true; abort.abort(); clean.forEach(function (off) { off(); }); T.point(null); }
   }
@@ -207,8 +223,22 @@
     await guide({ step: '⑥ テーマ', text: 'まずは<b>テーマ</b>。どんなお話か、<b>近いものを選んでね</b>。', find: ['#composeThemes', '#composeThemeFold'], block: true,
       signal: function (st) { return st.clicked && !!find('#composeThemes button.active, #composeThemes [aria-pressed="true"], #composeThemes [aria-checked="true"]') || ((find('#composeThemeFold [data-theme-now]') || {}).textContent || '') !== themeBefore; } });
     await guide({ step: '⑥ 話して書く', text: '今回は特別に、<b>ぼくがお手伝いするよ！</b><br><b>「冷蔵庫くんと話して書く」</b>を押してね。', find: [{ text: /冷蔵庫くんと話して書く/ }], block: true });
-    await guide({ step: '⑥ 話して書く', text: 'あったこと・やってみたことを、ぼくに話しかけてみて。<br>話せたら<b>「📝 投稿用にまとめて」</b>を押すと、タイトルと本文にまとめるよ。<br><small>（まとめるのは1日3回まで。使い切っていたら、タイトルと本文を自分で書いてもOK）</small>', find: [{ text: /投稿用にまとめて/ }, { text: /冷蔵庫くんと話して書く/ }],
-      signal: function () { return filled('#title') && filled('#body'); } });
+    /* 12/1 夜 オーナー「話してないのにこれはおかしい」：まず話す（書いて送る → ぼくの返事）→ 話せたら まとめる → 案を使う。
+       まとめる回数（1日3回）を使い切っているときは「自分で書く」で、タイトルと本文を自分で書く */
+    var talkPanel = function () { return find('[data-talk-panel]'); };
+    var talked = function () {
+      var log = find('[data-talk-log]'); if (!log || find('[data-talk-typing]')) return false;
+      var rows = [].slice.call(log.children), mine = rows.filter(function (r) { return /flex-end/.test(r.getAttribute('style') || ''); });
+      return mine.length > 0 && rows[rows.length - 1] !== mine[mine.length - 1];
+    };
+    var drafted = function () { var p = find('[data-talk-preview]'); return !!p || (filled('#title') && filled('#body')); };
+    await guide({ step: '⑥ 話してみよう', text: '下の欄に、<b>あったこと・やってみたこと</b>を書いて<b>「送る」</b>を押してね。<br>例：「今日、はじめて朝ごはんを自分で作った」<br>ぼくが返事をするよ。', find: ['[data-talk-input]', { text: /冷蔵庫くんと話して書く/ }], block: true,
+      allow: function () { return [talkPanel()]; }, signal: function () { return talked() || drafted(); } });
+    if (!drafted()) await guide({ step: '⑥ まとめる', text: '話してくれてありがとう！<br>もう少し話してもいいよ。話せたら<b>「📝 投稿用にまとめて」</b>を押そう。タイトルと本文の案を作るよ。<br><small>（まとめるのは1日3回まで。使い切っていたら「自分で書く」でOK）</small>',
+      find: [{ sel: '[data-talk-draft]', enabled: true }, '[data-talk-draft]', { text: /冷蔵庫くんと話して書く/ }], block: true, allow: function () { return [talkPanel()]; },
+      actions: [{ label: '自分で書く', done: true }], signal: drafted });
+    if (find('[data-talk-preview]') && !(filled('#title') && filled('#body'))) await guide({ step: '⑥ 案を使う', text: 'できた案だよ。よければ<b>「この案を使う」</b>を押そう。<br>タイトルと本文に入るよ。', find: ['[data-talk-use]'], block: true,
+      allow: function () { return [talkPanel()]; }, actions: [{ label: '自分で書く', done: true }], signal: function () { return filled('#title') && filled('#body'); } });
     await check('⑥ タイトル', 'ここが<b>タイトル</b>。何を届けるのかを、ひとことで。<br>直したいところがあれば、直してね。', '#title');
     await check('⑥ 本文', 'ここが<b>本文</b>。あったこと、やってみたこと、わかったこと。<br>読みやすいか、見てみてね。', '#body');
     await check('⑥ タグ', 'ここは<b>タグ</b>。探している人が見つけやすくなる言葉だよ。<br>なければ、ひとつ入れてみよう（例：あいさつ）。', '#tags');
@@ -292,7 +322,7 @@
     await guide({ step: '⑩ ① オンにする', text: '右上の<b>「掛け合わせる」</b>のスイッチを押して、オンにしよう。', open: function () { return call('openEmuKnowledgeLab', 'mix'); }, block: true,
       find: ['[data-tour="mix-toggle"]'], signal: function () { return docs().some(function (doc) { var input = doc.querySelector('#mixMode'); return input && input.checked; }); } });
     await guide({ step: '⑩ ② 枠に入れる', text: '分野を押して開き、知識の<b>「＋ 枠に入れる」</b>を押そう。<br><b>メイン1つ＋掛け合わせ1つ</b>が入れば準備OK。下の空いている枠を押して選んでもいいよ。',
-      find: function () { return find(['#mixPick [data-pick]:not(.is-placed)', '#mixItems [data-take]:not(.on)', '#mixFields [data-field]', '#mixSlots [data-slot].is-empty']); },
+      find: function () { return find(['#mixPick [data-pick]:not(.is-placed)', '#mixItems [data-take]:not(.on)', '#mixFields [data-field]', '#mixSlots [data-slot].is-empty', '[data-tour="mix-toggle"]']); },
       signal: function () { return !!find({ sel: '#mixGo', enabled: true }) || noMixLeft(); } });
     if (noMixLeft()) {
       /* 12/1 夜「利用制限もあるからちゃんとして」：今日の分（1日3回）を使い切っているときは、混ぜずに先へ（サーバーが回数を確かめる） */

@@ -405,7 +405,7 @@
           var failed = false;
           if (!(w.CHES && typeof w.CHES.startGuest === 'function')) return resolve(0);
           w.CHES.startGuest().then(function (ok) { if (!ok) failed = true; }, function () { failed = true; });
-          waitFor(function () { return entered() || failed; }, 0).then(function () { made = entered(); resolve(0); });
+          waitFor(function () { return entered() || failed; }, 0).then(function () { made = entered(); if (made) w._obFreshGuest = true; resolve(0); });
         }) });
       if (made && entered()) return;
       await say({ step: '⑤ パスポート', text: 'ごめんね、いまはここで作れなかったみたい。<br><b>LINE</b> か <b>Google</b> で作ろう。' });
@@ -428,6 +428,7 @@
   /* 本物のパスポートの中を探す */
   function pp(sel) { var root = d.getElementById('spPassport'); return root ? root.querySelector(sel) : null; }
   function ppRow(label) { var root = d.getElementById('spPassport'); if (!root) return null; var rows = root.querySelectorAll('.spp-row'); for (var i = 0; i < rows.length; i++) { var dt = rows[i].querySelector('dt'); if (dt && dt.textContent.trim() === label) return rows[i]; } return null; }
+  var prePassport = null;
   async function openPassport() {
     if (typeof w.openSpPassport !== 'function') return false;
     try { await w.openSpPassport(); } catch (e) {}
@@ -446,10 +447,15 @@
     hidePreview();
     if (w.SpPassportWelcome) w.SpPassportWelcome.close();
     var addr = String(w.connectedAccount || '').toLowerCase();
-    var name = (store.get('ches_name') || '').trim();
-    var known = null;
-    try { known = typeof w.emuProfileOf === 'function' ? await w.emuProfileOf(addr) : null; } catch (e) {}
-    var opened = await openPassport();
+    /* 12/1 夜：新しいゲストの名前の欄に、前にこの端末で入っていた人の名前が入っていた。ゲストは空から */
+    var name = isGuest() ? '' : (store.get('ches_name') || '').trim();
+    /* 12/1 夜 オーナー「遅い」：名前の確認とパスポートを開くのを同時に（ゲストは名前がまだ無いので聞かない） */
+    var both = await Promise.all([
+      isGuest() || typeof w.emuProfileOf !== 'function' ? null : Promise.resolve(w.emuProfileOf(addr)).catch(function () { return null; }),
+      prePassport || openPassport()
+    ]);
+    prePassport = null;
+    var known = both[0], opened = both[1];
     if (!opened) {
       /* パスポートの画面が開けないとき：吹き出しの中で作る（止まらない） */
       throw new Error('PASSPORT_SCREEN_UNAVAILABLE');
@@ -662,10 +668,13 @@
       if (w.SpPassportWelcome) w.SpPassportWelcome.close();
       if (!await waitFor(function () { return w.connectedAccount && typeof w.emuAuthHeaders === 'function'; }, 20000)) throw new Error('LOGIN_NOT_READY');
       runOwner = String(w.connectedAccount || '');
+      /* 12/1 夜 オーナー「遅い」：作ったばかりのゲストは、進み具合を読むのと同時にパスポートを開きはじめる */
+      if (isGuest() && w._obFreshGuest) { w._obFreshGuest = false; prePassport = openPassport(); }
       await load();
       await carryIn();
       if (me.onboarding.done && !needsFinale()) { quiet(); return; }
       if (!me.onboarding.steps.s05) await passport();
+      var retries = {};
       for (var i = 0; i < CHAPTERS.length; i++) {
         var ch = CHAPTERS[i];
         if (me.onboarding.steps[ch.step]) continue;
@@ -675,8 +684,14 @@
           hidePreview(); point(null);
           try { if (!experienced) { await ch.run(TOOLS); experienced = true; } await mark(ch.step); break; }
           catch (error) {
+            try { console.warn('[はじめての冒険]', ch.step, error && (error.message || error)); } catch (e) {}
             if (sessionChanged()) throw error;
             if (maintenanceActive()) { quiet(); await waitFor(function () { return !maintenanceActive(); }, 0); continue; }
+            /* 12/1 夜 オーナー「何故か進行不能になる」：画面がいっしゅん変わった（読み込み直し・ログインの更新）だけなら、
+               「完了を確認できなかった」で止めずに、その場面をもう一度いっしょにやる */
+            if (!experienced && error && error.message === 'CHAPTER_RETRY' && (retries[ch.step] = (retries[ch.step] || 0) + 1) <= 3) {
+              point(null); await say({ step: '', text: 'あれ、画面が変わったみたい。<br>もう一度、いっしょにやろう！', actions: [{ label: 'つづける', primary: true }] }); continue;
+            }
             point(null);
             await say({ step: '続きは保存されています', text: 'まだ完了を確認できなかったよ。<br>通信や画面を確かめて、もう一度やってみよう。プレゼントも、確認できてから渡すね。', actions: [{ label: experienced ? '保存をもう一度確認する' : 'この体験をやり直す', primary: true }] });
           }
