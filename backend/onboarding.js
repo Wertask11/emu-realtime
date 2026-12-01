@@ -242,6 +242,83 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     return true; // 閲覧・移動の操作はガイドで判定。報酬対象となる投稿・応援・研究は上で保存結果を照合。
   }
   function publicPost(v) { return !v.deleted && !v.questOnly && !(v.knowledgeLab && v.knowledgeLab.tombstone) && !['draft', 'scheduled', 'private', 'deleted'].includes(v.status) && v.visibility !== 'private'; }
+  /* ───── 冒険の中だけの「はじめての投稿」と「はじめての役に立った」（12/1 夜 オーナー「なんとかして」）─────
+     9/1 から、投稿と「役に立った」は light 以上（Firestore のルール）。無料の人は ⑥⑦ を通れなかった。
+     冒険の ⑥ の投稿1件と、⑦ の「役に立った」1回だけ、サーバーが本人の名義で書く（ルールは変えない）。
+       - その場面がまだ終わっていない人だけ。1人（uid）1回ずつ（同じ要求を送り直しても1件）。
+       - ゲスト（作り直しが簡単）は、同じ回線から1日に TRIAL_PER_DAY 回まで。
+       - 回数の記録（plan_usage）には数えない。中身の長さはルールと同じ上限。 */
+  const TRIAL_PER_DAY = 3;
+  const trialRef = (uid, kind) => db.collection('sp_onboarding_actions').doc(uid + '__trial_' + kind);
+  function ipDayId(req, kind) {
+    const ip = String(req.ip || (req.headers && req.headers['x-forwarded-for']) || '').split(',')[0].trim() || 'unknown';
+    const day = new Date(now() + 9 * 3600000).toISOString().slice(0, 10);
+    return crypto.createHash('sha256').update('emu-ob-trial-' + kind + ':' + ip).digest('hex').slice(0, 32) + '_' + day;
+  }
+  async function trialGate(req, res, kind, step) {
+    const st = await state(req.identity.uid);
+    if ((st.steps || {})[step]) { res.status(409).json({ error: 'STEP_DONE' }); return false; }
+    if (!/^0x[0-9a-f]{40}$/.test(addrOf(req))) { res.status(400).json({ error: 'PASSPORT_REQUIRED' }); return false; }
+    return true;
+  }
+  router.post('/trial/post', requireFirebaseUser, async (req, res) => {
+    try {
+      const b = req.body || {}, uid = req.identity.uid, address = addrOf(req);
+      const prev = await trialRef(uid, 'post').get();
+      if (prev.exists) return res.json({ ok: true, postId: prev.data().postId, already: true });
+      if (!(await trialGate(req, res, 'post', 's06'))) return;
+      const title = String(b.title || '').trim(), body = String(b.body || '').trim(), tags = String(b.tags || '').trim(), displayName = String(b.displayName || '').trim();
+      if (!title || !body) return res.status(400).json({ error: 'EMPTY' });
+      if (title.length > 400 || body.length > 40000 || tags.length > 600 || displayName.length > 80) return res.status(400).json({ error: 'TOO_LONG' });
+      const newId = crypto.randomBytes(15).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
+      const postRef = db.collection('posts').doc(newId);
+      const ipRef = db.collection('sp_onboarding_trial_ip').doc(ipDayId(req, 'post'));
+      let postId = newId, already = false;
+      await db.runTransaction(async (tx) => {
+        const [p, ip] = await Promise.all([tx.get(trialRef(uid, 'post')), tx.get(ipRef)]);
+        if (p.exists) { postId = p.data().postId; already = true; return; }
+        const n = ip.exists ? Number(ip.data().n || 0) : 0;
+        if (isGuest(req) && n >= TRIAL_PER_DAY) throw Object.assign(new Error('TRIAL_LIMIT'), { status: 429 });
+        const at = new Date(now());
+        tx.set(postRef, { title, body, tags, userType: 'free', address, displayName, userId: address, createdAt: at, updatedAt: at,
+          goodCount: 0, changeCount: 0, goodUsers: [], changeUsers: [], visibility: 'public', onboardingTrial: true });
+        tx.set(trialRef(uid, 'post'), { postId, uid, address, createdAt: now() });
+        tx.set(ipRef, { n: n + 1, updatedAt: now() }, { merge: true });
+      });
+      return res.json({ ok: true, postId, already });
+    } catch (e) { return res.status(e.status || 500).json({ error: e.status ? e.message : 'TRIAL_POST_FAILED' }); }
+  });
+  router.post('/trial/good', requireFirebaseUser, async (req, res) => {
+    try {
+      const uid = req.identity.uid, address = addrOf(req), postId = String((req.body || {}).postId || '');
+      if (!/^[A-Za-z0-9_-]{1,100}$/.test(postId)) return res.status(400).json({ error: 'BAD_POST' });
+      const prev = await trialRef(uid, 'good').get();
+      if (prev.exists) return res.json({ ok: true, postId: prev.data().postId, already: true });
+      if (!(await trialGate(req, res, 'good', 's07'))) return;
+      const postRef = db.collection('posts').doc(postId);
+      const ipRef = db.collection('sp_onboarding_trial_ip').doc(ipDayId(req, 'good'));
+      const reasons = Array.isArray((req.body || {}).reasons) ? req.body.reasons.slice(0, 5).map((x) => String(x).slice(0, 40)) : [];
+      const note = String((req.body || {}).note || '').slice(0, 500);
+      let already = false;
+      await db.runTransaction(async (tx) => {
+        const [p, ip, post] = await Promise.all([tx.get(trialRef(uid, 'good')), tx.get(ipRef), tx.get(postRef)]);
+        if (p.exists) { already = true; return; }
+        const row = post.exists ? (post.data() || {}) : null;
+        if (!row || !publicPost(row)) throw Object.assign(new Error('NO_POST'), { status: 404 });
+        if (String(row.address || '').toLowerCase() === address) throw Object.assign(new Error('OWN_POST'), { status: 409 });
+        const users = Array.isArray(row.goodUsers) ? row.goodUsers : [];
+        if (users.map((x) => String(x).toLowerCase()).includes(address)) { already = true; tx.set(trialRef(uid, 'good'), { postId, uid, address, createdAt: now() }); return; }
+        const n = ip.exists ? Number(ip.data().n || 0) : 0;
+        if (isGuest(req) && n >= TRIAL_PER_DAY) throw Object.assign(new Error('TRIAL_LIMIT'), { status: 429 });
+        tx.set(postRef, { goodUsers: users.concat([address]), goodCount: Number(row.goodCount || 0) + 1 }, { merge: true });
+        tx.set(db.collection('post_good_impacts').doc(crypto.randomBytes(15).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 20)), { postId, postTitle: String(row.title || ''), postAuthor: String(row.address || '').toLowerCase(), fromAddress: address, reasons, note, createdAt: new Date(now()), onboardingTrial: true });
+        tx.set(trialRef(uid, 'good'), { postId, uid, address, createdAt: now() });
+        tx.set(ipRef, { n: n + 1, updatedAt: now() }, { merge: true });
+      });
+      return res.json({ ok: true, postId, already });
+    } catch (e) { return res.status(e.status || 500).json({ error: e.status ? e.message : 'TRIAL_GOOD_FAILED' }); }
+  });
+
   router.post('/quest/verify', requireFirebaseUser, async (req, res) => {
     const { questId, logId } = req.body || {}, valid = /^[A-Za-z0-9_-]{1,100}$/;
     if (typeof questId !== 'string' || typeof logId !== 'string' || !valid.test(questId) || !valid.test(logId)) return res.status(400).json({ error: 'BAD_EVIDENCE' });

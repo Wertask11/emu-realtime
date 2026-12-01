@@ -325,3 +325,33 @@ test('古いidentity.linksや進捗にUID・spidが欠けていても、認証�
     assert.equal(rewards(t.db).length, 0);
   } finally { t.close(); }
 });
+
+/* 12/1 夜 オーナー：無料の人は 9/1 から投稿・「役に立った」ができず、冒険の ⑥⑦ を通れなかった */
+test('冒険の中だけ：はじめての投稿1件・「役に立った」1回をサーバーが本人の名義で書く。場面が終わったら使えない。ゲストは回線ごと1日3回', async () => {
+  const t = await setup();
+  try {
+    let r = await t.call('/trial/post', { method: 'POST', body: { title: '', body: 'x' } });
+    assert.equal(r.status, 400);
+    r = await t.call('/trial/post', { method: 'POST', body: { title: 'はじめまして', body: 'よろしくね', tags: 'あいさつ', displayName: '冒険者' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body)); assert.ok(r.body.postId);
+    const post = (await t.db.collection('posts').doc(r.body.postId).get()).data();
+    assert.equal(post.address, ME); assert.equal(post.visibility, 'public'); assert.equal(post.goodCount, 0); assert.equal(post.onboardingTrial, true);
+    const again = await t.call('/trial/post', { method: 'POST', body: { title: 'もう一回', body: 'x' } });
+    assert.equal(again.body.postId, r.body.postId, '1人1件');
+    /* 役に立った：自分の投稿は不可。ほかの人の公開投稿に1回 */
+    assert.equal((await t.call('/trial/good', { method: 'POST', body: { postId: r.body.postId } })).status, 409);
+    await t.db.collection('posts').doc('other').set({ address: '0x' + 'b'.repeat(40), title: '先輩の知識', visibility: 'public', goodCount: 2, goodUsers: ['0x1'] });
+    r = await t.call('/trial/good', { method: 'POST', body: { postId: 'other', reasons: ['わかりやすい'] } });
+    assert.equal(r.status, 200);
+    const other = (await t.db.collection('posts').doc('other').get()).data();
+    assert.equal(other.goodCount, 3); assert.ok(other.goodUsers.includes(ME));
+    assert.equal((await t.call('/trial/good', { method: 'POST', body: { postId: 'other' } })).body.already, true);
+    /* 場面が終わった人は使えない */
+    await t.db.collection('sp_onboarding').doc('u2').set({ steps: { s06: 1, s07: 1 } });
+    assert.equal((await t.call('/trial/post', { method: 'POST', user: 'u2', body: { title: 'a', body: 'b' } })).status, 409);
+    /* ゲスト：同じ回線から1日3回まで（さっきの u1 で1回使っている） */
+    const codes = [];
+    for (const u of ['g1', 'g2', 'g3']) codes.push((await t.call('/trial/post', { method: 'POST', user: u, provider: 'anonymous', addr: '0x' + u.slice(1).repeat(40).slice(0, 40).padEnd(40, 'd'), body: { title: 'a', body: 'b' } })).status);
+    assert.deepEqual(codes, [200, 200, 429]);
+  } finally { t.close(); }
+});

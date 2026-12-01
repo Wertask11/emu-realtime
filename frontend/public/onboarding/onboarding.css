@@ -156,3 +156,12 @@ img.ob-fridge { display: block; object-fit: cover; background: #fff; border: 3px
 .ob-guide .ob-bubble { overflow-y: auto; max-height: min(55dvh, 420px); }
 .ob-brand, .ob-bookfx { z-index: 100003; }
 .ob-gift .box { max-width: calc(100vw - 48px); max-height: calc(100dvh - 48px); overflow: auto; box-sizing: border-box; }
+
+/* 12/1 夜 オーナー「窮屈」：押してもらうときの吹き出しを少し広く。入力欄は吹き出しの幅に収める（横スクロールを出さない） */
+.ob-coach.ob-guide { width: min(460px, calc(100vw - 16px)); margin-left: calc(min(460px, calc(100vw - 16px)) / -2); }
+.ob-coach.ob-guide[style*="top"] { margin-left: 0; }
+.ob-bubble { overflow-x: hidden !important; }
+.ob-coach .ob-field input, .ob-coach .ob-field textarea { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; margin: 0 !important;
+  border: 2px solid #3a2a20 !important; border-radius: 12px !important; padding: 10px 12px !important; background: #fff !important; box-shadow: none !important; outline-offset: 2px; }
+.ob-guide .ob-bubble { padding: 14px 16px 14px; }
+.ob-guide .ob-avatar-pick button { width: 48px; height: 48px; }
