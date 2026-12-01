@@ -120,10 +120,15 @@
       if (!w.SPID || typeof w.SPID.linkWallet !== 'function') return { ok: false, error: 'NOT_READY' };
       try { await w.SPID.linkWallet(); remember('wallet', true); if (typeof w.spPassportLoad === 'function') w.spPassportLoad(true); return { ok: true }; }
       catch (e) {
-        var m = String((e && e.message) || '');
-        if (/4001|User (denied|rejected)/i.test(m)) return { ok: false, error: 'CANCELLED' };
+        /* 12/1 夜 オーナー「入れん」：前は "already" を含むだけで「別のパスポートで使われている」にしていた。
+           MetaMask の「確認待ちの画面がある」（-32002 Already processing）までそう見えてしまうので、分けて言う。どのウォレットかも見せる */
+        var m = String((e && e.message) || ''), c = e && e.code, addr = '';
+        try { var acc = w.ethereum && await w.ethereum.request({ method: 'eth_accounts' }); addr = acc && acc[0] ? String(acc[0]) : ''; } catch (x) {}
+        if (c === 4001 || /4001|User (denied|rejected)|rejected the request/i.test(m)) return { ok: false, error: 'CANCELLED' };
+        if (c === -32002 || /already (processing|pending)|-32002/i.test(m)) return { ok: false, error: 'WALLET_PENDING' };
         if (/見つかりません|選べません/.test(m)) return { ok: false, error: 'NO_WALLET' };
-        return { ok: false, error: /別の|already|LINKED/i.test(m) ? 'IN_USE' : 'FAILED' };
+        if (/WALLET_LINKED_TO_OTHER|別の SchoolPark ID/.test(m)) return { ok: false, error: 'IN_USE', address: addr };
+        return { ok: false, error: 'FAILED', detail: m.slice(0, 80) };
       }
     }
   };

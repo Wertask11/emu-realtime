@@ -488,7 +488,7 @@
      「体験とか終わって最後に、失くしちゃいけないから繋げとこう！でラインかグーグルかメールかウォレット追加させて」
      つないだら true。LINE・スマホの Google・メールはページを移るので、戻ってきたら（次の run で）結果を見て続ける。 */
   var LINK_LABEL = { line: 'LINE', google: 'Google', email: 'メール', wallet: 'ウォレット' };
-  var LINK_ERR = { IN_USE: 'は、もう別のパスポートで使われているみたい。ほかの方法を選んでね。', CANCELLED: 'は、途中でやめたみたい。もう一度か、ほかの方法を選んでね。', NO_WALLET: 'が、この端末で見つからなかったよ。ほかの方法を選んでね。', NOT_READY: 'は、いま使えないみたい。ほかの方法を選んでね。', STATE_MISMATCH: 'から戻ったことを確認できなかったよ。もう一度この画面からつないでね。', FAILED: 'でつなげなかったよ。もう一度か、ほかの方法を選んでね。', BAD_EMAIL: 'アドレスの形がちがうみたい。' };
+  var LINK_ERR = { IN_USE: 'は、もう別のパスポートで使われているみたい。ほかの方法を選んでね。', CANCELLED: 'は、途中でやめたみたい。もう一度か、ほかの方法を選んでね。', NO_WALLET: 'が、この端末で見つからなかったよ。ほかの方法を選んでね。', NOT_READY: 'は、いま使えないみたい。ほかの方法を選んでね。', WALLET_PENDING: 'に、確認待ちの画面が残っているみたい。ウォレットを開いて、その画面を閉じてから、もう一度押してね。', STATE_MISMATCH: 'から戻ったことを確認できなかったよ。もう一度この画面からつないでね。', FAILED: 'でつなげなかったよ。もう一度か、ほかの方法を選んでね。', BAD_EMAIL: 'アドレスの形がちがうみたい。' };
   async function connect() {
     var L = w.EmuObLink; if (!L) throw new Error('LINK_UNAVAILABLE');
     point(null);
@@ -516,8 +516,16 @@
       if (r && r.error === 'REDIRECT') return new Promise(function () {});   // ページを移る。戻ったら続き
       if (r && r.ok) return connected(method);
       if (r && r.error === 'BACK') { note = ''; continue; }
-      note = '<span class="ob-msg">' + (method === 'email' && r && r.error === 'BAD_EMAIL' ? LINK_ERR.BAD_EMAIL : LINK_LABEL[method] + (LINK_ERR[(r && r.error) || 'FAILED'] || LINK_ERR.FAILED)) + '</span><br>';
+      note = '<span class="ob-msg">' + (method === 'email' && r && r.error === 'BAD_EMAIL' ? LINK_ERR.BAD_EMAIL : walletNote(method, r) || LINK_LABEL[method] + (LINK_ERR[(r && r.error) || 'FAILED'] || LINK_ERR.FAILED)) + '</span><br>';
     }
+  }
+  /* ウォレットで断られたとき：どのウォレット（アドレス）かを見せて、別のアカウントに切り替えればつなげることを言う */
+  function walletNote(method, r) {
+    if (method !== 'wallet' || !r) return '';
+    var a = /^0x[0-9a-fA-F]{40}$/.test(r.address || '') ? r.address.slice(0, 6) + '…' + r.address.slice(-4) : '';
+    if (r.error === 'IN_USE') return 'このウォレット' + (a ? '（' + a + '）' : '') + 'は、もう別のパスポートのものだよ。<br>ウォレットで<b>別のアカウント</b>に切り替えるか、ほかの方法を選んでね。';
+    if (r.error === 'FAILED' && r.detail) return 'ウォレットでつなげなかったよ（' + r.detail.replace(/[<>&"']/g, '') + '）。もう一度か、ほかの方法を選んでね。';
+    return '';
   }
   async function connectEmail() {
     var L = w.EmuObLink, input;
