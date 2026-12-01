@@ -37,7 +37,12 @@ function fixtureBootstrap() {
       doc.querySelector('#compareSources').onclick = () => { doc.querySelector('#comparison').hidden = false; };
     } else doc.querySelector('#mixGo').onclick = () => { doc.querySelector('#mixStage').hidden = false; };
   };
-  window.openSpRoom = () => { const doc = show('<button id="r1Helpful">役に立った</button>'); doc.querySelector('button').onclick = e => { e.target.textContent = '役に立った（押しました）'; }; };
+  window.showEmuRequests = () => { const doc = show('<button id="labBtn">Knowledge Lab</button><button class="emu-text-entry">Knowledge Textを開く →</button>'); doc.querySelector('.emu-text-entry').onclick = () => window.openSpRoom(); doc.querySelector('#labBtn').onclick = () => { window.__lab = 1; }; };
+  window.openSpRoom = () => {
+    const doc = show('<div class="mode-btns"><div class="card" id="mMoney">マネーリテラシー</div><div class="card">ネットリテラシー</div></div><div id="list"><button class="bfx-book" id="book1">増やし方</button></div><ul id="subList"></ul><div id="detailBody"></div>');
+    doc.querySelector('#book1').onclick = () => { doc.querySelector('#list').innerHTML = ''; doc.querySelector('#detailBody').innerHTML = '<p>本文</p><button id="r1Helpful">🫶 役に立った</button><small id="r1HelpfulMsg"></small>';
+      doc.querySelector('#r1Helpful').onclick = e => { e.target.textContent = '🫶 役に立った（押しました）'; }; };
+  };
   window.spDaoAppSafe = () => ({ state: { quests: [{ id: 'q001', series: 'general', questNumber: 1 }] } });
   window.showEmuPractice = () => {
     const doc = show('<div data-tour="guild-entry"><button>ギルドへ</button></div>');
@@ -148,7 +153,17 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await press('[data-tour="mix-toggle"]');
     await press('#mixGo');
     await page.locator('#obCoach .text', { hasText: '混ざった' }).waitFor(); await next();
-    /* ⑪ ナレッジテキスト */
+    /* ⑪ ナレッジテキスト：知識を探す の「Knowledge Textを開く」から → 本棚 → 本 → 読んで役に立った。ほかは押せない */
+    await page.locator('#obCoach .text', { hasText: '生きる知識' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: 'Knowledge Textを開く' }).waitFor();
+    await page.frameLocator('#experience').locator('#labBtn').click({ force: true });
+    assert.equal(await page.evaluate(() => window.__lab || 0), 0, 'ほかのボタンは押せない');
+    await press('.emu-text-entry');
+    await page.locator('#obCoach .text', { hasText: '本棚を1つ選んで' }).waitFor();
+    await press('#mMoney');
+    await page.locator('#obCoach .text', { hasText: '1冊選んで' }).waitFor();
+    await press('#book1');
+    await page.locator('#obCoach .text', { hasText: 'ゆっくり読んで' }).waitFor();
     await press('#r1Helpful');
     await page.locator('#obCoach .text', { hasText: '📘' }).waitFor(); await next();
     /* ⑫ ギルド → LEARN → やってみる */

@@ -209,6 +209,7 @@
   async function brand() {
     /* 12/1 夜 オーナー「読み込み中→知識を読む→SchoolPark でばらばら。文字が出ずに本のときに出る」：
        先に白い画面でおおってから、文字の書体（Playfair Display）と音の準備を待つ（最大1.5秒）。そろってから落とす */
+    bookCss();
     var s = scene('ob-brand'); s.tabIndex = 0; s.setAttribute('aria-label', 'SchoolPark。タップしてつぎへ');
     var a = audio();
     var ready = [sleep(1500).then(function () { return 'late'; })];
@@ -235,7 +236,10 @@
     s.focus();
     await tapOrWait(s, 0);
     clearTimeout(voiceTimer); stopSceneSounds();
-    s.remove();
+    /* 12/1 夜 オーナー「SchoolPark 画面と本の間に一瞬 Emu for SchoolPark の画面が出る」：
+       本の画面ができるまで、この白い画面を残す（本の画面ができたら book() が外す）。1.5秒たっても本が出なければ外す */
+    s.style.pointerEvents = 'none';
+    setTimeout(function () { if (s.parentNode) s.remove(); }, 3000);
   }
 
   /* ───────── ③ 本（12/1 夜 オーナー）─────────
@@ -250,13 +254,15 @@
   var NOTES = ['/ehon/common/deco-note-pink.webp', '/ehon/common/deco-note-double.webp', '/ehon/common/deco-note-green.webp'];
   var POPS = NOTES.concat(['/ehon/common/deco-star.webp', '/ehon/common/deco-flower.webp', '/ehon/common/deco-leaf.webp',
     '/ehon/text/pop-blue-bulb.webp', '/ehon/text/pop-blue-rocket.webp', '/ehon/text/pop-blue-map.webp', '/ehon/text/pop-life-heart.webp', '/ehon/text/pop-money-coin.webp', '/ehon/text/pop-net-letter.webp']);
+  var bookCssP = null;
   function bookCss() {
-    return new Promise(function (resolve) {
+    if (bookCssP) return bookCssP;
+    return (bookCssP = new Promise(function (resolve) {
       if (d.getElementById('obBookFxCss')) return resolve();
       var l = d.createElement('link'); l.id = 'obBookFxCss'; l.rel = 'stylesheet'; l.href = '/admin/room1/book-fx.css';
       l.onload = l.onerror = function () { resolve(); }; d.head.appendChild(l);
       setTimeout(resolve, 2500);
-    });
+    }));
   }
   function f3(n) { return Math.round(n * 1000) / 1000; }
   async function book() {
@@ -285,6 +291,7 @@
       stream += '<i style="--sx:' + f3(Math.cos(a3) * r3) + 'vmax;--sy:' + f3(Math.sin(a3) * r3) + 'vmax;--sd:' + f3(B.pull - 0.4 + Math.random() * 0.9) + 's;background-image:url(' + POPS[i % POPS.length] + ')"></i>';
     }
     var s = scene('ob-bookfx'); s.setAttribute('aria-label', '本が開いて、扉が現れます。タップで飛ばせます');
+    Array.prototype.forEach.call(d.querySelectorAll('.ob-brand'), function (b) { b.remove(); });
     s.innerHTML = '<div class="ob-cam">'
       + '<div class="bfx-fx ob-bfx" data-theme="blue">'
       + '<div class="bfx-fx__bg"></div><div class="bfx-fx__stage"><div class="bfx-fx__drop"><div class="bfx-fx__zoom"><div class="bfx-fx__shift"><div class="bfx-fx__book">'

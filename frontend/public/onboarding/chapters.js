@@ -116,7 +116,7 @@
         } else missingSince = 0;
         if (next && next !== target) { target = next; target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
         /* 押したあと、結果（保存・送信）を待つあいだは光と暗さを消す（理由を選ぶ窓などがグレーに沈まないように） */
-        if (clicked && (o.signal || o.message) && !o.block) { if (!released) { released = true; T.release(); } }
+        if (clicked && (o.signal || o.message) && (!o.block || o.block === 'untilClick')) { if (!released) { released = true; T.release(); } }
         else if (target) T.point(function () { var current = find(o.find); return current ? rectProxy(current) : null; });
         if (o.signal && await o.signal({ clicked: clicked, received: received })) { resolveDone(true); return true; }
         return false;
@@ -284,11 +284,42 @@
     await nice('混ざった！⚗️ 新しい発見を読んでみよう。まだ確かめていない仮説だから、試して確かめていけるよ。');
   } });
 
-  /* ⑪ ナレッジテキスト：選んで「役に立った」 */
+  /* ⑪ ナレッジテキスト（12/1 夜 オーナー「ナレッジテキストのボタンからちゃんと選ばせて」「ほかは押せないように」「ちゃんと誘導・フォーカス」「役に立った押せない」） */
   CH.push({ step: 's11', run: async function () {
-    await guide({ step: '⑪ ナレッジテキスト', text: 'こっちは<b>Knowledge Text</b>。学校では教わらない「生きる知識」の教科書だよ。<br>どれか1つ選んで読んで、<b>🫶「役に立った」</b>を押してみよう。', open: function () { call('openSpRoom', '/admin/room1/index.html', 'Knowledge Text'); }, openWait: 1800,
-      find: [{ sel: '#r1Helpful', enabled: true }, { sel: '#list .card' }, { sel: '#subList li' }, { sel: '.mode-btns .card' }], until: 'signal', signal: function () { var b = find('#r1Helpful'); return b && /押しました/.test(b.textContent); }, escapeMs: 70000 });
-    await nice('ありがとう！📘 読んで役に立ったら、こうして伝えてね。');
+    labDiscard();
+    await T.say({ step: '⑪ ナレッジテキスト', text: '「知識を探す」には、もう1つ<b>Knowledge Text</b>があるよ。<br>学校では教わらない「生きる知識」を、運営がまとめた教科書なんだ。' });
+    await guide({ step: '⑪ ナレッジテキスト', text: '<b>「Knowledge Textを開く →」</b>を押そう。', open: function () { return call('showEmuRequests'); }, openWait: 900,
+      find: ['.emu-text-entry'], block: true });
+    await guide({ step: '⑪ 本棚を選ぶ', text: '本棚は4つ。お金・ネット・くらし・ブルーファイル。<br>上のボタンから、<b>気になる本棚を1つ選んでね</b>。', find: ['.mode-btns'], block: true,
+      signal: function (st) { return st.clicked; } });
+    for (var i = 0; i < 6 && !find('#r1Helpful'); i++) {
+      if (find('#subList li')) {
+        await guide({ step: '⑪ お話を選ぶ', text: '読みたいお話を<b>1つ選んでね</b>。', find: ['#subList'], block: true, signal: function () { return !!find('#r1Helpful') || !find('#subList li'); } });
+      } else if (find('#detailList .bfx-book, #detailList button, #detailList li')) {
+        await guide({ step: '⑪ 本を選ぶ', text: '読みたいものを<b>1つ選んでね</b>。', find: ['#detailList'], block: true, signal: function () { return !!find('#r1Helpful') || !find('#detailList .bfx-book, #detailList button, #detailList li'); } });
+      } else {
+        await guide({ step: '⑪ 本を選ぶ', text: '読みたい本を<b>1冊選んでね</b>。本を押すと、開いて読めるよ。', find: ['#list'], block: true, signal: function () { return !!find('#r1Helpful') || !!find('#subList li') || !find('#list .bfx-book, #list .card'); } });
+      }
+      await T.sleep(600);
+    }
+    var helpedOk = function () { var b = find('#r1Helpful'), m = find('#r1HelpfulMsg'); return !!((b && /押しました/.test(b.textContent)) || (m && /届けました|もう押してあります/.test(m.textContent))); };
+    var helpedNg = function () { var m = find('#r1HelpfulMsg'); return !!(m && /押せませんでした|ログインすると/.test(m.textContent)); };
+    await guide({ step: '⑪ 読んで、役に立った', text: 'ゆっくり読んでみよう（下へ進めるよ）。<br>読み終わったら、いちばん下の<b>🫶「役に立った」</b>を押してね。', find: [{ sel: '#r1Helpful', enabled: true }, { sel: '#r1Helpful' }], block: true,
+      signal: function () { return helpedOk() || helpedNg(); } });
+    if (!helpedOk()) {
+      /* 押しても届かなかったとき：冷蔵庫くんが同じ窓口（/api/room1/contents/:id/helpful）へ、きみの名前で届ける */
+      var btn = find('#r1Helpful'), id = btn && btn.getAttribute('data-id');
+      await T.say({ step: '⑪ 役に立った', text: 'あれ、うまく届かなかったみたい。<br>ぼくが代わりに届けるね。', actions: [{ label: '届けてもらう', primary: true, onClick: async function (b) {
+        b.disabled = true;
+        try {
+          var h = await w.emuAuthHeaders(true);
+          var r = await fetch('https://emu-realtime.onrender.com/api/room1/contents/' + encodeURIComponent(id) + '/helpful', { method: 'POST', headers: h });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return true;
+        } catch (e) { b.disabled = false; b.textContent = 'もう一度ためす'; return false; }
+      } }] });
+    }
+    await nice('ありがとう！📘 読んで役に立ったら、こうして伝えてね。書いた人の元気になるよ。');
   } });
 
   /* ⑫ 知識を試す：ギルドホール → LEARN → #001 → やってみる */
