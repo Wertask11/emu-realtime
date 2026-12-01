@@ -447,10 +447,14 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
       const uid = req.identity.uid, spid = (await passportOf(uid)).spid;
       if (!spid) return res.status(409).json({ error: 'PASSPORT_REQUIRED' });
       const inherited = await stateOrCarried(uid);
-      await db.runTransaction(async (tx) => {
+      const reused = await db.runTransaction(async (tx) => {
         const t = await tx.get(carryRef(id)), canonicalRef = db.collection('sp_onboarding_passports').doc(spid), c = await tx.get(canonicalRef);
         const v = t.exists ? t.data() : null;
-        if (!v || v.used || Number(v.expiresAt) < now()) throw Object.assign(new Error('TICKET_INVALID'), { status: 409 });
+        if (!v || Number(v.expiresAt) < now()) throw Object.assign(new Error('TICKET_INVALID'), { status: 409 });
+        if (v.used) {
+          if (v.toSpid === spid) return true; // lost acknowledgement, same authenticated Passport
+          throw Object.assign(new Error('TICKET_INVALID'), { status: 409 });
+        }
         if (v.fromSpid === spid) throw Object.assign(new Error('SAME_PASSPORT'), { status: 409 });
         const saved = c.exists ? c.data() : {};
         const steps = { ...(v.steps || {}), ...(inherited.steps || {}), ...(saved.steps || {}) };
@@ -462,7 +466,7 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
         tx.set(ref(uid), { steps, verified: patch.verified, spid, schemaVersion: 2, updatedAt: now(), ...(patch.done ? { done: true } : {}) }, { merge: true });
         tx.set(carryRef(id), { used: true, usedAt: now(), toSpid: spid }, { merge: true });
       });
-      return res.json({ ok: true, onboarding: view(await stateOrCarried(uid)) });
+      return res.json({ ok: true, reused: !!reused, onboarding: view(await stateOrCarried(uid)) });
     } catch (e) { return res.status(e.status || 500).json({ error: e.status ? e.message : 'CARRY_FAILED' }); }
   });
 

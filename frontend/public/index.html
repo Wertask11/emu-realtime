@@ -12317,7 +12317,37 @@ window.addEventListener("load", async () => {
   if (_fpDirectReturn || _billingReturn || window._chesEntered || window.connectedAccount) return;
   if (await window.emuWalletConnectResume()) await emuStartWalletLogin("walletconnect");
 });
+let _emuWalletLoginPending = null;
+window.emuWalletLoginInProgress = function () { return !!_emuWalletLoginPending; };
 async function emuStartWalletLogin(kind) {
+  if (_emuWalletLoginPending) return _emuWalletLoginPending;
+  const pending = _emuCompleteWalletLogin(kind);
+  _emuWalletLoginPending = pending;
+  try { return await pending; }
+  finally { if (_emuWalletLoginPending === pending) _emuWalletLoginPending = null; }
+}
+// Restore only an already authenticated, still connected wallet. A localStorage
+// address alone never authorizes a session or triggers a new signature.
+async function _emuRestoreAuthenticatedWallet() {
+  if ((typeof _fpDirectReturn !== 'undefined' && _fpDirectReturn) || (typeof _billingReturn !== 'undefined' && _billingReturn)) return false;
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem('emu_auth') || 'null'); } catch (_) { return false; }
+  if (!saved || saved.type !== 'wallet' || saved.provider === 'walletconnect' || !/^0x[0-9a-f]{40}$/i.test(saved.address || '')) return false;
+  if (!window.CHES || !window.CHES.whenAuthStateResolved || !window.ethereum) return false;
+  const user = await window.CHES.whenAuthStateResolved();
+  if (window._chesEntered || window._chesBusy) return false;
+  if (!user || user.uid !== 'wallet:' + saved.address.toLowerCase()) return false;
+  const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+  if (!accounts || !accounts[0] || accounts[0].toLowerCase() !== saved.address.toLowerCase()) return false;
+  if (window._chesEntered || window._chesBusy) return false;
+  await emuStartWalletLogin('metamask'); return true;
+}
+window.emuWalletRestoreReady = new Promise(resolve => {
+  const resume = () => _emuRestoreAuthenticatedWallet().then(resolve, () => resolve(false));
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', resume, { once: true });
+  else resume();
+});
+async function _emuCompleteWalletLogin(kind) {
   const _viaWalletConnect = kind === "walletconnect";
   // ★ ボタンを押した瞬間にローディング表示
   _showSpLoadingOverlay();
@@ -30816,7 +30846,20 @@ async function sendEmuFeedback() {
   // これが無いと requireFirebaseUser を通るAPI（ログインボーナス等）と Firestore ルールで
   // 「ログイン情報を確認できません。再ログインしてください。」になる。
   // 所有証明は personal_sign（ガス不要の署名）。サーバーが発行した1回限りの nonce に署名する。
+  var walletAuthFlight = null;
   CHES.signInWithWallet = function (address) {
+    var key = String(address || '').toLowerCase();
+    if (walletAuthFlight) {
+      if (walletAuthFlight.address === key) return walletAuthFlight.promise;
+      return Promise.reject(new Error('WALLET_AUTH_IN_PROGRESS'));
+    }
+    var pending = signInWithWalletOnce(address);
+    walletAuthFlight = { address: key, promise: pending };
+    pending.then(clear, clear);
+    function clear() { if (walletAuthFlight && walletAuthFlight.promise === pending) walletAuthFlight = null; }
+    return pending;
+  };
+  function signInWithWalletOnce(address) {
     return new Promise(function (resolve, reject) {
       if (!address) { reject(new Error("NO_ADDRESS")); return; }
       if (!window.ethereum) { reject(new Error("NO_WALLET")); return; }
@@ -30859,7 +30902,7 @@ async function sendEmuFeedback() {
         } catch (e) { reject(e); }
       }, function () { reject(new Error("FIREBASE_NOT_READY")); });
     });
-  };
+  }
 
   function restoreLoginScreen(message) {
     cancelLoading();
