@@ -430,6 +430,11 @@
     else if (ui && ui.panel.classList.contains('rk-choice')) close(false);
     currentScreen = id;
     if (!id || pendingNavigation || !definitions.has(id)) return;
+    /* 12/1 夜：はじめての冒険（冷蔵庫くんが1つずつ案内する）のあいだは、画面のガイドを自分から出さない（重なっていた）。
+       見なかった画面は「まだ見ていない」のまま残るので、冒険のあとで開いたときに出る */
+    var ob = window.EmuOnboarding;
+    try { if (!ob && window.parent && window.parent !== window) ob = window.parent.EmuOnboarding; } catch (e) {}   // ラボなど、枠の中の画面
+    if (ob && typeof ob.isRunning === 'function' && ob.isRunning()) return;
     if (definitions.get(id).options.auto !== false && progress(id).state === 'not_started') start(id);
   }
   async function navigate(id, restart, invoker) {
