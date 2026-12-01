@@ -60,10 +60,33 @@
   // One scoped listener set per instruction, including newly mounted same-origin frames.
   // Retry never completes a chapter. All listeners and timers are removed before the next instruction.
   async function guide(o) {
-    var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false;
+    var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false, finished = false;
     var resolveDone, done = new Promise(function (resolve) { resolveDone = resolve; });
+    /* 12/1 夜 オーナー「ちゃんと選ばせて。他の機能とか選べないようにして」：block のときは、光らせたところ・冷蔵庫くん・
+       そこから開いた窓（読む画面など）のほかは押せないようにする（押しても何も起きない） */
+    function allowed(node) {
+      if (!node || !node.closest) return true;
+      if (node.closest('#obCoach, .ob-gift')) return true;
+      var dlg = node.closest('[aria-modal="true"], dialog[open], [role="dialog"]');
+      if (dlg) {
+        /* 開いた窓の中は、読む・閉じる・その場面で使うボタンだけ（窓の中のほかの機能へは行かせない） */
+        var btn = node.closest('button, a, [role="button"], input, select, textarea, summary');
+        if (!btn) return true;
+        var label = (btn.textContent || '') + ' ' + (btn.getAttribute('aria-label') || '');
+        return btn.hasAttribute('data-close') || /閉じる|^\s*[×✕]\s*$/.test(label) || (o.dialogAllow ? o.dialogAllow.test(label) : false);
+      }
+      var list = [].concat(o.allow ? o.allow() : [], [find(o.find)]).filter(Boolean);
+      return list.some(function (el) { return el === node || (el.contains && el.contains(node)); });
+    }
+    function blocker(event) {
+      if (!o.block || released || finished) return;
+      if (allowed(event.target)) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      var b = d.querySelector('#obCoach .ob-bubble'); if (b) { b.classList.remove('ob-nudge'); void b.offsetWidth; b.classList.add('ob-nudge'); }
+    }
     function observe(doc) {
-      if (hooked.has(doc)) return; hooked.add(doc);
+      if (finished || hooked.has(doc)) return; hooked.add(doc);
+      ['pointerdown', 'mousedown', 'click', 'touchstart'].forEach(function (k) { doc.addEventListener(k, blocker, { capture: true, passive: false }); clean.push(function () { doc.removeEventListener(k, blocker, true); }); });
       var click = function (event) { var reaction = event.target.closest && event.target.closest('[data-react="good"][data-id]'); if (reaction && o.step.indexOf('⑦') === 0) T.evidence = { postId: reaction.dataset.id }; var current = find(o.find); if (current && current.contains(event.target)) { clicked = true; if (!o.signal && !o.message) resolveDone(true); } };
       var message = function (event) {
         if (!o.message || event.origin !== location.origin || event.source !== doc.defaultView.parent || doc === d) return;
@@ -81,14 +104,14 @@
         var next = find(o.find);
         if (next && next !== target) { target = next; target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
         /* 押したあと、結果（保存・送信）を待つあいだは光と暗さを消す（理由を選ぶ窓などがグレーに沈まないように） */
-        if (clicked && (o.signal || o.message)) { if (!released) { released = true; T.release(); } }
+        if (clicked && (o.signal || o.message) && !o.block) { if (!released) { released = true; T.release(); } }
         else if (target) T.point(function () { var current = find(o.find); return current ? rectProxy(current) : null; });
         if (o.signal && await o.signal({ clicked: clicked, received: received })) { resolveDone(true); return true; }
         return false;
       }, 0, abort.signal);
       var result = await T.say({ step: o.step, text: o.text, mode: 'guide', actions: [{ label: 'この画面を開き直す', onClick: function () { return true; } }], wait: done });
       if (result !== true) throw new Error('CHAPTER_RETRY');
-    } finally { abort.abort(); clean.forEach(function (off) { off(); }); T.point(null); }
+    } finally { finished = true; abort.abort(); clean.forEach(function (off) { off(); }); T.point(null); }
   }
   function call(name) { var f = w[name]; if (typeof f === 'function') { var a = [].slice.call(arguments, 1); return f.apply(w, a); } }
   async function nice(text) { await T.say({ step: '', text: text, actions: [{ label: 'つぎへ ›', primary: true }] }); }
@@ -205,12 +228,30 @@
 
   /* ⑨ ナレッジラボ：分野 → 知識を探す → 研究に使う → くらべる */
   CH.push({ step: 's09', run: async function () {
-    await T.say({ step: '⑨ ナレッジラボ', text: 'つぎは<b>Knowledge Lab（ナレッジラボ）</b>。<br>ちがう人の経験を2〜3こ重ねると、自分だけの答えが見えてくる研究所だよ。' });
-    await guide({ step: '⑨ 分野を選ぶ', text: '好きな分野・気になる分野を<b>2〜3こ</b>選んで、<b>「関連する知識を探す」</b>を押してね。', open: function () { call('openEmuKnowledgeLab', 'research'); }, openWait: 1800,
-      find: [{ sel: '#researchFind button[type=submit]' }] });
-    await guide({ step: '⑨ 研究に使う', text: '出てきた知識を読んで、気になったものの<b>「研究に使う」</b>を押そう（2つ以上）。', find: [{ sel: '[data-source]', text: /研究に使う/ }], signal: function () { return docs().some(function (doc) { return Array.from(doc.querySelectorAll('[data-source]')).filter(function (e) { return /研究に選択済み/.test(e.textContent); }).length >= 2; }); } });
-    await guide({ step: '⑨ 研究してみる', text: '選べたら<b>「選んだ知識を比較する」</b>を押してみよう。共通点とちがいが並ぶよ。それが研究のはじまり！', find: ['#compareSources'],
-      until: 'signal', signal: function () { var c = find('#comparison'); return c && !c.hidden && c.textContent.trim(); }, escapeMs: 50000 });
+    /* 12/1 夜 オーナー「ちゃんと選ばせて」「ちゃんと説明したり誘導して」「被ってて先に行けない」 */
+    await T.say({ step: '⑨ ナレッジラボ', text: 'つぎは<b>Knowledge Lab（ナレッジラボ）</b>。<br>ちがう人の経験を2〜3こ重ねて、共通点やちがいから、自分だけの答えを見つける研究所だよ。' });
+    await T.say({ step: '⑨ ナレッジラボ', text: '研究は3つの手順だよ。<br>① 分野を選ぶ → ② 元になる知識を2つ選ぶ → ③ くらべる。<br>いっしょにやってみよう！' });
+    var labDoc = function () { var f = find('#researchFields'); return f && f.ownerDocument; };
+    var count = function () { var doc = labDoc(); return doc ? doc.querySelectorAll('#researchFields input:checked').length : 0; };
+    for (;;) {
+      await guide({ step: '⑨ ① 分野を選ぶ', text: '気になる分野を<b>2つか3つ</b>選んでね。<br>（いま <b class="ob-live">0</b> こ）', open: function () { return call('openEmuKnowledgeLab', 'research'); }, openWait: 1500,
+        find: ['#researchFields'], block: true,
+        signal: function () { var n = count(); var live = d.querySelector('#obCoach .ob-live'); if (live) live.textContent = n; return n >= 2 && n <= 3; } });
+      await guide({ step: '⑨ ① 分野を選ぶ', text: 'いいね！<b>「関連する知識を探す」</b>を押すと、その分野の知識が出てくるよ。', find: [{ sel: '#researchFind button[type=submit]' }], block: true,
+        allow: function () { return [find('#researchFields')]; },
+        signal: function () { return !!find('#researchCandidates .card'); } });
+      if (find('#researchCandidates [data-source]')) break;
+      await T.say({ step: '⑨ ① 分野を選ぶ', text: 'その分野は、まだ知識が少ないみたい。<br>ほかの分野も選んで、もう一度探してみよう。' });
+      var doc = labDoc(); if (doc) Array.prototype.forEach.call(doc.querySelectorAll('#researchFields input:checked'), function (i) { i.click(); });
+    }
+    var picked = function () { return docs().reduce(function (n, doc) { return n + doc.querySelectorAll('#selectedSources [data-remove-source]').length; }, 0); };
+    await guide({ step: '⑨ ② 知識を選ぶ', text: '出てきたのが、みんなの知識。<b>「読む」</b>で中身を読めるよ。<br>気になったものの<b>「研究に使う」</b>を<b>2つ</b>押そう。（いま <b class="ob-live">0</b> こ）',
+      find: ['#researchCandidates'], block: true, dialogAllow: /研究に使う|研究に選択済み/,
+      allow: function () { return [find('#selectedSources')]; },
+      signal: function () { var n = picked(); var live = d.querySelector('#obCoach .ob-live'); if (live) live.textContent = n; return n >= 2; } });
+    await guide({ step: '⑨ ③ くらべる', text: '2つ選べた！<b>「選んだ知識を比較する」</b>を押そう。<br>2つの経験の、共通点とちがいが並ぶよ。', find: ['#compareSources'], block: true,
+      signal: function () { var c = find('#comparison'); return c && !c.hidden && c.textContent.trim(); } });
+    await show('⑨ 研究の結果', 'これが研究の結果！<br>共通点とちがいを見て、「自分ならどうする？」を考えるのが研究なんだ。下の問いも、ヒントにしてね。', ['#comparison'], 'わかった');
     await nice('いい研究！🔬 ちがう経験をくらべると、ひとりでは気づけないことが見えるんだ。');
   } });
 
