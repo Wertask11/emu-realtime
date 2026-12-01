@@ -268,7 +268,7 @@ window.openSpPassport=async()=>{ document.getElementById('spPassport').style.dis
   document.getElementById('sppBody').innerHTML='<div class="spp-num" data-tour="pp-id"><div class="spp-photo" id="sppPhoto" style="width:60px;height:60px;background:#eee"></div><div class="spp-num-main"><div class="spp-num-val">SP-ABCD-1234</div></div><div class="spp-stamp">入門</div></div>'
    +'<dl><div class="spp-row"><dt>名前</dt><dd>'+(n||'—')+'</dd></div><div class="spp-row"><dt>入った日</dt><dd>2026年12月1日</dd></div><div class="spp-row"><dt>入り方</dt><dd>ゲスト（まだつないでいません）</dd></div></dl>'; };
 window.closeSpPassport=()=>{ document.getElementById('spPassport').style.display='none'; };
-window.EmuObLink={ _r:null, result(){return this._r;}, clearResult(){this._r=null;}, async google(){ await fetch('https://emu-realtime.onrender.com/test/link',{method:'POST'}); return {ok:true}; }, line(){ return {ok:false,error:'REDIRECT'}; } };
+window.EmuObLink={ _r:null, result(){return this._r;}, clearResult(){this._r=null;}, async google(){ await fetch('https://emu-realtime.onrender.com/test/link',{method:'POST'}); return {ok:true}; }, line(){ return {ok:false,error:'REDIRECT'}; }, async wallet(){ return {ok:false,error:'IN_USE',address:'0xDCc6800000000000000000000000000000006eF7'}; } };
 </script>
 <link rel=stylesheet href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script><script src="/onboarding/missions.js"></script>`;
 
@@ -323,6 +323,10 @@ test('ゲスト：本物のパスポートの画面で ID・名前・写真・�
     await page.locator('#obCoach .text', { hasText: 'つなげとこう' }).waitFor({ timeout: 10000 }); await next();
     assert.match(await text(), /どれでつなぐ/);
     assert.deepEqual(await page.locator('#obCoach .ob-actions button').allInnerTexts(), ['LINE', 'Google', 'メール', 'ウォレット', 'あとでつなぐ']);
+    /* 使用中のウォレット：どのウォレットかと「別のアカウント」を言い、ほかの方法も選べる */
+    await page.click('#obCoach .ob-actions button:has-text("ウォレット")');
+    await page.locator('#obCoach .text', { hasText: '0xDCc6…6eF7' }).waitFor({ timeout: 8000 });
+    assert.match(await text(), /別のアカウント/);
     await page.click('#obCoach .ob-actions button:has-text("Google")');
     await page.locator('#obCoach .text', { hasText: 'つながった' }).waitFor({ timeout: 8000 }); await next();
     /* 受け取れなかったときは、だまって止まらず、理由と「もう一度ためす」 */
