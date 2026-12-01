@@ -238,7 +238,7 @@
     catch (error) {
       if (!error.body || error.body.error !== 'GUEST_GIFT_LIMIT') throw error;
       await T.say({ step: '⑧ プレゼントの回数', text: 'この回線からのゲスト用プレゼントは、今日は3回分になったよ。<br>このパスポートにログイン方法をつないで続けるか、明日またここから再開できるよ。', actions: [{ label: 'このパスポートをつなぐ', primary: true }] });
-      if (!await T.connect()) throw error;
+      if (!await T.connect('きみのパスポートは、まだ<b>この端末の中だけ</b>にあるんだ。<br>ここで<b>つなげとこう！</b>')) throw error;
       gift = await T.api('/gift', { kind: 'gift100' });
     }
     if (!gift.ok) throw new Error('GIFT_NOT_CONFIRMED');

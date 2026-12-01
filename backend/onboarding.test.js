@@ -353,6 +353,11 @@ test('冒険の中だけ：はじめての投稿1件・「役に立った」1回
     const codes = [];
     for (const u of ['g1', 'g2', 'g3']) codes.push((await t.call('/trial/post', { method: 'POST', user: u, provider: 'anonymous', addr: '0x' + u.slice(1).repeat(40).slice(0, 40).padEnd(40, 'd'), body: { title: 'a', body: 'b' } })).status);
     assert.deepEqual(codes, [200, 200, 429]);
+    /* 12/1 夜：LINE をつないだゲスト（トークンはゲストのまま）は、回線の上限にかからない */
+    const { linkIdFor } = require('./identity');
+    await t.db.collection('sp_auth_links').doc(linkIdFor('fb', 'g3')).set({ spid: 'SP-G3', subject: 'g3', kind: 'fb' });
+    await t.db.collection('sp_identities').doc('SP-G3').set({ spid: 'SP-G3', links: [{ kind: 'fb', provider: 'anonymous', subject: 'g3' }, { kind: 'fb', provider: 'line', subject: 'line:g3' }] });
+    assert.equal((await t.call('/trial/post', { method: 'POST', user: 'g3', provider: 'anonymous', addr: '0x' + '3'.repeat(39) + 'd', body: { title: 'a', body: 'b' } })).status, 200);
   } finally { t.close(); }
 });
 
