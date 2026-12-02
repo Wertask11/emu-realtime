@@ -467,12 +467,45 @@
   function pp(sel) { var root = d.getElementById('spPassport'); return root ? root.querySelector(sel) : null; }
   function ppRow(label) { var root = d.getElementById('spPassport'); if (!root) return null; var rows = root.querySelectorAll('.spp-row'); for (var i = 0; i < rows.length; i++) { var dt = rows[i].querySelector('dt'); if (dt && dt.textContent.trim() === label) return rows[i]; } return null; }
   var prePassport = null;
-  async function openPassport() {
+  async function openPassport(identityOnly) {
     if (typeof w.openSpPassport !== 'function') return false;
-    try { await w.openSpPassport(); } catch (e) {}
+    // The native renderer paints identity first, then loads optional journey
+    // records. Do not wait for votes/guilds/stars before guiding the ready page.
+    try { var opening = w.openSpPassport(); if (identityOnly) Promise.resolve(opening).catch(function () {}); else await opening; } catch (e) {}
     return !!(await waitFor(function () { var v = pp('.spp-num-val'); return v && /^SP-/.test(v.textContent.trim()); }, 15000));
   }
   async function closePassport() { try { if (typeof w.closeSpPassport === 'function') w.closeSpPassport(); } catch (e) {} }
+  function clearLinkPassport() {
+    var root = d.getElementById('spPassport'); if (!root) return;
+    root.classList.remove('ob-passport-links');
+    var bar = root.querySelector('.ob-passport-return'); if (bar) bar.remove();
+  }
+  function linkPassportBar() {
+    var root = d.getElementById('spPassport'), card = root && root.querySelector('.spp-card'); if (!card) return;
+    root.classList.add('ob-passport-links');
+    if (card.querySelector('.ob-passport-return')) return;
+    var bar = el('div', 'ob-passport-return'), label = el('span'), button = el('button');
+    label.textContent = 'パスポートの連携'; button.type = 'button'; button.textContent = '冒険にもどる';
+    button.onclick = function () { closePassport(); };
+    bar.appendChild(label); bar.appendChild(button); card.insertBefore(bar, card.firstChild);
+  }
+  async function openLinkPassport() {
+    linkPassportBar();
+    var opening = openPassport(true);
+    var dismissed = waitFor(function () { return sessionChanged() || !d.body.classList.contains('sp-passport-open'); }, 0);
+    var ready = await Promise.race([opening, dismissed.then(function () { return true; })]);
+    if (sessionChanged() || !d.body.classList.contains('sp-passport-open')) return true;
+    if (!ready) { await closePassport(); clearLinkPassport(); return false; }
+    linkPassportBar();
+    var page = pp('#sppPage1'), row = ppRow('連携ログイン方法');
+    if (page && row) {
+      // Scroll only the actual page. scrollIntoView can move outer containers
+      // and lose the header/exit on a mobile full-screen Passport.
+      page.scrollTop += row.getBoundingClientRect().top - page.getBoundingClientRect().top - 12;
+    }
+    var button = pp('.ob-passport-return button'); if (button) button.focus({ preventScroll: true });
+    return true;
+  }
   /* 指して話す（つぎへ を押すまで） */
   async function explain(target, step, text, o) {
     point(target || null);
@@ -775,7 +808,7 @@
   }
   function needsFinale() { return !!me && (!(me.onboarding.gifts || {}).complete300 || Number(me.onboarding.farewellVersion || 0) < 2 || Number(me.onboarding.linkReviewVersion || 0) < 1); }
   var STEP_ALL = ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16'];
-  var TOOLS = { esc: esc, release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, openPassport: openPassport, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
+  var TOOLS = { esc: esc, release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, openPassport: openPassport, openLinkPassport: openLinkPassport, clearLinkPassport: clearLinkPassport, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
 
   /* 入口はひとつ。ロゴの連打・認証復帰が重なっても演出と案内を二重に開始しない。 */
   d.addEventListener('click', function (e) {

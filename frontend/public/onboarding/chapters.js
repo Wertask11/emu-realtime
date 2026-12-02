@@ -647,12 +647,11 @@
       var review = await T.say({ step: '⑰ パスポートの紐付け', text: '<b>LINE・Google・メール・ウォレット</b>は、きみのパスポートへ戻るための入口だよ。<br>いまのパスポートには、戻れる入口がつながっているよ。<b>4つ全部をつなぐ必要はない</b>んだ。<br><b>パスポートの「連携ログイン方法」「連携ウォレット」</b>で、実際につながっているものを確かめられるよ。追加するときも、新しいパスポートを作らず、同じ番号につなごう。<br>次に入るときは、つないだ方法を使ってね。', actions: [{ label: '連携を確認する' }, { label: '確認した・つぎへ', primary: true }] });
       if (review !== 0) break;
       T.quiet();
-      if (!(await T.openPassport())) { if (typeof w.closeSpPassport === 'function') w.closeSpPassport(); await T.say({ step: '⑰ 連携の確認', text: 'パスポートを開けなかったよ。通信を確かめて、もう一度確認しよう。', actions: [{ label: 'もう一度', primary: true }] }); continue; }
-      var rows = d.querySelectorAll('#spPassport .spp-row');
-      for (var row = 0; row < rows.length; row++) { var label = rows[row].querySelector('dt'); if (label && label.textContent.trim() === '連携ログイン方法') { rows[row].scrollIntoView({ block: 'center' }); break; } }
+      if (!(await T.openLinkPassport())) { await T.say({ step: '⑰ 連携の確認', text: 'パスポートを開けなかったよ。通信を確かめて、もう一度確認しよう。', actions: [{ label: 'もう一度', primary: true }] }); continue; }
       // Leave the real Passport controls available. Closing it resumes here;
       // no overlay covers provider/close buttons and no login runs by itself.
-      await T.waitFor(function () { return T.sessionChanged() || !d.body.classList.contains('sp-passport-open'); }, 0);
+      try { await T.waitFor(function () { return T.sessionChanged() || !d.body.classList.contains('sp-passport-open'); }, 0); }
+      finally { T.clearLinkPassport(); if (T.sessionChanged() && typeof w.closeSpPassport === 'function') w.closeSpPassport(); }
       if (T.sessionChanged()) return false;
       me = await T.load();
     }
