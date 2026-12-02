@@ -144,14 +144,29 @@
   }
   /* 吹き出しを、光らせたところのそば（重ならないところ）へ */
   function place(r) {
-    var cw = coach.offsetWidth, ch = coach.offsetHeight, W = innerWidth, H = innerHeight, g = 14, m = 8, left, top;
-    var cx = Math.min(Math.max(r.left + r.width / 2 - cw / 2, m), W - cw - m);
+    // The mobile keyboard/browser bars can leave a smaller visible viewport.
+    // Use content height, not the previous frame's constrained height. Otherwise
+    // a short note can oscillate between the compact and full layout each frame.
+    var vv = w.visualViewport, vx = vv ? vv.offsetLeft : 0, vy = vv ? vv.offsetTop : 0;
+    var bubble = coach.querySelector('.ob-bubble'), cap = Math.min((vv ? vv.height : innerHeight) * .55, 420);
+    var cw = coach.offsetWidth, ch = Math.max(56, Math.min(bubble.scrollHeight + bubble.offsetHeight - bubble.clientHeight, cap)), W = vx + (vv ? vv.width : innerWidth), H = vy + (vv ? vv.height : innerHeight), g = 14, m = 8, left, top;
+    coach.style.setProperty('--ob-guide-room', cap + 'px');
+    var cx = Math.min(Math.max(r.left + r.width / 2 - cw / 2, vx + m), W - cw - m);
     /* 12/1 夜 オーナー「被ってる」：横に置ける広さがあれば、まず横（つぎに入れる欄や、開いた選択肢にかぶらない） */
-    if (W - (r.left + r.width) - g >= cw + m) { left = r.left + r.width + g; top = Math.min(Math.max(r.top, m), H - ch - m); }
-    else if (r.left - g >= cw + m) { left = r.left - g - cw; top = Math.min(Math.max(r.top, m), H - ch - m); }
+    if (W - (r.left + r.width) - g >= cw + m) { left = r.left + r.width + g; top = Math.min(Math.max(r.top, vy + m), H - ch - m); }
+    else if (r.left - vx - g >= cw + m) { left = r.left - g - cw; top = Math.min(Math.max(r.top, vy + m), H - ch - m); }
     else if (H - (r.top + r.height) - g >= ch + m) { top = r.top + r.height + g; left = cx; }
-    else if (r.top - g >= ch + m) { top = r.top - g - ch; left = cx; }
-    else { left = cx; top = r.top > H / 2 ? m : H - ch - m; }
+    else if (r.top - vy - g >= ch + m) { top = r.top - g - ch; left = cx; }
+    else {
+      var above = r.top - vy - g - m, below = H - (r.top + r.height) - g - m;
+      var room = Math.max(above, below);
+      if (room >= 64) {
+        coach.style.setProperty('--ob-guide-room', Math.floor(room) + 'px');
+        ch = Math.min(ch, Math.floor(room));
+        top = above >= below ? r.top - g - ch : r.top + r.height + g;
+      } else top = r.top > (vy + H) / 2 ? vy + m : H - ch - m;
+      left = cx;
+    }
     coach.style.left = Math.round(left) + 'px'; coach.style.top = Math.round(top) + 'px';
   }
   /* 押してもらったあと（理由を選ぶ窓などが開く）：光とまわりの暗さを消して、吹き出しは右下へよける（12/1 夜「グレーになってわかりにくい」） */
@@ -760,7 +775,7 @@
   }
   function needsFinale() { return !!me && !(me.onboarding.gifts || {}).complete300; }
   var STEP_ALL = ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16'];
-  var TOOLS = { release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
+  var TOOLS = { esc: esc, release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
 
   /* 入口はひとつ。ロゴの連打・認証復帰が重なっても演出と案内を二重に開始しない。 */
   d.addEventListener('click', function (e) {

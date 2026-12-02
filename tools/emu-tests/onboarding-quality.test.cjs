@@ -39,6 +39,55 @@ async function open(width, { entered = false, steps = {}, giftError = false, ste
   await page.goto('http://onboarding.test/', { waitUntil: 'domcontentloaded' });
   return { page, context, writes: () => stepWrites, gifts: () => gifts };
 }
+for (const width of [375, 390, 412, 768, 1280, 1440, 1920]) {
+  test(`${width}px: a long guide leaves the target clickable, including a shortened mobile viewport`, async () => {
+    const { page, context } = await open(width);
+    try {
+      await page.setViewportSize({ width, height: 620 });
+      await page.evaluate(() => {
+        document.querySelector('#logoScreen').style.display = 'none';
+        const target = document.createElement('button'); target.id = 'qaTarget'; target.textContent = '公開する';
+        target.style.cssText = 'position:fixed;left:16px;top:220px;width:calc(100vw - 32px);height:130px;z-index:99999';
+        target.onclick = () => { window.__targetClicks = (window.__targetClicks || 0) + 1; };
+        document.body.append(target);
+        EmuOnboarding.tools.say({ step: '操作確認', text: '内容と参照元を読んで、届けてよいか確かめよう。'.repeat(12), mode: 'guide', actions: [{ label: 'この画面にもどる', onClick: () => { window.__guideClicks = (window.__guideClicks || 0) + 1; return false; } }] });
+        EmuOnboarding.tools.point(target);
+      });
+      for (const height of [620, 460]) {
+        await page.setViewportSize({ width, height }); await page.waitForTimeout(450);
+        const target = await page.locator('#qaTarget').boundingBox(), coach = await page.locator('#obCoach').boundingBox();
+        const overlap = Math.max(0, Math.min(target.x + target.width, coach.x + coach.width) - Math.max(target.x, coach.x)) * Math.max(0, Math.min(target.y + target.height, coach.y + coach.height) - Math.max(target.y, coach.y));
+        assert.equal(overlap, 0, JSON.stringify({ width, height, target, coach }));
+        assert.ok(coach.y >= 0 && coach.y + coach.height <= height + 1, JSON.stringify({ width, height, coach, viewport: await page.evaluate(() => ({ inner: innerHeight, visual: visualViewport.height, offset: visualViewport.offsetTop, cls: document.getElementById('obCoach').className, style: document.getElementById('obCoach').getAttribute('style') })) }));
+        await page.locator('#qaTarget').click(); // Actual pointer hit-testing; no force.
+        await page.locator('#obCoach .ob-actions button').click(); // Long notes remain scrollable and operable too.
+        if ([390, 1280].includes(width)) {
+          fs.mkdirSync('/workspace/outputs/onboarding-mobile-flow-20261202', { recursive: true });
+          await page.screenshot({ path: `/workspace/outputs/onboarding-mobile-flow-20261202/guide-${width}-${height}.png` });
+        }
+      }
+      assert.equal(await page.evaluate(() => window.__targetClicks), 2);
+      assert.equal(await page.evaluate(() => window.__guideClicks), 2);
+    } finally { await context.close(); }
+  });
+}
+for (const width of [375, 390, 412, 1280]) {
+  test(`${width}px: the door and camera are centred on the open book`, async () => {
+    const { page, context } = await open(width);
+    try {
+      await page.emulateMedia({ reducedMotion: 'no-preference' }); // The shared book FX is intentionally hidden in reduced-motion mode.
+      await page.evaluate(() => { EmuOnboarding._book(); });
+      await page.locator('.ob-door.on').waitFor({ timeout: 8000 });
+      const centres = await page.evaluate(() => {
+        const door = document.querySelector('.ob-door'); door.getAnimations().forEach(a => a.finish());
+        const r = door.getBoundingClientRect(), stage = document.querySelector('.ob-bfx .bfx-fx__stage').getBoundingClientRect();
+        return { door: [r.x + r.width / 2, r.y + r.height / 2], book: [stage.x, stage.y] };
+      });
+      assert.ok(Math.abs(centres.door[0] - centres.book[0]) < 2 && Math.abs(centres.door[1] - centres.book[1]) < 2, JSON.stringify(centres));
+      if ([390, 1280].includes(width)) await page.screenshot({ path: `/workspace/outputs/onboarding-mobile-flow-20261202/door-${width}.png` });
+    } finally { await context.close(); }
+  });
+}
 async function passIntro(page) {
   await page.locator('.ob-brand').click(); await page.locator('.ob-bookfx').click();
 }
