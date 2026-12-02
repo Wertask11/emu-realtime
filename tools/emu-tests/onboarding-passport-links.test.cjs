@@ -44,9 +44,9 @@ async function open(width,height=740,holdIdentity=false){
   return route.fulfill({contentType:({'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.jpg':'image/jpeg'})[path.extname(file)]||'text/html',body:fs.readFileSync(file)});
  });
  const page=await context.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
- await page.goto('http://passport.test/');
+ await page.goto('http://passport.test/', {waitUntil:'domcontentloaded'});
  await page.evaluate(()=>{const b=document.createElement('div');b.id='fixtureBonus';b.style.cssText='position:fixed;z-index:9000;top:10px;left:12px;right:12px;height:72px;background:#fffaf0';b.textContent='今日のログインボーナス';document.body.append(b);window._chesEntered=true;EmuOnboarding.run();});
- await page.locator('.ob-brand').click();await page.locator('.ob-bookfx').click();
+ await page.locator('.ob-brand').click({noWaitAfter:true});await page.locator('.ob-bookfx').click({noWaitAfter:true});
  await page.locator('#obCoach .text',{hasText:'失くしちゃいけないから、つなげとこう'}).waitFor();await page.locator('#obCoach .primary').click();
  await page.getByRole('button',{name:'パスポートを見る',exact:true}).click().catch(async e=>{throw new Error(e.message+' ERRORS '+JSON.stringify(errors)+' COACH '+await page.locator('#obCoach').innerText().catch(()=>''));});
  return {page,context,state,errors};

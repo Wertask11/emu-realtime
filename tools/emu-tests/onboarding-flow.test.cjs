@@ -95,6 +95,16 @@ let browser;
 before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
 after(async () => { await browser?.close(); });
 
+// Enter is the documented SchoolPark screen input. Do not wait for unrelated
+// iframe navigations after it; the book may also finish automatically in 10s.
+async function enterAdventure(page) {
+  await page.locator('.ob-brand').press('Enter', { noWaitAfter: true });
+  await page.waitForFunction(() => document.querySelector('.ob-bookfx') || document.querySelector('#obCoach:not([hidden])'));
+  if (await page.locator('.ob-bookfx').count()) {
+    const box = await page.locator('.ob-bookfx').boundingBox();
+    if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  }
+}
 async function experienceReizo(page) {
   const next = async () => { await page.locator('#obCoach .ob-actions button.primary').click(); await page.waitForTimeout(250); };
     await page.locator('#obCoach .text', { hasText: 'ひとつずつ触って' }).waitFor(); await next();
@@ -155,11 +165,11 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
   try {
     await page.addInitScript(() => { sessionStorage.setItem('emuOb.introSession', '1'); });
-    await page.goto('http://emu.test/');
+    await page.goto('http://emu.test/', {waitUntil:'domcontentloaded'});
     const next = async () => { await page.locator('#obCoach .ob-actions button.primary').first().click(); await page.waitForTimeout(250); };
     const text = () => page.locator('#obCoach .text').innerText();
     const press = async (sel) => { const el = page.frameLocator('#experience').locator(sel).first(); await el.waitFor({ timeout: 8000 }); await page.locator('.ob-spot:not([hidden])').waitFor({ timeout: 8000 }); await page.waitForTimeout(300); await el.click(); };
-    await page.locator('.ob-brand').click(); await page.locator('.ob-bookfx').click();
+    await enterAdventure(page);
     await page.locator('#obCoach:not([hidden])').waitFor({ timeout: 8000 });
     assert.match(await text(), /おかえり/, 'パスポートのある人は名前・画像を聞き直さない');
     await next();
@@ -386,8 +396,8 @@ test('ゲスト：本物のパスポートの画面で ID・名前・写真・�
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
   try {
     await page.addInitScript(() => { sessionStorage.setItem('emuOb.introSession', '1'); });
-    await page.goto('http://emu.test/');
-    await page.locator('.ob-brand').click(); await page.locator('.ob-bookfx').click();
+    await page.goto('http://emu.test/', {waitUntil:'domcontentloaded'});
+    await enterAdventure(page);
     const text = () => page.locator('#obCoach .text').innerText();
     const next = async () => { await page.locator('#obCoach .ob-actions button.primary').first().click(); await page.waitForTimeout(300); };
     /* 光らせたところと吹き出しが重ならない（ガイドのように、そばへよける） */
@@ -457,8 +467,8 @@ async function carryRun(page0, { guest, S }) {
     r.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.css') ? 'text/css' : 'text/javascript' }); });
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(page0);
-  await page.goto('http://emu.test/');
-  await page.locator('.ob-brand').click(); await page.locator('.ob-bookfx').click();
+  await page.goto('http://emu.test/', {waitUntil:'domcontentloaded'});
+  await enterAdventure(page);
   return { ctx, page, errors };
 }
 test('つなぐ方法が本人の別のパスポートのもの → そのパスポートで入りなおす → 冒険の進みを引きついで 300', async () => {
@@ -505,7 +515,7 @@ for (const width of [390, 1440]) test(`${width}px: real mode switch, window move
   });
   const page=await ctx.newPage();page.setDefaultTimeout(10000);page.on('pageerror', e=>errors.push(e.message));
   try {
-    await page.goto('http://emu.test/');
+    await page.goto('http://emu.test/', {waitUntil:'domcontentloaded'});
     await page.evaluate(()=>{EmuOnboarding.chapters.find(c=>c.step==='s16').run().then(()=>window.__done=true).catch(e=>window.__chapterError=e.message)});
     await experienceReizo(page); await page.waitForFunction(()=>window.__done);
     assert.deepEqual(paid,[]);assert.deepEqual(errors,[]);

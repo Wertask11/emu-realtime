@@ -48,12 +48,12 @@ async function open(width, options = {}) {
     return route.fulfill({ contentType: ({ '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' })[path.extname(file)] || 'text/html', body: fs.readFileSync(file) });
   });
   const page = await context.newPage(); page.setDefaultTimeout(10000);
-  await page.goto('http://finale.test/');
+  await page.goto('http://finale.test/', {waitUntil:'domcontentloaded'});
   return { page, context, state };
 }
 async function resume(page, review = true) {
   await page.evaluate(() => { window._chesEntered = true; EmuOnboarding.run(); });
-  await page.locator('.ob-brand').click(); await page.locator('.ob-bookfx').click();
+  await page.locator('.ob-brand').click({noWaitAfter:true}); await page.locator('.ob-bookfx').click({noWaitAfter:true});
   if (review) { await page.locator('#obCoach .text',{hasText:'失くしちゃいけないから、つなげとこう'}).waitFor();await page.locator('#obCoach .primary').click();await page.getByRole('button',{name:'このパスポートで続ける'}).click(); }
 }
 test('Closing missions reaches farewell; reload resumes it even after the 300 receipt, without another gift', async () => {
@@ -69,7 +69,7 @@ test('Closing missions reaches farewell; reload resumes it even after the 300 re
     const response = page.waitForResponse(r => r.url() === 'https://emu-realtime.onrender.com/api/emu/onboarding/me');
     releaseRead(); await response; await page.unroute('https://emu-realtime.onrender.com/api/emu/onboarding/me');
     assert.equal(state.finishes, 0); assert.equal(state.gifts, 0);
-    await page.reload(); await resume(page);
+    await page.reload({waitUntil:'domcontentloaded'}); await resume(page);
     await page.locator('#obCoach .text', { hasText: 'いつもの行動の記録' }).waitFor();
     await page.getByRole('button', { name: '説明だけでOK' }).click();
     await page.locator('#obCoach .text', { hasText: '自由に遊んでみてね' }).waitFor();
@@ -78,7 +78,7 @@ test('Closing missions reaches farewell; reload resumes it even after the 300 re
     assert.equal(state.version, 0);
     state.failFinish = false; await page.locator('#obCoach .primary').click();
     await page.locator('#obCoach').waitFor({ state: 'hidden' });
-    await page.reload(); await resume(page, false);
+    await page.reload({waitUntil:'domcontentloaded'}); await resume(page, false);
     await page.locator('#obCoach').waitFor({ state: 'hidden' });
     assert.equal(state.gifts, 0); assert.equal(state.finishes, 2); assert.deepEqual(state.claims, []);
   } finally { await context.close(); }
@@ -172,6 +172,6 @@ for (const width of [390, 1440]) test(`${width}px: already-completed account rev
     await page.getByRole('button', {name:'自由に遊んでみる'}).click();
     await page.locator('#obCoach').waitFor({state:'hidden'});
     assert.equal(state.linkReview,2); assert.equal(state.gifts,0); assert.equal(state.finishes,1);
-    await page.reload(); await resume(page,false); await page.locator('#obCoach').waitFor({state:'hidden'});
+    await page.reload({waitUntil:'domcontentloaded'}); await resume(page,false); await page.locator('#obCoach').waitFor({state:'hidden'});
   } finally { await context.close(); }
 });
