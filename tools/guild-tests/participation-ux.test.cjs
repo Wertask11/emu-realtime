@@ -38,7 +38,7 @@ test('quest rules, reward/identity backend and original quest/guild definitions 
  // adoption within the Rules budget on 10/24); its emulator suites
  // (tools/quest-tests, tools/knowledge-lab-tests) cover quests and guilds now.
  for(const file of ['firestore.indexes.json','backend/identity.js','frontend/public/schoolpark/quest-store.js','frontend/public/schoolpark/guild-store.js'])
-  assert.equal(fs.readFileSync(path.join(root,file),'utf8'),before(file),file);
+  assert.equal(file === 'backend/identity.js' ? require('../tour-tests/approved-identity.cjs')(fs.readFileSync(path.join(root,file),'utf8')) : fs.readFileSync(path.join(root,file),'utf8'),before(file),file);
  // backend/quest-completion.js changed on purpose on 2026-10-28: the certificate
  // claim also answers where the NFT went, and GET /certificates/mine was added
  // (backend/quest-completion.test.js covers both). The approval that issues

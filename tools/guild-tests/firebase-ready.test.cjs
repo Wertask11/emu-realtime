@@ -32,7 +32,12 @@ function reloadSection() {
   const b = src.indexOf(END, a);
   assert.ok(b > a, '合図を聞く行が見つからない: ' + END);
   const eol = src.indexOf('\n', b);
-  return src.slice(a, eol);
+  // The 11/29 cross-origin recovery moved frame access into this shared helper.
+  // Execute the real helper too; an isolated VM does not have the page globals.
+  const helperStart = src.indexOf('window.spDaoAppSafe = function () {');
+  const helperEnd = src.indexOf('\n};', helperStart) + '\n};'.length;
+  assert.ok(helperStart > 0 && helperEnd > helperStart, '安全な枠取得が見つからない');
+  return src.slice(helperStart, helperEnd) + '\n' + src.slice(a, eol);
 }
 
 /* 11/2 の画面統合（#265）で、トレジャリーと公園の画面は終了し、読み込みも外れた（11/3 テストを今の形に合わせる） */
@@ -100,6 +105,15 @@ test('枠がまだ無いときは、何もしない', () => {
   const win = run(makeWindow({ noFrame: true }));
   fire(win);
   assert.deepEqual(win.__called, []);
+});
+
+test('枠が別サイトのエラーページでも、例外を外へ出さず待ち直す', () => {
+  const win = makeWindow();
+  win.document.getElementById = () => ({ get contentWindow() { throw new Error('cross-origin frame'); } });
+  const ctx = run(win);
+  fire(ctx);
+  assert.deepEqual(ctx.__called, []);
+  assert.ok(ctx.__pending.length > 0, '安全に待ち直す');
 });
 
 test('枠はあるが画面がまだのときは、何もしない', () => {

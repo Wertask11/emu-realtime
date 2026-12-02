@@ -72,7 +72,7 @@ test('unified navigation preserves existing auth, contracts, Quest business logi
  // 11/27 オーナー（「投稿し終わったあとはすぐに反映して」）：書いた投稿をすぐ一覧の先頭へ出す受け口（emu-knowledge-post-added）を足した。approved-2026-11-07.json の6つ目に含めて戻す（tools/emu-tests/post-instant.test.cjs）。
  // 11/27 オーナー（「Xみたいに投稿の引用」）：引用の足し込み（/emu-post-links.js）を読む1行を足した。approved-2026-11-07.json の1つ目に含めて戻す（tools/emu-tests/post-links.test.cjs）。
  // 認めた変更（approved-2026-11-07.json）をそれぞれちょうど1か所だけ元に戻してから比べる。ほかの変更は今までどおり落ちる。
- const undoApproved=(file,src)=>{for(const [now,was] of (require('./approved-2026-11-07.json')[file.replace('frontend/public/','')]||[])){assert.equal(src.split(now).length,2,file+': 認めた変更が見つからない');src=src.replace(now,was);}return src;};
+ const undoApproved=(file,src)=>{if(file==='backend/identity.js')src=require('./approved-identity.cjs')(src);for(const [now,was] of (require('./approved-2026-11-07.json')[file.replace('frontend/public/','')]||[])){assert.equal(src.split(now).length,2,file+': 認めた変更が見つからない');src=src.replace(now,was);}return src;};
  const before=readBefore('frontend/public/index.html'),current=fs.readFileSync(path.join(root,'frontend/public/index.html'),'utf8');
  // These functions enforce identity, authorisation, saves, completion and rewards.
  // Presentation adapters may change; these underlying implementations must not.

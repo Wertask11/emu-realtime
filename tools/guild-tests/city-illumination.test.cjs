@@ -36,6 +36,12 @@ async function open({ day, time, weather = 'clear', width = 1280 }) {
   return { page, frame, canvas, errors, close: () => context.close() };
 }
 async function menu(f, name) { if (await f.frame.locator('.cs-menu').isHidden()) await f.frame.locator('[data-shop="menu"]').click(); return f.frame.locator('.cs-menu').getByRole('button', { name, exact: true }).click(); }
+async function drawCalls(f) {
+  // ready means the scene exists, not that the first render metric is sampled.
+  // Software WebGL in CI may need more than the old fixed 800ms sleep.
+  await f.frame.waitForFunction(() => Number(document.querySelector('.cs-canvas')?.dataset.drawCalls) > 0, null, { timeout: 30000 });
+  return Number(await f.canvas.getAttribute('data-draw-calls'));
+}
 
 test('12/1 の夜：クリスマスのイルミネーションが出て、広場から灯る。エラーなし・描く回数は増えすぎない', async () => {
   const f = await open({ day: '2026-12-01', time: 'night' });
@@ -45,7 +51,7 @@ test('12/1 の夜：クリスマスのイルミネーションが出て、広場
     await f.page.screenshot({ path: path.join(qa, 'illum-xmas-night-street.png') });
     await menu(f, '夜祭りへ ↗'); await f.page.waitForTimeout(800);
     await f.page.screenshot({ path: path.join(qa, 'illum-xmas-night-plaza.png') });
-    const calls = Number(await f.canvas.getAttribute('data-draw-calls'));
+    const calls = await drawCalls(f);
     await menu(f, '縁日の屋台'); await f.page.waitForTimeout(800);
     await f.page.screenshot({ path: path.join(qa, 'illum-xmas-night-yatai.png') });
     assert.deepEqual(f.errors, []);
@@ -54,7 +60,7 @@ test('12/1 の夜：クリスマスのイルミネーションが出て、広場
     const g = await open({ day: '2027-01-01', time: 'night' });
     try {
       await menu(g, '夜祭りへ ↗'); await g.page.waitForTimeout(800);
-      const base = Number(await g.canvas.getAttribute('data-draw-calls'));
+      const base = await drawCalls(g);
       console.log('# draw calls: illumination ' + calls + ' / none ' + base);
       assert.ok(calls - base <= 90, 'draw calls が増えすぎ：' + base + ' → ' + calls);
     } finally { await g.close(); }

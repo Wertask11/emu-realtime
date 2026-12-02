@@ -61,7 +61,10 @@ beforeEach(async () => {
 
    10/1 に schoolParkPublicStarted() が真になると、パスを持たない人も
    入れるようになり、この区別が初めて意味を持つ。そのとき外す。 */
-const UNTIL_PUBLIC = { skip: '10/1の一般公開まで、パスを持たない参加者を作れないため' };
+// Match schoolParkPublicStarted() in the real Rules. Do not keep these access
+// control checks permanently skipped after the public opening date has passed.
+const UNTIL_PUBLIC = { skip: Date.now() < Date.parse('2026-10-01T00:00:00+09:00')
+  ? '10/1の一般公開まで、パスを持たない参加者を作れないため' : false };
 
 const proposal = (by, extra) => Object.assign({
   title: '来月の予算を何に使うか',

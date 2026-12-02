@@ -1,0 +1,14 @@
+[
+  [
+    "\nconst PROVIDER_LABEL = {\n  line: \"LINE\", google: \"Google\", email: \"メール\",\n  wallet: \"ウォレット\", unknown: \"不明\",\n  /* 12/1 はじめての冒険：まだどこにもつないでいないゲストのパスポート（Firebase の匿名ログイン） */\n  anonymous: \"ゲスト\"\n};\n\n/* そのアカウントが名乗っている名義をぜんぶ集める。\n",
+    "\nconst PROVIDER_LABEL = {\n  line: \"LINE\", google: \"Google\", email: \"メール\",\n  wallet: \"ウォレット\", unknown: \"不明\"\n};\n\n/* そのアカウントが名乗っている名義をぜんぶ集める。\n"
+  ],
+  [
+    "      const spid = String((existing.data() || {}).spid || \"\");\n      if (isSchoolParkId(spid)) {\n        const identity = await readIdentity(spid);\n        if (identity) {\n          await upgradeGuestLink(spid, identity, existing.data() || {}, o.signInProvider).catch(() => {});\n          return { spid, identity, isNew: false };\n        }\n        // 番号の本体が無い（途中で落ちた）。下の取引で直す。\n      }\n    }\n",
+    "      const spid = String((existing.data() || {}).spid || \"\");\n      if (isSchoolParkId(spid)) {\n        const identity = await readIdentity(spid);\n        if (identity) return { spid, identity, isNew: false };\n        // 番号の本体が無い（途中で落ちた）。下の取引で直す。\n      }\n    }\n"
+  ],
+  [
+    "   * 券だけでは何もできない。使うときにも、足そうとしている\n   * ログイン方法の正式な認証（Firebase の ID トークン）が要る。\n   */\n  /* 12/1 はじめての冒険：ゲスト（匿名）で作ったパスポートを、同じ uid のまま Google・メールへ格上げしたとき、\n     「入り方」の呼び名をゲストから Google・メールへ書き直す（番号・uid・ほかのつながりは変えない）。 */\n  async function upgradeGuestLink(spid, identity, link, signInProvider) {\n    if (String(link.provider || \"\") !== \"anonymous\") return;\n    const now = providerOf(link.subject, null, signInProvider);\n    if (!now || now === \"anonymous\" || now === \"unknown\") return;\n    await db.collection(LINK_COL).doc(String(link.linkId || linkIdFor(\"fb\", link.subject))).set({ provider: now }, { merge: true });\n    const links = (Array.isArray(identity.links) ? identity.links : []).map((l) =>\n      l && l.kind === \"fb\" && l.subject === link.subject && l.provider === \"anonymous\" ? { ...l, provider: now, label: PROVIDER_LABEL[now] || now } : l);\n    await db.collection(ID_COL).doc(spid).set({ links, updatedAt: Date.now() }, { merge: true });\n    identity.links = links;\n  }\n\n  async function issueLinkTicket(spid, uid) {\n    if (!db) throw new Error(\"NO_DB\");\n    if (!isSchoolParkId(spid)) throw new Error(\"BAD_SPID\");\n",
+    "   * 券だけでは何もできない。使うときにも、足そうとしている\n   * ログイン方法の正式な認証（Firebase の ID トークン）が要る。\n   */\n  async function issueLinkTicket(spid, uid) {\n    if (!db) throw new Error(\"NO_DB\");\n    if (!isSchoolParkId(spid)) throw new Error(\"BAD_SPID\");\n"
+  ]
+]
