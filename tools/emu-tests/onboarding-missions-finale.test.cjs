@@ -26,7 +26,7 @@ async function open(width, options = {}) {
       if (p === '/finish') {
         state.finishes++;
         if (state.failFinish) { status = 503; data = { error: 'FINISH_UNAVAILABLE' }; }
-        else { state.version = 2; state.linkReview = 1; data = { ok: true, onboarding: { farewellVersion: 2, linkReviewVersion: 1 } }; }
+        else { state.version = 2; state.linkReview = 2; data = { ok: true, onboarding: { farewellVersion: 2, linkReviewVersion: 2 } }; }
       }
       const match = p.match(/^\/missions\/([^/]+)\/claim$/);
       if (match) {
@@ -40,7 +40,7 @@ async function open(width, options = {}) {
     }
     if (u.origin !== 'http://finale.test') return route.abort();
     if (u.pathname === '/') {
-      const boot = `<script>window.connectedAccount='0x'+'a'.repeat(40);window.auth={currentUser:{uid:'fixture',isAnonymous:false}};window.emuAuthHeaders=async()=>({});window.SP_OPERATOR_ADDRS=[];window._chesEntered=false;window.openSpPassport=async()=>{document.body.classList.add('sp-passport-open');document.getElementById('spPassport').innerHTML='<div class=\"spp-card spp-lite\"><button id=\"fixturePassportClose\">閉じる</button><div class=\"spp-num-val\">SP-FIXTURE</div><dl class=\"spp-row\"><dt>連携ログイン方法</dt><dd>Google</dd></dl></div>';document.getElementById('fixturePassportClose').onclick=()=>document.body.classList.remove('sp-passport-open');};</script>`;
+      const boot = `<script>window.connectedAccount='0x'+'a'.repeat(40);window.auth={currentUser:{uid:'fixture',isAnonymous:false}};window.emuAuthHeaders=async()=>({});window.SP_OPERATOR_ADDRS=[];window._chesEntered=false;window.EmuObLink={status:async()=>({ok:true,schoolParkId:'SP-FIXTURE',methods:{line:true,google:false,email:false,wallet:false}}),result:()=>null,clearResult(){}};window.openSpPassport=async()=>{document.body.classList.add('sp-passport-open');document.getElementById('spPassport').innerHTML='<div class=\"spp-card spp-lite\"><button id=\"fixturePassportClose\">閉じる</button><div class=\"spp-num-val\">SP-FIXTURE</div><dl class=\"spp-row\"><dt>連携ログイン方法</dt><dd>Google</dd></dl></div>';document.getElementById('fixturePassportClose').onclick=()=>document.body.classList.remove('sp-passport-open');};</script>`;
       return route.fulfill({ contentType: 'text/html', body: ROOT.replace('</body>', boot + '<link rel="stylesheet" href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script><script src="/onboarding/missions.js"></script></body>') });
     }
     const file = path.resolve(PUB, '.' + u.pathname);
@@ -54,7 +54,7 @@ async function open(width, options = {}) {
 async function resume(page, review = true) {
   await page.evaluate(() => { window._chesEntered = true; EmuOnboarding.run(); });
   await page.locator('.ob-brand').click(); await page.locator('.ob-bookfx').click();
-  if (review) { const button=page.getByRole('button', {name:'確認した・つぎへ'}); await button.waitFor(); await button.click(); }
+  if (review) { await page.locator('#obCoach .text',{hasText:'失くしちゃいけないから、つなげとこう'}).waitFor();await page.locator('#obCoach .primary').click();await page.getByRole('button',{name:'このパスポートで続ける'}).click(); }
 }
 test('Closing missions reaches farewell; reload resumes it even after the 300 receipt, without another gift', async () => {
   const { page, context, state } = await open(390);
@@ -156,21 +156,22 @@ for (const width of [390, 1440]) test(`${width}px: already-completed account rev
   const { page, context, state } = await open(width, { version: 2 });
   try {
     await resume(page, false);
-    const text = await page.locator('#obCoach .text').innerText();
+    await page.locator('#obCoach .text',{hasText:'失くしちゃいけないから、つなげとこう'}).waitFor();await page.locator('#obCoach .primary').click();await page.locator('[data-ob-link]').first().waitFor();
+    const text = await page.locator('#obCoach').innerText();
     for (const method of ['LINE','Google','メール','ウォレット']) assert.ok(text.includes(method));
-    assert.match(text, /4つ全部をつなぐ必要はない/);
+    assert.equal(await page.locator('[data-ob-link]').count(),4);
     fs.mkdirSync('/workspace/outputs/onboarding-link-review-20261202', {recursive:true});
     await page.screenshot({path:`/workspace/outputs/onboarding-link-review-20261202/link-review-${width}.png`});
-    await page.getByRole('button', {name:'連携を確認する',exact:true}).click();
+    await page.getByRole('button', {name:'パスポートを見る',exact:true}).click();
     await page.locator('#fixturePassportClose').waitFor();
     assert.equal(await page.locator('#obCoach').isVisible(), false, 'no coach covers the real linking controls');
     assert.match(await page.locator('#spPassport').innerText(), /Google/);
     await page.locator('#fixturePassportClose').click();
-    await page.getByRole('button', {name:'確認した・つぎへ'}).click();
+    await page.getByRole('button', {name:'このパスポートで続ける'}).click();
     await page.getByRole('button', {name:'説明だけでOK'}).click();
     await page.getByRole('button', {name:'自由に遊んでみる'}).click();
     await page.locator('#obCoach').waitFor({state:'hidden'});
-    assert.equal(state.linkReview,1); assert.equal(state.gifts,0); assert.equal(state.finishes,1);
+    assert.equal(state.linkReview,2); assert.equal(state.gifts,0); assert.equal(state.finishes,1);
     await page.reload(); await resume(page,false); await page.locator('#obCoach').waitFor({state:'hidden'});
   } finally { await context.close(); }
 });

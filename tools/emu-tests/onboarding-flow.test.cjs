@@ -13,6 +13,7 @@ const PUB = path.join(__dirname, '../../frontend/public');
 
 // Component fixtures deliberately model successful and unsuccessful operations; this is not Production acceptance.
 function fixtureBootstrap() {
+  window.EmuObLink={status:async()=>({ok:true,schoolParkId:'SP-FIXTURE',methods:{line:true}}),result:()=>null,clearResult(){}};
   window.SP_OPERATOR_ADDRS = []; window.connectedAccount = '0x' + 'a'.repeat(40); window._chesEntered = true; window.emuAuth = { type: 'chesFree' };
   window.emuAuthHeaders = async () => ({ Authorization: 'Bearer component-fixture' });
   window.emuProfileOf = async () => ({ displayName: 'めんま', avatar: '' });
@@ -141,7 +142,7 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     else if (p === '/me') v = { linked: true, guest: false, onboarding: { steps: S.steps, done: false }, missions: mission(), earned: 0, cap: 1000 };
     else if (p === '/progress') v = { ok:true, completed: u.searchParams.get('step') === 's08' ? S.n.cheer > 0 : S.n.try > 0 };
     else if (p === '/step') { S.steps[body.step] = 1; v = { onboarding: { steps: S.steps } }; }
-    else if (p === '/finish') { S.farewellVersion = 2; v = { ok: true, onboarding: { steps: S.steps, farewellVersion: 2, linkReviewVersion: 1 } }; }
+    else if (p === '/finish') { S.farewellVersion = 2; v = { ok: true, onboarding: { steps: S.steps, farewellVersion: 2, linkReviewVersion: 2 } }; }
     else if (p === '/gift') { S.gifts.push(body.kind); v = { ok: true, created: true, amount: body.kind === 'gift100' ? 100 : 300 }; }
     else if (p === '/api/emu/gifts/me') v = { ok: true, balance: 400 };
     await r.fulfill({ contentType: 'application/json', body: JSON.stringify(v), headers: { 'access-control-allow-origin': '*' } });
@@ -328,7 +329,8 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     /* ⑯ 聞く：説明 → 窓・モード → 質問ボタン → 聞いてみる → 答え → 窓を閉じる */
     await experienceReizo(page);
     /* ⑰ Linked accounts also see all four ways to return, without logging in again. */
-    await page.getByRole('button', { name: '確認した・つぎへ' }).click();
+    await page.locator('#obCoach .text',{hasText:'失くしちゃいけないから、つなげとこう'}).waitFor();await next();
+    await page.getByRole('button', { name: 'このパスポートで続ける' }).click();
     await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 8000 });
     assert.match(await page.locator('.ob-gift').innerText(), /アプリの中で使える EMUER：400 EMUER/, '受け取ったあとの残高を見せる');
     await page.click('.ob-gift button');
@@ -359,7 +361,7 @@ window.openSpPassport=async()=>{ document.getElementById('spPassport').style.dis
   document.getElementById('sppBody').innerHTML='<div class="spp-num" data-tour="pp-id"><div class="spp-photo" id="sppPhoto" style="width:60px;height:60px;background:#eee"></div><div class="spp-num-main"><div class="spp-num-val">SP-ABCD-1234</div></div><div class="spp-stamp">入門</div></div>'
    +'<dl><div class="spp-row"><dt>名前</dt><dd>'+(n||'—')+'</dd></div><div class="spp-row"><dt>入った日</dt><dd>2026年12月1日</dd></div><div class="spp-row"><dt>入り方</dt><dd>ゲスト（まだつないでいません）</dd></div></dl>'; };
 window.closeSpPassport=()=>{ document.getElementById('spPassport').style.display='none'; };
-window.EmuObLink={ _r:null, result(){return this._r;}, clearResult(){this._r=null;}, async google(){ if (window.__inUse) return {ok:false,error:'IN_USE'}; await fetch('https://emu-realtime.onrender.com/test/link',{method:'POST'}); return {ok:true}; }, line(){ return {ok:false,error:'REDIRECT'}; }, async wallet(){ return {ok:false,error:'IN_USE',address:'0xDCc6800000000000000000000000000000006eF7'}; } };
+window.EmuObLink={ async status(){return {ok:true,schoolParkId:'SP-ABCD-1234',methods:{google:!auth.currentUser.isAnonymous||!!window.__linkDone}};}, _r:null, result(){return this._r;}, clearResult(){this._r=null;}, async google(){ if (window.__inUse) return {ok:false,error:'IN_USE'}; await fetch('https://emu-realtime.onrender.com/test/link',{method:'POST'});window.__linkDone=true; return {ok:true}; }, line(){ return {ok:false,error:'REDIRECT'}; }, async wallet(){ return {ok:false,error:'IN_USE',address:'0xDCc6800000000000000000000000000000006eF7'}; } };
 </script>
 <link rel=stylesheet href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script><script src="/onboarding/missions.js"></script>`;
 
@@ -412,17 +414,18 @@ test('ゲスト：本物のパスポートの画面で ID・名前・写真・�
     assert.deepEqual(await page.evaluate(() => window.__saved), [['ゆき', false], ['ゆき', true]], '名前と写真を、いつもの保存（setname）で');
     /* さいご：つなげよう */
     await page.locator('#obCoach .text', { hasText: 'つなげとこう' }).waitFor({ timeout: 10000 }); await next();
+    await page.locator('[data-ob-link]').first().waitFor();
     assert.match(await text(), /どれでつなぐ/);
-    assert.deepEqual(await page.locator('#obCoach .ob-actions button').allInnerTexts(), ['LINE', 'Google', 'メール', 'ウォレット', 'あとでつなぐ']);
+    assert.equal(await page.locator('[data-ob-link]').count(),4);
     /* 使用中のウォレット：どのウォレットかと「別のアカウント」を言い、ほかの方法も選べる */
-    await page.click('#obCoach .ob-actions button:has-text("ウォレット")');
+    await page.locator('[data-ob-link=wallet]').click();await next();
     await page.locator('#obCoach .text', { hasText: '0xDCc6…6eF7' }).waitFor({ timeout: 8000 });
     assert.match(await text(), /別のアカウント/);
     await page.click('#obCoach .ob-actions button:has-text("ほかの方法を選ぶ")');
     await page.locator('#obCoach .text', { hasText: 'どれでつなぐ' }).waitFor();
-    await page.click('#obCoach .ob-actions button:has-text("Google")');
+    await page.locator('[data-ob-link=google]').click();await next();
     await page.locator('#obCoach .text', { hasText: 'つながった' }).waitFor({ timeout: 8000 }); await next();
-    await page.getByRole('button', { name: '確認した・つぎへ' }).click();
+    await page.getByRole('button', { name: 'このパスポートで続ける' }).click();
     /* 受け取れなかったときは、だまって止まらず、理由と「もう一度ためす」 */
     await page.locator('#obCoach .text', { hasText: '渡せなかった' }).waitFor({ timeout: 8000 });
     await page.click('#obCoach .ob-actions button:has-text("もう一度ためす")');
@@ -464,7 +467,7 @@ test('つなぐ方法が本人の別のパスポートのもの → そのパス
   const next = async () => { await page.locator('#obCoach .ob-actions button.primary').first().click(); await page.waitForTimeout(300); };
   try {
     await page.locator('#obCoach .text', { hasText: 'つなげとこう' }).waitFor({ timeout: 10000 }); await next();
-    await page.click('#obCoach .ob-actions button:has-text("Google")');
+    await page.locator('[data-ob-link=google]').click();await next();
     await page.locator('#obCoach .text', { hasText: '別のパスポート' }).waitFor({ timeout: 8000 });
     assert.match(await page.locator('#obCoach .text').innerText(), /この Google/);
     await page.click('#obCoach .ob-actions button:has-text("そのパスポートで入る")');
@@ -479,7 +482,8 @@ test('つなぐ方法が本人の別のパスポートのもの → そのパス
   S.steps = {};
   ({ ctx, page, errors } = await carryRun(() => { sessionStorage.setItem('emuOb.introSession', '1'); localStorage.setItem('emuOb.carry', JSON.stringify({ ticket: 'a'.repeat(32), method: 'google', at: Date.now() })); }, { guest: false, S }));
   try {
-    await page.getByRole('button', { name: '確認した・つぎへ' }).click();
+    await page.locator('#obCoach .text',{hasText:'失くしちゃいけないから、つなげとこう'}).waitFor();await next();
+    await page.getByRole('button', { name: 'このパスポートで続ける' }).click();
     await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 10000 });
     assert.equal(S.carried, 'a'.repeat(32));
     assert.equal(await page.evaluate(() => localStorage.getItem('emuOb.carry')), null, '券は1回で消す');

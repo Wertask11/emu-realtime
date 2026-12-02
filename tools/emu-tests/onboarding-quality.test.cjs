@@ -26,7 +26,7 @@ async function open(width, { entered = false, steps = {}, giftError = false, ste
     }
     if (url.origin !== 'http://onboarding.test') return route.abort();
     if (url.pathname === '/') {
-      const bootstrap = `<script>window.SP_OPERATOR_ADDRS=[];window.connectedAccount=${entered ? "'0x'+'a'.repeat(40)" : "''"};window._chesEntered=${entered};window.emuAuthHeaders=async()=>({Authorization:'Bearer component-fixture'});window.emuProfileOf=async()=>({displayName:'冒険者'});window.openSpPassport=async()=>{document.body.classList.add('sp-passport-open');document.querySelector('#sppBody').innerHTML='<div data-tour="pp-id"><div class="spp-num-val">SP-COMPONENT-TEST</div></div>';window.dispatchEvent(new CustomEvent('schoolpark-id',{detail:{isNew:true,schoolParkId:'SP-COMPONENT-TEST'}}))};window.showEmuFeed=()=>{document.querySelector('#emuKnowledgeFrame').dataset.ready='true'};window.closeSpPassport=()=>document.body.classList.remove('sp-passport-open');</script>`;
+      const bootstrap = `<script>window.EmuObLink={status:async()=>({ok:true,schoolParkId:'SP-COMPONENT-TEST',methods:{line:true}}),result:()=>null,clearResult(){}};window.SP_OPERATOR_ADDRS=[];window.connectedAccount=${entered ? "'0x'+'a'.repeat(40)" : "''"};window._chesEntered=${entered};window.emuAuthHeaders=async()=>({Authorization:'Bearer component-fixture'});window.emuProfileOf=async()=>({displayName:'冒険者'});window.openSpPassport=async()=>{document.body.classList.add('sp-passport-open');document.querySelector('#sppBody').innerHTML='<div data-tour="pp-id"><div class="spp-num-val">SP-COMPONENT-TEST</div></div>';window.dispatchEvent(new CustomEvent('schoolpark-id',{detail:{isNew:true,schoolParkId:'SP-COMPONENT-TEST'}}))};window.showEmuFeed=()=>{document.querySelector('#emuKnowledgeFrame').dataset.ready='true'};window.closeSpPassport=()=>document.body.classList.remove('sp-passport-open');</script>`;
       const components = '<script src="/schoolpark/passport-welcome.js"></script><link rel="stylesheet" href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script>';
       return route.fulfill({ contentType: 'text/html', body: ROOT.replace('</body>', bootstrap + components + '</body>') });
     }
@@ -140,7 +140,8 @@ test('Gift API failure never displays +300 or completes the adventure', async ()
   const { page, context, gifts } = await open(390, { entered: true, steps, giftError: true });
   try {
     await passIntro(page);
-    await page.getByRole('button', { name: '確認した・つぎへ' }).click();
+    await page.locator('#obCoach .text',{hasText:'失くしちゃいけないから、つなげとこう'}).waitFor();await page.locator('#obCoach .primary').click();
+    await page.getByRole('button', { name: 'このパスポートで続ける' }).click();
     /* 12/1 夜：だまって止まらず、理由と「もう一度ためす」を出す。+300 は出さない */
     await page.locator('#obCoach .text', { hasText: '渡せなかった' }).waitFor();
     assert.equal(await page.locator('#obCoach .ob-actions button', { hasText: 'もう一度ためす' }).count(), 1);

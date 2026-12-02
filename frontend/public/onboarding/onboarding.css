@@ -184,3 +184,9 @@ html.ob-logo-hold #logoScreen { display: flex !important; position: fixed; inset
 #spPassport.ob-passport-links { z-index:100005; }
 #spPassport.ob-passport-links .ob-passport-return { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; background:#fffaf0; color:#3a2a20; border-bottom:2px solid #3a2a20; font:700 14px/1.4 system-ui,sans-serif; }
 #spPassport.ob-passport-links .ob-passport-return button { min-height:44px; padding:8px 12px; border:2px solid #3a2a20; border-radius:12px; background:#c4552b; color:white; font:inherit; white-space:nowrap; cursor:pointer; }
+
+/* Four real ways to protect the same Passport, with their own explanations. */
+.ob-link-methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.ob-link-methods button{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px;min-height:96px;border:2px solid #3a2a20;border-radius:14px;background:white;color:#3a2a20;font:inherit;cursor:pointer}
+.ob-link-methods b{font-size:16px}.ob-link-methods span{font-size:13px;color:#c4552b}.ob-link-methods small{font-size:12px;line-height:1.5;font-weight:400}
+.ob-link-methods button.is-linked{background:#edf4df;border-color:#51824a;cursor:default;opacity:1}.ob-link-methods .is-linked span{color:#316b35}

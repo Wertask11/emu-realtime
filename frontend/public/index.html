@@ -17271,6 +17271,10 @@ try {
 ═══════════════════════════════════════ */
 function _sppProviderLabel(provider, uid) {
   const p = String(provider || '').toLowerCase();
+  /* Linked Google/email keep the original custom UID. Prefer the actual
+     Firebase sign-in provider; use UID prefixes for custom/unknown only. */
+  if (p.indexOf('google') >= 0) return 'Google';
+  if (p === 'password' || p.indexOf('email') >= 0) return 'メール';
   if (String(uid || '').indexOf('wallet:') === 0) return 'ウォレット';
   /* LINE の uid は line:… 。記録の provider は、これまで "custom"（Firebase から見た呼び名）が
      入っていたので、そちらだけを見ると LINE の人が「不明」になっていた。 */
@@ -17282,6 +17286,17 @@ function _sppProviderLabel(provider, uid) {
   /* 12/1 はじめての冒険：まだどこにもつないでいないパスポート（Firebase の匿名ログイン） */
   if (p === 'anonymous' || p === 'guest') return 'ゲスト（まだつないでいません）';
   return '不明';
+}
+function _sppCurrentLinks(links, uid) {
+  const out = Array.isArray(links) ? links.slice() : [];
+  const user = window.auth && window.auth.currentUser;
+  if (!user || user.uid !== uid) return out;
+  (user.providerData || []).forEach(function (entry) {
+    const provider = entry.providerId === 'google.com' ? 'google' : entry.providerId === 'password' ? 'email' : '';
+    if (provider && !out.some(function (link) { return link.kind === 'fb' && link.provider === provider; }))
+      out.push({ kind: 'fb', provider, label: provider === 'google' ? 'Google' : 'メール' });
+  });
+  return out;
 }
 function _sppDate(ms) {
   if (!ms) return '—';
@@ -17760,7 +17775,7 @@ async function spPassportLoad(force) {
       /* 固定の SchoolPark ID と、その下にぶら下がっているもの。 */
       spid: spid,
       spLive: !!identityNow,
-      spLinks: (identityNow && Array.isArray(identityNow.links)) ? identityNow.links : [],
+      spLinks: _sppCurrentLinks(identityNow && identityNow.links, uid),
       spAddresses: (identityNow && Array.isArray(identityNow.addresses)) ? identityNow.addresses : [],
       spDuplicateReview: !!(identityNow && identityNow.duplicateReview),
       spHasPass: !!(identityNow && identityNow.hasOfficialPass),

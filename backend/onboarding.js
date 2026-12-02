@@ -494,16 +494,17 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     try {
       const uid = req.identity.uid, p = await passportOf(uid);
       if (!p.spid) return res.status(409).json({ error: 'PASSPORT_REQUIRED' });
-      const reviewed = req.body && req.body.linkReviewVersion === 1;
+      const reviewVersion = req.body && [1, 2].includes(req.body.linkReviewVersion) ? req.body.linkReviewVersion : 0;
+      const reviewed = reviewVersion > 0;
       if (reviewed && !(await guestLinked(req))) return guestBlocked(res);
       const inherited = await stateOrCarried(uid), canonical = db.collection('sp_onboarding_passports').doc(p.spid);
       const result = await db.runTransaction(async tx => {
         const [a, b] = await Promise.all([tx.get(canonical), tx.get(ref(uid))]);
         const st = mergeStates([inherited, a.exists ? a.data() : {}, b.exists ? b.data() : {}]);
         if (!STEPS.every(s => st.steps[s]) || !st.gifts.complete300) throw Object.assign(new Error('STEPS_NOT_DONE'), { status: 409 });
-        if (Number(st.farewellVersion || 0) >= 2 && (!reviewed || Number(st.linkReviewVersion || 0) >= 1)) return { already: true, onboarding: view(st) };
+        if (Number(st.farewellVersion || 0) >= 2 && (!reviewed || Number(st.linkReviewVersion || 0) >= reviewVersion)) return { already: true, onboarding: view(st) };
         const patch = { farewellVersion: 2, farewellAt: now() };
-        if (reviewed) patch.linkReviewVersion = 1;
+        if (reviewed) patch.linkReviewVersion = reviewVersion;
         tx.set(canonical, patch, { merge: true }); tx.set(ref(uid), patch, { merge: true });
         return { already: false, onboarding: view({ ...st, ...patch }) };
       });
