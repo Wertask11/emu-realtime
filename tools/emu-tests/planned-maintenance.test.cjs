@@ -45,7 +45,8 @@ const shown = (page) => page.evaluate(() => !document.getElementById('emuMainten
 
 test('いまの分（maintenance.json）：12/1 夕方からの大規模改修・運営は入れる・データは消えていない', () => {
   assert.equal(PLANNED.from, '2026-12-01T00:00:00+09:00');
-  assert.ok(Date.parse(PLANNED.until) > Date.parse('2026-12-02T00:00:00+09:00'));
+  /* 12/2：オーナーの指示で、いったん解除（until を過去）にすることがある。解除中かどうかではなく、日時として正しいかを見る */
+  assert.ok(Number.isFinite(Date.parse(PLANNED.until)) && Date.parse(PLANNED.until) >= Date.parse(PLANNED.from));
   assert.equal(PLANNED.operatorsOnly, true);
   assert.match(PLANNED.message, /改修/); assert.match(PLANNED.message, /データは消えていません/);
 });

@@ -132,6 +132,13 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     /* 12/1 夜 オーナー「話してないのに まとめて はおかしい」：まず話す → 返事 → まとめる → 案を使う */
     await page.locator('#obCoach .text', { hasText: '話してみよう' }).waitFor().catch(() => {});
     await page.locator('#obCoach .text', { hasText: '「送る」' }).waitFor();
+    /* 12/2 ChatGPT の確認「投稿フォームを閉じるとガイドが残って進めない」：閉じても開き直して続けられる */
+    await F.locator('#cmp').evaluate(f => { f.hidden = true; });
+    await page.locator('.ob-back, #obCoach .ob-actions button:has-text("この画面にもどる")').first().waitFor({ timeout: 8000 });
+    await page.click('#obCoach .ob-actions button:has-text("この画面にもどる")');
+    await F.locator('#title').waitFor({ timeout: 10000 });
+    await page.locator('#obCoach .text', { hasText: '「送る」' }).waitFor({ timeout: 8000 }).catch(async () => { throw new Error('coach now: ' + await text()); });
+    if (!(await F.locator('[data-talk-input]').isVisible())) await press('#talk');
     assert.equal(await page.locator('#obCoach .text', { hasText: '投稿用にまとめて' }).count(), 0, '話す前に「まとめて」を出さない');
     await F.locator('[data-talk-input]').fill('朝ごはんを作った'); await F.locator('[data-talk-send]').click();
     await page.locator('#obCoach .text', { hasText: '話してくれてありがとう' }).waitFor({ timeout: 8000 });
