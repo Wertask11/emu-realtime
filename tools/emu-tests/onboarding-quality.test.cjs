@@ -140,6 +140,7 @@ test('Gift API failure never displays +300 or completes the adventure', async ()
   const { page, context, gifts } = await open(390, { entered: true, steps, giftError: true });
   try {
     await passIntro(page);
+    await page.getByRole('button', { name: '確認した・つぎへ' }).click();
     /* 12/1 夜：だまって止まらず、理由と「もう一度ためす」を出す。+300 は出さない */
     await page.locator('#obCoach .text', { hasText: '渡せなかった' }).waitFor();
     assert.equal(await page.locator('#obCoach .ob-actions button', { hasText: 'もう一度ためす' }).count(), 1);

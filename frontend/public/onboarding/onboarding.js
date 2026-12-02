@@ -561,7 +561,7 @@
       note = '<span class="ob-msg">' + (LINK_LABEL[prev.method] || '') + (LINK_ERR[prev.error] || LINK_ERR.FAILED) + '</span><br>';
     } else {
       if (intro) await say({ step: 'つなげよう', text: intro });
-      else await say({ step: '⑰ つなげよう', text: 'さいごに、大事なこと。<br>きみのパスポートは、まだ<b>この端末の中だけ</b>にあるんだ。<br>失くしちゃいけないから、<b>つなげとこう！</b>' });
+      else await say({ step: '⑰ つなげよう', text: 'さいごに、大事なこと。<br>きみのパスポートは、まだ<b>この端末の中だけ</b>にあるんだ。<br>失くしちゃいけないから、<b>LINE・Google・メール・ウォレット</b>のどれかに<b>つなげとこう！</b><br>同じパスポートのまま、ほかの端末からも入れるようになるよ。' });
     }
     for (;;) {
       var picked = await say({ step: '⑰ つなげよう', text: note + 'どれでつなぐ？<br>つないでおけば、ほかのスマホやパソコンからでも、同じパスポートで入れるよ。',
@@ -773,9 +773,9 @@
       return;
     } finally { running = false; runOwner = ''; }
   }
-  function needsFinale() { return !!me && (!(me.onboarding.gifts || {}).complete300 || Number(me.onboarding.farewellVersion || 0) < 2); }
+  function needsFinale() { return !!me && (!(me.onboarding.gifts || {}).complete300 || Number(me.onboarding.farewellVersion || 0) < 2 || Number(me.onboarding.linkReviewVersion || 0) < 1); }
   var STEP_ALL = ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16'];
-  var TOOLS = { esc: esc, release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
+  var TOOLS = { esc: esc, release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, openPassport: openPassport, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
 
   /* 入口はひとつ。ロゴの連打・認証復帰が重なっても演出と案内を二重に開始しない。 */
   d.addEventListener('click', function (e) {

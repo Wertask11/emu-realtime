@@ -150,6 +150,7 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
       if (Number(row.farewellVersion || 0) > Number(result.farewellVersion || 0)) {
         result.farewellVersion = Number(row.farewellVersion); result.farewellAt = row.farewellAt || null;
       }
+      result.linkReviewVersion = Math.max(Number(result.linkReviewVersion || 0), Number(row.linkReviewVersion || 0));
     }
     result.done = STEPS.every(s => result.steps[s]);
     return result;
@@ -210,7 +211,7 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     const steps = st.steps || {};
     const done = STEPS.every((k) => steps[k]);
     return { steps, done: !!st.done || done, gifts: st.gifts || {}, startedAt: st.startedAt || null, carried: !!st.carried,
-      farewellVersion: Number(st.farewellVersion || 0), farewellAt: st.farewellAt || null };
+      farewellVersion: Number(st.farewellVersion || 0), farewellAt: st.farewellAt || null, linkReviewVersion: Number(st.linkReviewVersion || 0) };
   }
 
   async function completed(req, step) {
@@ -493,13 +494,16 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
     try {
       const uid = req.identity.uid, p = await passportOf(uid);
       if (!p.spid) return res.status(409).json({ error: 'PASSPORT_REQUIRED' });
+      const reviewed = req.body && req.body.linkReviewVersion === 1;
+      if (reviewed && !(await guestLinked(req))) return guestBlocked(res);
       const inherited = await stateOrCarried(uid), canonical = db.collection('sp_onboarding_passports').doc(p.spid);
       const result = await db.runTransaction(async tx => {
         const [a, b] = await Promise.all([tx.get(canonical), tx.get(ref(uid))]);
         const st = mergeStates([inherited, a.exists ? a.data() : {}, b.exists ? b.data() : {}]);
         if (!STEPS.every(s => st.steps[s]) || !st.gifts.complete300) throw Object.assign(new Error('STEPS_NOT_DONE'), { status: 409 });
-        if (Number(st.farewellVersion || 0) >= 2) return { already: true, onboarding: view(st) };
+        if (Number(st.farewellVersion || 0) >= 2 && (!reviewed || Number(st.linkReviewVersion || 0) >= 1)) return { already: true, onboarding: view(st) };
         const patch = { farewellVersion: 2, farewellAt: now() };
+        if (reviewed) patch.linkReviewVersion = 1;
         tx.set(canonical, patch, { merge: true }); tx.set(ref(uid), patch, { merge: true });
         return { already: false, onboarding: view({ ...st, ...patch }) };
       });
