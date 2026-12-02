@@ -94,6 +94,22 @@ test('上限（無料枠）のときの文は今までどおり（理由を渡�
   } finally { await page.close(); }
 });
 
+test('Firestore outage remains visible after operator identity arrives; no extra login can bypass the outage', async () => {
+  const page = await open({ from: iso(Date.now() - 1000), until: iso(Date.now() + 3600000), operatorsOnly: true, message: '改修中' });
+  try {
+    const retryAt = Date.now() + 1800000;
+    await page.route('https://emu-realtime.onrender.com/api/auth/status', r => r.fulfill({ json: { maintenance: true, retryAt } }));
+    assert.equal(await page.evaluate(() => window.emuCheckMaintenance()), true);
+    assert.equal(await page.locator('#emuMaintenanceOp').isVisible(), false);
+    await page.evaluate(() => {
+      window.connectedAccount = '0x195f4478ee3865ee1dd360b79e121c638bdd42ac';
+      window.dispatchEvent(new CustomEvent('schoolpark-id', { detail: { schoolParkId: 'SP-OWNER-FIXTURE' } }));
+    });
+    assert.equal(await shown(page), true);
+    assert.equal(Number(await page.evaluate(() => localStorage.getItem('emu.quotaUntil'))), retryAt);
+  } finally { await page.close(); }
+});
+
 /* 11/30 オーナー「運営だけ入れてほかは入れない形にして。最初の頃それしてたでしょ」：
    ログインしていない端末でも、メンテナンス画面の「運営の方はこちら（ログイン）」からログインできる。
    運営ならそのまま入れて、運営でなければメンテナンス画面に戻す。LINE などで画面を移って戻ってきても、ログインを待つ */

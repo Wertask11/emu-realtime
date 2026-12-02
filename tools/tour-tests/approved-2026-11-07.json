@@ -1,5 +1,6 @@
 {
  "knowledge.html": [
+    ["const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c])),send=m=>parent.postMessage(m,ORIGIN),tags=p=>[...new Set((Array.isArray(p.tags)?p.tags:String(p.tags||'').split(',')).map(x=>String(x).trim().replace(/^#+/,'')).filter(Boolean))];/* 12/2：同じタグが2回出ていた（#失敗 #失敗）。表示だけ重ねない。保存されたタグは変えない */\n", "const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c])),send=m=>parent.postMessage(m,ORIGIN),tags=p=>(Array.isArray(p.tags)?p.tags:String(p.tags||'').split(',')).map(x=>x.trim()).filter(Boolean);\n"],
     ["<script src=\"/knowledge-facets.js\" defer></script>\n<script src=\"/emu-post-links.js\" defer></script>\n", "<script src=\"/knowledge-facets.js\" defer></script>\n"],
     ["<script src=\"/emu-pull-refresh.js\" defer></script>\n<script src=\"/knowledge-facets.js\" defer></script>\n", "<script src=\"/emu-pull-refresh.js\" defer></script>\n"],
     ["<script src=\"/emu-gifts-knowledge.js\" defer></script>\n<script src=\"/emu-pull-refresh.js\" defer></script>\n", "<script src=\"/emu-gifts-knowledge.js\" defer></script>\n"],

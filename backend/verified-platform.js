@@ -86,6 +86,22 @@ function quotaMaintenance(now = Date.now()) {
   return now < quotaState.until ? { maintenance: true, retryAt: quotaState.until } : { maintenance: false, retryAt: null };
 }
 
+// Stop foreground reads after a known Firestore quota failure. This does not
+// intercept payment/write handlers, Stripe webhooks or background recovery.
+function quotaReadGate({ status = quotaMaintenance, now = Date.now } = {}) {
+  return (req, res, next) => {
+    if (req.path === '/auth/status' || req.method === 'OPTIONS') return next();
+    const guarded = ['GET', 'HEAD'].includes(req.method) || req.path === '/auth/account'
+      || (req.method === 'POST' && /^\/activity(?:\/|$)/.test(req.path));
+    if (!guarded) return next();
+    const state = status();
+    if (!state.maintenance) return next();
+    res.set('Cache-Control', 'no-store');
+    if (state.retryAt) res.set('Retry-After', String(Math.max(1, Math.ceil((state.retryAt - now()) / 1000))));
+    return res.status(503).json({ error: 'SERVICE_MAINTENANCE', retryAt: state.retryAt });
+  };
+}
+
 function accountRouter({ db, firebaseAdmin, onVerified = () => {} }) {
   const router = express.Router();
   // 画面が「メンテナンス中」を出すかどうかを聞く。DB は読まない。
@@ -171,8 +187,11 @@ function activityRouter({ db, requireFirebaseUser }) {
         tx.set(limitRef, { at: now });
       });
       return res.json({ ok: true });
-    } catch { return res.status(503).json({ error: 'ACTIVITY_UNAVAILABLE' }); }
+    } catch (error) {
+      if (noteQuotaError(error)) return res.status(503).json({ error: 'SERVICE_MAINTENANCE', retryAt: quotaState.until });
+      return res.status(503).json({ error: 'ACTIVITY_UNAVAILABLE' });
+    }
   });
   return router;
 }
-module.exports = { deriveAddress, ensureVerifiedAccount, accountRouter, awardRankingBadge, activityRouter, noteQuotaError, quotaMaintenance, nextQuotaReset };
+module.exports = { deriveAddress, ensureVerifiedAccount, accountRouter, awardRankingBadge, activityRouter, noteQuotaError, quotaMaintenance, nextQuotaReset, quotaReadGate };
