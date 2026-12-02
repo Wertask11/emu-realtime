@@ -3,6 +3,15 @@ const assert = require('node:assert/strict');
 const { readHtml, build } = require('../year-goals-tests/extract.cjs');
 const html = readHtml('frontend/public/index.html');
 
+test('known quota outage does not start another account request or discard the authenticated session', async () => {
+  const user = { uid: 'u1' }; let calls = 0;
+  const window = { auth: { currentUser: user }, emuQuotaStatus: () => ({ maintenance: true, retryAt: 12345 }) };
+  const api = build(html, ['_emuEnsureServerAccount'], { window, fetch: () => { calls++; } },
+    'const _emuAccountRequests=new Map();const _emuAccountVerified=new Map();const _emuAccountDownAt=new Map();');
+  await assert.rejects(api._emuEnsureServerAccount(user), e => e.message === 'SERVICE_MAINTENANCE' && e.retryAt === 12345);
+  assert.equal(calls, 0); assert.equal(window.auth.currentUser, user);
+});
+
 test('account creation uses the authenticated server route and deduplicates simultaneous requests', async () => {
   const user = { uid: 'real-user', getIdToken: async () => 'verified-token' };
   let calls = 0;

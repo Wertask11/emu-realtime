@@ -4546,7 +4546,7 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
 (function () {
   'use strict';
   var STATUS_URL = 'https://emu-realtime.onrender.com/api/auth/status';
-  var reloadTimer = null, checking = null;
+  var reloadTimer = null, checking = null, serviceUntil = 0;
   function when(retryAt) {
     var at = Number(retryAt);
     if (!at || !isFinite(at)) return '本日夕方ごろに再開する予定です。';
@@ -4565,6 +4565,11 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
   /* why … 予定したメンテナンス（maintenance.json の message）のときだけ、理由の文を差しかえる。
      ないときは、今までどおり上限（混み合い）の文。 */
   function show(retryAt, why) {
+    if (typeof why !== 'string') {
+      serviceUntil = Math.max(serviceUntil, Number(retryAt) || Date.now() + 60000);
+      var operatorLink = document.getElementById('emuMaintenanceOp');
+      if (operatorLink) { operatorLink.hidden = true; operatorLink.style.setProperty('display', 'none', 'important'); }
+    }
     var el = document.getElementById('emuMaintenance');
     if (!el) return;
     var label = document.getElementById('emuMaintenanceWhen');
@@ -4594,7 +4599,10 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
         var r = await fetch(STATUS_URL, { cache: 'no-store', signal: controller ? controller.signal : undefined });
         if (t) clearTimeout(t);
         var data = await r.json();
-        if (r.ok && data && data.maintenance) { show(data.retryAt); return true; }
+        if (r.ok && data && data.maintenance) {
+          if (typeof window.emuRememberQuota === 'function') window.emuRememberQuota(data.retryAt);
+          show(data.retryAt); return true;
+        }
       } catch (e) {}
       return false;
     })().finally(function () { checking = null; });
@@ -4605,6 +4613,10 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
   });
   window.emuShowMaintenance = show;
   window.emuCheckMaintenance = check;
+  window.emuQuotaStatus = function () { return { maintenance: serviceUntil > Date.now(), retryAt: serviceUntil || null }; };
+  // This endpoint reads process memory, not Firestore. Detect a known outage
+  // before account restoration starts loading every feature behind a blank app.
+  check();
   /* 11/20 オーナー「firebase 復活するまで最初からメンテナンス画面出しといて。読み込み中から読み込めないから」
      読み込みを始める前に、いちばん最初に決める。Firebase は読まない。
        1) /maintenance.json の until（運営が置く。時刻を過ぎたら自然に外れる）
@@ -4672,6 +4684,7 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
      ログインできたら、運営ならそのまま入れる。運営でなければ、すぐメンテナンス画面に戻す。 */
   var OP_KEY = 'emu.opLogin';
   function hide() {
+    if (serviceUntil > Date.now()) return; // operator access cannot restore exhausted Firestore
     var el = document.getElementById('emuMaintenance');
     if (el) el.hidden = true;
     document.body.classList.remove('emu-maintenance-open');
@@ -4718,6 +4731,7 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
      ['padding','6px 10px'],['color','#8f7a62'],['font-size','12px'],['font-weight','400'],['text-decoration','underline'],['cursor','pointer']]
       .forEach(function (kv) { b.style.setProperty(kv[0], kv[1], 'important'); });
     b.onclick = function () {
+      if (serviceUntil > Date.now()) return;
       try { sessionStorage.setItem(OP_KEY, String(until)); } catch (e) {}
       /* 押した時点でもう一度見る（ボタンを作ったあとで、自動のログインが終わっていることがある） */
       var nowIn = '';
@@ -4729,6 +4743,7 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
     body.appendChild(b);
   }
   function showPlanned(d, until, why, denied) {
+    if (serviceUntil > Date.now()) return;
     if (d.operatorsOnly && isOperator()) return;
     window._emuPlannedOn = !!d.operatorsOnly;
     show(until, why);
@@ -7255,6 +7270,10 @@ const _emuAccountVerified = new Map();
 const _emuAccountDownAt = new Map();
 async function _emuEnsureServerAccount(user) {
   if (!user) throw new Error('AUTH_REQUIRED');
+  var outage = typeof window.emuQuotaStatus === 'function' ? window.emuQuotaStatus() : null;
+  if (outage && outage.maintenance) {
+    var unavailable = new Error('SERVICE_MAINTENANCE'); unavailable.retryAt = outage.retryAt; throw unavailable;
+  }
   var done = _emuAccountVerified.get(user.uid);
   if (done) return done;
   if (Date.now() - (_emuAccountDownAt.get(user.uid) || 0) < 60000) throw new Error('ACCOUNT_SERVER_UNREACHABLE');
@@ -30937,7 +30956,9 @@ async function sendEmuFeedback() {
       var account = await Promise.race([
         CHES.findOrCreateAccount(user, provider, profileOverride),
         new Promise(function (_, reject) {
-          setTimeout(function () { reject(new Error("account lookup timeout")); }, 12000);
+          // The account request has an 8s first attempt and one 30s cold-start
+          // retry. Do not enter from stale cache while that request is pending.
+          setTimeout(function () { reject(new Error("account lookup timeout")); }, 45000);
         })
       ]);
 
@@ -30989,6 +31010,9 @@ async function sendEmuFeedback() {
       await CHES.enterSchoolPark(account, provider);
     } catch (e) {
       console.error("[CHES] 共通フロー失敗:", e);
+      if ((e && e.message === 'ACCOUNT_CHANGED') || (window.auth && window.auth.currentUser?.uid !== user.uid)) {
+        cancelLoading(); window._chesBusy = false; return;
+      }
       /* Firestore の1日の上限に達している（11/8）。保存済みの控えで入場すると、
          何も読めないまま画面が真っ白になる。入場せずに「メンテナンス中」を出す。 */
       if (e && e.message === "SERVICE_MAINTENANCE" && typeof window.emuShowMaintenance === "function") {
@@ -30996,6 +31020,11 @@ async function sendEmuFeedback() {
         window._chesBusy = false;
         window.emuShowMaintenance(e.retryAt);
         return;
+      }
+      // A timed-out account request may still have reported quota exhaustion to
+      // the server. Check its DB-free status before opening a cached blank app.
+      if (typeof window.emuCheckMaintenance === "function" && await window.emuCheckMaintenance()) {
+        cancelLoading(); window._chesBusy = false; return;
       }
       var cached = cachedAccountFor(user);
       if (cached) {

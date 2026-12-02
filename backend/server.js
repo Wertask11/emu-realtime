@@ -11,7 +11,7 @@ const cors = require("cors");
 const { corsOptions } = require("./cors-policy");
 const ethers = require("ethers");
 const cron = require("node-cron");
-const { ensureVerifiedAccount, accountRouter, activityRouter, awardRankingBadge, noteQuotaError, quotaMaintenance } = require("./verified-platform");
+const { ensureVerifiedAccount, accountRouter, activityRouter, awardRankingBadge, noteQuotaError, quotaMaintenance, quotaReadGate } = require("./verified-platform");
 
 // =====================
 // App / Server
@@ -35,6 +35,7 @@ const io = new Server(server, {
 // Middleware
 // =====================
 app.use(cors(corsOptions(process.env)));
+app.use('/api', quotaReadGate());
 app.use((req, res, next) => {
   const contentLength = Number(req.headers["content-length"] || 0);
   if (contentLength > 8 * 1024 * 1024) return res.status(413).json({ error: "PAYLOAD_TOO_LARGE" });
