@@ -773,7 +773,7 @@
       return;
     } finally { running = false; runOwner = ''; }
   }
-  function needsFinale() { return !!me && !(me.onboarding.gifts || {}).complete300; }
+  function needsFinale() { return !!me && (!(me.onboarding.gifts || {}).complete300 || Number(me.onboarding.farewellVersion || 0) < 2); }
   var STEP_ALL = ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16'];
   var TOOLS = { esc: esc, release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
 

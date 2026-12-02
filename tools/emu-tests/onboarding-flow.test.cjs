@@ -22,8 +22,9 @@ function fixtureBootstrap() {
   const send = (type, data = {}) => document.querySelector('iframe').contentWindow.postMessage({ type, ...data }, location.origin);
   const show = h => { const f = document.querySelector('iframe'); f.contentDocument.body.innerHTML = h; return f.contentDocument; };
   window.showEmuFeed = () => {
-    const doc = show('<button data-compose>＋ 知識を届ける</button><form id="cmp" hidden><details id="composeThemeFold"><summary>テーマ：<b data-theme-now>経験</b></summary><div id="composeThemes"><button type="button" class="active" aria-pressed="true">経験</button><button type="button" id="th2" aria-pressed="false">失敗</button></div></details><input id="title" required aria-label="タイトル"><textarea id="body"></textarea><input id="tags"><button type="button" data-proofread>🧊 冷蔵庫くんに整えてもらう</button><button type="button" id="talk">🗣️ 冷蔵庫くんと話して書く</button><div data-talk-panel hidden><div data-talk-log></div><textarea data-talk-input></textarea><button type="button" data-talk-send>送る</button><button type="button" id="matome" data-talk-draft>📝 投稿用にまとめて</button><div data-talk-preview hidden>案<button type="button" data-talk-use>この案を使う</button></div></div><button id="publish">知識を届ける</button></form><button data-react="good">役に立った</button><button data-cheer>💐 応援</button>');
+    const doc = show('<button id="sideReizo">冷蔵庫くん</button><button data-compose>＋ 知識を届ける</button><form id="cmp" hidden><details id="composeThemeFold"><summary>テーマ：<b data-theme-now>経験</b></summary><div id="composeThemes"><button type="button" class="active" aria-pressed="true">経験</button><button type="button" id="th2" aria-pressed="false">失敗</button></div></details><input id="title" required aria-label="タイトル"><textarea id="body"></textarea><input id="tags"><button type="button" data-proofread>🧊 冷蔵庫くんに整えてもらう</button><button type="button" id="talk">🗣️ 冷蔵庫くんと話して書く</button><div data-talk-panel hidden><div data-talk-log></div><textarea data-talk-input></textarea><button type="button" data-talk-send>送る</button><button type="button" id="matome" data-talk-draft>📝 投稿用にまとめて</button><div data-talk-preview hidden>案<button type="button" data-talk-use>この案を使う</button></div></div><button id="publish">知識を届ける</button></form><button data-react="good">役に立った</button><button data-cheer>💐 応援</button>');
     doc.querySelector('[data-compose]').onclick = () => { doc.querySelector('form').hidden = false; };
+    doc.querySelector('#sideReizo').onclick = () => window.spReizoOpen();
     const P = doc.querySelector('[data-talk-panel]'), L = doc.querySelector('[data-talk-log]'), row = (me, t) => { const r = doc.createElement('div'); if (me) r.setAttribute('style', 'display:flex;justify-content:flex-end'); r.textContent = t; L.append(r); };
     doc.querySelector('#talk').onclick = () => { P.hidden = false; row(false, 'いっしょに書こう'); };
     doc.querySelector('[data-talk-send]').onclick = () => { const v = doc.querySelector('[data-talk-input]').value.trim(); if (!v) return; row(true, v); setTimeout(() => row(false, 'いいね！'), 300); };
@@ -66,7 +67,7 @@ function fixtureBootstrap() {
       }; };
     };
   };
-  window.showEmuWisdom = () => { const doc = show('<button aria-pressed="false">自分の知恵だけ</button>'); doc.querySelector('button').onclick = e => e.target.setAttribute('aria-pressed', 'true'); };
+  window.showEmuWisdom = () => { const doc = show('<button aria-pressed="false">自分の知恵だけ</button><div data-tour="wisdom-card">朝5分なら続けやすい</div>'); doc.querySelector('button').onclick = e => e.target.setAttribute('aria-pressed', 'true'); };
   window.showEmuCity = () => {
     const doc = show('<nav class="city-nav"><button data-action="page" data-value="my">MY CITY</button></nav><button id="enter3d">3Dの街へ入る</button>');
     doc.querySelector('#enter3d').onclick = () => {
@@ -76,16 +77,58 @@ function fixtureBootstrap() {
     };
     doc.querySelector('[data-value="my"]').onclick = () => show('<section class="sp-city-room"><h2>自分の部屋</h2><div class="room-scene" style="height:180px;background:#fee"><div data-room-instance>冷蔵庫くん</div></div><div class="room-save"><button>配置を保存する</button></div><aside class="room-panel"><h3>持ち物</h3><p>机・椅子・冷蔵庫くん</p></aside></section>');
   };
-  window.spReizoOpen = () => { const box = document.createElement('div'); box.id = 'spReizoPanel'; box.style.cssText = 'position:fixed;right:10px;bottom:10px;width:320px;background:#fff';
-    box.innerHTML = '<div class="sp-reizo-header"><button class="sp-reizo-mode">冷蔵庫くん 💬 聞く</button></div><div id="spReizoMessages"><div class="sp-reizo-msg sp-reizo-msg-bot">こんにちは<div id="spReizoOpening"><button>EMUERは？</button></div></div></div><input id="spReizoInput"><button id="askSend">送信</button>';
-    document.body.append(box); box.querySelector('#askSend').onclick = () => { box.querySelector('#spReizoMessages').insertAdjacentHTML('beforeend', '<div class="sp-reizo-msg sp-reizo-msg-user">EMUERってなに？</div><div class="sp-reizo-msg sp-reizo-msg-bot">この街で応援に使えます</div>'); }; };
-  window.spReizoClose = () => document.querySelector('#spReizoPanel')?.remove();
+  window.auth = { currentUser: { uid: 'fixture', isAnonymous: false } };
+  { const box = document.createElement('div'); box.id = 'spReizoPanel'; box.hidden = true; box.style.cssText = 'position:fixed;z-index:10060;right:10px;bottom:10px;width:320px;height:470px;background:#fff;overflow:auto';
+    box.innerHTML = '<div class="sp-reizo-header" style="display:flex;padding:10px"><img src="/assets/mascot.jpg" width="24"><div><div class="sp-reizo-header-title">冷蔵庫くん</div></div></div><div id="spReizoMessages"><div class="sp-reizo-msg sp-reizo-msg-bot">こんにちは<div id="spReizoOpening"><button>EMUERは？</button></div></div></div><input id="spReizoInput"><button id="askSend">送信</button>';
+    document.body.append(box); box.querySelector('#askSend').onclick = () => { box.querySelector('#spReizoMessages').insertAdjacentHTML('beforeend', '<div class="sp-reizo-msg sp-reizo-msg-user">EMUERってなに？</div><div class="sp-reizo-msg sp-reizo-msg-bot">この街で応援に使えます</div>'); };
+    window.spReizoOpen = () => { box.hidden = false; box.classList.add('open'); };
+    window.spReizoClose = () => { box.classList.remove('open'); box.hidden = true; };
+  }
+  window._spReizoAppendMsg = text => { const el = document.createElement('div');el.className='sp-reizo-msg sp-reizo-msg-bot';const bubble=document.createElement('div');bubble.className='sp-reizo-bubble';bubble.textContent=text;el.append(bubble);document.getElementById('spReizoMessages').append(el);return el; };
+  window.ReizoTourScreen = () => 'emu-feed';
+
 }
-const PAGE = '<!doctype html><meta charset=utf-8><body style="margin:0;font-family:sans-serif"><iframe name="experience" id="experience" style="width:100%;height:90vh;border:0"></iframe><script>(' + fixtureBootstrap.toString() + ')()</script><link rel=stylesheet href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script><script src="/onboarding/missions.js"></script>';
+const PAGE = '<!doctype html><meta charset=utf-8><body style="margin:0;font-family:sans-serif"><iframe name="experience" id="experience" style="width:100%;height:90vh;border:0"></iframe><script>(' + fixtureBootstrap.toString() + ')()</script><link rel=stylesheet href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script><script src="/onboarding/missions.js"></script><link rel=stylesheet href="/tour/reizo-tour.css"><script src="/tour/reizo-tour.js"></script><script>ReizoTour.register("emu-feed",[{target:"#experience",label:"読む",text:"読む画面の案内"},{target:"#experience",label:"届ける",text:"投稿の案内"}]);</script><script src="/reizo/request-chat.js"></script><script src="/reizo/mode-switch.js"></script><script src="/reizo-float.js"></script>';
 
 let browser;
 before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
 after(async () => { await browser?.close(); });
+
+async function experienceReizo(page) {
+  const next = async () => { await page.locator('#obCoach .ob-actions button.primary').click(); await page.waitForTimeout(250); };
+    await page.locator('#obCoach .text', { hasText: 'ひとつずつ触って' }).waitFor(); await next();
+    await page.frameLocator('#experience').locator('#sideReizo').click();
+    await page.locator('#obCoach .text', { hasText: '上の帯をつかんで' }).waitFor();
+    await page.locator('#spReizoPanel .emu-float-handle').waitFor();
+    const beforeMove = await page.locator('#spReizoPanel').boundingBox();
+    await page.locator('#spReizoPanel .emu-float-handle').press(beforeMove.y <= 8 ? 'ArrowDown' : 'ArrowUp');
+    const afterMove = await page.locator('#spReizoPanel').boundingBox();
+    assert.ok(Math.abs(afterMove.y - beforeMove.y) >= 5, 'actual floating header moves the window');
+    const resize = page.locator('.emu-float-resize:not([hidden])').first();
+    await resize.press('ArrowLeft');
+    assert.ok((await page.locator('#spReizoPanel').boundingBox()).width < afterMove.width, 'actual resize control changes width');
+    await next();
+    await page.locator('#obCoach .text', { hasText: 'ボタンを押すだけ' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: '聞いてみよう' }).waitFor();
+    await page.locator('#spReizoInput').fill('EMUERってなに？');
+    await page.locator('#askSend').click();
+    await page.locator('#obCoach .text', { hasText: 'こんなふうに' }).waitFor(); await next();
+    await page.locator('#obCoach .step', { hasText: '切り替える' }).waitFor(); await page.locator('#spReizoPanel .sp-reizo-mode').click();
+    await page.locator('#obCoach .step', { hasText: '⑯ 頼む' }).waitFor(); await page.locator('#spReizoPanel [data-mode=request]').click();
+    await page.locator('#obCoach .text', { hasText: '今回は開いて見るだけ' }).waitFor();
+    const beforeDemo = await page.locator('#spReizoMessages>*').count();
+    await page.locator('#spReizoMessages .rq-row button').first().click({ force: true });
+    assert.equal(await page.locator('#spReizoMessages>*').count(), beforeDemo, 'read-only tutorial does not dispatch even a demo request');
+    assert.deepEqual(await page.locator('#spReizoInput').evaluate(input => ['Tab','Enter'].map(key => input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))), [true, false], 'keyboard navigation stays available, while sending is blocked');
+    await next();
+    await page.locator('#obCoach .step', { hasText: '切り替える' }).waitFor(); await page.locator('#spReizoPanel .sp-reizo-mode').click();
+    await page.locator('#obCoach .step', { hasText: '⑯ ガイド' }).waitFor(); await page.locator('#spReizoPanel [data-mode=guide]').click();
+    await page.locator('#rk-tour .rk-primary:visible, #rk-tour .rk-mini-next:visible').first().click();
+    await page.locator('#rk-tour .rk-close').click();
+    await page.locator('#obCoach .text', { hasText: '使い分けられたね' }).waitFor(); await next();
+    assert.equal(await page.locator('#spReizoPanel').isVisible(), false, '⑰ の前に冷蔵庫くんの窓を閉じる');
+
+}
 
 test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押して進む → ⑧ 100・⑰ 300 EMUER → ミッション帳', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 } });
@@ -98,6 +141,7 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     else if (p === '/me') v = { onboarding: { steps: S.steps, done: false }, missions: mission(), earned: 0, cap: 1000 };
     else if (p === '/progress') v = { ok:true, completed: u.searchParams.get('step') === 's08' ? S.n.cheer > 0 : S.n.try > 0 };
     else if (p === '/step') { S.steps[body.step] = 1; v = { onboarding: { steps: S.steps } }; }
+    else if (p === '/finish') { S.farewellVersion = 2; v = { ok: true, onboarding: { steps: S.steps, farewellVersion: 2 } }; }
     else if (p === '/gift') { S.gifts.push(body.kind); v = { ok: true, created: true, amount: body.kind === 'gift100' ? 100 : 300 }; }
     else if (p === '/api/emu/gifts/me') v = { ok: true, balance: 400 };
     await r.fulfill({ contentType: 'application/json', body: JSON.stringify(v), headers: { 'access-control-allow-origin': '*' } });
@@ -259,6 +303,8 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.locator('#spWisdomCelebrate .spwc-primary').click();
     /* ⑬ 知恵ライブラリ */
     await press('text=自分の知恵だけ');
+    await page.locator('#obCoach .text', { hasText: 'これが、実際に残った' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: '引用する' }).waitFor(); await next();
     await page.locator('#obCoach .text', { hasText: '📚' }).waitFor(); await next();
     /* ⑭ City：説明 → 入る → ① 歩く → ② 見まわす → ③ お店 */
     await page.locator('#obCoach .text', { hasText: 'SchoolPark City' }).waitFor(); await next();
@@ -280,14 +326,7 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.locator('#obCoach .text', { hasText: '配置を保存する' }).waitFor(); await next();
     await page.locator('#obCoach .text', { hasText: '🏠' }).waitFor(); await next();
     /* ⑯ 聞く：説明 → 窓・モード → 質問ボタン → 聞いてみる → 答え → 窓を閉じる */
-    await page.locator('#obCoach .text', { hasText: 'ぼくに聞いて' }).waitFor(); await next();
-    await page.locator('#obCoach .text', { hasText: '頼む' }).waitFor(); await page.locator('.ob-spot:not([hidden])').waitFor(); await next();
-    await page.locator('#obCoach .text', { hasText: 'ボタンを押すだけ' }).waitFor(); await next();
-    await page.locator('#obCoach .text', { hasText: '聞いてみよう' }).waitFor();
-    await page.locator('#spReizoInput').fill('EMUERってなに？');
-    await page.locator('#askSend').click();
-    await page.locator('#obCoach .text', { hasText: 'こんなふうに' }).waitFor(); await next();
-    assert.equal(await page.locator('#spReizoPanel').count(), 0, '⑰ の前に冷蔵庫くんの窓を閉じる');
+    await experienceReizo(page);
     /* ⑰ 300 EMUER */
     await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 8000 });
     assert.match(await page.locator('.ob-gift').innerText(), /アプリの中で使える EMUER：400 EMUER/, '受け取ったあとの残高を見せる');
@@ -295,6 +334,8 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     assert.match(await text(), /ミッション/);
     await page.locator('#obCoach .ob-actions button.primary').click();
     await page.locator('.emm', { hasText: 'ミッション帳' }).waitFor();
+    await page.locator('.emm-head button').click();
+    await page.locator('#obCoach .text', { hasText: '自由に遊んでみてね' }).waitFor(); await next();
     assert.deepEqual(S.gifts, ['gift100', 'complete300']);
     assert.deepEqual(Object.keys(S.steps).sort(), ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16']);
     assert.equal(await page.evaluate(() => localStorage.getItem('emuOb.done')), null, '端末共通の完了フラグを認証の代わりにしない');
@@ -441,5 +482,25 @@ test('つなぐ方法が本人の別のパスポートのもの → そのパス
     assert.equal(await page.evaluate(() => localStorage.getItem('emuOb.carry')), null, '券は1回で消す');
     assert.deepEqual(S.gifts, ['complete300']);
     assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+for (const width of [390, 1440]) test(`${width}px: real mode switch, window move/resize and guide; request demo sends no paid job`, async () => {
+  const ctx = await browser.newContext({ viewport: { width, height: 850 } });
+  const paid = [], errors=[];
+  await ctx.route('https://emu-realtime.onrender.com/**', r => r.fulfill({json:{rollout:'owner'}}));
+  await ctx.route('http://emu.test/**', r => {
+    const u=new URL(r.request().url());
+    if(u.pathname==='/')return r.fulfill({contentType:'text/html',body:PAGE});
+    if(u.pathname.startsWith('/api/economy')) { if(r.request().method()==='POST')paid.push(u.pathname);return r.fulfill({json:{eligibility:{eligible:false},balances:{spendable:0}}}); }
+    const f=path.join(PUB,u.pathname);if(!fs.existsSync(f))return r.fulfill({status:404,body:''});
+    return r.fulfill({body:fs.readFileSync(f),contentType:f.endsWith('.css')?'text/css':'text/javascript'});
+  });
+  const page=await ctx.newPage();page.setDefaultTimeout(10000);page.on('pageerror', e=>errors.push(e.message));
+  try {
+    await page.goto('http://emu.test/');
+    await page.evaluate(()=>{EmuOnboarding.chapters.find(c=>c.step==='s16').run().then(()=>window.__done=true).catch(e=>window.__chapterError=e.message)});
+    await experienceReizo(page); await page.waitForFunction(()=>window.__done);
+    assert.deepEqual(paid,[]);assert.deepEqual(errors,[]);
   } finally { await ctx.close(); }
 });

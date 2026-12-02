@@ -53,6 +53,39 @@ async function setup() {
 }
 const rewards = (db) => Object.values(db._dump('emuer_v2_rewards'));
 
+test('Farewell completion is distinct from reward receipt, authenticated and idempotent across Passport logins', async () => {
+  const t = await setup();
+  try {
+    assert.equal((await t.call('/finish', { method: 'POST', user: null })).status, 401);
+    assert.equal((await t.call('/finish', { method: 'POST' })).status, 409);
+    const steps = Object.fromEntries(STEPS.map(s => [s, 1]));
+    await t.db.collection('sp_onboarding').doc('u1').set({ steps, gifts: { complete300: 1 }, done: true });
+    const before = rewards(t.db).length;
+    assert.equal((await t.call('/me?summary=1')).body.onboarding.farewellVersion, 0);
+    const finished = await t.call('/finish', { method: 'POST', body: { version: 2 } });
+    assert.equal(finished.status, 200); assert.equal(finished.body.onboarding.farewellVersion, 2);
+    assert.equal((await t.call('/finish', { method: 'POST' })).body.already, true);
+    await t.passport('alias', '0x' + 'b'.repeat(40), 'SP-u1');
+    assert.equal((await t.call('/me?summary=1', { user: 'alias' })).body.onboarding.farewellVersion, 2);
+    assert.equal(rewards(t.db).length, before, 'No extra rewards, deductions or transfers');
+    assert.equal((await t.call('/me?summary=1')).body.onboarding.gifts.complete300, 1);
+  } finally { t.close(); }
+});
+
+test('All activity marks without the 300 reward do not finish; storage failures remain resumable', async () => {
+  const t = await setup();
+  try {
+    const steps = Object.fromEntries(STEPS.map(s => [s, 1]));
+    await t.db.collection('sp_onboarding').doc('u1').set({ steps, done: true });
+    assert.equal((await t.call('/finish', { method: 'POST' })).body.error, 'STEPS_NOT_DONE');
+    t.db._breakAll('RESOURCE_EXHAUSTED');
+    assert.equal((await t.call('/finish', { method: 'POST' })).status, 503);
+    t.db._repair();
+    assert.equal((await t.call('/me?summary=1')).body.onboarding.farewellVersion, 0);
+    assert.equal(rewards(t.db).length, 0);
+  } finally { t.close(); }
+});
+
 test('進み具合：場面の印を残し、全部そろうと done。ログインしていないと読めない', async () => {
   const t = await setup();
   try {

@@ -42,6 +42,21 @@ async function makeUser() {
   await db.collection('user_profiles').doc(address).set({ displayName: 'エミュレーターの冒険者', avatar: 'data:image/png;base64,dGVzdA==' });
   return { user, address, p };
 }
+test('Real Auth/Firestore: farewell receipt survives reload, is owner-scoped and never grants EMUER', async () => {
+  const { user } = await makeUser();
+  await linkWithCredential(user, EmailAuthProvider.credential('farewell-' + user.uid + '@example.invalid', 'Emulator-only-password-123'));
+  await db.collection('sp_onboarding').doc(user.uid).set({ steps: Object.fromEntries(STEPS.map(s => [s, 1])), gifts: { complete300: 1 }, done: true });
+  const before = await db.collection('emuer_v2_rewards').limit(1000).get();
+  assert.equal((await call('/finish', null, { version: 2 })).status, 401);
+  const result = await call('/finish', user, { version: 2 });
+  assert.equal(result.status, 200); assert.equal(result.body.onboarding.farewellVersion, 2);
+  assert.equal((await call('/finish', user, { version: 2 })).body.already, true);
+  assert.equal((await call('/me?summary=1', user)).body.onboarding.farewellVersion, 2);
+  const other = await makeUser(); assert.notEqual(other.user.uid, user.uid);
+  assert.equal((await call('/finish', other.user, { version: 2 })).status, 409);
+  assert.equal((await db.collection('sp_onboarding').doc(user.uid).get()).data().farewellVersion, 2);
+  assert.equal((await db.collection('emuer_v2_rewards').limit(1000).get()).size, before.size);
+});
 test('Actual Auth tokens: anonymous Passport, atomic concurrent gift, same UID after account link, records survive a fresh request', async () => {
   const { user, address, p } = await makeUser(); const uid = user.uid;
   assert.equal((await call('/me', null)).status, 401);

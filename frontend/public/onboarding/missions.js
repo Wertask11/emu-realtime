@@ -5,6 +5,7 @@
   if (window.EmuMissions) return;
   var API = 'https://emu-realtime.onrender.com/api/emu/onboarding';
   var d = document;
+  var claiming = false;
   var ICON = { login3: '🔥', login7: '🗓️', login30: '🌕', post1: '✍️', post5: '🌱', good10: '🫶', cheer3: '💐', try1: '🧪', city3: '🏙️', tutorial: '🥚' };
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   async function headers(i) { return typeof window.emuAuthHeaders === 'function' ? await window.emuAuthHeaders(!!i) : {}; }
@@ -16,12 +17,14 @@
       + '.emm-head{display:flex;align-items:center;gap:10px;padding:16px 18px 10px;border-bottom:2px dashed #e2cfae;position:sticky;top:0;background:#fffaf0}'
       + '.emm-head h2{margin:0;font-size:20px;flex:1}.emm-head button{width:34px;height:34px;border:0;border-radius:50%;background:#f3e7d3;font-size:16px;cursor:pointer}'
       + '.emm-sub{padding:8px 18px 0;font-size:12px;color:#7a6450}.emm-list{display:grid;gap:10px;padding:12px 14px 18px}'
+      + '.emm-batch{padding:10px 18px}.emm-batch button{width:100%;padding:12px;border:2px solid #3a2a20;border-radius:14px;background:#c4552b;color:#fff;font:inherit;font-weight:700;cursor:pointer}.emm-batch button:disabled{opacity:.6;cursor:default}'
       + '.emm-row{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:12px;border:2px solid #ead8b8;border-radius:16px;background:#fff}'
       + '.emm-row.is-ready{border-color:#f2b84b;box-shadow:0 0 0 3px rgba(242,184,75,.25)}.emm-row.is-claimed{opacity:.6}'
-      + '.emm-ico{font-size:28px;text-align:center}.emm-row b{display:block;font-size:15px}.emm-row small{color:#7a6450;font-size:12px}'
+      + '.emm-ico{font-size:28px;text-align:center}.emm-row>div:nth-child(2){min-width:0}.emm-row b{display:block;font-size:15px}.emm-row small{color:#7a6450;font-size:12px}'
       + '.emm-bar{height:7px;border-radius:9px;background:#f1e4cd;overflow:hidden;margin-top:6px}.emm-bar i{display:block;height:100%;background:linear-gradient(90deg,#f2b84b,#e0603a)}'
       + '.emm-row button{border:2px solid #3a2a20;border-radius:999px;background:#c4552b;color:#fff;font:inherit;font-weight:700;padding:7px 12px;cursor:pointer;white-space:nowrap}'
-      + '.emm-row button:disabled{background:#efe4d0;color:#8a7a66;border-color:#d9c6a6;cursor:default}.emm-msg{padding:0 18px 14px;font-size:13px;color:#c4552b;min-height:18px}';
+      + '.emm-row button:disabled{background:#efe4d0;color:#8a7a66;border-color:#d9c6a6;cursor:default}.emm-msg{padding:0 18px 14px;font-size:13px;color:#c4552b;min-height:18px}'
+      + '@media(max-width:520px){.emm-row{grid-template-columns:32px minmax(0,1fr);gap:8px}.emm-row button{grid-column:2;justify-self:start}.emm-head{z-index:1}.emm{max-height:calc(100dvh - 32px)}}';
     d.head.appendChild(s);
   }
   async function open() {
@@ -29,25 +32,30 @@
     var previous = d.querySelector('.emm-back'); if (previous && previous._close) previous._close();
     var back = d.createElement('div'); back.className = 'emm-back'; back.setAttribute('role', 'dialog'); back.setAttribute('aria-label', 'ミッション');
     back.innerHTML = '<div class="emm"><div class="emm-head"><span style="font-size:26px">📜</span><h2>ミッション帳</h2><button type="button" aria-label="閉じる">✕</button></div>'
-      + '<div class="emm-sub">クリアすると、冷蔵庫くんから EMUER（アプリ内）がもらえるよ。</div><div class="emm-list"><p style="margin:8px">読みこんでいます…</p></div><div class="emm-msg" aria-live="polite"></div></div>';
+      + '<div class="emm-sub">クリアすると、冷蔵庫くんから EMUER（アプリ内）がもらえるよ。</div><div class="emm-batch"><button type="button" data-claim-all disabled>受け取れるミッションを確認中…</button></div><div class="emm-list"><p style="margin:8px">読みこんでいます…</p></div><div class="emm-msg" aria-live="polite"></div></div>';
     d.body.appendChild(back);
-    var owner = String(window.connectedAccount || '');
-    var close = function () { clearInterval(accountCheck); d.removeEventListener('keydown', keydown); back.remove(); };
-    var accountCheck = setInterval(function () { if (owner !== String(window.connectedAccount || '')) close(); }, 500);
+    var owner = String(window.connectedAccount || ''), uid = window.auth && window.auth.currentUser && window.auth.currentUser.uid, resolveClosed;
+    back._owner = owner; back._uid = uid;
+    var closed = new Promise(function (resolve) { resolveClosed = resolve; });
+    var close = function () { clearInterval(accountCheck); d.removeEventListener('keydown', keydown); back.remove(); resolveClosed(); };
+    var accountCheck = setInterval(function () { if (owner !== String(window.connectedAccount || '') || uid !== (window.auth && window.auth.currentUser && window.auth.currentUser.uid)) close(); }, 500);
     var keydown = function (e) { if (e.key === 'Escape') close(); };
     back._close = close;
     back.querySelector('.emm-head button').onclick = close;
     back.addEventListener('click', function (e) { if (e.target === back) close(); });
     d.addEventListener('keydown', keydown);
-    await paint(back);
+    // Return the close handle before the read finishes. A slow/quota-limited
+    // mission request must never swallow the farewell when the user presses ×.
+    paint(back);
+    return { closed: closed };
   }
   async function paint(back) {
     var list = back.querySelector('.emm-list'), msg = back.querySelector('.emm-msg');
     try {
-      var owner = String(window.connectedAccount || '');
-      var r = await fetch(API + '/me', { headers: await headers(false) }), v = await r.json();
+      var owner = String(window.connectedAccount || ''), uid = window.auth && window.auth.currentUser && window.auth.currentUser.uid;
+      var r = await fetch(API + '/me', { headers: await headers(false), signal: AbortSignal.timeout(20000) }), v = await r.json();
       if (!r.ok) throw new Error(v.error || r.status);
-      if (!back.isConnected || owner !== String(window.connectedAccount || '')) return;
+      if (!back.isConnected || owner !== String(window.connectedAccount || '') || uid !== (window.auth && window.auth.currentUser && window.auth.currentUser.uid)) return;
       back.querySelector('.emm-sub').textContent = 'クリアすると、冷蔵庫くんから EMUER（アプリ内）がもらえるよ。もらった合計 ' + (v.earned || 0) + ' / ' + (v.cap || 1000) + ' EMUER' + (v.title ? ' ／ 称号「' + v.title + '」' : '');
       list.innerHTML = (v.missions || []).map(function (m) {
         var pct = Math.round(Math.min(1, m.n / m.goal) * 100);
@@ -56,20 +64,44 @@
           : '<button type="button" disabled>' + (m.reward ? '+' + m.reward : '—') + '</button>';
         return '<div class="emm-row is-' + m.state + '"><div class="emm-ico">' + (ICON[m.id] || '⭐') + '</div><div><b>' + esc(m.title) + '</b><small>' + esc(m.desc) + '（' + m.n + ' / ' + m.goal + '）</small><div class="emm-bar"><i style="width:' + pct + '%"></i></div></div>' + btn + '</div>';
       }).join('');
+      var ready = (v.missions || []).filter(function (m) { return m.state === 'ready'; }), all = back.querySelector('[data-claim-all]');
+      var maximum = Math.min(Math.max(0, Number(v.cap || 1000) - Number(v.earned || 0)), ready.reduce(function (n, m) { return n + Number(m.reward || 0); }, 0));
+      all.disabled = claiming || !ready.length;
+      all.textContent = ready.length ? 'まとめて受け取る（' + ready.length + '件・最大 ' + maximum + ' EMUER）' : 'いま受け取れる報酬はありません';
+      all.onclick = function () { claim(back, ready.map(function (m) { return m.id; })); };
       list.querySelectorAll('[data-claim]').forEach(function (b) {
-        b.onclick = async function () {
-          b.disabled = true; b.textContent = '受け取り中…';
-          try {
-            var rr = await fetch(API + '/missions/' + encodeURIComponent(b.dataset.claim) + '/claim', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, await headers(true)) });
-            var vv = await rr.json(); if (!rr.ok) throw new Error(vv.error || rr.status);
-            if (!back.isConnected || owner !== String(window.connectedAccount || '')) return;
-            msg.textContent = vv.amount ? '🎉 +' + vv.amount + ' EMUER を受け取りました（アプリ内EMUER）' : b.dataset.claim === 'tutorial' ? '称号「Emuのたまご」を受け取りました！' : 'クリア！';
-            try { if (typeof window.emuerV2RefreshBalance === 'function') window.emuerV2RefreshBalance(); } catch (e) {}
-            await paint(back);
-          } catch (e) { msg.textContent = e.message === 'LINK_REQUIRED' ? 'パスポートを LINE・Google・メール・ウォレットのどれかにつなぐと受け取れます（パスポートの「連携ログイン方法」から）。' : '受け取れませんでした（' + e.message + '）'; b.disabled = false; }
-        };
+        b.disabled = claiming; b.onclick = function () { claim(back, [b.dataset.claim]); };
       });
-    } catch (e) { list.innerHTML = '<p style="margin:8px">ミッションを読めませんでした。ログインしてから開いてください。</p>'; }
+    } catch (e) { if (back.isConnected) list.innerHTML = '<p style="margin:8px">ミッションを読み込めませんでした。通信を確認して、もう一度開いてください。報酬の記録は残っています。</p>'; }
+  }
+  async function claim(back, ids) {
+    if (claiming || !back.isConnected) return;
+    claiming = true;
+    var owner = String(window.connectedAccount || ''), uid = window.auth && window.auth.currentUser && window.auth.currentUser.uid;
+    var msg = back.querySelector('.emm-msg'), amount = 0, n = 0;
+    var same = function () { return owner === String(window.connectedAccount || '') && uid === (window.auth && window.auth.currentUser && window.auth.currentUser.uid); };
+    back.querySelectorAll('[data-claim],[data-claim-all]').forEach(function (b) { b.disabled = true; });
+    try {
+      // At most the server-provided mission list (10). Existing endpoints keep
+      // Passport ownership, eligibility, cap and per-mission idempotency atomic.
+      for (var i = 0; i < Math.min(ids.length, 10); i++) {
+        if (!back.isConnected || !same()) return;
+        msg.textContent = '受け取り中… ' + (i + 1) + ' / ' + ids.length;
+        var h = Object.assign({ 'Content-Type': 'application/json' }, await headers(true)); if (!same() || !back.isConnected) return;
+        var rr = await fetch(API + '/missions/' + encodeURIComponent(ids[i]) + '/claim', { method: 'POST', signal: AbortSignal.timeout(20000), headers: h });
+        var vv = await rr.json(); if (!rr.ok || vv.ok !== true) throw new Error(vv.error || 'CLAIM_UNCONFIRMED');
+        if (!same()) return;
+        amount += Number(vv.amount || 0); n++;
+      }
+      if (back.isConnected && same()) msg.textContent = '🎉 ' + n + '件を確認し、+' + amount + ' EMUER を受け取りました（アプリ内EMUER）。称号も一覧で確認できます。';
+    } catch (e) {
+      if (back.isConnected && same()) msg.textContent = e.message === 'LINK_REQUIRED' ? 'パスポートを LINE・Google・メール・ウォレットのどれかにつなぐと受け取れます。' : n + '件の受取を確認しました。残りは確認できませんでした。一覧を確かめて、もう一度受け取れます（二重には付きません）。';
+    } finally {
+      claiming = false;
+      if (same()) { try { if (typeof window.emuerV2RefreshBalance === 'function') window.emuerV2RefreshBalance(); } catch (_) {} }
+      var current = d.querySelector('.emm-back');
+      if (current && current._owner === String(window.connectedAccount || '') && current._uid === (window.auth && window.auth.currentUser && window.auth.currentUser.uid)) await paint(current);
+    }
   }
   window.EmuMissions = { open: open };
   window.addEventListener('emu-quest-report-saved', function (event) {

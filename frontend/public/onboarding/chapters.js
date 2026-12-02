@@ -74,6 +74,7 @@
     function allowed(node) {
       if (!node || !node.closest) return true;
       if (node.closest('#obCoach, .ob-gift')) return true;
+      if (o.readOnly && node.closest('button,a,input,textarea,select,[role="button"]')) return false;
       /* noClose：投稿の画面など、閉じると続けられない窓は、閉じるボタンも押せない（12/2 ChatGPT の確認「投稿フォームを閉じるとガイドが残って進めない」） */
       if (o.noClose) {
         var cb = node.closest('button, a, [role="button"]');
@@ -96,6 +97,7 @@
     }
     function blocker(event) {
       if (selfClick) return;   // 冷蔵庫くんが自分で押す（開き直す）ときは止めない
+      if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
       /* keepBlock：押したあと（結果を待つあいだ）も、光と暗さは消すが、ほかの場所（左のメニューなど）は押せないまま（12/1 夜「この時ヒダリのやつ押せるからやめて」） */
       if (!o.block || finished || (!o.keepBlock && (released || (o.block === 'untilClick' && clicked)))) return;
       if (allowed(event.target)) return;
@@ -113,6 +115,7 @@
       doc.addEventListener('load', loaded, true);
       clean.push(function () { try { doc.removeEventListener('load', loaded, true); } catch (e) {} });
       ['pointerdown', 'mousedown', 'click', 'touchstart'].forEach(function (k) { doc.addEventListener(k, blocker, { capture: true, passive: false }); clean.push(function () { try { doc.removeEventListener(k, blocker, true); } catch (e) {} }); });
+      if (o.readOnly) { doc.addEventListener('keydown', blocker, true); clean.push(function () { try { doc.removeEventListener('keydown', blocker, true); } catch (_) {} }); }
       var click = function (event) { var reaction = event.target.closest && event.target.closest('[data-react="good"][data-id]'); if (reaction && o.step.indexOf('⑦') === 0) T.evidence = { postId: reaction.dataset.id }; var current = find(o.find); if (current && current.contains(event.target)) { clicked = true; if (!o.signal && !o.message) resolveDone(true); } };
       var message = function (event) {
         if (!o.message || event.origin !== location.origin || event.source !== frameWindow.parent || doc === d) return;
@@ -541,6 +544,9 @@
   CH.push({ step: 's13', run: async function () {
     await guide({ step: '⑬ 知恵ライブラリ', text: 'ここが<b>知恵ライブラリ</b>。きみがやってみて「わかったこと」が、知恵として本棚に並ぶ場所だよ。<br><b>「自分の知恵だけ」</b>を押して、自分が出したものを見てみよう。', open: function () { call('showEmuWisdom'); }, openWait: 1500,
       find: [{ text: /^自分の知恵だけ$/ }], block: true, signal: function () { var b = find({ text: /^自分の知恵だけ$/ }); return b && b.getAttribute('aria-pressed') === 'true'; } });
+    if (!(await T.waitFor(function () { return find('[data-tour~="wisdom-card"]'); }, 8000))) throw new Error('WISDOM_CARD_NOT_READY');
+    await show('⑬ きみの知恵カード', 'これが、実際に残った<b>きみの知恵カード</b>だよ。<br>「元の知識」から「通した経験」をへて、きみの言葉で<b>「残った一文」</b>になっているね。<br>「詳細を見る」では、つながる記録も読み返せるよ。', ['[data-tour~="wisdom-card"]'], '読めたよ');
+    await T.say({ step: '⑬ 引用とつながり', text: 'だれかの知恵が役に立ったら、<b>その人のカードの「引用する」</b>で、自分の学びにつなげられるよ。引用は元の人のカードにも記録される。<br>きみ自身のカードを自分で引用することはできないよ。今は仕組みを知るだけで大丈夫。' });
     await nice('ここに、きみの知恵がたまっていく。📚 たくさん育てようね。');
   } });
 
@@ -580,12 +586,13 @@
   /* ⑯ 冷蔵庫くんに聞く（12/1 夜 オーナー「説明不足・導線不足・誘導不足・フォーカス不足」） */
   CH.push({ step: 's16', run: async function () {
     if (w.ReizoAsk && w.ReizoAsk.active()) w.ReizoAsk.leave(true);
-    await T.say({ step: '⑯ 冷蔵庫くんに聞く', text: 'さいごに、ぼくのこと。<br>こまったら、いつでも<b>ぼくに聞いて</b>！ 画面の使い方や、EMUER のこと、なんでも答えるよ。' });
-    call('spReizoOpen'); await T.sleep(600);
+    await T.say({ step: '⑯ 冷蔵庫くん', text: 'さいごに、ぼくのこと。<br><b>「知識を読む」の冷蔵庫くん</b>から、いつでも呼べるよ。<br><b>聞く・頼む・この画面のガイド</b>を、ひとつずつ触ってみよう。' });
+    await guide({ step: '⑯ 呼んでみよう', text: '<b>「知識を読む」</b>に戻ったよ。<br>冷蔵庫くんのボタンを押して、ぼくを呼んでね。', open: function () { return call('showEmuFeed'); }, openWait: 600,
+      find: ['#sideReizo', '#emuHeaderReizo'], block: true, signal: function () { return !!find('#spReizoInput'); } });
     var messages = d.querySelector('#spReizoMessages'), beforeUser = messages ? messages.querySelectorAll('.sp-reizo-msg-user').length : 0;
     var panel = function () { return d.getElementById('spReizoPanel'); };
     await T.waitFor(function () { return find('#spReizoInput'); }, 4000);
-    await show('⑯ 話す窓', 'これが、ぼくと話す窓だよ。<br>左上の<b>「💬 聞く」</b>が、いまのモード。押すと<b>「📋 頼む」</b>（ぼくに作業をお願いする）にも切り替えられるよ。', ['#spReizoPanel .sp-reizo-mode', '#spReizoPanel .sp-reizo-header'], 'つぎへ ›');
+    await show('⑯ 動かす・大きさを変える', 'これが、ぼくと話す窓だよ。<br><b>上の帯をつかんでドラッグ</b>すると、好きな場所へ動かせるよ。<br><b>右下の角</b>を内側・外側へ動かすと、大きさも変えられる。スマホでは指で、パソコンではマウスで試せるよ。', ['#spReizoPanel .sp-reizo-header'], 'わかった');
     await show('⑯ 質問ボタン', 'よくある質問は、<b>ボタンを押すだけ</b>で聞けるよ。', ['#spReizoOpening', '#spReizoMessages'], 'つぎへ ›');
     await guide({ step: '⑯ 質問してみよう', text: 'じゃあ、聞いてみよう！<br>下の入力欄に質問を書いて<b>「↑」</b>で送るか、上の質問ボタンを押してね。<br>例：<b>「EMUERってなに？」</b>', find: ['#spReizoInput'], block: true, allow: function () { return [panel()]; },
       signal: function () {
@@ -596,7 +603,26 @@
         return reply && reply.classList.contains('sp-reizo-msg-bot') && !reply.classList.contains('sp-reizo-typing') && !!reply.textContent.trim();
       }
     });
-    await show('⑯ 答え', 'こんなふうに答えるよ！<br>わからないことがあったら、いつでも<b>右上の冷蔵庫くんのボタン</b>から呼んでね。', ['#spReizoMessages .sp-reizo-msg-bot:last-child', '#spReizoMessages'], 'わかった');
+    await show('⑯ 答え', '<b>「聞く」</b>は、使い方や気になることを相談できるよ。こんなふうに返事をするんだ。', ['#spReizoMessages .sp-reizo-msg-bot:last-child', '#spReizoMessages'], 'わかった');
+    async function chooseMode(mode, text) {
+      await guide({ step: '⑯ 切り替える', text: text + '<br>まず、窓の<b>左上のモード表示</b>を押そう。', find: ['#spReizoPanel .sp-reizo-mode'], block: true,
+        signal: function () { return !!find('#spReizoPanel .sp-reizo-mode-menu:not([hidden])'); } });
+      var launched = false, off = null;
+      if (mode === 'guide' && w.ReizoTour && w.ReizoTour.subscribe) off = w.ReizoTour.subscribe(function () { if (w.ReizoTour.running()) launched = true; });
+      try {
+        await guide({ step: '⑯ ' + (mode === 'request' ? '頼む' : 'ガイド'), text: mode === 'request' ? 'メニューの<b>「頼む」</b>を押してみよう。' : '<b>「この画面のガイド」</b>を押してみよう。ガイドを閉じたら、冒険の続きに戻るよ。',
+          find: [{ sel: '#spReizoPanel [data-mode="' + mode + '"]', enabled: true }], block: true,
+          signal: function () { return mode === 'request' ? !!(w.ReizoAsk && w.ReizoAsk.active()) : launched || !!(w.ReizoTour && w.ReizoTour.running()); } });
+      } finally { if (off) off(); }
+    }
+    await chooseMode('request', '<b>「頼む」</b>は、知識の下書きや、クエスト・ギルド・City・探究の計画づくりを手伝うよ。');
+    await guide({ step: '⑯ 頼むを見てみよう', text: 'これが<b>「頼む」</b>。依頼の例を見てみよう。<br><b>Plus・Pro限定、1依頼5 EMUER</b>。見積もりを読み、本人が「承認して実行」を押してから動くよ。<br><b>今回は開いて見るだけ。新しい依頼や支払いはしないよ。</b>', find: ['#spReizoMessages .rq-row', '#spReizoMessages'], block: true, readOnly: true, signal: function () { return false; }, actions: [{ label: 'わかった', primary: true, done: true }] });
+    await chooseMode('guide', '<b>「この画面のガイド」</b>は、開いている画面の見方を、押す場所を示しながら説明するよ。何ページか見てみよう。');
+    T.quiet();
+    await T.waitFor(function () { return T.sessionChanged() || !(w.ReizoTour && w.ReizoTour.running()); }, 0);
+    if (T.sessionChanged()) throw new Error('CHAPTER_RETRY');
+    if (w.ReizoAsk && w.ReizoAsk.active()) w.ReizoAsk.leave(true);
+    await nice('聞く・頼む・ガイド、使い分けられたね！<br>いつでも「知識を読む」の冷蔵庫くんから呼んでね。');
     if (typeof w.spReizoClose === 'function') { try { w.spReizoClose(); } catch (e) {} }
   } });
 
@@ -615,8 +641,9 @@
     }
     /* 12/1 夜 オーナー「プレゼント貰えない・もらったかわからない」：受け取れたら残高といっしょに見せる。もう受け取っていたら、そう言う。
        受け取れなかったら、理由を言って、もう一度ためせるようにする（黙って止まらない） */
-    var gift = null;
+    var gift = me && me.onboarding && me.onboarding.gifts && me.onboarding.gifts.complete300 ? { ok: true, created: false } : null;
     for (;;) {
+      if (gift && gift.ok) break;
       try { gift = await T.api('/gift', { kind: 'complete300' }); if (gift && gift.ok) break; }
       catch (e) {
         var why = e && e.body && e.body.error === 'LINK_REQUIRED' ? 'パスポートがまだつながっていないみたい。' : e && e.body && e.body.error === 'STEPS_NOT_DONE' ? 'まだ終わっていない場面があるみたい。' : '通信がうまくいかなかったみたい。';
@@ -630,9 +657,14 @@
     }
     try { if (typeof w.emuerV2RefreshBalance === 'function') w.emuerV2RefreshBalance(); } catch (e) {}
     if (gift.created) await giftBox(300, 'ぜんぶ回ってくれてありがとう！<br>はじめての冒険、クリア！🎉');
-    else await T.say({ step: '⑰ プレゼント', text: '300 EMUER のプレゼントは、もう受け取っているよ。' + (await balanceLine()) });
-    await T.say({ step: '⑰ クリア', text: 'これからは<b>ミッション</b>に挑戦してね。<br>3日つづけてログイン、知識を投稿… クリアすると EMUER がもらえるよ。<b>メニューの「📜 ミッション」</b>からいつでも見られる。', actions: [{ label: 'ミッションを見る', primary: true }, { label: 'あとで' }] })
-      .then(function (i) { if (i === 0 && w.EmuMissions) w.EmuMissions.open(); });
+    await T.say({ step: '⑰ ミッション帳', text: '<b>ミッション帳</b>には、「ログインした」「知識を届けた」など、いつもの行動の記録が並ぶよ。<br>できたものは自分で受け取れて、<b>「まとめて受け取る」</b>も使える。メニューの<b>「📜 ミッション」</b>から、いつでも開けるよ。', actions: [{ label: 'ミッション帳を見てみる', primary: true }, { label: '説明だけでOK' }] })
+      .then(async function (i) { if (i === 0 && w.EmuMissions) { T.quiet(); var book = await w.EmuMissions.open(); if (book && book.closed) await book.closed; } });
+    if (T.sessionChanged()) return false;
+    await T.say({ step: '⑰ これからは自由に', text: 'はじめての冒険、おつかれさま！<br>これからは<b>自由に遊んでみてね</b>。読む、書く、試す、街を歩く…気になることからで大丈夫。<br>困ったときは、いつでもぼくを呼んでね！', actions: [{ label: '自由に遊んでみる', primary: true }] });
+    for (;;) {
+      try { var finished = await T.api('/finish', { version: 2 }); if (!finished.ok || !finished.onboarding || Number(finished.onboarding.farewellVersion || 0) < 2) throw new Error('FINISH_UNCONFIRMED'); break; }
+      catch (_) { if (T.sessionChanged()) return false; await T.say({ step: '⑰ 続きは保存されています', text: '最後の確認を保存できなかったよ。<br>プレゼントは受取済みのままだから、もう一度確認してみよう。', actions: [{ label: '保存をもう一度確認する', primary: true }] }); }
+    }
     T.quiet();
     return true;
   };
