@@ -69,6 +69,12 @@
     function allowed(node) {
       if (!node || !node.closest) return true;
       if (node.closest('#obCoach, .ob-gift')) return true;
+      /* noClose：投稿の画面など、閉じると続けられない窓は、閉じるボタンも押せない（12/2 ChatGPT の確認「投稿フォームを閉じるとガイドが残って進めない」） */
+      if (o.noClose) {
+        var cb = node.closest('button, a, [role="button"]');
+        var cl = cb ? (cb.textContent || '') + ' ' + (cb.getAttribute('aria-label') || '') : '';
+        if (cb && (cb.hasAttribute('data-close') || cb.hasAttribute('data-talk-close') || /閉じる|^\s*[×✕]\s*$/.test(cl))) return false;
+      }
       /* 光らせたところ・その場面で使ってよいところ（allow）は、窓の中でも押せる（12/1 夜「押しても先に進まない」：記録の窓の一覧が止まっていた） */
       var ok = [].concat(o.allow ? o.allow() : [], [find(o.find)]).filter(Boolean);
       if (ok.some(function (el) { return el === node || (el.contains && el.contains(node)); })) return true;
@@ -84,6 +90,7 @@
       return list.some(function (el) { return el === node || (el.contains && el.contains(node)); });
     }
     function blocker(event) {
+      if (selfClick) return;   // 冷蔵庫くんが自分で押す（開き直す）ときは止めない
       /* keepBlock：押したあと（結果を待つあいだ）も、光と暗さは消すが、ほかの場所（左のメニューなど）は押せないまま（12/1 夜「この時ヒダリのやつ押せるからやめて」） */
       if (!o.block || finished || (!o.keepBlock && (released || (o.block === 'untilClick' && clicked)))) return;
       if (allowed(event.target)) return;
@@ -115,7 +122,7 @@
          開くのに失敗しても止めない。光らせる場所が見つからない（ほかの画面へ行った）ときは、少し待ってから自分で開き直す */
       var reopen = async function () { if (!o.open) return; labDiscard(); try { await o.open(); } catch (e) {} await T.sleep(o.openWait || 400); };
       await reopen();
-      var missingSince = 0, lastReopen = Date.now();
+      var missingSince = 0, lastReopen = Date.now(), lostSince = 0;
       /* 12/1 夜 オーナー「何故か進行不能になる」：見張りの中で1回でもエラーになると、見張りが止まって先へ進めなくなっていた。
          エラーはその回だけ飛ばして、見張りは続ける */
       var watchFailures = 0;
@@ -140,6 +147,12 @@
             reopen();
           }
         } else missingSince = 0;
+        /* 12/2：光らせていた場所が消えたまま戻らない（窓を閉じた・ほかの画面へ行った）のに、開き直す方法がないときは、
+           ほかを塞いだまま止めない。少し待ってから、その場面をもう一度（run が「もう一度いっしょにやろう」で続ける） */
+        if (!next && target && !clicked && !o.open && o.find) {
+          if (!lostSince) lostSince = Date.now();
+          if (Date.now() - lostSince > 8000) { resolveDone(false); return true; }
+        } else lostSince = 0;
         if (next && next !== target) { target = next; target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
         /* 押したあと、結果（保存・送信）を待つあいだは光と暗さを消す（理由を選ぶ窓などがグレーに沈まないように） */
         if (clicked && (o.signal || o.message) && (!o.block || o.block === 'untilClick')) { if (!released) { released = true; T.release(); } }
@@ -217,7 +230,9 @@
     await T.say({ step: step, text: text, mode: 'guide', extra: function (x) { var m = d.createElement('div'); m.className = 'ob-msg'; x.appendChild(m); },
       actions: [{ label: 'これでOK', primary: true, onClick: function (btn) {
         if (filled(sel)) return true;
-        var m = btn.closest('.ob-bubble').querySelector('.ob-msg'); if (m) m.textContent = 'まだ空っぽだよ。入れてから押してね。';
+        var m = btn.closest('.ob-bubble').querySelector('.ob-msg');
+        if (!find(sel)) { if (m) m.textContent = '画面を開き直すね。入れてから押してね。'; openCompose().then(function () { var c2 = find(sel); if (c2) { T.point(function () { var c3 = find(sel); return c3 ? rectProxy(c3) : null; }); try { c2.focus(); } catch (e) {} } }); return false; }
+        if (m) m.textContent = 'まだ空っぽだよ。入れてから押してね。';
         try { find(sel).focus(); } catch (e) {}
         return false;
       } }] });
@@ -242,6 +257,15 @@
     })() });
     if (!ready) throw new Error('FEED_NOT_READY');
   }
+  /* 投稿の画面を開く（もう開いていれば何もしない）。⑥のとちゅうで閉じられたときに開き直す */
+  var selfClick = false;
+  async function openCompose() {
+    if (find('#title')) return;
+    /* feedReady は吹き出しを出すので使わない（いまの案内の吹き出しが消えてしまう）。だまって開いて、読み込みを待つ */
+    if (!find('[data-compose]')) { await call('showEmuFeed'); await T.waitFor(function () { var f = d.getElementById('emuKnowledgeFrame'); return (!f || f.dataset.ready === 'true') && find('[data-compose]'); }, 10000); }
+    var b = find('[data-compose]'); if (b) { selfClick = true; try { b.click(); } finally { selfClick = false; } }
+    await T.waitFor(function () { return find('#title'); }, 8000);
+  }
   CH.push({ step: 's06', run: async function () {
     await feedReady();
 
@@ -255,9 +279,9 @@
     await T.waitFor(function () { return find('#title'); }, 10000);
     var fold = find('#composeThemeFold'); if (fold && !fold.open) fold.open = true;
     var themeBefore = (find('#composeThemeFold [data-theme-now]') || {}).textContent || '';
-    await guide({ step: '⑥ テーマ', text: 'まずは<b>テーマ</b>。どんなお話か、<b>近いものを選んでね</b>。', find: ['#composeThemes', '#composeThemeFold'], block: true,
+    await guide({ step: '⑥ テーマ', open: openCompose, noClose: true, text: 'まずは<b>テーマ</b>。どんなお話か、<b>近いものを選んでね</b>。', find: ['#composeThemes', '#composeThemeFold'], block: true,
       signal: function (st) { return st.clicked && !!find('#composeThemes button.active, #composeThemes [aria-pressed="true"], #composeThemes [aria-checked="true"]') || ((find('#composeThemeFold [data-theme-now]') || {}).textContent || '') !== themeBefore; } });
-    await guide({ step: '⑥ 話して書く', text: '今回は特別に、<b>ぼくがお手伝いするよ！</b><br><b>「冷蔵庫くんと話して書く」</b>を押してね。', find: [{ text: /冷蔵庫くんと話して書く/ }], block: true });
+    await guide({ step: '⑥ 話して書く', open: openCompose, noClose: true, text: '今回は特別に、<b>ぼくがお手伝いするよ！</b><br><b>「冷蔵庫くんと話して書く」</b>を押してね。', find: [{ text: /冷蔵庫くんと話して書く/ }], block: true });
     /* 12/1 夜 オーナー「話してないのにこれはおかしい」：まず話す（書いて送る → ぼくの返事）→ 話せたら まとめる → 案を使う。
        まとめる回数（1日3回）を使い切っているときは「自分で書く」で、タイトルと本文を自分で書く */
     var talkPanel = function () { return find('[data-talk-panel]'); };
@@ -267,18 +291,18 @@
       return mine.length > 0 && rows[rows.length - 1] !== mine[mine.length - 1];
     };
     var drafted = function () { var p = find('[data-talk-preview]'); return !!p || (filled('#title') && filled('#body')); };
-    await guide({ step: '⑥ 話してみよう', text: '下の欄に、<b>あったこと・やってみたこと</b>を書いて<b>「送る」</b>を押してね。<br>例：「今日、はじめて朝ごはんを自分で作った」<br>ぼくが返事をするよ。', find: ['[data-talk-input]', { text: /冷蔵庫くんと話して書く/ }], block: true,
+    await guide({ step: '⑥ 話してみよう', open: openCompose, noClose: true, text: '下の欄に、<b>あったこと・やってみたこと</b>を書いて<b>「送る」</b>を押してね。<br>例：「今日、はじめて朝ごはんを自分で作った」<br>ぼくが返事をするよ。', find: ['[data-talk-input]', { text: /冷蔵庫くんと話して書く/ }], block: true,
       allow: function () { return [talkPanel()]; }, signal: function () { return talked() || drafted(); } });
-    if (!drafted()) await guide({ step: '⑥ まとめる', text: '話してくれてありがとう！<br>もう少し話してもいいよ。話せたら<b>「📝 投稿用にまとめて」</b>を押そう。タイトルと本文の案を作るよ。<br><small>（まとめるのは1日3回まで。使い切っていたら「自分で書く」でOK）</small>',
+    if (!drafted()) await guide({ step: '⑥ まとめる', open: openCompose, noClose: true, text: '話してくれてありがとう！<br>もう少し話してもいいよ。話せたら<b>「📝 投稿用にまとめて」</b>を押そう。タイトルと本文の案を作るよ。<br><small>（まとめるのは1日3回まで。使い切っていたら「自分で書く」でOK）</small>',
       find: [{ sel: '[data-talk-draft]', enabled: true }, '[data-talk-draft]', { text: /冷蔵庫くんと話して書く/ }], block: true, allow: function () { return [talkPanel()]; },
       actions: [{ label: '自分で書く', done: true }], signal: drafted });
-    if (find('[data-talk-preview]') && !(filled('#title') && filled('#body'))) await guide({ step: '⑥ 案を使う', text: 'できた案だよ。よければ<b>「この案を使う」</b>を押そう。<br>タイトルと本文に入るよ。', find: ['[data-talk-use]'], block: true,
+    if (find('[data-talk-preview]') && !(filled('#title') && filled('#body'))) await guide({ step: '⑥ 案を使う', open: openCompose, noClose: true, text: 'できた案だよ。よければ<b>「この案を使う」</b>を押そう。<br>タイトルと本文に入るよ。', find: ['[data-talk-use]'], block: true,
       allow: function () { return [talkPanel()]; }, actions: [{ label: '自分で書く', done: true }], signal: function () { return filled('#title') && filled('#body'); } });
     await check('⑥ タイトル', 'ここが<b>タイトル</b>。何を届けるのかを、ひとことで。<br>直したいところがあれば、直してね。', '#title');
     await check('⑥ 本文', 'ここが<b>本文</b>。あったこと、やってみたこと、わかったこと。<br>読みやすいか、見てみてね。', '#body');
     await check('⑥ タグ', 'ここは<b>タグ</b>。探している人が見つけやすくなる言葉だよ。<br>なければ、ひとつ入れてみよう（例：あいさつ）。', '#tags');
     await show('⑥ 整えてもらう', 'ちなみに、自分で書いたときは<b>「🧊 冷蔵庫くんに整えてもらう」</b>で、誤字や読みにくいところを、ぼくが直してあげる（1日3回まで）。', ['[data-proofread]'], 'わかった');
-    await guide({ step: '⑥ 届ける', text: 'じゅんびできた！<b>「知識を届ける」</b>を押そう。<br>きみの言葉が、だれかに届くよ。',
+    await guide({ step: '⑥ 届ける', open: openCompose, noClose: true, text: 'じゅんびできた！<b>「知識を届ける」</b>を押そう。<br>きみの言葉が、だれかに届くよ。',
       find: ['#publish'], block: 'untilClick', message: function (m) { if (m.type === 'emu-knowledge-post-added' && !m.edited && m.post && m.post.id) { T.evidence = { postId: m.post.id }; return true; } return false; } });
     /* 12/1 夜 オーナー「投稿演出の後に冷蔵庫くん出して」：投稿できた演出（桜・雪）が終わるのを待つ */
     T.quiet();
