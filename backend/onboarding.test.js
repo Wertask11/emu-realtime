@@ -65,10 +65,27 @@ test('Farewell completion is distinct from reward receipt, authenticated and ide
     const finished = await t.call('/finish', { method: 'POST', body: { version: 2 } });
     assert.equal(finished.status, 200); assert.equal(finished.body.onboarding.farewellVersion, 2);
     assert.equal((await t.call('/finish', { method: 'POST' })).body.already, true);
+    assert.equal((await t.call('/me?summary=1')).body.onboarding.linkReviewVersion, 0, 'old clients cannot claim the new explanation was shown');
+    const review = await t.call('/finish', { method: 'POST', body: { linkReviewVersion: 1 } });
+    assert.equal(review.body.already, false); assert.equal(review.body.onboarding.linkReviewVersion, 1);
+    assert.equal((await t.call('/finish', { method: 'POST', body: { linkReviewVersion: 1 } })).body.already, true);
     await t.passport('alias', '0x' + 'b'.repeat(40), 'SP-u1');
     assert.equal((await t.call('/me?summary=1', { user: 'alias' })).body.onboarding.farewellVersion, 2);
+    assert.equal((await t.call('/me?summary=1', { user: 'alias' })).body.onboarding.linkReviewVersion, 1);
     assert.equal(rewards(t.db).length, before, 'No extra rewards, deductions or transfers');
     assert.equal((await t.call('/me?summary=1')).body.onboarding.gifts.complete300, 1);
+  } finally { t.close(); }
+});
+
+test('An unlinked guest cannot complete the linking explanation even with an old reward receipt', async () => {
+  const t = await setup();
+  try {
+    await t.db.collection('sp_identities').doc('SP-u1').set({ spid: 'SP-u1', links: [{ kind: 'fb', provider: 'anonymous', subject: 'u1' }] });
+    await t.db.collection('sp_onboarding').doc('u1').set({ steps: Object.fromEntries(STEPS.map(s => [s, 1])), gifts: { complete300: 1 }, farewellVersion: 2 });
+    const result = await t.call('/finish', { method: 'POST', provider: 'anonymous', body: { linkReviewVersion: 1 } });
+    assert.equal(result.status, 409); assert.equal(result.body.error, 'LINK_REQUIRED');
+    assert.equal((await t.call('/me?summary=1', { provider: 'anonymous' })).body.onboarding.linkReviewVersion, 0);
+    assert.equal(rewards(t.db).length, 0);
   } finally { t.close(); }
 });
 

@@ -48,10 +48,12 @@ test('Real Auth/Firestore: farewell receipt survives reload, is owner-scoped and
   await db.collection('sp_onboarding').doc(user.uid).set({ steps: Object.fromEntries(STEPS.map(s => [s, 1])), gifts: { complete300: 1 }, done: true });
   const before = await db.collection('emuer_v2_rewards').limit(1000).get();
   assert.equal((await call('/finish', null, { version: 2 })).status, 401);
-  const result = await call('/finish', user, { version: 2 });
+  const result = await call('/finish', user, { version: 2, linkReviewVersion: 1 });
   assert.equal(result.status, 200); assert.equal(result.body.onboarding.farewellVersion, 2);
+  assert.equal(result.body.onboarding.linkReviewVersion, 1);
   assert.equal((await call('/finish', user, { version: 2 })).body.already, true);
   assert.equal((await call('/me?summary=1', user)).body.onboarding.farewellVersion, 2);
+  assert.equal((await call('/me?summary=1', user)).body.onboarding.linkReviewVersion, 1);
   const other = await makeUser(); assert.notEqual(other.user.uid, user.uid);
   assert.equal((await call('/finish', other.user, { version: 2 })).status, 409);
   assert.equal((await db.collection('sp_onboarding').doc(user.uid).get()).data().farewellVersion, 2);

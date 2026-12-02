@@ -138,10 +138,10 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     const u = new URL(r.request().url()), p = u.pathname.replace('/api/emu/onboarding', ''), body = r.request().postDataJSON?.() || {};
     let v = {};
     if (p === '/rollout') v = { rollout: 'all' };
-    else if (p === '/me') v = { onboarding: { steps: S.steps, done: false }, missions: mission(), earned: 0, cap: 1000 };
+    else if (p === '/me') v = { linked: true, guest: false, onboarding: { steps: S.steps, done: false }, missions: mission(), earned: 0, cap: 1000 };
     else if (p === '/progress') v = { ok:true, completed: u.searchParams.get('step') === 's08' ? S.n.cheer > 0 : S.n.try > 0 };
     else if (p === '/step') { S.steps[body.step] = 1; v = { onboarding: { steps: S.steps } }; }
-    else if (p === '/finish') { S.farewellVersion = 2; v = { ok: true, onboarding: { steps: S.steps, farewellVersion: 2 } }; }
+    else if (p === '/finish') { S.farewellVersion = 2; v = { ok: true, onboarding: { steps: S.steps, farewellVersion: 2, linkReviewVersion: 1 } }; }
     else if (p === '/gift') { S.gifts.push(body.kind); v = { ok: true, created: true, amount: body.kind === 'gift100' ? 100 : 300 }; }
     else if (p === '/api/emu/gifts/me') v = { ok: true, balance: 400 };
     await r.fulfill({ contentType: 'application/json', body: JSON.stringify(v), headers: { 'access-control-allow-origin': '*' } });
@@ -327,7 +327,8 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.locator('#obCoach .text', { hasText: '🏠' }).waitFor(); await next();
     /* ⑯ 聞く：説明 → 窓・モード → 質問ボタン → 聞いてみる → 答え → 窓を閉じる */
     await experienceReizo(page);
-    /* ⑰ 300 EMUER */
+    /* ⑰ Linked accounts also see all four ways to return, without logging in again. */
+    await page.getByRole('button', { name: '確認した・つぎへ' }).click();
     await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 8000 });
     assert.match(await page.locator('.ob-gift').innerText(), /アプリの中で使える EMUER：400 EMUER/, '受け取ったあとの残高を見せる');
     await page.click('.ob-gift button');
@@ -421,6 +422,7 @@ test('ゲスト：本物のパスポートの画面で ID・名前・写真・�
     await page.locator('#obCoach .text', { hasText: 'どれでつなぐ' }).waitFor();
     await page.click('#obCoach .ob-actions button:has-text("Google")');
     await page.locator('#obCoach .text', { hasText: 'つながった' }).waitFor({ timeout: 8000 }); await next();
+    await page.getByRole('button', { name: '確認した・つぎへ' }).click();
     /* 受け取れなかったときは、だまって止まらず、理由と「もう一度ためす」 */
     await page.locator('#obCoach .text', { hasText: '渡せなかった' }).waitFor({ timeout: 8000 });
     await page.click('#obCoach .ob-actions button:has-text("もう一度ためす")');
@@ -477,6 +479,7 @@ test('つなぐ方法が本人の別のパスポートのもの → そのパス
   S.steps = {};
   ({ ctx, page, errors } = await carryRun(() => { sessionStorage.setItem('emuOb.introSession', '1'); localStorage.setItem('emuOb.carry', JSON.stringify({ ticket: 'a'.repeat(32), method: 'google', at: Date.now() })); }, { guest: false, S }));
   try {
+    await page.getByRole('button', { name: '確認した・つぎへ' }).click();
     await page.locator('.ob-gift', { hasText: '+300 EMUER' }).waitFor({ timeout: 10000 });
     assert.equal(S.carried, 'a'.repeat(32));
     assert.equal(await page.evaluate(() => localStorage.getItem('emuOb.carry')), null, '券は1回で消す');
