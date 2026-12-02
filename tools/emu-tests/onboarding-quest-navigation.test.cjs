@@ -10,8 +10,8 @@ const PUB = path.resolve(__dirname, '../../frontend/public');
 let browser;
 before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
 after(async () => { await browser.close(); });
-for (const width of [390, 1440]) {
-  test(`${width}px: chapter ⑫ selects #001 in the real Quest screen and opens its actual report action`, async () => {
+for (const width of [390, 1440]) for (const screen of ['experiments', 'guild']) {
+  test(`${width}px: ${screen}: chapter ⑫ selects #001 in the real Quest screen and opens its actual report action`, async () => {
     const context = await browser.newContext({ viewport: { width, height: 850 } });
     const errors = [];
     await context.route('**/*', async route => {
@@ -27,9 +27,12 @@ for (const width of [390, 1440]) {
         window.openHall=()=>{f.srcdoc='<button class="gh-door" onclick="parent.openQuests()">LEARN</button>'};
         window.openQuests=()=>{f.removeAttribute('srcdoc');f.src='/schoolpark/dao.html';f.onload=()=>{
           const timer=setInterval(()=>{const app=f.contentWindow.app;if(!app)return;clearInterval(timer);
-            app.setState({screen:'experiments', quests:[
+            const quests=[{id:'special001',series:'special',questNumber:1,status:'OPEN',title:'特殊 #001 構造解剖'},
               {id:'other',series:'general',questNumber:2,status:'OPEN',title:'#002 別のクエスト'},
-              {id:'q001',series:'general',questNumber:1,status:'OPEN',title:'#001 Emuの知識を、やってみる'}]});},50)}};
+              {id:'q001',series:'general',questNumber:1,status:'OPEN',title:'#001 Emuの知識を、やってみる'}];
+            const guild={id:'learn',short:'LEARN',quests:[],votes:[]};
+            app.setState({screen:'${screen}',curGuild:guild,quests:[]});
+            window.__releaseQuests=()=>app.setState({quests,curGuild:{...guild,quests:quests.map(q=>({...q,open:app.openExp(q.id)}))}});},50)}};
         window.spDaoAppSafe=()=>f.contentWindow.app;
         window.openSpTryForm=(id)=>{window.__openedReport=id};
         </script><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script>` });
@@ -37,26 +40,32 @@ for (const width of [390, 1440]) {
       if (!file.startsWith(PUB + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return route.fulfill({ status: 404, body: '' });
       return route.fulfill({ contentType: ({ '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg' })[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
     });
-    const page = await context.newPage(); page.setDefaultTimeout(10000);
+    const page = await context.newPage(); page.setDefaultTimeout(25000);
     page.on('pageerror', e => errors.push(e.message));
     try {
-      await page.goto('http://onboarding.test/');
+      await page.goto('http://onboarding.test/',{waitUntil:'domcontentloaded'});
       await page.evaluate(() => { EmuOnboarding.chapters.find(c => c.step === 's12').run().catch(e => { window.__chapterError = e.message; }); });
-      await page.locator('#obCoach .primary').click();
+      await page.locator('#obCoach .primary').click({noWaitAfter:true});
       await page.locator('#obCoach .step', { hasText: 'ギルドホールへ' }).waitFor();
-      await page.frameLocator('#experience').locator('[data-tour="practice-guild"]').click();
+      await page.frameLocator('#experience').locator('[data-tour="practice-guild"]').click({noWaitAfter:true});
       await page.locator('#obCoach .step', { hasText: 'LEARN の扉' }).waitFor();
-      await page.frameLocator('#experience').locator('.gh-door').click();
+      await page.frameLocator('#experience').locator('.gh-door').click({noWaitAfter:true});
       await page.locator('#obCoach .step', { hasText: '#001' }).waitFor();
-      const target = page.frameLocator('#experience').locator('[data-tour="quest-list"]', { hasText: '#001' });
-      await target.click();
-      await page.locator('#obCoach .primary', { hasText: 'わかった' }).click();
+      await page.locator('#obCoach .text', { hasText: '読み込んでいるよ' }).waitFor();
+      assert.equal(await page.locator('#obCoach .text', { hasText: '並んでいるよ' }).count(), 0);
+      await page.getByRole('button', {name:'一覧を読み直す',exact:true}).click({noWaitAfter:true});
+      await page.waitForTimeout(9500); // longer than the former auto-reopen interval
+      assert.equal(await page.evaluate(()=>window.__chapterError||''),'');
+      await page.evaluate(()=>window.__releaseQuests());
+      const target = page.frameLocator('#experience').locator('[data-tour="quest-list"]', { hasText: '#001 Emuの知識' });
+      await target.click({noWaitAfter:true});
+      await page.locator('#obCoach .primary', { hasText: 'わかった' }).click({noWaitAfter:true});
       await page.locator('#obCoach .step', { hasText: 'やってみた記録' }).waitFor();
-      await page.frameLocator('#experience').locator('.sp-try-btn').click();
+      await page.frameLocator('#experience').locator('.sp-try-btn').click({noWaitAfter:true});
       await page.waitForFunction(() => window.__openedReport);
       assert.equal(await page.evaluate(() => window.__openedReport), 'q001');
       assert.equal(await page.evaluate(() => window.__chapterError || ''), '');
       assert.deepEqual(errors, []);
-    } finally { await context.close(); }
+    } catch(e) { console.error('Fixture diagnostics',JSON.stringify({errors,step:await page.locator('#obCoach .step').textContent().catch(()=>''),chapter:await page.evaluate(()=>window.__chapterError||'').catch(()=>'' )})); throw e; } finally { await context.close(); }
   });
 }
