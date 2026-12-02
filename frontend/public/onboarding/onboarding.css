@@ -178,3 +178,9 @@ html.ob-logo-hold #logoScreen { display: flex !important; position: fixed; inset
 /* ⑭ 歩くキー（12/1 夜） */
 .ob-keys{display:inline-flex;gap:3px;margin:0 3px;vertical-align:middle}
 .ob-keys kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid #cdb89a;border-bottom-width:3px;border-radius:6px;background:#fffaf0;color:#4a3826;font:700 12px/1.6 ui-monospace,monospace;text-align:center}
+
+/* Only while the adventure opens the real Passport to review linked logins.
+   Keep it above the login-bonus pill; the exit is outside the scrolling page. */
+#spPassport.ob-passport-links { z-index:100005; }
+#spPassport.ob-passport-links .ob-passport-return { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; background:#fffaf0; color:#3a2a20; border-bottom:2px solid #3a2a20; font:700 14px/1.4 system-ui,sans-serif; }
+#spPassport.ob-passport-links .ob-passport-return button { min-height:44px; padding:8px 12px; border:2px solid #3a2a20; border-radius:12px; background:#c4552b; color:white; font:inherit; white-space:nowrap; cursor:pointer; }
