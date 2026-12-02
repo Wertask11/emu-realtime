@@ -258,6 +258,8 @@
        先に白い画面でおおってから、文字の書体（Playfair Display）と音の準備を待つ（最大1.5秒）。そろってから落とす */
     bookCss();
     var s = scene('ob-brand'); s.tabIndex = 0; s.setAttribute('aria-label', 'SchoolPark。タップしてつぎへ');
+    // Remember the first input even while fonts/audio are still preparing.
+    var advance = tapOrWait(s, 0);
     var a = audio();
     var ready = [sleep(1500).then(function () { return 'late'; })];
     var waits = [];
@@ -281,7 +283,7 @@
     s.appendChild(dots); var tap = el('div', 'ob-tap', 'タップしてつぎへ'); tap.style.animationDelay = (allLanded + 900) / 1000 + 's, ' + (allLanded + 1500) / 1000 + 's'; s.appendChild(tap);
     var voiceTimer = setTimeout(voice, allLanded + 250);
     s.focus();
-    await tapOrWait(s, 0);
+    await advance;
     clearTimeout(voiceTimer); stopSceneSounds();
     /* 12/1 夜 オーナー「SchoolPark 画面と本の間に一瞬 Emu for SchoolPark の画面が出る」：
        本の画面ができるまで、この白い画面を残す（本の画面ができたら book() が外す）。1.5秒たっても本が出なければ外す */

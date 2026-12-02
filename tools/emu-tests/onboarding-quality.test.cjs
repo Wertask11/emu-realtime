@@ -236,3 +236,22 @@ test('MyCity: close the real 3D overlay before pointing at the existing room nav
     assert.equal(await page.evaluate(() => window.__rooms), 1); assert.equal(gifts(), 0);
   } finally { await context.close(); }
 });
+
+for (const input of ['pointer', 'Enter']) test(`SchoolPark remembers one early ${input} while its font is pending`, async () => {
+  const {page, context} = await open(390);
+  try {
+    await page.evaluate(() => {
+      window.AudioContext = undefined; window.webkitAudioContext = undefined;
+      const timeout = window.setTimeout;
+      window.setTimeout = (fn, ms, ...args) => ms === 1500 ? 0 : timeout(fn, ms, ...args);
+      document.fonts.load = () => new Promise(resolve => { window.__releaseFont = resolve; });
+      EmuOnboarding._brand().then(() => { window.__brandAdvanced = true; });
+    });
+    await page.locator('.ob-brand').waitFor();
+    assert.equal(await page.locator('.ob-brand-word').count(), 0, 'input occurs before font preparation finishes');
+    if (input === 'pointer') await page.mouse.click(12, 12);
+    else await page.locator('.ob-brand').press('Enter', {noWaitAfter:true});
+    await page.evaluate(() => window.__releaseFont([]));
+    await page.waitForFunction(() => window.__brandAdvanced === true);
+  } finally { await context.close(); }
+});
