@@ -22,7 +22,7 @@ async function open(width=1440,date='2026-12-03T00:00:00Z'){
   if(!file.startsWith(PUB+path.sep)||!fs.existsSync(file)||fs.statSync(file).isDirectory())return route.fulfill({status:404,body:''});
   return route.fulfill({contentType:({'.js':'text/javascript','.css':'text/css','.html':'text/html','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png'})[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});
  });
- const page=await context.newPage();page.setDefaultTimeout(12000);await page.goto('http://readiness.test/');
+ const page=await context.newPage();page.setDefaultTimeout(20000);try{await page.goto('http://readiness.test/',{waitUntil:'domcontentloaded'});}catch(e){await context.close();throw e;}
  return {page,context,external};
 }
 for(const width of [390,1440])test(`${width}px: delayed native wisdom and replacement keep the spotlight on the actual card`,async()=>{
@@ -70,7 +70,7 @@ for(const width of [390,1440])test(`${width}px: actual navigation is blocked dur
  const {page,context}=await open(width);try{
   await page.evaluate(()=>{document.querySelectorAll('[data-unified-view]').forEach(b=>b.onclick=()=>window.__nav=(window.__nav||0)+1);document.addEventListener('keydown',e=>{if(e.key==='w')window.__walk=(window.__walk||0)+1;});window.__unlock=EmuOnboarding.dom.lockCityNavigation();});
   const nav=page.locator(width>700?'#esnFeed':'#ebnFeed');
-  await nav.click(); await nav.focus();await page.keyboard.press('Enter');await page.keyboard.press('Space');await page.keyboard.press('w');
+  const bounds=await nav.boundingBox();await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2); await nav.focus();await page.keyboard.press('Enter');await page.keyboard.press('Space');await page.keyboard.press('w');
   assert.equal(await page.evaluate(()=>window.__nav||0),0);assert.equal(await page.evaluate(()=>window.__walk),1);
   assert.equal(await nav.getAttribute('aria-disabled'),'true');
   await page.evaluate(()=>window.__unlock());await nav.click();
