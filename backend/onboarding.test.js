@@ -69,9 +69,12 @@ test('Farewell completion is distinct from reward receipt, authenticated and ide
     const review = await t.call('/finish', { method: 'POST', body: { linkReviewVersion: 1 } });
     assert.equal(review.body.already, false); assert.equal(review.body.onboarding.linkReviewVersion, 1);
     assert.equal((await t.call('/finish', { method: 'POST', body: { linkReviewVersion: 1 } })).body.already, true);
+    const experience = await t.call('/finish', { method: 'POST', body: { linkReviewVersion: 2 } });
+    assert.equal(experience.body.already, false); assert.equal(experience.body.onboarding.linkReviewVersion, 2);
+    assert.equal((await t.call('/finish', { method: 'POST', body: { linkReviewVersion: 1 } })).body.onboarding.linkReviewVersion, 2);
     await t.passport('alias', '0x' + 'b'.repeat(40), 'SP-u1');
     assert.equal((await t.call('/me?summary=1', { user: 'alias' })).body.onboarding.farewellVersion, 2);
-    assert.equal((await t.call('/me?summary=1', { user: 'alias' })).body.onboarding.linkReviewVersion, 1);
+    assert.equal((await t.call('/me?summary=1', { user: 'alias' })).body.onboarding.linkReviewVersion, 2);
     assert.equal(rewards(t.db).length, before, 'No extra rewards, deductions or transfers');
     assert.equal((await t.call('/me?summary=1')).body.onboarding.gifts.complete300, 1);
   } finally { t.close(); }

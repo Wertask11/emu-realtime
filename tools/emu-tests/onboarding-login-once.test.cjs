@@ -20,7 +20,7 @@ async function open({ busy = false, selected = A, failure = 0, walletKind = 'met
     if (url.hostname === 'emu-realtime.onrender.com') {
       const endpoint = url.pathname.replace('/api/emu/onboarding', '');
       let data = { rollout: 'all' }, status = 200;
-      if (endpoint === '/me') { calls.reads++; data = { onboarding: { steps: calls.applied ? STEPS : {}, done: calls.applied, farewellVersion: calls.applied ? 2 : 0, linkReviewVersion: calls.applied ? 1 : 0, gifts: { complete300: 1 } }, linked: true, guest: false }; }
+      if (endpoint === '/me') { calls.reads++; data = { onboarding: { steps: calls.applied ? STEPS : {}, done: calls.applied, farewellVersion: calls.applied ? 2 : 0, linkReviewVersion: calls.applied ? 2 : 0, gifts: { complete300: 1 } }, linked: true, guest: false }; }
       if (endpoint === '/carry') {
         calls.carry.push(route.request().postDataJSON()); calls.applied = true;
         if (failure && calls.carry.length === 1) { status = failure; data = { error: failure === 401 ? 'AUTH_REQUIRED' : 'CARRY_FAILED' }; }

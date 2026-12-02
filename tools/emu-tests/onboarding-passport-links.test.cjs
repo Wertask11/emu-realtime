@@ -11,7 +11,7 @@ const source = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8');
 const ROOT = source.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
 const names = ['openSpPassport','closeSpPassport','_sppRow','_sppRowHtml','_sppDate','_sppProviderLabel','_spShortAddr','_sppIdentityHtml','_sppLinkLabel','_sppNoticeHtml','_sppSyncNav','_sppPageEls','_sppCurrentPage','_sppUpdateMore','_sppCancelTurn','sppLinkLogin','escapeHtml'];
 const native = names.map(n => n === 'escapeHtml' ? source.match(/function escapeHtml\(s\) \{[\s\S]*?^\}/m)[0] : grab(source, n)).join('\n');
-const boot = `window.connectedAccount='0x'+'a'.repeat(40);window.auth={currentUser:{uid:'fixture',isAnonymous:false}};window.emuAuthHeaders=async()=>({});window.SP_OPERATOR_ADDRS=[];window._chesEntered=false;
+const boot = `window.connectedAccount='0x'+'a'.repeat(40);window.auth={currentUser:{uid:'fixture',isAnonymous:false}};window.emuAuthHeaders=async()=>({});window.SP_OPERATOR_ADDRS=[];window._chesEntered=false;window.EmuObLink={status:async()=>({ok:true,schoolParkId:'SP-LOCAL-FIXTURE',methods:{line:true}}),result:()=>null,clearResult(){}};
 const SPP_PAGES=[{id:'sppPage1',label:'私は誰なのか'},{id:'sppPage2',label:'私は何をしてきたのか'},{id:'sppPage3',label:'私はどんな価値を渡してきたのか'}];let _sppTurning=false,_sppTurnTimers=[];const SPP_TURN_CLASSES=['spp-out','spp-out-back','spp-in','spp-in-back'];
 window._spPassport={uid:'fixture',spid:'SP-LOCAL-FIXTURE',name:'連携確認の見本',addr:window.connectedAccount,provider:'line',createdAt:1,tierLabel:'Emu for SchoolPark pro',spLive:true,spLinks:[{kind:'fb',provider:'line',subject:'line:fixture'}]};
 async function spPassportLoad(){if(window.__holdIdentity)await new Promise(r=>window.__releaseIdentity=r);return window._spPassport;}window.fbLib={doc(){return {};},async getDoc(){return {exists(){return false;}};}};function _sppBindSwipe(){}
@@ -33,7 +33,7 @@ async function open(width,height=740,holdIdentity=false){
    if(u.pathname.endsWith('/rollout'))data={rollout:'owner'};
    if(u.pathname.endsWith('/me'))data={onboarding:{steps:STEPS,done:true,gifts:{complete300:1},farewellVersion:2,linkReviewVersion:0},linked:true,guest:false};
    if(u.pathname.endsWith('/gift')){state.giftCalls++;data={ok:true,created:false};}
-   if(u.pathname.endsWith('/finish')){state.finishCalls++;data={ok:true,onboarding:{farewellVersion:2,linkReviewVersion:1}};}
+   if(u.pathname.endsWith('/finish')){state.finishCalls++;data={ok:true,onboarding:{farewellVersion:2,linkReviewVersion:2}};}
    if(u.pathname.endsWith('/mine'))data={stars:[]};
    return route.fulfill({json:data});
   }
@@ -47,7 +47,8 @@ async function open(width,height=740,holdIdentity=false){
  await page.goto('http://passport.test/');
  await page.evaluate(()=>{const b=document.createElement('div');b.id='fixtureBonus';b.style.cssText='position:fixed;z-index:9000;top:10px;left:12px;right:12px;height:72px;background:#fffaf0';b.textContent='今日のログインボーナス';document.body.append(b);window._chesEntered=true;EmuOnboarding.run();});
  await page.locator('.ob-brand').click();await page.locator('.ob-bookfx').click();
- await page.getByRole('button',{name:'連携を確認する',exact:true}).click().catch(async e=>{throw new Error(e.message+' ERRORS '+JSON.stringify(errors)+' COACH '+await page.locator('#obCoach').innerText().catch(()=>''));});
+ await page.locator('#obCoach .text',{hasText:'失くしちゃいけないから、つなげとこう'}).waitFor();await page.locator('#obCoach .primary').click();
+ await page.getByRole('button',{name:'パスポートを見る',exact:true}).click().catch(async e=>{throw new Error(e.message+' ERRORS '+JSON.stringify(errors)+' COACH '+await page.locator('#obCoach').innerText().catch(()=>''));});
  return {page,context,state,errors};
 }
 for(const [width,height] of [[375,740],[390,740],[412,740],[768,740],[1280,800],[1440,800],[1920,900],[390,460]])test(`${width}x${height}: real Passport focuses links and returns while optional records are still pending`,async()=>{
@@ -69,11 +70,11 @@ for(const [width,height] of [[375,740],[390,740],[412,740],[768,740],[1280,800],
   assert.match(await page.locator('#sppPage1').innerText(),/LINE/);
   await google.click();await page.waitForFunction(()=>window.__linkMethod==='google');
   assert.equal(await page.evaluate(()=>window.__linkPassport),'SP-LOCAL-FIXTURE');
-  await back.click();await page.getByRole('button',{name:'確認した・つぎへ'}).waitFor();
+  await back.click();await page.getByRole('button',{name:'このパスポートで続ける'}).waitFor();
   assert.equal(await page.locator('#spPassport').isVisible(),false);assert.equal(await page.locator('.ob-passport-return').count(),0);
   await page.evaluate(()=>window.__releaseRecords());
   assert.deepEqual(errors,[]);assert.equal(state.giftCalls,0);assert.equal(state.finishCalls,0);
-  if(width===390&&height===740){await page.getByRole('button',{name:'連携を確認する',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#sppPage1').scrollTop>0);await page.screenshot({path:'/workspace/outputs/onboarding-passport-links-20261202/links-390.png'});await page.locator('#spPassport .spp-close').click();await page.getByRole('button',{name:'確認した・つぎへ'}).waitFor();assert.equal(await page.locator('.ob-passport-return').count(),0);}
+  if(width===390&&height===740){await page.getByRole('button',{name:'パスポートを見る',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#sppPage1').scrollTop>0);await page.screenshot({path:'/workspace/outputs/onboarding-passport-links-20261202/links-390.png'});await page.locator('#spPassport .spp-close').click();await page.getByRole('button',{name:'このパスポートで続ける'}).waitFor();assert.equal(await page.locator('.ob-passport-return').count(),0);}
  }finally{await context.close();}
 });
 
@@ -92,7 +93,7 @@ test('Closing while identity itself is still loading immediately resumes the adv
  const {page,context,state}=await open(390,740,true);
  try{
   await page.getByRole('button',{name:'冒険にもどる',exact:true}).click();
-  await page.getByRole('button',{name:'確認した・つぎへ'}).waitFor({timeout:2000});
+  await page.getByRole('button',{name:'このパスポートで続ける'}).waitFor({timeout:2000});
   assert.equal(await page.locator('#spPassport').isVisible(),false);
   assert.equal(await page.locator('.ob-passport-return').count(),0);
   await page.evaluate(()=>window.__releaseIdentity());

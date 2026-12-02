@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const express = require('../../backend/node_modules/express');
 const admin = require('../../backend/node_modules/firebase-admin');
 const { initializeApp, deleteApp } = require('../quest-tests/node_modules/firebase/app');
-const { getAuth, connectAuthEmulator, signInAnonymously, EmailAuthProvider, linkWithCredential } = require('../quest-tests/node_modules/firebase/auth');
+const { getAuth, connectAuthEmulator, signInAnonymously, EmailAuthProvider, GoogleAuthProvider, signInWithCredential, sendSignInLinkToEmail, linkWithCredential } = require('../quest-tests/node_modules/firebase/auth');
 const { createIdentity } = require('../../backend/identity');
 const { createOnboardingRouter, STEPS } = require('../../backend/onboarding');
 let db, server, auth, client, base, identity;
@@ -42,18 +42,41 @@ async function makeUser() {
   await db.collection('user_profiles').doc(address).set({ displayName: 'エミュレーターの冒険者', avatar: 'data:image/png;base64,dGVzdA==' });
   return { user, address, p };
 }
+test('Native Auth: a Google account adds a real email-link credential without changing UID, Passport or saved post', async () => {
+  const stamp = Date.now(), email = 'google-' + stamp + '@example.invalid';
+  // Unsigned synthetic Google credentials are accepted ONLY by the Auth emulator.
+  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const token = encode({ alg: 'none', typ: 'JWT' }) + '.' + encode({ sub: 'google-' + stamp, email, email_verified: true, iat: Math.floor(stamp / 1000), exp: Math.floor(stamp / 1000) + 3600 }) + '.';
+  const user = (await signInWithCredential(auth, GoogleAuthProvider.credential(token))).user;
+  const uid = user.uid, address = '0x' + require('node:crypto').createHash('sha256').update(uid).digest('hex').slice(0, 40);
+  await db.collection('ches_accounts').doc(uid).set({ uid, provider: 'google', walletAddress: address });
+  const passport = await identity.resolveForUid(uid, { signInProvider: 'google.com' });
+  const post = db.collection('posts').doc('email-link-' + uid); await post.set({ address, title: 'メール連携前の投稿', body: '本人の記録' });
+  const target = 'email-' + stamp + '@example.invalid';
+  await sendSignInLinkToEmail(auth, target, { url: 'http://localhost/?obLink=email', handleCodeInApp: true });
+  const response = await fetch('http://' + process.env.FIREBASE_AUTH_EMULATOR_HOST + '/emulator/v1/projects/demo-onboarding/oobCodes');
+  assert.equal(response.status, 200);
+  const codes = (await response.json()).oobCodes || [], link = codes.find(row => row.email === target && row.requestType === 'EMAIL_SIGNIN');
+  assert.ok(link && link.oobLink, 'Use the real emulator-generated email link, never a production email');
+  await linkWithCredential(user, EmailAuthProvider.credentialWithLink(target, link.oobLink));
+  assert.equal(auth.currentUser.uid, uid);
+  assert.ok(auth.currentUser.providerData.some(provider => provider.providerId === 'google.com'));
+  assert.ok(auth.currentUser.providerData.some(provider => provider.providerId === 'password'));
+  assert.equal(await identity.findByUid(uid), passport.spid);
+  assert.equal((await post.get()).data().title, 'メール連携前の投稿');
+});
 test('Real Auth/Firestore: farewell receipt survives reload, is owner-scoped and never grants EMUER', async () => {
   const { user } = await makeUser();
   await linkWithCredential(user, EmailAuthProvider.credential('farewell-' + user.uid + '@example.invalid', 'Emulator-only-password-123'));
   await db.collection('sp_onboarding').doc(user.uid).set({ steps: Object.fromEntries(STEPS.map(s => [s, 1])), gifts: { complete300: 1 }, done: true });
   const before = await db.collection('emuer_v2_rewards').limit(1000).get();
   assert.equal((await call('/finish', null, { version: 2 })).status, 401);
-  const result = await call('/finish', user, { version: 2, linkReviewVersion: 1 });
+  const result = await call('/finish', user, { version: 2, linkReviewVersion: 2 });
   assert.equal(result.status, 200); assert.equal(result.body.onboarding.farewellVersion, 2);
-  assert.equal(result.body.onboarding.linkReviewVersion, 1);
+  assert.equal(result.body.onboarding.linkReviewVersion, 2);
   assert.equal((await call('/finish', user, { version: 2 })).body.already, true);
   assert.equal((await call('/me?summary=1', user)).body.onboarding.farewellVersion, 2);
-  assert.equal((await call('/me?summary=1', user)).body.onboarding.linkReviewVersion, 1);
+  assert.equal((await call('/me?summary=1', user)).body.onboarding.linkReviewVersion, 2);
   const other = await makeUser(); assert.notEqual(other.user.uid, user.uid);
   assert.equal((await call('/finish', other.user, { version: 2 })).status, 409);
   assert.equal((await db.collection('sp_onboarding').doc(user.uid).get()).data().farewellVersion, 2);

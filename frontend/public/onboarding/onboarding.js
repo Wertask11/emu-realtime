@@ -212,10 +212,11 @@
   async function headers() { return typeof w.emuAuthHeaders === 'function' ? await w.emuAuthHeaders(false) : {}; }
   async function api(path, body) {
     if (sessionChanged()) throw new Error('ACCOUNT_CHANGED');
+    var account = String(w.connectedAccount || ''), ownerUid = w.auth && w.auth.currentUser && w.auth.currentUser.uid;
     var h = Object.assign({ 'Content-Type': 'application/json' }, await headers());
-    var account = String(w.connectedAccount || '');
+    if (sessionChanged() || account !== String(w.connectedAccount || '') || ownerUid !== (w.auth && w.auth.currentUser && w.auth.currentUser.uid)) throw new Error('ACCOUNT_CHANGED');
     var r = await fetch(API + path, body ? { method: 'POST', headers: h, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) } : { headers: h, signal: AbortSignal.timeout(15000) });
-    if (account !== String(w.connectedAccount || '')) throw new Error('ACCOUNT_CHANGED');
+    if (account !== String(w.connectedAccount || '') || ownerUid !== (w.auth && w.auth.currentUser && w.auth.currentUser.uid)) throw new Error('ACCOUNT_CHANGED');
     var v = await r.json().catch(function () { return {}; });
     if (!r.ok) { var e = new Error(v.error || ('HTTP ' + r.status)); e.status = r.status; e.body = v; throw e; }
     return v;
@@ -582,7 +583,7 @@
      「体験とか終わって最後に、失くしちゃいけないから繋げとこう！でラインかグーグルかメールかウォレット追加させて」
      つないだら true。LINE・スマホの Google・メールはページを移るので、戻ってきたら（次の run で）結果を見て続ける。 */
   var LINK_LABEL = { line: 'LINE', google: 'Google', email: 'メール', wallet: 'ウォレット' };
-  var LINK_ERR = { IN_USE: 'は、もう別のパスポートで使われているみたい。ほかの方法を選んでね。', CANCELLED: 'は、途中でやめたみたい。もう一度か、ほかの方法を選んでね。', NO_WALLET: 'が、この端末で見つからなかったよ。ほかの方法を選んでね。', NOT_READY: 'は、いま使えないみたい。ほかの方法を選んでね。', WALLET_PENDING: 'に、確認待ちの画面が残っているみたい。ウォレットを開いて、その画面を閉じてから、もう一度押してね。', STATE_MISMATCH: 'から戻ったことを確認できなかったよ。もう一度この画面からつないでね。', FAILED: 'でつなげなかったよ。もう一度か、ほかの方法を選んでね。', BAD_EMAIL: 'アドレスの形がちがうみたい。' };
+  var LINK_ERR = { IN_USE: 'は、もう別のパスポートで使われているみたい。ほかの方法を選んでね。', CANCELLED: 'は、途中でやめたみたい。もう一度か、ほかの方法を選んでね。', NO_WALLET: 'が、この端末で見つからなかったよ。ほかの方法を選んでね。', NOT_READY: 'は、いま使えないみたい。ほかの方法を選んでね。', WALLET_PENDING: 'に、確認待ちの画面が残っているみたい。ウォレットを開いて、その画面を閉じてから、もう一度押してね。', STATE_MISMATCH: 'から戻ったことを確認できなかったよ。もう一度この画面からつないでね。', FAILED: 'でつなげなかったよ。もう一度か、ほかの方法を選んでね。', BAD_EMAIL: 'アドレスの形がちがうみたい。', STORAGE_UNAVAILABLE: 'の続きをこの端末に保存できなかったよ。ブラウザーの保存設定を確かめてね。' };
   async function connect(intro) {
     var L = w.EmuObLink; if (!L) throw new Error('LINK_UNAVAILABLE');
     point(null);
@@ -614,6 +615,76 @@
       if (r && r.error === 'BACK') { note = ''; continue; }
       if (r && r.error === 'IN_USE') { if (await offerSwitch(method, r)) return new Promise(function () {}); note = ''; continue; }
       note = '<span class="ob-msg">' + (method === 'email' && r && r.error === 'BAD_EMAIL' ? LINK_ERR.BAD_EMAIL : walletNote(method, r) || LINK_LABEL[method] + (LINK_ERR[(r && r.error) || 'FAILED'] || LINK_ERR.FAILED)) + '</span><br>';
+    }
+  }
+  // The adventure ends by protecting this Passport, not by asking the person
+  // to confirm an unseen settings page. All four entry points stay here.
+  async function protectPassport() {
+    var L = w.EmuObLink; if (!L || !L.status) throw new Error('LINK_UNAVAILABLE');
+    var sourceUid = w.auth && w.auth.currentUser && w.auth.currentUser.uid;
+    async function speak(options) {
+      var timer;
+      try { return await Promise.race([say(options), new Promise(function (_, reject) { timer = setInterval(function () { if (sessionChanged()) reject(new Error('ACCOUNT_CHANGED')); }, 200); })]); }
+      finally { clearInterval(timer); }
+    }
+    point(null);
+    await speak({ step: '⑰ なくさないように', text: 'きみの名前も、届けた知識も、EMUER も、このパスポートにつまっているよ。<br>ゲストのまま端末をなくしたり、ブラウザーのデータを消したりすると、戻れなくなることがあるんだ。<br><b>失くしちゃいけないから、つなげとこう！</b>' });
+    async function readStatus() {
+      for (;;) {
+        var state = null, error = null, timer;
+        var reading = Promise.resolve(L.returning && L.pending ? L.pending : null).then(function () { if (sessionChanged()) throw new Error('ACCOUNT_CHANGED'); return L.status(); });
+        await speak({ step: '⑰ つなげよう', text: 'いまのパスポートのつながりを読み込んでいるよ…', actions: [], wait: Promise.race([reading, new Promise(function (_, reject) { timer = setTimeout(function () { reject(new Error('LINK_TIMEOUT')); }, 15000); })]).then(function (v) { state = v; return 0; }, function (e) { error = e; return 0; }).finally(function () { clearTimeout(timer); }) });
+        if (sessionChanged() || (error && error.message === 'ACCOUNT_CHANGED')) throw new Error('ACCOUNT_CHANGED');
+        if (!error && state && state.ok && state.schoolParkId && state.methods) return state;
+        await speak({ step: '⑰ つながりを読み込めなかったよ', text: '通信を確かめて、もう一度読み込もう。<br>入り直したり、新しいパスポートを作ったりする必要はないよ。', actions: [{ label: 'もう一度読み込む', primary: true }] });
+      }
+    }
+    var status = await readStatus(), passportId = status.schoolParkId, note = '';
+    var previous = L.result(); if (previous) { L.clearResult(); note = previous.ok && status.methods[previous.method] ? LINK_LABEL[previous.method] + ' につながったよ！' : LINK_LABEL[previous.method] + (LINK_ERR[previous.error] || LINK_ERR.FAILED); }
+    var details = { line: 'LINEアプリで本人確認', google: 'Googleアカウントで本人確認', email: '届いたリンクをこの端末で開く', wallet: '持ち主を確かめる署名・手数料なし' };
+    for (;;) {
+      if (sessionChanged()) throw new Error('ACCOUNT_CHANGED');
+      var hasLink = Object.keys(status.methods).some(function (key) { return status.methods[key]; }), choose;
+      var chosen = new Promise(function (resolve) { choose = resolve; });
+      var picked = await speak({ step: '⑰ つなげよう', text: (note ? '<span class="ob-msg">' + esc(note) + '</span><br>' : '') + 'どれでつなぐ？<br><b>同じパスポートのまま</b>、次からも戻ってこられるよ。',
+        extra: function (extra) {
+          var grid = el('div', 'ob-link-methods');
+          ['line', 'google', 'email', 'wallet'].forEach(function (method) {
+            var linked = !!status.methods[method], button = el('button', linked ? 'is-linked' : ''); button.type = 'button'; button.disabled = linked; button.dataset.obLink = method;
+            button.setAttribute('aria-label', LINK_LABEL[method] + (linked ? '（連携済み）' : 'につなぐ'));
+            button.appendChild(el('b', '', LINK_LABEL[method])); button.appendChild(el('span', '', linked ? 'つながっているよ' : 'つなぐ')); button.appendChild(el('small', '', details[method]));
+            button.onclick = function () { choose(method); }; grid.appendChild(button);
+          }); extra.appendChild(grid);
+        },
+        actions: [{ label: hasLink ? 'このパスポートで続ける' : 'あとでつなぐ', primary: hasLink }, { label: 'パスポートを見る', cls: 'quiet' }], wait: chosen });
+      if (sessionChanged()) throw new Error('ACCOUNT_CHANGED');
+      if (picked === 0) {
+        if (hasLink) { await freshToken(); return true; }
+        await speak({ step: '⑰ 続きはここから', text: 'つなぐところは、次に開いたときにも案内するね。<br>さいごの300 EMUERは、パスポートをつないでから受け取れるよ。' }); return false;
+      }
+      if (picked === 1) {
+        quiet();
+        if (await openLinkPassport()) { try { await waitFor(function () { return sessionChanged() || !d.body.classList.contains('sp-passport-open'); }, 0); } finally { clearLinkPassport(); if (sessionChanged()) await closePassport(); } }
+        status = await readStatus(); if (status.schoolParkId !== passportId) throw new Error('PASSPORT_CHANGED'); continue;
+      }
+      var method = picked; if (!Object.prototype.hasOwnProperty.call(LINK_LABEL, method)) continue;
+      var explanation = { line: 'LINEを開いて本人確認するよ。戻ったら、このパスポートにLINEをつなぐよ。', google: '使いたいGoogleアカウントを選んで本人確認するよ。投稿もEMUERも、同じパスポートに残るよ。', email: 'メールにログイン用のリンクを送るよ。この端末で開くと、いまのパスポートにメールをつなげられるよ。', wallet: '使うウォレットを選んで、持ち主であることを署名で確かめるよ。送金や購入ではなく、手数料はかからないよ。' };
+      if (await speak({ step: '⑰ ' + LINK_LABEL[method], text: explanation[method], actions: [{ label: LINK_LABEL[method] + 'につなぐ', primary: true }, { label: 'もどる' }] }) !== 0) continue;
+      if (sessionChanged()) throw new Error('ACCOUNT_CHANGED');
+      var result;
+      if (method === 'email') result = await connectEmail(speak, sourceUid);
+      else await speak({ step: '⑰ ' + LINK_LABEL[method], text: LINK_LABEL[method] + ' につないでいます…', actions: [], wait: Promise.resolve().then(function () { return L[method](sourceUid); }).then(function (r) { result = r; return 0; }, function () { result = { ok: false, error: 'FAILED' }; return 0; }) });
+      if (result && result.error === 'REDIRECT') return new Promise(function () {});
+      if (sessionChanged()) throw new Error('ACCOUNT_CHANGED');
+      L.clearResult();
+      if (result && result.ok) {
+        await freshToken(); status = await readStatus();
+        if (status.schoolParkId !== passportId) throw new Error('PASSPORT_CHANGED');
+        if (status.methods[method]) { await speak({ step: '⑰ つながった！', text: '<b>' + LINK_LABEL[method] + '</b> につながったよ！<br>次は ' + LINK_LABEL[method] + ' で、<b>同じパスポート</b>に戻ってこられるよ。名前も投稿もEMUERも、そのままだよ。' }); note = ''; }
+        else note = LINK_LABEL[method] + ' のつながりは、まだ確認できなかったよ。もう一度確かめてから進もう。';
+      } else if (result && result.error === 'IN_USE' && !hasLink && isGuest()) {
+        if (await offerSwitch(method, result)) return new Promise(function () {}); note = '';
+      } else note = method === 'email' && result && result.error === 'BACK' ? '' : walletNote(method, result) || LINK_LABEL[method] + (LINK_ERR[result && result.error] || LINK_ERR.FAILED);
     }
   }
   /* 12/1 夜 オーナー「俺なんだけど」「ウォレット以外のログインというか連携もちゃんとして」：
@@ -673,18 +744,20 @@
     if (r.error === 'FAILED' && r.detail) return 'ウォレットでつなげなかったよ（' + r.detail.replace(/[<>&"']/g, '') + '）。もう一度か、ほかの方法を選んでね。';
     return '';
   }
-  async function connectEmail() {
-    var L = w.EmuObLink, input;
-    var i = await say({ step: '⑰ メール', text: 'メールアドレスを入れてね。<b>ログイン用のリンク</b>を送るよ。<br>届いたリンクを、<b>この端末</b>で開くとつながるよ。',
+  async function connectEmail(speaker, expectedUid) {
+    var L = w.EmuObLink, input, speak = speaker || say;
+    var i = await speak({ step: '⑰ メール', text: 'メールアドレスを入れてね。<b>ログイン用のリンク</b>を送るよ。<br>届いたリンクを、<b>この端末</b>で開くとつながるよ。',
       extra: function (x) { var f = el('div', 'ob-field'); input = el('input'); input.type = 'email'; input.placeholder = 'example@mail.com'; input.setAttribute('aria-label', 'メールアドレス'); f.appendChild(input); f.appendChild(el('div', 'ob-msg')); x.appendChild(f); setTimeout(function () { input.focus(); }, 50); },
       actions: [{ label: '送る', primary: true, onClick: function (btn) {
+        if (sessionChanged()) return true;
         var msg = btn.closest('.ob-bubble').querySelector('.ob-msg'); btn.disabled = true; msg.textContent = '送っています…';
-        return L.email(input.value).then(function (r) { if (r.ok) return true; btn.disabled = false; msg.textContent = r.error === 'BAD_EMAIL' ? LINK_ERR.BAD_EMAIL : 'メール' + LINK_ERR.FAILED; return false; });
+        return L.email(input.value, expectedUid).then(function (r) { if (r.ok) return true; btn.disabled = false; msg.textContent = r.error === 'BAD_EMAIL' ? LINK_ERR.BAD_EMAIL : 'メール' + LINK_ERR.FAILED; return false; });
       } }, { label: 'もどる' }] });
+    if (sessionChanged()) throw new Error('ACCOUNT_CHANGED');
     if (i === 1) return { ok: false, error: 'BACK' };
     /* リンクが開かれる（同じ端末の別のタブでもよい）まで待つ */
     var back = false;
-    await say({ step: '⑰ メール', text: 'メールを送ったよ！📮<br>届いたリンクを開いてね。つながったら、ここも先へ進むよ。',
+    await speak({ step: '⑰ メール', text: 'メールを送ったよ！📮<br>届いたリンクを開いてね。つながったら、ここも先へ進むよ。',
       actions: [{ label: 'ほかの方法にする', onClick: function () { back = true; return true; } }],
       wait: waitFor(function () { var v = L.result(); return v && v.method === 'email' ? 1 : null; }, 0) });
     if (back) return { ok: false, error: 'BACK' };
@@ -726,8 +799,8 @@
   }
 
   /* ───────── 段取り ───────── */
-  var running = false, currentStep = '', entryPending = false, introPromise = null, runOwner = '';
-  function sessionChanged() { return !!runOwner && runOwner !== String(w.connectedAccount || ''); }
+  var running = false, currentStep = '', entryPending = false, introPromise = null, runOwner = '', runOwnerUid = '';
+  function sessionChanged() { return !!runOwner && (runOwner !== String(w.connectedAccount || '') || (runOwnerUid && runOwnerUid !== (w.auth && w.auth.currentUser && w.auth.currentUser.uid))); }
   var CHAPTERS = [];
   function introduction() {
     if (!introPromise) introPromise = (async function () {
@@ -765,6 +838,7 @@
       if (w.SpPassportWelcome) w.SpPassportWelcome.close();
       if (!await waitFor(function () { return w.connectedAccount && typeof w.emuAuthHeaders === 'function'; }, 20000)) throw new Error('LOGIN_NOT_READY');
       runOwner = String(w.connectedAccount || '');
+      runOwnerUid = w.auth && w.auth.currentUser && w.auth.currentUser.uid || '';
       /* 12/1 夜 オーナー「遅い」：作ったばかりのゲストは、進み具合を読むのと同時にパスポートを開きはじめる */
       if (isGuest() && w._obFreshGuest) { w._obFreshGuest = false; prePassport = openPassport(); }
       await load();
@@ -804,11 +878,11 @@
       await say({ step: '続きから再開できます', text: '画面か保存を確認できなかったよ。<br>通信を確かめて、もう一度開こう。完了していない体験は、そのまま残してあるよ。', actions: [{ label: 'もう一度開く', primary: true }] });
       queueMicrotask(function () { run(); });
       return;
-    } finally { running = false; runOwner = ''; }
+    } finally { running = false; runOwner = ''; runOwnerUid = ''; }
   }
-  function needsFinale() { return !!me && (!(me.onboarding.gifts || {}).complete300 || Number(me.onboarding.farewellVersion || 0) < 2 || Number(me.onboarding.linkReviewVersion || 0) < 1); }
+  function needsFinale() { return !!me && (!(me.onboarding.gifts || {}).complete300 || Number(me.onboarding.farewellVersion || 0) < 2 || Number(me.onboarding.linkReviewVersion || 0) < 2); }
   var STEP_ALL = ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16'];
-  var TOOLS = { esc: esc, release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, openPassport: openPassport, openLinkPassport: openLinkPassport, clearLinkPassport: clearLinkPassport, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
+  var TOOLS = { esc: esc, release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, protectPassport: protectPassport, openPassport: openPassport, openLinkPassport: openLinkPassport, clearLinkPassport: clearLinkPassport, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
 
   /* 入口はひとつ。ロゴの連打・認証復帰が重なっても演出と案内を二重に開始しない。 */
   d.addEventListener('click', function (e) {

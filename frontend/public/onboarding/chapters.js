@@ -635,26 +635,9 @@
     if (L && L.pending) { await Promise.race([L.pending, T.sleep(20000)]); }
     var me = null; try { me = await T.load(); } catch (e) {}
     if (!me) throw new Error('LINK_STATUS_UNAVAILABLE');
-    if (!me.linked || (L && L.result())) {
-      var ok = await T.connect();
-      if (!ok) { T.quiet(); return false; }
-      me = await T.load();
-    }
-    // Linking is still required for guests. Already-linked people also need to
-    // learn how to return to this Passport, without signing in a second time.
-    for (;;) {
-      if (!me || !me.linked) throw new Error('LINK_STATUS_UNCONFIRMED');
-      var review = await T.say({ step: '⑰ パスポートの紐付け', text: '<b>LINE・Google・メール・ウォレット</b>は、きみのパスポートへ戻るための入口だよ。<br>いまのパスポートには、戻れる入口がつながっているよ。<b>4つ全部をつなぐ必要はない</b>んだ。<br><b>パスポートの「連携ログイン方法」「連携ウォレット」</b>で、実際につながっているものを確かめられるよ。追加するときも、新しいパスポートを作らず、同じ番号につなごう。<br>次に入るときは、つないだ方法を使ってね。', actions: [{ label: '連携を確認する' }, { label: '確認した・つぎへ', primary: true }] });
-      if (review !== 0) break;
-      T.quiet();
-      if (!(await T.openLinkPassport())) { await T.say({ step: '⑰ 連携の確認', text: 'パスポートを開けなかったよ。通信を確かめて、もう一度確認しよう。', actions: [{ label: 'もう一度', primary: true }] }); continue; }
-      // Leave the real Passport controls available. Closing it resumes here;
-      // no overlay covers provider/close buttons and no login runs by itself.
-      try { await T.waitFor(function () { return T.sessionChanged() || !d.body.classList.contains('sp-passport-open'); }, 0); }
-      finally { T.clearLinkPassport(); if (T.sessionChanged() && typeof w.closeSpPassport === 'function') w.closeSpPassport(); }
-      if (T.sessionChanged()) return false;
-      me = await T.load();
-    }
+    if (!(await T.protectPassport())) { T.quiet(); return false; }
+    me = await T.load();
+    if (!me.linked) throw new Error('LINK_STATUS_UNCONFIRMED');
     /* 12/1 夜 オーナー「プレゼント貰えない・もらったかわからない」：受け取れたら残高といっしょに見せる。もう受け取っていたら、そう言う。
        受け取れなかったら、理由を言って、もう一度ためせるようにする（黙って止まらない） */
     var gift = me && me.onboarding && me.onboarding.gifts && me.onboarding.gifts.complete300 ? { ok: true, created: false } : null;
@@ -678,7 +661,7 @@
     if (T.sessionChanged()) return false;
     await T.say({ step: '⑰ これからは自由に', text: 'はじめての冒険、おつかれさま！<br>これからは<b>自由に遊んでみてね</b>。読む、書く、試す、街を歩く…気になることからで大丈夫。<br>困ったときは、いつでもぼくを呼んでね！', actions: [{ label: '自由に遊んでみる', primary: true }] });
     for (;;) {
-      try { var finished = await T.api('/finish', { version: 2, linkReviewVersion: 1 }); if (!finished.ok || !finished.onboarding || Number(finished.onboarding.farewellVersion || 0) < 2 || Number(finished.onboarding.linkReviewVersion || 0) < 1) throw new Error('FINISH_UNCONFIRMED'); break; }
+      try { var finished = await T.api('/finish', { version: 2, linkReviewVersion: 2 }); if (!finished.ok || !finished.onboarding || Number(finished.onboarding.farewellVersion || 0) < 2 || Number(finished.onboarding.linkReviewVersion || 0) < 2) throw new Error('FINISH_UNCONFIRMED'); break; }
       catch (_) { if (T.sessionChanged()) return false; await T.say({ step: '⑰ 続きは保存されています', text: '最後の確認を保存できなかったよ。<br>プレゼントは受取済みのままだから、もう一度確認してみよう。', actions: [{ label: '保存をもう一度確認する', primary: true }] }); }
     }
     T.quiet();

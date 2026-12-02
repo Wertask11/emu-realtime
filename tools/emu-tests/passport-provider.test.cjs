@@ -19,3 +19,18 @@ test('ほかの入り方はこれまでどおり', () => {
   assert.equal(label('custom', 'wallet:0xabc'), 'ウォレット');
   assert.equal(label('', 'abc'), '不明');
 });
+
+
+test('Google/email added to a LINE or wallet UID show their actual sign-in provider',()=>{
+ assert.equal(label('google.com','line:original'),'Google');
+ assert.equal(label('password','wallet:0xabc'),'メール');
+});
+test('Passport displays actual SDK-linked providers only for the same UID',()=>{
+ const current={uid:'line:original',providerData:[{providerId:'google.com'},{providerId:'password'}]};
+ const {_sppCurrentLinks:links}=build(readHtml('frontend/public/index.html'),['_sppCurrentLinks'],{window:{auth:{currentUser:current}}});
+ const stored=[{kind:'fb',provider:'line'}];
+ assert.deepEqual(links(stored,current.uid).map(l=>l.provider),['line','google','email']);
+ assert.deepEqual(stored,[{kind:'fb',provider:'line'}]);
+ assert.deepEqual(links(stored,'another'),stored);
+ assert.equal(links([{kind:'fb',provider:'google'}],current.uid).length,2);
+});
