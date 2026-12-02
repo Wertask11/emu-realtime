@@ -47,7 +47,7 @@
     }
     return null;
   }
-  function rectProxy(target) {
+  function rectProxy(target, avoid) {
     return { getBoundingClientRect: function () {
       if (!target.isConnected || !target.ownerDocument.defaultView) return { left: 0, top: 0, width: 0, height: 0 };
       var r = target.getBoundingClientRect(), x = r.left, y = r.top, width = r.width, height = r.height, win = target.ownerDocument.defaultView;
@@ -56,7 +56,12 @@
         var sx = frame.offsetWidth ? fr.width / frame.offsetWidth : 1, sy = frame.offsetHeight ? fr.height / frame.offsetHeight : 1;
         x = fr.left + (x + frame.clientLeft) * sx; y = fr.top + (y + frame.clientTop) * sy; width *= sx; height *= sy; win = win.parent;
       }
-      return { left: Math.max(0, x), top: Math.max(0, y), width: Math.max(0, Math.min(innerWidth, x + width) - Math.max(0, x)), height: Math.max(0, Math.min(innerHeight, y + height) - Math.max(0, y)) };
+      var left = Math.max(0, x), top = Math.max(0, y), right = Math.min(innerWidth, x + width), bottom = Math.min(innerHeight, y + height);
+      (avoid || []).filter(Boolean).forEach(function (el) {
+        var extra = rectProxy(el).getBoundingClientRect(); if (!extra.width || !extra.height) return;
+        left = Math.min(left, extra.left); top = Math.min(top, extra.top); right = Math.max(right, extra.left + extra.width); bottom = Math.max(bottom, extra.top + extra.height);
+      });
+      return { left: left, top: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
     } };
   }
   // One scoped listener set per instruction, including newly mounted same-origin frames.
@@ -156,7 +161,7 @@
         if (next && next !== target) { target = next; target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
         /* 押したあと、結果（保存・送信）を待つあいだは光と暗さを消す（理由を選ぶ窓などがグレーに沈まないように） */
         if (clicked && (o.signal || o.message) && (!o.block || o.block === 'untilClick')) { if (!released) { released = true; T.release(); } }
-        else if (target) T.point(function () { var current = find(o.find); return current ? rectProxy(current) : null; });
+        else if (target) T.point(function () { var current = find(o.find); return current ? rectProxy(current, o.avoid ? o.avoid() : []) : null; });
         /* 押したあと、結果を待つあいだは「〜しているよ。待ってね」に変える（前は「押そう」のままだった） */
         /* busy は true（busyText を出す）か、出したい文。状態が変わったら言葉を変え、もとに戻ったら元の言葉にもどす */
         if (o.busy) {
@@ -282,20 +287,17 @@
     await guide({ step: '⑥ テーマ', open: openCompose, noClose: true, text: 'まずは<b>テーマ</b>。どんなお話か、<b>近いものを選んでね</b>。', find: ['#composeThemes', '#composeThemeFold'], block: true,
       signal: function (st) { return st.clicked && !!find('#composeThemes button.active, #composeThemes [aria-pressed="true"], #composeThemes [aria-checked="true"]') || ((find('#composeThemeFold [data-theme-now]') || {}).textContent || '') !== themeBefore; } });
     await guide({ step: '⑥ 話して書く', open: openCompose, noClose: true, text: '今回は特別に、<b>ぼくがお手伝いするよ！</b><br><b>「冷蔵庫くんと話して書く」</b>を押してね。', find: [{ text: /冷蔵庫くんと話して書く/ }], block: true });
-    /* 12/1 夜 オーナー「話してないのにこれはおかしい」：まず話す（書いて送る → ぼくの返事）→ 話せたら まとめる → 案を使う。
-       まとめる回数（1日3回）を使い切っているときは「自分で書く」で、タイトルと本文を自分で書く */
+    /* 会話は本人が「投稿用にまとめて」を選ぶまで続ける。
+       最初の返事だけで会話を切り上げさせない。既存の会話・下書き生成は変更しない。 */
     var talkPanel = function () { return find('[data-talk-panel]'); };
-    var talked = function () {
-      var log = find('[data-talk-log]'); if (!log || find('[data-talk-typing]')) return false;
-      var rows = [].slice.call(log.children), mine = rows.filter(function (r) { return /flex-end/.test(r.getAttribute('style') || ''); });
-      return mine.length > 0 && rows[rows.length - 1] !== mine[mine.length - 1];
+    var drafted = function () {
+      var p = find('[data-talk-preview]');
+      return !!p && ['[data-talk-preview-title]', '[data-talk-preview-body]'].every(function (sel) {
+        var item = p.querySelector(sel); return item && item.textContent.trim();
+      });
     };
-    var drafted = function () { var p = find('[data-talk-preview]'); return !!p || (filled('#title') && filled('#body')); };
-    await guide({ step: '⑥ 話してみよう', open: openCompose, noClose: true, text: '下の欄に、<b>あったこと・やってみたこと</b>を書いて<b>「送る」</b>を押してね。<br>例：「今日、はじめて朝ごはんを自分で作った」<br>ぼくが返事をするよ。', find: ['[data-talk-input]', { text: /冷蔵庫くんと話して書く/ }], block: true,
-      allow: function () { return [talkPanel()]; }, signal: function () { return talked() || drafted(); } });
-    if (!drafted()) await guide({ step: '⑥ まとめる', open: openCompose, noClose: true, text: '話してくれてありがとう！<br>もう少し話してもいいよ。話せたら<b>「📝 投稿用にまとめて」</b>を押そう。タイトルと本文の案を作るよ。<br><small>（まとめるのは1日3回まで。使い切っていたら「自分で書く」でOK）</small>',
-      find: [{ sel: '[data-talk-draft]', enabled: true }, '[data-talk-draft]', { text: /冷蔵庫くんと話して書く/ }], block: true, allow: function () { return [talkPanel()]; },
-      actions: [{ label: '自分で書く', done: true }], signal: drafted });
+    await guide({ step: '⑥ 話してみよう', open: openCompose, noClose: true, text: '下の欄に、<b>あったこと・やってみたこと</b>を書いて<b>「送る」</b>を押してね。<br>ぼくの質問に答えながら、何度でも話を続けられるよ。<br>話したいところまで話せたら、会話の下の<b>まとめるボタン</b>で投稿の案にできるよ。', find: ['[data-talk-input]', { text: /冷蔵庫くんと話して書く/ }], block: true,
+      allow: function () { return [talkPanel()]; }, avoid: function () { return [find('[data-talk-send]'), find('[data-talk-draft]')]; }, actions: [{ label: '自分で書く', done: true }], signal: drafted });
     if (find('[data-talk-preview]') && !(filled('#title') && filled('#body'))) await guide({ step: '⑥ 案を使う', open: openCompose, noClose: true, text: 'できた案だよ。よければ<b>「この案を使う」</b>を押そう。<br>タイトルと本文に入るよ。', find: ['[data-talk-use]'], block: true,
       allow: function () { return [talkPanel()]; }, actions: [{ label: '自分で書く', done: true }], signal: function () { return filled('#title') && filled('#body'); } });
     await check('⑥ タイトル', 'ここが<b>タイトル</b>。何を届けるのかを、ひとことで。<br>直したいところがあれば、直してね。', '#title');
@@ -427,7 +429,14 @@
     if (find('#mixStage .lx-boom')) await nice('ボン！💥 今回は、新しい発見が出なかったみたい。<br>それも実験のうち！ 知識を入れ替えると、また試せるよ。');
     else if (find('#mixStage.done .mix-result.error')) await nice('うまく混ざらなかったみたい（混み合っているのかも）。<br>掛け合わせは、あとでまた試せるよ。つぎへ進もう！');
     /* 12/1 夜（本番で通して確認）：まん中の吹き出しが発見の文にかぶっていた。発見を光らせて、吹き出しは横に */
-    else await show('⑩ 新しい発見', '混ざった！⚗️ これが<b>新しい発見</b>。<br>まだ確かめていない仮説だから、試して確かめていけるよ。', ['#mixStage .mix-result'], 'つぎへ ›');
+    else {
+      var feedback = find('#mixActMsg');
+      await guide({ step: '⑩ 発見を公開する', text: '混ざった！⚗️ これが<b>新しい発見</b>。<br>まだ確かめていない仮説として、内容と参照元を読んでね。<br>届けてよい内容なら、<b>「公開する」</b>を押して、みんなの新しい発見に載せよう。',
+        find: ['#mixActions [data-act="public"]'], block: true,
+        busy: function () { feedback = find('#mixActMsg') || feedback; var b = find('#mixActions [data-act="public"]'); return b && b.disabled ? '公開しています…<br>保存できるまで待ってね。' : feedback && feedback.classList.contains('error') ? '公開できなかったよ。<br>' + T.esc(feedback.textContent || '') + '<br>内容を残したまま、もう一度「公開する」で試せるよ。' : ''; },
+        signal: function (st) { feedback = find('#mixActMsg') || feedback; return st.clicked && feedback && !feedback.classList.contains('error') && /^公開しました/.test(feedback.textContent || ''); } });
+      await nice('公開できたよ！「みんなの新しい発見」で、あとから読み返せるよ。');
+    }
   } });
 
   /* ⑪ ナレッジテキスト（12/1 夜 オーナー「ナレッジテキストのボタンからちゃんと選ばせて」「ほかは押せないように」「ちゃんと誘導・フォーカス」「役に立った押せない」） */
@@ -502,13 +511,18 @@
     await guide({ step: '⑫ やってみた記録', text: '下のほうの<b>「やってみた記録を書く」</b>を押そう。<br>記録を出すと、このクエストを受けたことにもなるよ。', find: ['.sp-try-btn'], block: true });
     var sheet = function () { return d.getElementById('spTrySheet'); };
     await T.waitFor(function () { return find('#stDid'); }, 8000);
-    await guide({ step: '⑫ 試した知識', text: 'まず<b>試した知識</b>を選ぼう。<br>さっき読んだ知識や、気になった知識を、題名で探して選んでね。', find: ['#stPickWrap', '#stSearch'], block: true, allow: function () { return [sheet()]; },
+    var pickLabel = find('#stPostLabel'); if (pickLabel) pickLabel.textContent = '試してみたい・やってみたい知識（必須）';
+    await guide({ step: '⑫ 試してみたい知識', text: 'まず<b>試してみたい・やってみたい知識</b>を選ぼう。<br>さっき読んだ知識や、気になった知識を、題名で探して選んでね。', find: ['#stResults button', '#stSearch'], block: true, allow: function () { return [sheet()]; },
       signal: function () { return !!find('#stPicked'); } });
+    await T.say({ step: '⑫ やってみよう', text: '選んだ知識から、<b>いま実際に試せることを1つ</b>やってみよう。<br>まだ試していないことは、体験として書かなくて大丈夫。試せたら、この画面で結果を残そう。', actions: [{ label: 'やってみた。記録する', primary: true }] });
     await check('⑫ やったこと', '<b>① やったこと</b>。じっさいに何をやったか、ひとことでもいいよ。<br>例：「朝5分だけ、やってみた」', '#stDid');
     await show('⑫ つまずいたこと', '<b>② つまずいたこと</b>。なければ空のままで大丈夫。', ['#stStuck'], 'つぎへ ›');
     await check('⑫ 分かったこと', '<b>③ 分かったこと</b>。やる前とやったあとで、変わったことを書こう。', '#stFound');
     await guide({ step: '⑫ 記録する', text: 'できた！<b>「記録する」</b>を押そう。', find: ['#stSubmit'], block: 'untilClick', allow: function () { return [sheet()]; },
-      signal: (function () { var last = 0; return async function () {
+      signal: (function () { var last = 0; return async function (st) {
+        // Past reports can satisfy server progress before this submission.
+        // Do not leave an unsaved form behind and cover it with chapter ⑬.
+        if (!st.clicked || find('#stSubmit')) return false;
         var app = call('spDaoAppSafe'), quests = app && app.state && app.state.quests || [];
         var candidates = quests.filter(function (q) { return q.series === 'general' && Number(q.questNumber) === 1 && !q.parentQuestId; });
         var quest = candidates.find(function (q) { return q.id === app.state.expId; }) || candidates.sort(function (a, b) { return Number(String(a.status).toUpperCase() === 'CLOSED') - Number(String(b.status).toUpperCase() === 'CLOSED'); })[0];

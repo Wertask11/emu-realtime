@@ -27,7 +27,7 @@ function fixtureBootstrap() {
     const P = doc.querySelector('[data-talk-panel]'), L = doc.querySelector('[data-talk-log]'), row = (me, t) => { const r = doc.createElement('div'); if (me) r.setAttribute('style', 'display:flex;justify-content:flex-end'); r.textContent = t; L.append(r); };
     doc.querySelector('#talk').onclick = () => { P.hidden = false; row(false, 'いっしょに書こう'); };
     doc.querySelector('[data-talk-send]').onclick = () => { const v = doc.querySelector('[data-talk-input]').value.trim(); if (!v) return; row(true, v); setTimeout(() => row(false, 'いいね！'), 300); };
-    doc.querySelector('[data-talk-draft]').onclick = () => { if (!L.querySelector('[style]')) { row(false, 'まずは話してみてね'); return; } doc.querySelector('[data-talk-preview]').hidden = false; };
+    doc.querySelector('[data-talk-draft]').onclick = () => { if (!L.querySelector('[style]')) { row(false, 'まずは話してみてね'); return; } doc.querySelector('[data-talk-preview]').innerHTML = '<div data-talk-preview-title>あいさつ</div><div data-talk-preview-body>よろしくお願いします</div><button data-talk-use>この案を使う</button>'; doc.querySelector('[data-talk-preview]').hidden = false; doc.querySelector('[data-talk-use]').onclick = () => { doc.querySelector('#title').value = 'はじめまして'; doc.querySelector('#body').value = 'よろしくね'; doc.querySelector('[data-talk-preview]').hidden = true; }; };
     doc.querySelector('[data-talk-use]').onclick = () => { doc.querySelector('#title').value = 'はじめまして'; doc.querySelector('#body').value = 'よろしくね'; doc.querySelector('[data-talk-preview]').hidden = true; };
     doc.querySelector('form').onsubmit = e => { e.preventDefault(); hit('post').then(() => send('emu-knowledge-post-added', { post: { id: Date.now() } })); };
     doc.querySelector('[data-react]').onclick = () => hit('good').then(() => send('emu-knowledge-reaction-result', { ok: true }));
@@ -40,7 +40,7 @@ function fixtureBootstrap() {
       doc.querySelector('form').onsubmit = e => { e.preventDefault(); doc.querySelector('#researchCandidates').innerHTML = '<article class="card"><button data-source="p1">研究に使う</button></article><article class="card"><button data-source="p2">研究に使う</button></article>';
         doc.querySelectorAll('[data-source]').forEach(b => b.onclick = () => { b.textContent = '研究に選択済み'; doc.querySelector('#selectedSources').insertAdjacentHTML('beforeend', '<p><button data-remove-source="' + b.dataset.source + '">外す</button></p>'); }); };
       doc.querySelector('#compareSources').onclick = () => { doc.querySelector('#comparison').hidden = false; };
-    } else doc.querySelector('#mixGo').onclick = () => { const st = doc.querySelector('#mixStage'); st.className = 'mix-stage lab mixing'; st.hidden = false; setTimeout(() => { st.className = 'mix-stage lab burst done'; }, 2500); };
+    } else doc.querySelector('#mixGo').onclick = () => { const st = doc.querySelector('#mixStage'); st.className = 'mix-stage lab mixing'; st.hidden = false; setTimeout(() => { st.className = 'mix-stage lab burst done'; st.innerHTML = '<div class="mix-result"><p>混ぜてできた仮説</p><div id="mixActions"><button data-act="private">自分だけに保存</button><button data-act="public">公開する</button><p id="mixActMsg"></p></div></div>'; st.querySelector('[data-act="public"]').onclick = () => { const msg = st.querySelector('#mixActMsg'); window.__publishAttempts = (window.__publishAttempts || 0) + 1; msg.className = window.__publishAttempts === 1 ? 'error' : ''; msg.textContent = window.__publishAttempts === 1 ? '保存できませんでした' : '公開しました！みんなの新しい発見に載りました。'; }; }, 2500); };
   };
   window.showEmuRequests = () => { const doc = show('<button id="labBtn">Knowledge Lab</button><button class="emu-text-entry">Knowledge Textを開く →</button>'); doc.querySelector('.emu-text-entry').onclick = () => window.openSpRoom(); doc.querySelector('#labBtn').onclick = () => { window.__lab = 1; }; };
   window.openSpRoom = () => {
@@ -141,7 +141,13 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     if (!(await F.locator('[data-talk-input]').isVisible())) await press('#talk');
     assert.equal(await page.locator('#obCoach .text', { hasText: '投稿用にまとめて' }).count(), 0, '話す前に「まとめて」を出さない');
     await F.locator('[data-talk-input]').fill('朝ごはんを作った'); await F.locator('[data-talk-send]').click();
-    await page.locator('#obCoach .text', { hasText: '話してくれてありがとう' }).waitFor({ timeout: 8000 });
+    await page.waitForTimeout(900);
+    assert.match(await text(), /何度でも話を続け/);
+    assert.doesNotMatch(await text(), /この案を使う|できた案/);
+    assert.equal(await F.locator('[data-talk-preview]').isVisible(), false);
+    await F.locator('[data-talk-input]').fill('少し焦げたけれど、おいしくできた'); await F.locator('[data-talk-send]').click();
+    await page.waitForTimeout(900);
+    assert.match(await text(), /何度でも話を続け/, '2回話しても本人がまとめるまで会話を続ける');
     await press('#matome');
     await page.locator('#obCoach .text', { hasText: 'この案を使う' }).waitFor({ timeout: 8000 });
     await press('[data-talk-use]');
@@ -201,7 +207,14 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.locator('#sideMenu').click({ force: true });
     assert.equal(await page.evaluate(() => window.__side || 0), 0, '混ぜているあいだ、左のメニューは押せない');
     await page.evaluate(() => document.getElementById('sideMenu').remove());
-    await page.locator('#obCoach .text', { hasText: '混ざった' }).waitFor(); await next();
+    await page.locator('#obCoach .text', { hasText: '混ざった' }).waitFor();
+    await page.frameLocator('#experience').locator('[data-act="private"]').click({ force: true });
+    await press('[data-act="public"]');
+    await page.locator('#obCoach .text', { hasText: '公開できなかった' }).waitFor({ timeout: 5000 });
+    assert.match(await text(), /公開できなかった/, '公開失敗では⑪へ進めない');
+    assert.equal(S.steps.s10, undefined);
+    await press('[data-act="public"]');
+    await page.locator('#obCoach .text', { hasText: '公開できたよ' }).waitFor(); await next();
     /* ⑪ ナレッジテキスト：知識を探す の「Knowledge Textを開く」から → 本棚 → 本 → 読んで役に立った。ほかは押せない */
     await page.locator('#obCoach .text', { hasText: '生きる知識' }).waitFor(); await next();
     await page.locator('#obCoach .text', { hasText: 'Knowledge Textを開く' }).waitFor();
@@ -227,14 +240,20 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await press('text=#001');
     await page.locator('#obCoach .text', { hasText: 'Emu の知識を、やってみる' }).waitFor(); await next();
     await press('.sp-try-btn');
-    await page.locator('#obCoach .text', { hasText: '試した知識' }).waitFor();
+    await page.locator('#obCoach .text', { hasText: '試してみたい' }).waitFor();
     await page.locator('#pick1').click();
+    await page.locator('#obCoach .text', { hasText: 'いま実際に試せること' }).waitFor(); await next();
     await page.locator('#obCoach .text', { hasText: 'やったこと' }).waitFor();
     await page.locator('#stDid').fill('朝5分やってみた'); await next();
     await page.locator('#obCoach .text', { hasText: 'つまずいたこと' }).waitFor(); await next();
     await page.locator('#obCoach .text', { hasText: '分かったこと' }).waitFor();
     await page.locator('#stFound').fill('続けやすい'); await next();
     await page.locator('#obCoach .text', { hasText: '「記録する」' }).waitFor();
+    S.n.try = 1; // A pre-existing report must not complete the new, unsaved form.
+    await page.waitForTimeout(900);
+    assert.equal(S.steps.s12, undefined);
+    assert.equal(await page.locator('#stSubmit').isVisible(), true);
+    assert.doesNotMatch(await text(), /ここが知恵ライブラリ/);
     await page.locator('#stSubmit').click();
     await page.locator('#obCoach .text', { hasText: '知恵ライブラリで見る' }).waitFor({ timeout: 15000 });
     await page.locator('#spWisdomCelebrate .spwc-primary').click();
