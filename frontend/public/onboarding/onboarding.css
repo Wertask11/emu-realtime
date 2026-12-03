@@ -111,10 +111,9 @@
 .ob-coach.ob-guide { width: min(380px, calc(100vw - 16px)); display: grid; grid-template-columns: 56px 1fr; gap: 8px; align-items: start; transform: none;
   left: 50%; top: auto; bottom: 16px; margin-left: calc(min(380px, calc(100vw - 16px)) / -2); transition: left .25s ease, top .25s ease; }
 .ob-coach.ob-guide[style*="top"] { bottom: auto; margin-left: 0; }
-img.ob-fridge { display: block; object-fit: cover; background: #fff; border: 3px solid #3a2a20; pointer-events: none; animation: obBob 2.6s ease-in-out infinite; }
+img.ob-fridge { display: block; object-fit: cover; background: #fff; border: 3px solid #3a2a20; pointer-events: none; }
 .ob-talk img.ob-fridge { width: clamp(120px, 26vmin, 190px); height: clamp(120px, 26vmin, 190px); border-radius: 34px; box-shadow: 5px 7px 0 rgba(58,42,32,.22); }
 .ob-guide img.ob-fridge { width: 56px; height: 56px; border-radius: 16px; border-width: 2.5px; box-shadow: 3px 4px 0 rgba(58,42,32,.2); animation: none; }
-@keyframes obBob { 50% { transform: translateY(-6px); } }
 .ob-bubble { pointer-events: auto; position: relative; background: #fffaf0; color: #3a2a20; border: 2.5px solid #3a2a20; border-radius: 18px; padding: 14px 18px 14px;
   box-shadow: 4px 5px 0 rgba(58,42,32,.2); line-height: 1.75; font-size: 16px; animation: obBubble .35s cubic-bezier(.2,1.3,.35,1) both; width: 100%; box-sizing: border-box; }
 .ob-talk .ob-bubble { font-size: 17px; padding: 18px 22px 16px; }
@@ -182,9 +181,6 @@ img.ob-fridge { display: block; object-fit: cover; background: #fff; border: 3px
 
 /* 12/1 夜 オーナー「被ってて先に行けない」：光らせる場所がまだ無いとき・押したあとは、吹き出しを右下へ（画面のまん中の下にあるボタンをふさがない） */
 .ob-coach.ob-guide:not([style*="top"]) { left: auto; right: 16px; margin-left: 0; }
-/* 光らせたところ以外を押したとき：冷蔵庫くんの吹き出しを小さくゆらして知らせる */
-.ob-bubble.ob-nudge { animation: obNudge .45s ease; }
-@keyframes obNudge { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 .ob-live { display: inline-block; min-width: 1em; text-align: center; color: #c4552b; }
 
 /* 12/1 夜 オーナー「ロゴ画面をタップで SchoolPark 画面に（音を出す）」：ログイン済みで開いたときも、押されるまでロゴ画面を前に出しておく */
