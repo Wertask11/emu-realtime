@@ -185,25 +185,18 @@ test('⑤ パスポート（すでにある人）→ ⑥〜⑯ 光る所を押�
     await page.locator('#obCoach .text', { hasText: '今回は特別に' }).waitFor();
     await press('#talk');
     /* 12/1 夜 オーナー「話してないのに まとめて はおかしい」：まず話す → 返事 → まとめる → 案を使う */
-    await page.locator('#obCoach .text', { hasText: '話してみよう' }).waitFor().catch(() => {});
-    await page.locator('#obCoach .text', { hasText: '「送る」' }).waitFor();
-    /* 12/2 ChatGPT の確認「投稿フォームを閉じるとガイドが残って進めない」：閉じても開き直して続けられる */
-    await F.locator('#cmp').evaluate(f => { f.hidden = true; });
-    await page.locator('.ob-back, #obCoach .ob-actions button:has-text("この画面にもどる")').first().waitFor({ timeout: 8000 });
-    await page.click('#obCoach .ob-actions button:has-text("この画面にもどる")');
-    await F.locator('#title').waitFor({ timeout: 10000 });
-    await page.locator('#obCoach .text', { hasText: '「送る」' }).waitFor({ timeout: 8000 }).catch(async () => { throw new Error('coach now: ' + await text()); });
-    if (!(await F.locator('[data-talk-input]').isVisible())) await press('#talk');
-    assert.equal(await page.locator('#obCoach .text', { hasText: '投稿用にまとめて' }).count(), 0, '話す前に「まとめて」を出さない');
+    const note = F.locator('[data-ob-inline-guide]');
+    await note.waitFor();
+    assert.equal(await page.locator('#obCoach').isVisible(), false, '会話中の吹き出しは隠す');
+    assert.equal(await page.locator('.ob-spot-shade:not([hidden])').count(), 0, '返信を暗幕で覆わない');
     await F.locator('[data-talk-input]').fill('朝ごはんを作った'); await F.locator('[data-talk-send]').click();
-    await page.waitForTimeout(900);
-    assert.match(await text(), /何度でも話を続け/);
-    assert.doesNotMatch(await text(), /この案を使う|できた案/);
+    await F.locator('[data-talk-log]').getByText('いいね！', {exact:true}).waitFor();
+    assert.equal(await page.locator('#obCoach').isVisible(), false);
     assert.equal(await F.locator('[data-talk-preview]').isVisible(), false);
     await F.locator('[data-talk-input]').fill('少し焦げたけれど、おいしくできた'); await F.locator('[data-talk-send]').click();
     await page.waitForTimeout(900);
-    assert.match(await text(), /何度でも話を続け/, '2回話しても本人がまとめるまで会話を続ける');
-    await press('#matome');
+    assert.equal(await F.locator('[data-talk-log]').getByText('いいね！', {exact:true}).count(), 2, '本人がまとめるまで会話を続ける');
+    await F.locator('#matome').click();
     await page.locator('#obCoach .text', { hasText: 'この案を使う' }).waitFor({ timeout: 8000 });
     await press('[data-talk-use]');
     /* 「タイトル」で、光っているのがタイトルの欄であること（前の「この案を使う」の場所に残らない） */

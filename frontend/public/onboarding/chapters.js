@@ -68,12 +68,32 @@
   // Retry never completes a chapter. All listeners and timers are removed before the next instruction.
   async function guide(o) {
     var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false, finished = false, watchError = null, busyShown = '', busyOrig = null, messageMounted = false;
-    var resolveDone, done = new Promise(function (resolve) { resolveDone = resolve; });
+    var resolveDone, done = new Promise(function (resolve) { resolveDone = resolve; }), inlineNote = null;
+    // A conversation needs its whole log, not just its input, to remain readable.
+    // Put its guidance in the document flow instead of floating above replies.
+    function mountInline() {
+      var host = o.inlineHost && o.inlineHost();
+      if (!host || !isShown(host)) return;
+      if (!inlineNote) {
+        inlineNote = host.ownerDocument.createElement('details');
+        inlineNote.setAttribute('data-ob-inline-guide', '');
+        inlineNote.style.cssText = 'position:static;margin:0 0 10px;padding:8px 10px;border:1px solid #c9dcf2;border-radius:8px;background:#fff;color:#3a2a20;font-size:13px;line-height:1.7;overflow-wrap:anywhere';
+        var summary = host.ownerDocument.createElement('summary');
+        summary.textContent = o.inlineSummary; summary.style.cursor = 'pointer'; inlineNote.appendChild(summary);
+        var text = host.ownerDocument.createElement('p'); text.innerHTML = o.text; inlineNote.appendChild(text);
+        (o.actions || []).forEach(function (a) {
+          var btn = host.ownerDocument.createElement('button'); btn.type = 'button'; btn.textContent = a.label;
+          btn.onclick = function () { if (a.done) resolveDone(true); else if (a.onClick) a.onClick(btn); };
+          inlineNote.appendChild(btn);
+        });
+      }
+      if (inlineNote.parentElement !== host) host.insertBefore(inlineNote, host.firstChild);
+    }
     /* 12/1 夜 オーナー「ちゃんと選ばせて。他の機能とか選べないようにして」：block のときは、光らせたところ・冷蔵庫くん・
        そこから開いた窓（読む画面など）のほかは押せないようにする（押しても何も起きない） */
     function allowed(node) {
       if (!node || !node.closest) return true;
-      if (node.closest('#obCoach, .ob-gift')) return true;
+      if (node.closest('#obCoach, .ob-gift, [data-ob-inline-guide]')) return true;
       if (o.readOnly && node.closest('button,a,input,textarea,select,[role="button"]')) return false;
       /* noClose：投稿の画面など、閉じると続けられない窓は、閉じるボタンも押せない（12/2 ChatGPT の確認「投稿フォームを閉じるとガイドが残って進めない」） */
       if (o.noClose) {
@@ -102,7 +122,6 @@
       if (!o.block || finished || (!o.keepBlock && (released || (o.block === 'untilClick' && clicked)))) return;
       if (allowed(event.target)) return;
       event.preventDefault(); event.stopImmediatePropagation();
-      var b = d.querySelector('#obCoach .ob-bubble'); if (b) { b.classList.remove('ob-nudge'); void b.offsetWidth; b.classList.add('ob-nudge'); }
     }
     function observe(doc) {
       if (finished || !doc || hooked.has(doc) || !doc.defaultView) return; hooked.add(doc);
@@ -125,6 +144,7 @@
       clean.push(function () { try { doc.removeEventListener('click', click, true); } catch (e) {} try { frameWindow.removeEventListener('message', message); } catch (e) {} });
     }
     try {
+      if (o.inlineHost) T.quiet();
       docs().forEach(function (doc) { try { observe(doc); } catch (e) {} });
       /* 開く（12/1 夜「画面離れたりしてもちゃんと誘導して」「押したら失敗するの辞めて」）：
          開くのに失敗しても止めない。光らせる場所が見つからない（ほかの画面へ行った）ときは、少し待ってから自分で開き直す */
@@ -164,7 +184,8 @@
         if (next && next !== target) { target = next; target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
         /* 押したあと、結果（保存・送信）を待つあいだは光と暗さを消す（理由を選ぶ窓などがグレーに沈まないように） */
         if (clicked && (o.signal || o.message) && (!o.block || o.block === 'untilClick')) { if (!released) { released = true; T.release(); } }
-        else if (target) T.point(function () { var current = find(o.find); return current ? rectProxy(current, o.avoid ? o.avoid() : []) : null; });
+        else if (target && !o.inlineHost) T.point(function () { var current = find(o.find); return current ? rectProxy(current, o.avoid ? o.avoid() : []) : null; });
+        if (o.inlineHost) mountInline();
         /* 押したあと、結果を待つあいだは「〜しているよ。待ってね」に変える（前は「押そう」のままだった） */
         /* busy は true（busyText を出す）か、出したい文。状態が変わったら言葉を変え、もとに戻ったら元の言葉にもどす */
         if (o.busy && messageMounted) {
@@ -195,12 +216,14 @@
       var initialBusy = o.busy && o.busy({ clicked: clicked });
       busyShown = initialBusy ? (typeof initialBusy === 'string' ? initialBusy : (o.busyText || '待っててね…')) : '';
       busyOrig = busyShown ? o.text : null;
-      var saying = T.say({ step: o.step, text: busyShown || o.text, mode: 'guide', actions: acts, wait: done });
+      if (o.inlineHost) mountInline();
+      var saying = o.inlineHost ? done : T.say({ step: o.step, text: busyShown || o.text, mode: 'guide', actions: acts, wait: done });
       messageMounted = true;
       var initialActions = d.querySelector('#obCoach .ob-actions'); if (initialActions && busyShown) initialActions.hidden = !o.busyActions;
       var result = await saying;
       if (result !== true) throw watchError || new Error('CHAPTER_RETRY');
     } finally {
+      if (inlineNote) inlineNote.remove();
       finished = true; abort.abort(); clean.forEach(function (off) { try { off(); } catch (e) {} }); T.point(null);
       /* 「〜しているよ」で隠したボタンの場所を、つぎの吹き出しのためにもどす */
       if (busyShown) { var bf = d.querySelector('#obCoach .ob-actions'); if (bf) bf.hidden = false; }
@@ -263,13 +286,16 @@
 
   /* ⑥ 投稿：あいさつでもよいので本当に届ける。話して書く機能は任意。
      先に「知識を読む」を出して、読み込み終わるのを待つ（前は真っ白のまま話しはじめていた） */
-  async function feedReady() {
+  async function openFeed() {
     await call('showEmuFeed');
-    var ready;
-    await T.say({ step: '知識を読む', text: 'みんなの知識を開いているよ…', actions: [], wait: (async function () {
-      ready = await T.waitFor(function () { var f = d.getElementById('emuKnowledgeFrame'); return !f || f.dataset.ready === 'true'; }, 10000); return true;
-    })() });
+    var ready = await T.waitFor(function () { var f = d.getElementById('emuKnowledgeFrame'); return !f || f.dataset.ready === 'true'; }, 10000);
     if (!ready) throw new Error('FEED_NOT_READY');
+  }
+  async function feedReady() {
+    T.point(null);
+    var error;
+    await T.say({ step: '知識を読む', text: 'みんなの知識を開いているよ…', mode: 'talk', actions: [], wait: openFeed().catch(function (e) { error = e; }) });
+    if (error) throw error;
   }
   /* 投稿の画面を開く（もう開いていれば何もしない）。⑥のとちゅうで閉じられたときに開き直す */
   var selfClick = false;
@@ -285,7 +311,7 @@
 
     await T.say({ step: '⑥ 知識を届ける', text: 'ここが<b>知識を読む</b>。<br>みんなの「やってみた」が並んでいるよ。' });
     await T.say({ step: '⑥ 知識を届ける', text: 'きみも、ひとつ届けてみよう。<br>大きな話じゃなくていいよ。あいさつでも、最近やってみたことでも。' });
-    await guide({ step: '⑥ 知識を届ける', text: '<b>「＋ 知識を届ける」</b>を押してみて。', open: feedReady, openWait: 200, find: ['[data-compose]'], block: true });
+    await guide({ step: '⑥ 知識を届ける', text: '<b>「＋ 知識を届ける」</b>を押してみて。', open: openFeed, openWait: 200, find: ['[data-compose]'], block: true });
     /* 12/1 夜 オーナー「それぞれフォーカスして。テーマ→タイトル→本文→タグ」「フォーカスさせてるのは投稿させるためやから、次へ行けるようにしないで」
        「近いものを選ばせて」「今回は特別に、僕がお手伝いするよ！で話して書くを選ばせて、投稿まですぐできるように。整えてもらうの紹介もして」
        ① テーマを実際に選ぶ → ② 話して書く（まとまるとタイトル・本文・タグが入る）→ ③〜⑤ 入った中身を1つずつ確かめる（空なら進めない）
@@ -305,7 +331,7 @@
         var item = p.querySelector(sel); return item && item.textContent.trim();
       });
     };
-    await guide({ step: '⑥ 話してみよう', open: openCompose, noClose: true, text: '下の欄に、<b>あったこと・やってみたこと</b>を書いて<b>「送る」</b>を押してね。<br>ぼくの質問に答えながら、何度でも話を続けられるよ。<br>話したいところまで話せたら、会話の下の<b>まとめるボタン</b>で投稿の案にできるよ。', find: ['[data-talk-input]', { text: /冷蔵庫くんと話して書く/ }], block: true,
+    await guide({ step: '⑥ 話してみよう', open: openCompose, noClose: true, inlineHost: talkPanel, inlineSummary: '返事を読みながら話そう。話せたら「投稿用にまとめて」。', text: '下の欄に、<b>あったこと・やってみたこと</b>を書いて<b>「送る」</b>を押してね。<br>ぼくの質問に答えながら、何度でも話を続けられるよ。<br>話したいところまで話せたら、会話の下の<b>「投稿用にまとめて」</b>で投稿の案にできるよ。', find: ['[data-talk-input]', { text: /冷蔵庫くんと話して書く/ }], block: true,
       allow: function () { return [talkPanel()]; }, avoid: function () { return [find('[data-talk-send]'), find('[data-talk-draft]')]; }, actions: [{ label: '自分で書く', done: true }], signal: drafted });
     if (find('[data-talk-preview]') && !(filled('#title') && filled('#body'))) await guide({ step: '⑥ 案を使う', open: openCompose, noClose: true, text: 'できた案だよ。よければ<b>「この案を使う」</b>を押そう。<br>タイトルと本文に入るよ。', find: ['[data-talk-use]'], block: true,
       allow: function () { return [talkPanel()]; }, actions: [{ label: '自分で書く', done: true }], signal: function () { return filled('#title') && filled('#body'); } });
@@ -339,7 +365,7 @@
 
   /* ⑧ 応援（EMUER が無い → 冷蔵庫くんから 100 → 応援してみる） */
   CH.push({ step: 's08', run: async function () {
-    await guide({ step: '⑧ 応援', text: 'もう1つ、投稿に<b>💐「応援」</b>もできるよ。<br>まず開いて、贈る数や必要な EMUER を見てみよう。まだ足りなくても大丈夫。', open: feedReady, find: ['[data-cheer]'], block: 'untilClick' });
+    await guide({ step: '⑧ 応援', text: 'もう1つ、投稿に<b>💐「応援」</b>もできるよ。<br>まず開いて、贈る数や必要な EMUER を見てみよう。まだ足りなくても大丈夫。', open: openFeed, find: ['[data-cheer]'], block: 'untilClick' });
     await T.say({ step: '⑧ 特別なプレゼント', text: '応援に使えるように、ぼくから<b>100 EMUER（アプリ内）</b>を渡すね。このパスポートで一度だけのプレゼントだよ。' });
     var gift;
     try { gift = await T.api('/gift', { kind: 'gift100' }); }
