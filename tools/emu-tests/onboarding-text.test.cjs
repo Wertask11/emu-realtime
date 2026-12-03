@@ -44,7 +44,7 @@ async function open(width, { failHelpful = false } = {}) {
   });
   const page = await context.newPage(); page.setDefaultTimeout(7000);
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('http://onboarding.test/', {waitUntil:'domcontentloaded'});
+  await page.goto('http://onboarding.test/');
   await page.evaluate(() => { window.__finished = false; window.__failure = ''; EmuOnboarding.chapters.find(c => c.step === 's11').run().then(() => { window.__finished = true; }, e => { window.__failure = e.message; }); });
   const next = () => page.locator('#obCoach .primary').click();
   await next();

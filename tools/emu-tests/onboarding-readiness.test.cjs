@@ -113,3 +113,37 @@ for(const date of ['2026-11-30T14:59:59Z','2026-12-31T15:00:00Z'])test(`${date}:
   assert.equal(await page.locator('#obDecemberNotice').count(),0);
  }finally{await context.close();}
 });
+
+for (const input of ['pointer', 'Enter']) test(`SchoolPark remembers one early ${input} while its font is pending`, async () => {
+  const {page, context} = await open(390);
+  try {
+    await page.evaluate(() => {
+      window.AudioContext = undefined; window.webkitAudioContext = undefined;
+      const timeout = window.setTimeout;
+      window.setTimeout = (fn, ms, ...args) => ms === 1500 ? 0 : timeout(fn, ms, ...args);
+      document.fonts.load = () => new Promise(resolve => { window.__releaseFont = resolve; });
+      EmuOnboarding._brand().then(() => { window.__brandAdvanced = true; });
+    });
+    await page.locator('.ob-brand').waitFor();
+    assert.equal(await page.locator('.ob-brand-word').count(), 0, 'input occurs before font preparation finishes');
+    if (input === 'pointer') await page.mouse.click(12, 12);
+    else await page.locator('.ob-brand').press('Enter', {noWaitAfter:true});
+    await page.evaluate(() => window.__releaseFont([]));
+    await page.waitForFunction(() => window.__brandAdvanced === true);
+  } finally { await context.close(); }
+});
+for (const width of [375,390,412,768,1280,1440,1920]) test(`${width}px: the instruction stays off its target in a short viewport`,async()=>{
+ const {page,context}=await open(width);
+ try{
+  await page.setViewportSize({width,height:460});
+  await page.evaluate(()=>{
+   const button=document.createElement('button');button.id='layoutTarget';button.textContent='公開する';button.style.cssText='position:fixed;left:16px;top:180px;width:calc(100vw - 32px);height:90px;z-index:99998';button.onclick=()=>window.__clicked=true;document.body.append(button);
+   EmuOnboarding.tools.say({text:'内容と引用元を読んで、届けてよいか確かめよう。'.repeat(10),mode:'guide'});EmuOnboarding.tools.point(button);
+  });
+  await page.waitForTimeout(400);
+  const target=await page.locator('#layoutTarget').boundingBox(),coach=await page.locator('#obCoach').boundingBox();
+  const overlap=Math.max(0,Math.min(target.x+target.width,coach.x+coach.width)-Math.max(target.x,coach.x))*Math.max(0,Math.min(target.y+target.height,coach.y+coach.height)-Math.max(target.y,coach.y));
+  assert.equal(overlap,0,JSON.stringify({width,target,coach}));assert.ok(coach.y>=0&&coach.y+coach.height<=461);
+  await page.locator('#layoutTarget').click();await page.locator('#obCoach button').click();assert.equal(await page.evaluate(()=>window.__clicked),true);
+ }finally{await context.close();}
+});

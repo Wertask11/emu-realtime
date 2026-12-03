@@ -50,8 +50,8 @@ async function open({ busy = false, selected = A, failure = 0, walletKind = 'met
     return route.fulfill({ contentType: ({ '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg' })[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
   });
   const page = await context.newPage(); page.setDefaultTimeout(9000); page.on('pageerror', e => errors.push(e.message));
-  await page.goto('http://onboarding.test/', {waitUntil:'domcontentloaded'});
-  await page.locator('#logoScreen').click(); await page.locator('.ob-brand').click({noWaitAfter:true}); await page.locator('.ob-bookfx').click({noWaitAfter:true});
+  await page.goto('http://onboarding.test/');
+  await page.locator('#logoScreen').click(); await page.locator('.ob-brand').click(); await page.locator('.ob-bookfx').click();
   return { page, context, calls, errors };
 }
 async function complete(x) {

@@ -2,7 +2,8 @@
 // Real onboarding + link.js. Firebase/provider/network boundaries are isolated.
 const {test,before,after}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
-const PUB=path.resolve(__dirname,'../../frontend/public');const ROOT=fs.readFileSync(path.join(PUB,'index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
+const PUB=path.resolve(__dirname,'../../frontend/public');// The host is a fixture; these cases exercise the actual onboarding/link components.
+const ROOT='<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/onboarding/onboarding.css"><body></body>';
 const STEPS=Object.fromEntries(Array.from({length:12},(_,i)=>['s'+String(i+5).padStart(2,'0'),1]));let browser;
 before(async()=>{browser=await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']});});after(async()=>{await browser.close();});
 async function open(width=390,{guest=false,fail='',statusFailures=0,height=740}={}){
@@ -34,7 +35,7 @@ window.fbAuth={GoogleAuthProvider:function(){},async linkWithPopup(u){await fixt
  });
  const page=await context.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://link.test/', {waitUntil:'domcontentloaded'});return {page,context,state,errors};
 }
-async function resume(page){await page.evaluate(()=>{window._chesEntered=true;EmuOnboarding.run();});await page.locator('.ob-brand').click({noWaitAfter:true});await page.locator('.ob-bookfx').click({noWaitAfter:true});await page.locator('#obCoach .text',{hasText:'失くしちゃいけないから、つなげとこう'}).waitFor();await page.locator('#obCoach .primary').click();await Promise.race([page.locator('[data-ob-link]').first().waitFor(),page.getByRole('button',{name:'もう一度読み込む'}).waitFor()]);}
+async function resume(page){await page.evaluate(()=>{window._chesEntered=true;EmuOnboarding.run();});await page.locator('.ob-brand').press('Enter',{noWaitAfter:true});await page.waitForFunction(()=>document.querySelector('.ob-bookfx')||document.querySelector('#obCoach:not([hidden])'));if(await page.locator('.ob-bookfx').count()){const box=await page.locator('.ob-bookfx').boundingBox();if(box)await page.mouse.click(box.x+box.width/2,box.y+box.height/2);}await page.locator('#obCoach .text',{hasText:'失くしちゃいけないから、つなげとこう'}).waitFor();await page.locator('#obCoach .primary').click();await Promise.race([page.locator('[data-ob-link]').first().waitFor(),page.getByRole('button',{name:'もう一度読み込む'}).waitFor()]);}
 async function complete(page){await page.getByRole('button',{name:'このパスポートで続ける',exact:true}).click();await page.getByRole('button',{name:'説明だけでOK'}).click();await page.getByRole('button',{name:'自由に遊んでみる'}).click();await page.locator('#obCoach').waitFor({state:'hidden'});}
 for(const method of ['line','google','email','wallet'])test(`Guest: ${method} has a real direct entry and explanation, then returns to the same Passport`,async()=>{
  const {page,context,state,errors}=await open(390,{guest:true});
