@@ -88,7 +88,7 @@
      押すところのそばへ小さくよけて、邪魔にならないようにする。
        話すとき（mode:'talk'）：まん中に大きく。うしろを少し暗くする。
        押してもらうとき（mode:'guide'）：押すところを光らせ、吹き出しはそのそば（上か下か横）へ。うしろは暗くしない。 */
-  var coach = null, dim = null, spot = null, spotTarget = null, spotRaf = 0;
+  var coach = null, dim = null, spot = null, spotTarget = null, spotRaf = 0, spotShades = [];
   function el(tag, cls, html) { var e = d.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function ensureCoach() {
@@ -125,19 +125,34 @@
     });
   }
   function quiet() { if (coach) coach.hidden = true; if (dim) dim.hidden = true; point(null); }
+  function hideSpot() {
+    if (spot) spot.hidden = true;
+    spotShades.forEach(function (shade) { shade.hidden = true; });
+  }
   function point(target) {
     spotTarget = target || null;
-    if (!spot) { spot = el('div', 'ob-spot'); spot.hidden = true; d.body.appendChild(spot); }
+    if (!spot) {
+      spot = el('div', 'ob-spot'); spot.hidden = true; d.body.appendChild(spot);
+      for (var i = 0; i < 4; i++) { var shade = el('div', 'ob-spot-shade'); shade.hidden = true; shade.setAttribute('aria-hidden', 'true'); d.body.appendChild(shade); spotShades.push(shade); }
+    }
     cancelAnimationFrame(spotRaf);
-    if (!spotTarget) { spot.hidden = true; if (coach && coach.classList.contains('ob-guide')) setMode('talk'); return; }
-    spot.hidden = false; setMode('guide');
+    if (!spotTarget) { hideSpot(); if (coach && coach.classList.contains('ob-guide')) setMode('talk'); return; }
+    setMode('guide');
     (function follow() {
-      /* 光らせる場所を読むときに落ちても、追いかけるのは止めない（止まると光が前の場所に残っていた） */
-      var t = null; try { t = typeof spotTarget === 'function' ? spotTarget() : spotTarget; } catch (e) { t = null; }
-      if (t && t.getBoundingClientRect) {
-        var r = t.getBoundingClientRect();
-        spot.style.left = (r.left - 6) + 'px'; spot.style.top = (r.top - 6) + 'px'; spot.style.width = (r.width + 12) + 'px'; spot.style.height = (r.height + 12) + 'px';
-        if (coach && !coach.hidden) place(r);
+      // A replaced frame/card must never leave a stale or zero-sized spotlight.
+      var t = null, r = null;
+      try { t = typeof spotTarget === 'function' ? spotTarget() : spotTarget; if (t && t.isConnected !== false && t.getBoundingClientRect) r = t.getBoundingClientRect(); } catch (_) {}
+      if (r && [r.left, r.top, r.width, r.height].every(Number.isFinite) && r.width > 2 && r.height > 2 && r.left < innerWidth && r.top < innerHeight && r.left + r.width > 0 && r.top + r.height > 0) {
+        var l = Math.max(0, r.left - 6), top = Math.max(0, r.top - 6), right = Math.min(innerWidth, r.left + r.width + 6), bottom = Math.min(innerHeight, r.top + r.height + 6);
+        spot.hidden = false; spot.style.left = l + 'px'; spot.style.top = top + 'px'; spot.style.width = (right - l) + 'px'; spot.style.height = (bottom - top) + 'px';
+        // Four rectangles keep the hole rectangular, even on very large screens.
+        [[0, 0, innerWidth, top], [0, bottom, innerWidth, innerHeight - bottom], [0, top, l, bottom - top], [right, top, innerWidth - right, bottom - top]].forEach(function (box, i) {
+          var shade = spotShades[i]; shade.hidden = false; shade.style.left = box[0] + 'px'; shade.style.top = box[1] + 'px'; shade.style.width = box[2] + 'px'; shade.style.height = box[3] + 'px';
+        });
+        if (coach && !coach.hidden) place({ left: l, top: top, width: right - l, height: bottom - top });
+      } else {
+        hideSpot();
+        if (coach) { coach.style.left = ''; coach.style.top = ''; }
       }
       spotRaf = requestAnimationFrame(follow);
     })();
@@ -172,7 +187,7 @@
   /* 押してもらったあと（理由を選ぶ窓などが開く）：光とまわりの暗さを消して、吹き出しは右下へよける（12/1 夜「グレーになってわかりにくい」） */
   function release() {
     spotTarget = null; cancelAnimationFrame(spotRaf);
-    if (spot) spot.hidden = true;
+    hideSpot();
     if (!coach || coach.hidden) return;
     setMode('guide');
     /* 12/1 夜（本番で通して確認）：右下に置くと、開いた窓の「Goodを届ける」などのボタンにかぶっていた。
@@ -243,6 +258,8 @@
        先に白い画面でおおってから、文字の書体（Playfair Display）と音の準備を待つ（最大1.5秒）。そろってから落とす */
     bookCss();
     var s = scene('ob-brand'); s.tabIndex = 0; s.setAttribute('aria-label', 'SchoolPark。タップしてつぎへ');
+    // Remember the first input even while fonts/audio are still preparing.
+    var advance = tapOrWait(s, 0);
     var a = audio();
     var ready = [sleep(1500).then(function () { return 'late'; })];
     var waits = [];
@@ -266,7 +283,7 @@
     s.appendChild(dots); var tap = el('div', 'ob-tap', 'タップしてつぎへ'); tap.style.animationDelay = (allLanded + 900) / 1000 + 's, ' + (allLanded + 1500) / 1000 + 's'; s.appendChild(tap);
     var voiceTimer = setTimeout(voice, allLanded + 250);
     s.focus();
-    await tapOrWait(s, 0);
+    await advance;
     clearTimeout(voiceTimer); stopSceneSounds();
     /* 12/1 夜 オーナー「SchoolPark 画面と本の間に一瞬 Emu for SchoolPark の画面が出る」：
        本の画面ができるまで、この白い画面を残す（本の画面ができたら book() が外す）。1.5秒たっても本が出なければ外す */
@@ -843,7 +860,7 @@
       if (isGuest() && w._obFreshGuest) { w._obFreshGuest = false; prePassport = openPassport(); }
       await load();
       await carryIn();
-      if (me.onboarding.done && !needsFinale()) { quiet(); return; }
+      if (me.onboarding.done && !needsFinale()) { quiet(); announceDecember(); return; }
       if (!me.onboarding.steps.s05) await passport();
       var retries = {};
       for (var i = 0; i < CHAPTERS.length; i++) {
@@ -880,9 +897,12 @@
       return;
     } finally { running = false; runOwner = ''; runOwnerUid = ''; }
   }
+  function announceDecember() {
+    if (!sessionChanged() && runOwnerUid) w.dispatchEvent(new CustomEvent('emu-onboarding-finished', { detail: { uid: runOwnerUid } }));
+  }
   function needsFinale() { return !!me && (!(me.onboarding.gifts || {}).complete300 || Number(me.onboarding.farewellVersion || 0) < 2 || Number(me.onboarding.linkReviewVersion || 0) < 2); }
   var STEP_ALL = ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16'];
-  var TOOLS = { esc: esc, release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, protectPassport: protectPassport, openPassport: openPassport, openLinkPassport: openLinkPassport, clearLinkPassport: clearLinkPassport, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
+  var TOOLS = { announceDecember: announceDecember, esc: esc, release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, protectPassport: protectPassport, openPassport: openPassport, openLinkPassport: openLinkPassport, clearLinkPassport: clearLinkPassport, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
 
   /* 入口はひとつ。ロゴの連打・認証復帰が重なっても演出と案内を二重に開始しない。 */
   d.addEventListener('click', function (e) {

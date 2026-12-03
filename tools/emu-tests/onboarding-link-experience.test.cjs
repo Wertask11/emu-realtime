@@ -2,7 +2,8 @@
 // Real onboarding + link.js. Firebase/provider/network boundaries are isolated.
 const {test,before,after}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
-const PUB=path.resolve(__dirname,'../../frontend/public');const ROOT=fs.readFileSync(path.join(PUB,'index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
+const PUB=path.resolve(__dirname,'../../frontend/public');// The host is a fixture; these cases exercise the actual onboarding/link components.
+const ROOT='<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/onboarding/onboarding.css"><body></body>';
 const STEPS=Object.fromEntries(Array.from({length:12},(_,i)=>['s'+String(i+5).padStart(2,'0'),1]));let browser;
 before(async()=>{browser=await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']});});after(async()=>{await browser.close();});
 async function open(width=390,{guest=false,fail='',statusFailures=0,height=740}={}){
@@ -32,9 +33,9 @@ window.fbAuth={GoogleAuthProvider:function(){},async linkWithPopup(u){await fixt
   }
   const file=path.resolve(PUB,'.'+u.pathname);if(!file.startsWith(PUB+path.sep)||!fs.existsSync(file)||fs.statSync(file).isDirectory())return route.fulfill({status:404,body:''});return route.fulfill({contentType:({'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.jpg':'image/jpeg'})[path.extname(file)]||'text/html',body:fs.readFileSync(file)});
  });
- const page=await context.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://link.test/');return {page,context,state,errors};
+ const page=await context.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://link.test/', {waitUntil:'domcontentloaded'});return {page,context,state,errors};
 }
-async function resume(page){await page.evaluate(()=>{window._chesEntered=true;EmuOnboarding.run();});await page.locator('.ob-brand').click();await page.locator('.ob-bookfx').click();await page.locator('#obCoach .text',{hasText:'失くしちゃいけないから、つなげとこう'}).waitFor();await page.locator('#obCoach .primary').click();await Promise.race([page.locator('[data-ob-link]').first().waitFor(),page.getByRole('button',{name:'もう一度読み込む'}).waitFor()]);}
+async function resume(page){await page.evaluate(()=>{window._chesEntered=true;EmuOnboarding.run();});await page.locator('.ob-brand').press('Enter',{noWaitAfter:true});await page.waitForFunction(()=>document.querySelector('.ob-bookfx')||document.querySelector('#obCoach:not([hidden])'));if(await page.locator('.ob-bookfx').count()){const box=await page.locator('.ob-bookfx').boundingBox();if(box)await page.mouse.click(box.x+box.width/2,box.y+box.height/2);}await page.locator('#obCoach .text',{hasText:'失くしちゃいけないから、つなげとこう'}).waitFor();await page.locator('#obCoach .primary').click();await Promise.race([page.locator('[data-ob-link]').first().waitFor(),page.getByRole('button',{name:'もう一度読み込む'}).waitFor()]);}
 async function complete(page){await page.getByRole('button',{name:'このパスポートで続ける',exact:true}).click();await page.getByRole('button',{name:'説明だけでOK'}).click();await page.getByRole('button',{name:'自由に遊んでみる'}).click();await page.locator('#obCoach').waitFor({state:'hidden'});}
 for(const method of ['line','google','email','wallet'])test(`Guest: ${method} has a real direct entry and explanation, then returns to the same Passport`,async()=>{
  const {page,context,state,errors}=await open(390,{guest:true});
@@ -42,7 +43,7 @@ for(const method of ['line','google','email','wallet'])test(`Guest: ${method} ha
   await resume(page);await page.getByRole('button',{name:method==='line'?'LINEにつなぐ':method==='google'?'Googleにつなぐ':method==='email'?'メールにつなぐ':'ウォレットにつなぐ',exact:true}).click();
   const label={line:'LINE',google:'Google',email:'メール',wallet:'ウォレット'}[method];await page.locator('#obCoach .primary',{hasText:label+'につなぐ'}).click();
   if(method==='line'){
-   await page.waitForFunction(()=>window.__redirect==='line');await page.evaluate(()=>EmuObLink.lineReturn('fixture-code','https://fixture.invalid'));await page.reload();await resume(page);
+   await page.waitForFunction(()=>window.__redirect==='line');await page.evaluate(()=>EmuObLink.lineReturn('fixture-code','https://fixture.invalid'));await page.reload({waitUntil:'domcontentloaded'});await resume(page);
   }else if(method==='email'){
    await page.getByRole('textbox',{name:'メールアドレス'}).fill('test@example.invalid');await page.getByRole('button',{name:'送る',exact:true}).click();await page.waitForFunction(()=>window.__sentEmail);await page.evaluate(()=>EmuObLink.emailReturn(window.__sentEmail+'&oobCode=fixture'));
    await page.locator('#obCoach .text',{hasText:'同じパスポート'}).waitFor();await page.locator('#obCoach .primary').click();

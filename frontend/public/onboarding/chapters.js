@@ -67,7 +67,7 @@
   // One scoped listener set per instruction, including newly mounted same-origin frames.
   // Retry never completes a chapter. All listeners and timers are removed before the next instruction.
   async function guide(o) {
-    var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false, finished = false, watchError = null, busyShown = '', busyOrig = null;
+    var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false, finished = false, watchError = null, busyShown = '', busyOrig = null, messageMounted = false;
     var resolveDone, done = new Promise(function (resolve) { resolveDone = resolve; });
     /* 12/1 夜 オーナー「ちゃんと選ばせて。他の機能とか選べないようにして」：block のときは、光らせたところ・冷蔵庫くん・
        そこから開いた窓（読む画面など）のほかは押せないようにする（押しても何も起きない） */
@@ -115,7 +115,7 @@
       doc.addEventListener('load', loaded, true);
       clean.push(function () { try { doc.removeEventListener('load', loaded, true); } catch (e) {} });
       ['pointerdown', 'mousedown', 'click', 'touchstart'].forEach(function (k) { doc.addEventListener(k, blocker, { capture: true, passive: false }); clean.push(function () { try { doc.removeEventListener(k, blocker, true); } catch (e) {} }); });
-      if (o.readOnly) { doc.addEventListener('keydown', blocker, true); clean.push(function () { try { doc.removeEventListener('keydown', blocker, true); } catch (_) {} }); }
+      if (o.block) { doc.addEventListener('keydown', blocker, true); clean.push(function () { try { doc.removeEventListener('keydown', blocker, true); } catch (_) {} }); }
       var click = function (event) { var reaction = event.target.closest && event.target.closest('[data-react="good"][data-id]'); if (reaction && o.step.indexOf('⑦') === 0) T.evidence = { postId: reaction.dataset.id }; var current = find(o.find); if (current && current.contains(event.target)) { clicked = true; if (!o.signal && !o.message) resolveDone(true); } };
       var message = function (event) {
         if (!o.message || event.origin !== location.origin || event.source !== frameWindow.parent || doc === d) return;
@@ -147,7 +147,7 @@
         if (T.sessionChanged() || T.maintenanceActive()) { resolveDone(false); return true; }
         docs().forEach(function (doc) { try { observe(doc); } catch (e) {} });
         var next = find(o.find);
-        if (!next && !clicked && o.open) {
+        if (!next && !clicked && o.open && o.autoReopen !== false) {
           if (!missingSince) missingSince = Date.now();
           if (Date.now() - missingSince > 4000 && Date.now() - lastReopen > 9000) {
             lastReopen = Date.now(); missingSince = 0;
@@ -167,11 +167,11 @@
         else if (target) T.point(function () { var current = find(o.find); return current ? rectProxy(current, o.avoid ? o.avoid() : []) : null; });
         /* 押したあと、結果を待つあいだは「〜しているよ。待ってね」に変える（前は「押そう」のままだった） */
         /* busy は true（busyText を出す）か、出したい文。状態が変わったら言葉を変え、もとに戻ったら元の言葉にもどす */
-        if (o.busy) {
+        if (o.busy && messageMounted) {
           var bv = o.busy({ clicked: clicked }), want = bv ? (typeof bv === 'string' ? bv : (o.busyText || '待っててね…')) : '';
           var bx = d.querySelector('#obCoach .text'), ba = d.querySelector('#obCoach .ob-actions');
           if (want !== busyShown) {
-            if (want) { if (busyOrig === null && bx) busyOrig = bx.innerHTML; if (bx) bx.innerHTML = want; if (ba) ba.hidden = true; if (released) T.release(); }
+            if (want) { if (busyOrig === null && bx) busyOrig = bx.innerHTML; if (bx) bx.innerHTML = want; if (ba) ba.hidden = !o.busyActions; if (released) T.release(); }
             else { if (bx && busyOrig !== null) bx.innerHTML = busyOrig; if (ba) ba.hidden = false; busyOrig = null; }
             busyShown = want;
           }
@@ -192,7 +192,13 @@
       var acts = (o.open ? [{ label: 'この画面にもどる', onClick: function () { reopen(); return false; } }] : []).concat((o.actions || []).map(function (a) {
         return a.done ? Object.assign({}, a, { onClick: function () { resolveDone(true); return false; } }) : a;
       }));
-      var result = await T.say({ step: o.step, text: o.text, mode: 'guide', actions: acts, wait: done });
+      var initialBusy = o.busy && o.busy({ clicked: clicked });
+      busyShown = initialBusy ? (typeof initialBusy === 'string' ? initialBusy : (o.busyText || '待っててね…')) : '';
+      busyOrig = busyShown ? o.text : null;
+      var saying = T.say({ step: o.step, text: busyShown || o.text, mode: 'guide', actions: acts, wait: done });
+      messageMounted = true;
+      var initialActions = d.querySelector('#obCoach .ob-actions'); if (initialActions && busyShown) initialActions.hidden = !o.busyActions;
+      var result = await saying;
       if (result !== true) throw watchError || new Error('CHAPTER_RETRY');
     } finally {
       finished = true; abort.abort(); clean.forEach(function (off) { try { off(); } catch (e) {} }); T.point(null);
@@ -223,7 +229,7 @@
   }
   function isPhone() { return matchMedia('(max-width: 760px)').matches; }
 
-  OB.dom = { docs: docs, find: find, guide: guide };
+  OB.dom = { lockCityNavigation: lockCityNavigation, closeGuideLibrary: closeGuideLibrary, docs: docs, find: find, guide: guide };
   /* ナレッジラボの「保存していない研究内容があります」を出さない（冒険の中の研究は、次の場面へ進むときに閉じる） */
   function labDiscard() { docs().forEach(function (doc) { try { var u = doc.defaultView && doc.defaultView.EmuLabUnsaved; if (u && typeof u.discard === 'function') u.discard(); } catch (e) {} }); }
   function noMixLeft() { var q = find('#mixQuota'); return !!(q && /もう混ぜられません|準備中/.test(q.textContent)); }
@@ -249,7 +255,7 @@
   /* 指して説明する（つぎへ を押すまで）。見つからなければ、話すだけ */
   async function show(step, text, q, label) {
     var t = await T.waitFor(function () { return find(q); }, 6000);
-    if (t) { try { t.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) {} T.point(rectProxy(t)); }
+    if (t) { try { t.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) {} T.point(function () { var current = find(q); return current ? rectProxy(current) : null; }); }
     await T.say({ step: step, text: text, mode: t ? 'guide' : 'talk', actions: [{ label: label || 'つぎへ ›', primary: true }] });
     T.point(null);
   }
@@ -505,9 +511,10 @@
     /* 12/1 夜 オーナー「読み込めてないとこうなる」：クエストの一覧がまだ読み込めていない（「いま受けられるクエストはありません」）ときも止めない。
        「#001 を開く」で、読み込めたクエストから #001 を直接開く（読み込めていなければクエストの画面を開き直す） */
     var q001 = function () { var app = call('spDaoAppSafe'), qs = (app && app.state && app.state.quests) || []; return qs.filter(function (q) { return q.series === 'general' && Number(q.questNumber) === 1 && !q.parentQuestId; })[0] || null; };
-    await guide({ step: '⑫ #001', text: 'LEARN のクエストが並んでいるよ。<br><b>#001「Emu の知識を、やってみる」</b>を押して開こう。<br><small>（読み込み中で出てこないときは、下の「#001 を開く」でもOK）</small>', find: [{ sel: '[data-tour="quest-list"]', text: /Emu.*知識/ }, { text: /#001/ }], block: true,
+    await guide({ step: '⑫ #001', text: '光っている<b>#001「Emu の知識を、やってみる」</b>を押して開こう。<br>読んだ知識を試して、その経験を知恵として残すクエストだよ。', find: [{ sel: '[data-tour="quest-list"]', text: /#001\s*Emu.*知識/ }, { text: /^#001\s*Emu.*知識/ }], block: true, autoReopen: false,
+      busyActions: true, busy: function () { return !find([{ sel: '[data-tour="quest-list"]', text: /#001\s*Emu.*知識/ }, { text: /^#001\s*Emu.*知識/ }]) && 'LEARN の #001 を読み込んでいるよ。<br>一覧が出たら、光っている<b>「#001 Emuの知識を、やってみる」</b>を押そう。<br>まだ出ないときは「一覧を読み直す」を押してね。'; },
       signal: function (st) { return st.clicked || !!find('.sp-try-btn'); },
-      actions: [{ label: '#001 を開く', onClick: function () { var app = call('spDaoAppSafe'), q = q001(); try { if (q && app && typeof app.openExp === 'function') app.openExp(q.id)(); else call('openEmuPractice', 'experiments'); } catch (e) {} return false; } }] });
+      actions: [{ label: '一覧を読み直す', onClick: function () { var app = call('spDaoAppSafe'); if (app) call('spDaoLoadQuests', app); return false; } }, { label: '#001 を開く', onClick: function () { var app = call('spDaoAppSafe'), q = q001(); try { if (q && app && typeof app.openExp === 'function') app.openExp(q.id)(); else call('openEmuPractice', 'experiments'); } catch (e) {} return false; } }] });
     /* 12/1 夜 オーナー「説明・誘導・導線・フォーカス不足」「先に進めん」：
        #001 の画面には「やってみる」ボタンが無い。下の「やってみた記録を書く」から、記録の画面（試した知識・やったこと・分かったこと）を1つずつ */
     await show('⑫ #001', 'これが <b>#001「Emu の知識を、やってみる」</b>。<br>知識を一度じっさいに試して、やったこと・分かったことを記録するクエストだよ。<br>記録すると、きみの<b>知恵</b>になるんだ。', [{ text: /#001/ }], 'わかった');
@@ -544,16 +551,42 @@
   CH.push({ step: 's13', run: async function () {
     await guide({ step: '⑬ 知恵ライブラリ', text: 'ここが<b>知恵ライブラリ</b>。きみがやってみて「わかったこと」が、知恵として本棚に並ぶ場所だよ。<br><b>「自分の知恵だけ」</b>を押して、自分が出したものを見てみよう。', open: function () { call('showEmuWisdom'); }, openWait: 1500,
       find: [{ text: /^自分の知恵だけ$/ }], block: true, signal: function () { var b = find({ text: /^自分の知恵だけ$/ }); return b && b.getAttribute('aria-pressed') === 'true'; } });
-    if (!(await T.waitFor(function () { return find('[data-tour~="wisdom-card"]'); }, 8000))) throw new Error('WISDOM_CARD_NOT_READY');
-    await show('⑬ きみの知恵カード', 'これが、実際に残った<b>きみの知恵カード</b>だよ。<br>「元の知識」から「通した経験」をへて、きみの言葉で<b>「残った一文」</b>になっているね。<br>「詳細を見る」では、つながる記録も読み返せるよ。', ['[data-tour~="wisdom-card"]'], '読めたよ');
+    var ownCard = ['[data-tour="wisdom-card-container"]', '[data-tour~="wisdom-card"]'];
+    await guide({ step: '⑬ 知恵を読み込む', text: 'きみの知恵カードを開くよ。', find: ownCard, block: true, autoReopen: false,
+      busyActions: true, busy: function () { return !find(ownCard) && 'きみの知恵カードを読み込んでいるよ。<br>さっき残した記録が本棚に並ぶまで待ってね。<br>まだ出ないときは、読み直せるよ。'; },
+      actions: [{ label: '知恵を読み直す', onClick: function () { var app = call('spDaoAppSafe'); if (app) call('spDaoLoadWisdom', app, true); return false; } }],
+      signal: function () { return !!find(ownCard); } });
+    await show('⑬ きみの知恵カード', 'これが、実際に残った<b>きみの知恵カード</b>だよ。<br>「元の知識」から「通した経験」をへて、きみの言葉で<b>「残った一文」</b>になっているね。<br>「詳細を見る」では、つながる記録も読み返せるよ。', ownCard, '読めたよ');
     await T.say({ step: '⑬ 引用とつながり', text: 'だれかの知恵が役に立ったら、<b>その人のカードの「引用する」</b>で、自分の学びにつなげられるよ。引用は元の人のカードにも記録される。<br>きみ自身のカードを自分で引用することはできないよ。今は仕組みを知るだけで大丈夫。' });
     await nice('ここに、きみの知恵がたまっていく。📚 たくさん育てようね。');
   } });
 
+  function lockCityNavigation() {
+    var saved = [];
+    d.querySelectorAll('[data-unified-view]').forEach(function (node) { saved.push([node, node.getAttribute('aria-disabled')]); node.setAttribute('aria-disabled', 'true'); });
+    d.body.classList.add('ob-city-navigation-locked');
+    function stop(event) {
+      if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
+      if (!event.target.closest || !event.target.closest('[data-unified-view], #emuSideNav .esn-list, #emuBottomNav')) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+    }
+    var events = ['pointerdown', 'click', 'keydown']; events.forEach(function (name) { d.addEventListener(name, stop, true); });
+    return function () { events.forEach(function (name) { d.removeEventListener(name, stop, true); }); saved.forEach(function (item) { if (item[1] === null) item[0].removeAttribute('aria-disabled'); else item[0].setAttribute('aria-disabled', item[1]); }); d.body.classList.remove('ob-city-navigation-locked'); };
+  }
+  function closeGuideLibrary() {
+    // The real "my library" panel is in the knowledge frame. Never close a composer/draft.
+    docs().forEach(function (doc) {
+      var panel = doc.querySelector('#panel.open');
+      var library = panel && panel.querySelector('[data-tour="emu-lib-list"]');
+      var close = panel && panel.querySelector('[data-panel-close]');
+      if (library && close) close.click();
+    });
+  }
   /* ⑭ SchoolPark City（12/1 夜 オーナー「説明不足・導線不足・誘導不足・フォーカス不足」） */
   function keys(list) { return '<span class="ob-keys">' + list.map(function (k) { return '<kbd>' + k + '</kbd>'; }).join('') + '</span>'; }
   CH.push({ step: 's14', run: async function () {
-    var origin = null;
+    var origin = null, unlock = lockCityNavigation();
+    try {
     await T.say({ step: '⑭ SchoolPark City', text: 'さいごの場所、<b>SchoolPark City</b>！<br>みんなが集まる3Dの街だよ。お店や屋台、広場があって、12月はイルミネーションも見られるんだ。' });
     await guide({ step: '⑭ 街へ入る', text: '<b>「3Dの街へ入る」</b>を押して、街に入ろう。', open: function () { call('showEmuCity'); }, openWait: 1600,
       find: [{ text: /3Dの街へ入る/ }], block: true });
@@ -567,6 +600,7 @@
     await T.say({ step: '⑭ ③ お店', mode: 'guide', text: '<b>③ お店・屋台</b>：近づくと、入るボタンが出るよ。<br>夜は縁日の屋台で遊べて、12月は広場に大きなツリーがあるんだ。',
       actions: [{ label: 'わかった', primary: true }] });
     await nice('じょうず！🏙️ つぎは、きみの部屋「マイCity」へ行ってみよう。');
+    } finally { unlock(); }
   } });
 
   /* ⑮ マイCity（3D を出る → MY CITY → 部屋と持ち物の説明 → 置いてみる） */
@@ -622,6 +656,7 @@
     await T.waitFor(function () { return T.sessionChanged() || !(w.ReizoTour && w.ReizoTour.running()); }, 0);
     if (T.sessionChanged()) throw new Error('CHAPTER_RETRY');
     if (w.ReizoAsk && w.ReizoAsk.active()) w.ReizoAsk.leave(true);
+    closeGuideLibrary();
     await nice('聞く・頼む・ガイド、使い分けられたね！<br>いつでも「知識を読む」の冷蔵庫くんから呼んでね。');
     if (typeof w.spReizoClose === 'function') { try { w.spReizoClose(); } catch (e) {} }
   } });
@@ -665,6 +700,7 @@
       catch (_) { if (T.sessionChanged()) return false; await T.say({ step: '⑰ 続きは保存されています', text: '最後の確認を保存できなかったよ。<br>プレゼントは受取済みのままだから、もう一度確認してみよう。', actions: [{ label: '保存をもう一度確認する', primary: true }] }); }
     }
     T.quiet();
+    if (T.announceDecember) T.announceDecember();
     return true;
   };
 })();

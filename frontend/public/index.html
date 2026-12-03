@@ -6763,6 +6763,7 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
 <script src="/onboarding/chapters.js" defer></script>
 <script src="/onboarding/missions.js" defer></script>
 <script src="/onboarding/link.js" defer></script>
+<script src="/onboarding/december-notice.js" defer></script>
 <!-- キーボードのショートカット（11/30。旧SchoolParkのカスタムキーを今の画面で。パソコンだけ） -->
 <script src="/shortcut-keys.js" defer></script>
 <!-- 「ウォレットではじめる」でウォレットを選ぶ（MetaMask／WalletConnect で HashPort Wallet など）。 -->
@@ -23086,7 +23087,7 @@ async function spWisdomSubmit() {
 }
 
 /* 知恵ライブラリを読む */
-window.spDaoLoadWisdom = async function (app) {
+window.spDaoLoadWisdom = async function (app, fresh) {
   if (!app || typeof app.setState !== 'function') return;
   if (!window.db || !window.fbLib) return;
   const fb = window.fbLib;
@@ -23094,7 +23095,7 @@ window.spDaoLoadWisdom = async function (app) {
      同じものを別々に全件読んでいた（1回の読み直しで3回）。 */
   let docs = [];
   try {
-    const all = await _spAllWisdom();
+    const all = await _spAllWisdom(fresh === true);
     if (all === null) return;          /* 読めなかった。0枚とは書かない */
     /* 11/20 オーナー：前は新しい50枚だけで、数も50で止まっていた。全部読む（引用はメンバー画面と同じ共有の読み口なので、読み直しは増えない）。
        画面（dao.html）が30枚ずつ出す。 */

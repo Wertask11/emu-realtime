@@ -139,10 +139,10 @@ img.ob-fridge { display: block; object-fit: cover; background: #fff; border: 3px
 .ob-link-pick button:disabled { opacity: .55; }
 
 /* 指すところ（スポットライト）：まわりを暗く、押すところだけ明るく（既存のガイドと同じ考え方） */
-.ob-spot { position: fixed; z-index: 100000; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 100vmax rgba(20,12,6,.5), 0 0 0 3px #f2b84b, 0 0 24px 6px rgba(242,184,75,.8);
-  transition: left .3s cubic-bezier(.2,.8,.2,1), top .3s cubic-bezier(.2,.8,.2,1), width .3s, height .3s; animation: obSpot 1.6s ease-in-out infinite; }
+.ob-spot { position: fixed; z-index: 100000; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 3px #f2b84b, 0 0 24px 6px rgba(242,184,75,.8);
+  animation: obSpot 1.6s ease-in-out infinite; }
 .ob-spot[hidden] { display: none !important; }
-@keyframes obSpot { 50% { box-shadow: 0 0 0 100vmax rgba(20,12,6,.5), 0 0 0 4px #ffd98a, 0 0 34px 10px rgba(242,184,75,.9); } }
+@keyframes obSpot { 50% { box-shadow: 0 0 0 4px #ffd98a, 0 0 34px 10px rgba(242,184,75,.9); } }
 .ob-gift { position: fixed; inset: 0; z-index: 100002; display: grid; place-items: center; background: rgba(20,12,6,.55); }
 .ob-gift .box { background: #fffaf0; border: 3px solid #3a2a20; border-radius: 24px; padding: 26px 28px; text-align: center; box-shadow: 6px 8px 0 rgba(0,0,0,.25); animation: obBubble .5s cubic-bezier(.2,1.4,.35,1) both; }
 .ob-gift .big { font-size: 44px; font-weight: 900; color: #c4552b; }
@@ -190,3 +190,14 @@ html.ob-logo-hold #logoScreen { display: flex !important; position: fixed; inset
 .ob-link-methods button{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px;min-height:96px;border:2px solid #3a2a20;border-radius:14px;background:white;color:#3a2a20;font:inherit;cursor:pointer}
 .ob-link-methods b{font-size:16px}.ob-link-methods span{font-size:13px;color:#c4552b}.ob-link-methods small{font-size:12px;line-height:1.5;font-weight:400}
 .ob-link-methods button.is-linked{background:#edf4df;border-color:#51824a;cursor:default;opacity:1}.ob-link-methods .is-linked span{color:#316b35}
+
+.ob-spot-shade { position:fixed; z-index:99999; pointer-events:none; background:rgba(20,12,6,.5); }
+.ob-spot-shade[hidden] { display:none !important; }
+body.ob-city-navigation-locked [data-unified-view] { opacity:.45; cursor:not-allowed; }
+#obDecemberNotice { position:fixed; z-index:9500; bottom:calc(86px + env(safe-area-inset-bottom,0px)); right:16px; width:min(420px,calc(100vw - 32px)); max-height:65dvh; overflow:auto; box-sizing:border-box; padding:20px; border:2px solid #3a2a20; border-radius:20px; background:#fffaf0; color:#3a2a20; box-shadow:3px 4px 0 #3a2a202e; font:inherit; line-height:1.7; }
+#obDecemberNotice h2 { margin:0 26px 10px 0; font-size:19px; }
+#obDecemberNotice p { margin:10px 0; font-size:14px; }
+#obDecemberNotice button { font:inherit; cursor:pointer; padding:8px 12px; border:2px solid #3a2a20; border-radius:20px; background:#fffaf0; color:#3a2a20; margin:4px; }
+#obDecemberNotice [data-dec-calendar] { background:#bc4f28; color:white; }
+#obDecemberNotice > [data-dec-close] { position:absolute; top:6px; right:6px; border:0; }
+#obDecemberNotice small { display:block; margin-top:10px; }

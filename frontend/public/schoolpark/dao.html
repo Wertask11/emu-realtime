@@ -1258,7 +1258,7 @@ if (window.top === window.self) window.location.replace('/');
                 <div style="background:#FBF9F3; border:1px solid rgba(20,19,16,.12); border-radius:12px; padding:20px; font-size:14px; line-height:1.9; color:#6E695C">いま受けられるクエストはありません。新しいクエストが出たら、ここに並びます。</div>
               </sc-if>
               <sc-for list="{{ gs.openQuests }}" as="q" hint-placeholder-count="2">
-                <div onClick="{{ q.open }}" style="background:#FBF9F3; border:1px solid rgba(20,19,16,.12); border-radius:12px; padding:18px 20px; display:flex; align-items:center; gap:14px; cursor:pointer; flex-wrap:wrap" style-hover="background:#F4F1EA">
+                <div data-tour="quest-list" onClick="{{ q.open }}" style="background:#FBF9F3; border:1px solid rgba(20,19,16,.12); border-radius:12px; padding:18px 20px; display:flex; align-items:center; gap:14px; cursor:pointer; flex-wrap:wrap" style-hover="background:#F4F1EA">
                   <div style="font-family:Inter,sans-serif; font-size:10px; letter-spacing:.16em; padding:5px 10px; border-radius:4px; background:{{ q.statusBg }}; color:{{ q.statusFg }}">{{ q.status }}</div>
                   <div style="flex:1; min-width:140px; font-size:15px; font-weight:700; line-height:1.6">{{ q.title }}</div>
                   <div style="font-size:13px; font-weight:700; color:var(--emu-brand-strong); white-space:nowrap">詳細 →</div>
@@ -1268,7 +1268,7 @@ if (window.top === window.self) window.location.replace('/');
                 <details class="sp-gs-closed">
                   <summary>終わったクエスト（{{ gs.closedCount }}件）</summary>
                   <sc-for list="{{ gs.closedQuests }}" as="q" hint-placeholder-count="1">
-                    <div onClick="{{ q.open }}" style="padding:12px 4px; display:flex; gap:12px; align-items:center; cursor:pointer; border-top:1px solid rgba(20,19,16,.08)">
+                    <div data-tour="quest-list" onClick="{{ q.open }}" style="padding:12px 4px; display:flex; gap:12px; align-items:center; cursor:pointer; border-top:1px solid rgba(20,19,16,.08)">
                       <div style="flex:1; font-size:14px; line-height:1.6">{{ q.title }}</div>
                       <div style="font-size:12px; color:var(--emu-brand-strong); white-space:nowrap">詳細 →</div>
                     </div>
@@ -1366,7 +1366,7 @@ if (window.top === window.self) window.location.replace('/');
                 <div style="background:#FBF9F3; border:1px solid rgba(20,19,16,.12); border-radius:12px; padding:22px; font-size:13px; line-height:1.9; color:#6E695C">まだクエストがありません。採択された議題を「Questにする」と、ここに並びます。</div>
               </sc-if>
               <sc-for list="{{ curGuild.quests }}" as="q" hint-placeholder-count="2">
-                <div onClick="{{ q.open }}" style="background:#FBF9F3; border:1px solid rgba(20,19,16,.12); border-radius:12px; padding:18px 20px; display:flex; align-items:center; gap:14px; cursor:pointer; flex-wrap:wrap" style-hover="background:#F4F1EA">
+                <div data-tour="quest-list" onClick="{{ q.open }}" style="background:#FBF9F3; border:1px solid rgba(20,19,16,.12); border-radius:12px; padding:18px 20px; display:flex; align-items:center; gap:14px; cursor:pointer; flex-wrap:wrap" style-hover="background:#F4F1EA">
                   <div style="font-family:Inter,sans-serif; font-size:10px; letter-spacing:.16em; padding:5px 10px; border-radius:4px; background:{{ q.statusBg }}; color:{{ q.statusFg }}">{{ q.status }}</div>
                   <div style="flex:1; min-width:140px; font-size:14px; font-weight:700; line-height:1.6">{{ q.title }}</div>
                   <div style="font-size:11px; color:#6E695C; white-space:nowrap">{{ q.fromLabel }}</div>
@@ -1454,7 +1454,7 @@ if (window.top === window.self) window.location.replace('/');
                 <!-- height:100% は付けない。行の高さはグリッドが中身から決めて、
                      そろえる（align-items:stretch）。100% を付けると、スマホで中身の
                      ほうが高いカードが、下のカードに重なっていた。 -->
-                <div style="min-width:0; background:#FBF9F3; border:1px solid rgba(20,19,16,.12); border-radius:12px; padding:24px; display:flex; flex-direction:column; gap:16px">
+                <div data-tour="wisdom-card-container" style="min-width:0; background:#FBF9F3; border:1px solid rgba(20,19,16,.12); border-radius:12px; padding:24px; display:flex; flex-direction:column; gap:16px">
                   <div style="display:flex; justify-content:space-between; align-items:center">
                     <div style="font-family:Inter,sans-serif; font-size:10px; letter-spacing:.16em; color:{{ w.tagColor }}">{{ w.tag }}</div>
                     <div style="font-family:Inter,sans-serif; font-size:11px; color:#6E695C">引用 {{ w.uses }}</div>
