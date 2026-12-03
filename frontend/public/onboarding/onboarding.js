@@ -423,10 +423,10 @@
   async function welcome() {
     showPreview();
     await sleep(900);
-    var carrying = carryPending();
+    var carrying = carryPending(), returningLogin = store.get(K.stage) === 'existing-login';
     // The ordinary login owns authentication. Do not cover it with another
     // "log in again" dialog while its session is still being restored.
-    if (carrying) {
+    if (carrying || returningLogin) {
       if (entered()) return;
       quiet(); hidePreview();
       if (w.CHES && typeof w.CHES.whenAuthStateResolved === 'function') await w.CHES.whenAuthStateResolved();
@@ -438,7 +438,7 @@
       var cws = d.getElementById('walletScreen'); if (cws) cws.style.display = 'flex';
       // The wallet was already chosen before the handoff. Reuse that provider,
       // but never silently sign in as a different currently selected account.
-      if (!alreadyLoggingIn && carrying.method === 'wallet' && carrying.walletKind !== 'walletconnect' && w.ethereum && typeof w.emuStartWalletLogin === 'function') {
+      if (!alreadyLoggingIn && carrying && carrying.method === 'wallet' && carrying.walletKind !== 'walletconnect' && w.ethereum && typeof w.emuStartWalletLogin === 'function') {
         var accounts = [];
         try { accounts = await w.ethereum.request({ method: 'eth_accounts' }); } catch (e) {}
         if (accounts && accounts[0] && (!carrying.address || String(accounts[0]).toLowerCase() === String(carrying.address).toLowerCase())) {
@@ -452,7 +452,9 @@
     await say({ step: '⑤ パスポート', text: 'まずは、きみの <b>SchoolPark パスポート</b>を作ろう。<br>名前と顔が入った、世界にひとつだけのパスポート。<br>これを持っていると、街のみんなに「きみ」だって分かってもらえるんだ。' });
     var used = await say({ step: '⑤ パスポート', text: 'その前に、ひとつだけ。<br>前に SchoolPark や Emu を使ったことはある？',
       actions: [{ label: 'はじめて！', primary: true }, { label: '使ったことがある' }] });
-    store.set(K.stage, 'after-login');
+    // Keep this choice across LINE/Google/email redirects. Returning people
+    // authenticate normally, then join the same saved adventure as new people.
+    store.set(K.stage, used === 0 ? 'after-login' : 'existing-login');
     if (used === 0) {
       var made = false;
       await say({ step: '⑤ パスポート', text: 'じゃあ、作っていくね！<br><span class="ob-msg" style="color:#8a7764">パスポートを用意しています…</span>', actions: [],
@@ -847,6 +849,7 @@
       // Let the existing authenticated wallet finish its single restoration
       // before deciding that this person needs the login screen again.
       if (w.emuWalletRestoreReady) await w.emuWalletRestoreReady;
+      if (store.get(K.stage) === 'existing-login' && w.CHES && typeof w.CHES.whenAuthStateResolved === 'function') await w.CHES.whenAuthStateResolved();
       if (!entered()) {
         await welcome();
         if (!entered()) return;
@@ -860,7 +863,10 @@
       if (isGuest() && w._obFreshGuest) { w._obFreshGuest = false; prePassport = openPassport(); }
       await load();
       await carryIn();
-      if (me.onboarding.done && !needsFinale()) { quiet(); announceDecember(); return; }
+      store.del(K.stage);
+      // A legacy done flag alone must not skip chapters that have no saved
+      // completion. Both login choices use the same chapter list and progress.
+      if (STEP_ALL.every(function (s) { return me.onboarding.steps[s]; }) && !needsFinale()) { quiet(); announceDecember(); return; }
       if (!me.onboarding.steps.s05) await passport();
       var retries = {};
       for (var i = 0; i < CHAPTERS.length; i++) {
