@@ -76,7 +76,12 @@
     var st = document.createElement('style');
     st.id = 'emuFloatResizeStyle';
     // 窓より上（ガイドの窓 10060 より上）。右下の角に、斜めの線を2本
-    st.textContent = '.emu-float-resize{position:fixed;z-index:10070;width:22px;height:22px;cursor:nwse-resize;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:0 0 10px 0;'
+    st.textContent = '.emu-float-grab{display:block;flex:0 0 auto;align-self:stretch;width:100%;min-height:32px;box-sizing:border-box;border:0;border-bottom:1px solid rgba(212,168,67,.25);border-radius:0;background:rgba(160,110,40,.10);color:inherit;font:inherit;font-size:12px;letter-spacing:.12em;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}'
+      + '#spReizoPanel>.emu-float-grab,#reizoRequestWin>.emu-float-grab{color:#d4a843}'
+      + '.emu-float-grab:focus-visible{outline:2px solid #f08300;outline-offset:-3px}'
+      + '@media(max-width:700px){.emu-float-grab{min-height:44px}}'
+      + '#rk-tour .rk-panel:not(.rk-choice)>.emu-float-grab{display:none}'
+      + '.emu-float-resize{position:fixed;z-index:10070;width:22px;height:22px;cursor:nwse-resize;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:0 0 10px 0;'
       + 'background:linear-gradient(135deg,transparent 0 45%,rgba(160,110,40,.75) 45% 52%,transparent 52% 64%,rgba(160,110,40,.75) 64% 71%,transparent 71%)}'
       + '.emu-float-resize[hidden]{display:none}.emu-float-resize:focus-visible{outline:2px solid #f08300;outline-offset:1px}'
       + 'html.emu-float-resizing,html.emu-float-resizing *{cursor:nwse-resize!important}'
@@ -147,7 +152,8 @@
     });
     function end(e) {
       if (!start || (e && e.pointerId !== start.id)) return;
-      start = null;
+      var pointerId = start.id; start = null;
+      try { grip.releasePointerCapture(pointerId); } catch (_) {}
       document.documentElement.classList.remove('emu-float-dragging', 'emu-float-resizing');
       saveSize(el); sync();
     }
@@ -174,11 +180,12 @@
   function draggable(el, handle, canDrag) {
     if (!el || !handle || handle._emuFloat) return;
     handle._emuFloat = true;
-    handle.classList.add('emu-float-handle');
+    if (!handle.classList.contains('emu-float-grab')) handle.classList.add('emu-float-handle');
     var start = null;
     handle.addEventListener('pointerdown', function (e) {
       if (e.button !== undefined && e.button !== 0) return;
-      if (e.target.closest && e.target.closest('button,input,textarea,select,a,[role="button"]')) return;
+      var control = e.target.closest && e.target.closest('button,input,textarea,select,a,[role="button"]');
+      if (control && control !== handle) return;
       if (canDrag && !canDrag()) return;
       var r = el.getBoundingClientRect();
       start = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
@@ -192,7 +199,8 @@
     });
     function end(e) {
       if (!start || (e && e.pointerId !== start.id)) return;
-      start = null;
+      var pointerId = start.id; start = null;
+      try { handle.releasePointerCapture(pointerId); } catch (_) {}
       document.documentElement.classList.remove('emu-float-dragging');
       var r = el.getBoundingClientRect();
       write({ x: r.left, y: r.top });
@@ -211,6 +219,18 @@
       write(put(el, { x: r.left + d[0], y: r.top + d[1] }));
     });
   }
+  // A mode selector fills most of the mobile header. Keep a separate touch
+  // target so dragging never depends on finding a gap beside that button.
+  function dragGrip(el, header, canDrag) {
+    if (!el || !header || el.querySelector('.emu-float-grab')) return;
+    gripStyle();
+    var grip = document.createElement('button');
+    grip.type = 'button'; grip.className = 'emu-float-grab';
+    grip.textContent = '⠿ つかんで移動';
+    grip.setAttribute('aria-label', '冷蔵庫くんの窓を移動');
+    header.parentNode.insertBefore(grip, header);
+    draggable(el, grip, canDrag);
+  }
   function visible(el) { return !!el && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none'; }
 
   /* ① ガイド・質問・依頼を選ぶ窓（冷蔵庫くんの画面ガイド）。ガイドの途中（説明する場所の近くに出る）には手を出さない。 */
@@ -220,6 +240,7 @@
     panel._emuFloatWatch = true;
     var choice = function () { return panel.classList.contains('rk-choice') && !panel.hidden; };
     draggable(panel, panel.querySelector('.rk-header'), choice);
+    dragGrip(panel, panel.querySelector('.rk-header'), choice);
     // 11/7：はじめの大きさは 690×470（オーナーが引いて決めた大きさ）。画面より大きいときは画面に合わせる
     resizable(panel, 'choice', { w: 690, h: 470 }, { w: 280, h: 260 }, choice);
     var was = false;
@@ -239,6 +260,7 @@
     if (!panel || panel._emuFloatWatch) return;
     panel._emuFloatWatch = true;
     draggable(panel, panel.querySelector('.sp-reizo-header'));
+    dragGrip(panel, panel.querySelector('.sp-reizo-header'));
     // 11/7：聞く窓は、選ぶ窓と同じ大きさで開く（はじめは 690×470）。どちらかで大きさを変えたら、もう片方もその大きさで開く
     resizable(panel, 'choice', { w: 690, h: 470 }, { w: 300, h: 320 });
     var was = false;
@@ -261,6 +283,7 @@
     document.body.appendChild(win);
     win.querySelector('.rrw-close').onclick = closeRequest;
     draggable(win, win.querySelector('.rrw-bar'));
+    dragGrip(win, win.querySelector('.rrw-bar'));
     // 11/7：頼む窓も、選ぶ窓・聞く窓と同じ大きさで開く（はじめは 690×470）。どれかで大きさを変えたら、ほかもその大きさで開く
     resizable(win, 'choice', { w: 690, h: 470 }, { w: 300, h: 320 });
     req = win;

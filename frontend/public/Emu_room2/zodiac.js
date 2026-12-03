@@ -161,10 +161,13 @@
      ほかの星座も同じ輪の上に30°ずつ並んでいて、空が回ると順に見えてくる */
   function geometry() {
     const reach = Math.max(120, ((typeof starLayerSize !== "undefined" && starLayerSize) || Math.hypot(W, H)) / 2);
-    const ringR = reach * 0.6;
+    // Use the same visible-sky limit as the recorded stars. A portrait-screen
+    // diagonal can otherwise put the entire active constellation off screen.
+    const ringR = Math.min(reach * 0.6, recordRadiusMax() / (1 + Math.SQRT2 * Math.sin(Math.PI / 12) * (W < 520 ? 0.8 : 0.92)));
     /* スマホでは、下の札の横に収まるよう少し小さく描く */
     const f = ringR * Math.sin(Math.PI / 12) * (W < 520 ? 0.8 : 0.92);
     const current = currentIndex();
+    const radius = f * Math.SQRT2;
     /* 画面の中で、上のボタン・左下の「星座記録」の札・右下の「星空の見方」・地平に重ならず、
        いちばん離れて見える角度を探す */
     const avoid = ["starInfo", "detailBtn", "skyDetailToggle"].map(id => document.getElementById(id)).filter(Boolean)
@@ -172,15 +175,17 @@
     let best = Math.PI, bestScore = -Infinity;
     for (let a = 0; a < 360; a += 5) {
       const t = a * Math.PI / 180, cx = POLE.x + Math.cos(t) * ringR, cy = POLE.y + Math.sin(t) * ringR;
-      let score = Math.min(cx - f, W - cx - f, cy - f - 150, horizonY(cx) - cy - f - 24);
+      let score = Math.min(cx - radius, W - cx - radius, cy - radius - 150, horizonY(cx) - cy - radius - 24);
       avoid.forEach(r => {
         const dx = Math.max(r.left - cx, 0, cx - r.right), dy = Math.max(r.top - cy, 0, cy - r.bottom);
-        const gap = Math.hypot(dx, dy) - f - 12;
+        const gap = Math.hypot(dx, dy) - radius - 12;
         if (gap < 0) score += gap * 2;
       });
       if (score > bestScore) { bestScore = score; best = t; }
     }
-    return { ringR, f, best, current };
+    // The search uses screen coordinates; stored points are rotated by skyAngle
+    // when drawn. Compensate for the current rotation when placing a new layout.
+    return { ringR, f, best: best - skyAngle, current };
   }
   /* いま作っている星座：途中まで入っている最初の星座。無ければ、まだ完成していない最初の星座 */
   function currentIndex() {

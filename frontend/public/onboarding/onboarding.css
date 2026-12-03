@@ -81,6 +81,20 @@
 .ob-white { position: absolute; inset: 0; z-index: 5; background: #fffdf6; opacity: 0; pointer-events: none; }
 .ob-white.on { animation: obFade .6s ease forwards; }
 
+/* Mobile GPUs cannot reliably rasterize the full 3D book at 9× viewport size.
+   Enter through the small door layer; release the book and filtered 3D surfaces. */
+@media (max-width:760px), (pointer:coarse) {
+  .ob-cam.pull { animation:none; transform:none; will-change:auto; }
+  .ob-bookfx.is-pull .ob-bfx { visibility:hidden; }
+  .ob-bookfx.is-pull .ob-door { animation:obDoorEnter 1.3s cubic-bezier(.55,0,.85,.35) forwards; will-change:transform; }
+  .ob-bookfx.is-pull .ob-door .panel, .ob-bookfx.is-pull .ob-door-glow, .ob-bookfx.is-pull .ob-stream { display:none; }
+  .ob-bookfx.is-pull .ob-door .light { filter:none; }
+}
+@keyframes obDoorEnter {
+  from { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  to { opacity:1; transform:translate(-50%,-50%) scale(9); }
+}
+
 /* ④ Emu の見本（知識を読む）。うしろは少しだけ暗く（ぼかさない） */
 .ob-preview { background: #f3ead8; }
 .ob-preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
