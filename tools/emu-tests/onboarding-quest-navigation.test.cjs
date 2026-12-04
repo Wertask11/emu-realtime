@@ -23,8 +23,9 @@ for (const width of [390, 1440]) for (const screen of ['experiments', 'guild']) 
         <iframe id="experience"></iframe><link rel="stylesheet" href="/onboarding/onboarding.css">
         <script>
         const f=document.querySelector('iframe');
-        window.showEmuPractice=()=>{f.srcdoc='<button data-tour="practice-guild" onclick="parent.openHall()">ギルドの活動を見る →</button>'};
-        window.openHall=()=>{f.srcdoc='<button class="gh-door" onclick="parent.openQuests()">LEARN</button>'};
+        window.showEmuPractice=()=>{${screen === 'guild' ? 'window.openHall();' : `f.srcdoc='<button data-tour="practice-guild" onclick="parent.openHall()">ギルドの活動を見る →</button>';`}};
+        window.spDaoReloadAll=app=>app.setState({guilds:[{id:'learn',short:'LEARN',name:'LEARN',concept:'知識を試す',open:()=>window.openQuests()}]});
+        window.openHall=()=>{f.removeAttribute('srcdoc');f.src='/schoolpark/dao.html?screen=logs'};
         window.openQuests=()=>{f.removeAttribute('srcdoc');f.src='/schoolpark/dao.html';f.onload=()=>{
           const timer=setInterval(()=>{const app=f.contentWindow.app;if(!app)return;clearInterval(timer);
             const quests=[{id:'special001',series:'special',questNumber:1,status:'OPEN',title:'特殊 #001 構造解剖'},
@@ -46,10 +47,12 @@ for (const width of [390, 1440]) for (const screen of ['experiments', 'guild']) 
       await page.goto('http://onboarding.test/',{waitUntil:'domcontentloaded'});
       await page.evaluate(() => { EmuOnboarding.chapters.find(c => c.step === 's12').run().catch(e => { window.__chapterError = e.message; }); });
       await page.locator('#obCoach .primary').click({noWaitAfter:true});
-      await page.locator('#obCoach .step', { hasText: 'ギルドホールへ' }).waitFor();
-      await page.frameLocator('#experience').locator('[data-tour="practice-guild"]').click({noWaitAfter:true});
+      if(screen === 'experiments') {
+        await page.locator('#obCoach .step', { hasText: 'ギルドホールへ' }).waitFor();
+        await page.frameLocator('#experience').locator('[data-tour="practice-guild"]').click({noWaitAfter:true});
+      }
       await page.locator('#obCoach .step', { hasText: 'LEARN の扉' }).waitFor();
-      await page.frameLocator('#experience').locator('.gh-door').click({noWaitAfter:true});
+      await page.frameLocator('#experience').locator('button.gh-door:visible').filter({hasText:'LEARN'}).click({noWaitAfter:true});
       await page.locator('#obCoach .step', { hasText: '#001' }).waitFor();
       await page.locator('#obCoach .text', { hasText: '読み込んでいるよ' }).waitFor();
       assert.equal(await page.locator('#obCoach .text', { hasText: '並んでいるよ' }).count(), 0);

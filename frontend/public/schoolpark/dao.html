@@ -174,10 +174,24 @@
   .sp-wk-first-title{font-size:19px}
 }
 /* 11/18 オーナー：ギルドの決まりは「詳細」を押したときだけ出す */
-.sp-guild-rules-btn{flex:none;border:1px solid rgba(240,131,0,.45);background:#fff;color:#b85f00;border-radius:999px;padding:6px 14px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.sp-guild-rules-btn,.sp-quest-board-btn{flex:none;border:1px solid rgba(240,131,0,.45);background:#fff;color:#b85f00;border-radius:999px;padding:6px 14px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
 .sp-guild-rules-btn:hover{background:#fff4e6}
 .sp-guild-rules-back{position:fixed;inset:0;z-index:60;background:rgba(20,19,16,.32)}
-.sp-guild-rules-panel{box-sizing:border-box;position:fixed;z-index:61;top:16px;right:16px;bottom:16px;width:min(420px,calc(100vw - 32px));overflow:auto;-webkit-overflow-scrolling:touch;box-shadow:0 18px 50px rgba(20,19,16,.28)}
+.sp-guild-rules-panel{box-sizing:border-box;position:fixed;z-index:61;top:16px;right:16px;bottom:16px;width:min(520px,calc(100vw - 32px));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-shadow:0 18px 50px rgba(20,19,16,.28)}
+
+.sp-hall-heading{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.sp-hall-line{flex:1;min-width:20px;height:1px;background:rgba(20,19,16,.14)}
+.sp-hall-actions{display:flex;gap:8px;align-items:center;margin-left:auto}
+.sp-hall-actions button,.sp-guild-rules-close,.sp-guild-help-return{min-height:44px}
+.sp-guild-help-section h2,.sp-guild-help-policy-title{font-size:16px;margin:0 0 8px;line-height:1.7}
+.sp-guild-help-section p{font-size:13px;line-height:1.95;margin:8px 0;color:#3B382F}
+.sp-guild-help-list{display:grid;gap:10px;font-size:13px;line-height:1.85;margin:12px 0}
+.sp-guild-help-list>div{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px}
+.sp-guild-help-list dt{font-weight:700}.sp-guild-help-list dd{margin:0}
+.sp-guild-rules-panel>div:first-child{position:sticky;top:-26px;z-index:1;background:#fffaf0;padding:8px 0;flex-shrink:0}
+.sp-guild-rules-panel{overflow-wrap:anywhere}
+@media(max-width:520px){.sp-hall-heading>[data-tour=guild-list]{flex-basis:100%}.sp-hall-line{display:none}.sp-guild-rules-panel{padding:18px!important}.sp-guild-rules-panel>div:first-child{top:-18px}}
+
 /* ───── ギルドホール（11/18）：扉の絵は guild-hall/。位置と文字の場所は Claude Design の見本どおり ───── */
 .gh-hall{position:relative;width:100%;aspect-ratio:2/1;border-radius:12px;overflow:hidden;background:#e8efd9 url(guild-hall/hall-pc.webp?v=1119) center/100% 100% no-repeat;box-shadow:0 10px 30px rgba(60,40,15,.14)}
 .gh-swipe{display:none}
@@ -339,7 +353,8 @@ if (window.top === window.self) window.location.replace('/');
         <sc-if value="{{ isCity }}"><div data-city-slot=""></div></sc-if>
 
 
-        <!-- 11/19 オーナー：#000（恒久の原点）と年内目標の大きなカード2枚は、クエストの拠点の見出しの中の小さな入口にした（下の isExperiments）。
+        <sc-if value="{{ showGuildHelpReturn }}"><button type="button" class="sp-guild-help-return" onClick="{{ backToGuildHelp }}">← SchoolParkの詳細</button></sc-if>
+        <!-- #000（恒久の原点）と年内目標は、ギルドホールの詳細内から開く。
              全文の画面（isFounderDetail・isYearGoals）は変えない -->
         <sc-if value="{{ isFounderDetail }}">
           <article style="max-width:860px; width:100%; min-width:0; margin:0 auto; overflow-wrap:anywhere">
@@ -449,17 +464,14 @@ if (window.top === window.self) window.location.replace('/');
 
         <sc-if value="{{ isExperiments }}" hint-placeholder-val="{{ false }}">
           <!-- 11/19 オーナー：クエストは「挑戦の拠点」。ここで探して、受けて、続けて、完走を見返す。
-               知識を試す を押すとすぐここが開く。ギルドへの入口もここに置く。
+               ギルドホールの「クエスト票」からこの一覧を開く。ギルドに戻る入口もここに置く。
                受ける・報告・完走は今までどおり詳細の画面（isDetail）で、ギルドから開いても同じ詳細に行く。 -->
           <div class="sp-qh">
             <section class="sp-qh-hero" style="background:var(--emu-brand-strong); color:#F4F1EA; border-radius:12px; padding:24px; overflow-wrap:anywhere">
               <div class="sp-founder-kicker" style="font-size:11px; letter-spacing:.12em; color:var(--emu-brand-soft)">QUEST</div>
               <!-- 11/28 オーナー：「次は、何に挑戦する？」と説明の文は「SchoolPark」に変えた。ガイドの目印（quest-intro）は見出しに移した -->
-              <h2 data-tour="quest-intro" style="font-size:24px; line-height:1.5; margin:6px 0 8px">SchoolPark</h2>
-              <div class="sp-qh-origin">
-                <sc-if value="{{ showFounder }}"><button type="button" onClick="{{ founder.open }}">物語はこの場所から</button></sc-if>
-                <sc-if value="{{ showYearGoals }}"><button type="button" onClick="{{ openYearGoals }}">年内目標</button></sc-if>
-              </div>
+              <h2 data-tour="quest-intro" style="font-size:24px; line-height:1.5; margin:6px 0 8px">クエスト票</h2>
+
             </section>
 
             <!-- 11/20 オーナー：ギルドは扉から入る。押すとギルドホールへ行き、そのギルドの扉が開いてから入る。5つは横一列 -->
@@ -838,11 +850,13 @@ if (window.top === window.self) window.location.replace('/');
           <div style="display:flex; flex-direction:column; gap:32px">
             <div style="display:flex; flex-direction:column; gap:22px">
 
-              <div style="display:flex; align-items:center; gap:14px">
-                <div data-tour="guild-list" style="font-size:17px; font-weight:700">入りたいギルドを選ぼう！</div>
-                <div style="flex:1; height:1px; background:rgba(20,19,16,.14)"></div>
-                <div style="font-size:12px; color:#6E695C">{{ guildCount }}</div>
-                <button type="button" class="sp-guild-rules-btn" data-tour="guild-rules" aria-haspopup="dialog" onClick="{{ openGuildRules }}">詳細</button>
+              <div class="sp-hall-heading">
+                <div data-tour="guild-list" style="font-size:17px; font-weight:700">活動する場所を決めよう！</div>
+                <div class="sp-hall-line"></div>
+                <div class="sp-hall-actions">
+                  <button type="button" class="sp-quest-board-btn" data-tour="quest-board" onClick="{{ openQuestBoard }}">クエスト票</button>
+                  <button type="button" class="sp-guild-rules-btn" data-tour="guild-rules" aria-haspopup="dialog" onClick="{{ openGuildRules }}">詳細</button>
+                </div>
               </div>
 
               <!-- 11/18 オーナー：ギルドを、ホールに並んだ扉にする（絵は Claude Design の guild-hall/*.webp。文字と数字はここで重ねる）。
@@ -932,8 +946,39 @@ if (window.top === window.self) window.location.replace('/');
 
             <sc-if value="{{ guildRulesOpen }}">
             <div class="sp-guild-rules-back" onClick="{{ closeGuildRules }}"></div>
-            <div class="sp-guild-rules-panel" role="dialog" aria-modal="true" aria-label="ギルドの決まり" style="background:#E7E2D6; border-radius:12px; padding:26px; display:flex; flex-direction:column; gap:18px">
-              <div style="display:flex; align-items:center; gap:10px"><div style="flex:1; font-size:15px; font-weight:700">ギルドの決まり</div><button type="button" class="sp-guild-rules-close" aria-label="閉じる" onClick="{{ closeGuildRules }}">×</button></div>
+            <div class="sp-guild-rules-panel" role="dialog" aria-modal="true" aria-label="SchoolParkの詳細" style="background:#E7E2D6; border-radius:12px; padding:26px; display:flex; flex-direction:column; gap:18px">
+              <div style="display:flex; align-items:center; gap:10px"><div style="flex:1; font-size:15px; font-weight:700">SchoolParkの詳細</div><button type="button" class="sp-guild-rules-close" data-guild-help="close" aria-label="閉じる" onClick="{{ closeGuildRules }}">×</button></div>
+              <section class="sp-guild-help-section">
+                <h2>SchoolParkの思い</h2>
+                <p>SchoolParkは、学んだことや気づきを、実際の「やってみた」につなげる場所です。学び・仕事・遊び・人とのつながりを行き来しながら、経験を知恵として残し、次の人へ届けていきます。</p>
+                <p>うまくいったことだけでなく、つまずいたことや、試してわかったことも大切な記録です。小さな挑戦から始めて、仲間と考え、活動の信用・価値・実績を育てていきましょう。</p>
+              </section>
+              <section class="sp-guild-help-section">
+                <h2>活動する5つのギルド</h2>
+                <p>ギルドは、同じ目的や関心を持つ人が集まる活動領域です。扉を開くだけで参加登録はされません。まず内容を読んで、関わりたい活動を選べます。</p>
+                <dl class="sp-guild-help-list">
+                  <div><dt>LEARN</dt><dd>知識を学び、実際に試して、知恵につなげる。</dd></div>
+                  <div><dt>WORK</dt><dd>貢献を、仕事や次の機会につなげる。</dd></div>
+                  <div><dt>PLAY</dt><dd>遊びから、挑戦や出会いを生み出す。</dd></div>
+                  <div><dt>CONNECT</dt><dd>孤立せず、つながりながら自立する。</dd></div>
+                  <div><dt>WEB3</dt><dd>信用・価値・実績を持ち運べる社会基盤をつくる。</dd></div>
+                </dl>
+              </section>
+              <section class="sp-guild-help-section">
+                <h2>議題・クエスト・知恵のつながり</h2>
+                <p><b>議題</b>は、みんなで考えて決めること。<b>クエスト</b>は、決めたことや試したいことを実際にやる活動です。議題から生まれるクエストも、小さな実験として直接始めるクエストもあります。</p>
+                <p>クエストでは、内容・条件・締切・報告の手順を読んでから参加します。やってみた経験や、つまずき・気づきを報告し、完走した実績はパスポートへ。元の知識と経験を通して残した一文は、知恵カードとしてライブラリに並びます。</p>
+                <p>ギルドの議題を読んで意見や票を届ける、クエスト票から挑戦を探す、自分の挑戦を続ける、完走した実績や知恵を見返す、といった使い方ができます。</p>
+              </section>
+              <section class="sp-guild-help-section">
+                <h2>物語と年内目標</h2>
+                <p>SchoolParkの原点となる物語と、いま取り組んでいる年内目標を読めます。</p>
+                <div class="sp-qh-origin">
+                  <sc-if value="{{ showFounder }}"><button type="button" data-guild-help="story" onClick="{{ openSchoolParkStory }}">物語はこの場所から</button></sc-if>
+                  <sc-if value="{{ showYearGoals }}"><button type="button" data-guild-help="goals" onClick="{{ openYearGoals }}">年内目標</button></sc-if>
+                </div>
+              </section>
+              <h2 class="sp-guild-help-policy-title">ギルドの決まり</h2>
               <div style="background:#F4F1EA; border-radius:8px; padding:14px; display:flex; flex-direction:column; gap:8px">
                 <div style="font-size:13px; line-height:1.85; color:#3B382F"><b>ギルド</b>　同じ目的を持つ人が集まる活動領域</div>
                 <div style="font-size:13px; line-height:1.85; color:#3B382F"><b>議題</b>　みんなで考え、決めること</div>
@@ -1751,7 +1796,7 @@ class Component extends DCLogic {
   setQuestFilter(patch){
     this.setState(patch);
   }
-  go(screen){ const aliases={tasks:'experiments',home:'experiments',park:'city',plaza:'city',members:'library',treasury:'experiments'};screen=aliases[screen]||screen;return () => { if(this.bottomRef.current) this.tabScrollLeft = this.bottomRef.current.scrollLeft; this.setState({screen}); this.toTop(); }; }
+  go(screen){ const aliases={tasks:'experiments',home:'experiments',park:'city',plaza:'city',members:'library',treasury:'experiments'};screen=aliases[screen]||screen;return () => { if(this.bottomRef.current) this.tabScrollLeft = this.bottomRef.current.scrollLeft; this.setState({screen,guildRulesOpen:false,helpReturn:false}); this.toTop(); }; }
   openExp(id){ return () => { this.setState({screen:'detail', expId:id}); this.toTop(); }; }
   /* 知恵ライブラリ（11/20 オーナー）：棚・言葉で探す・並べ方・自分の知恵だけ・もっと見る。
      読むのは親（index.html の spDaoLoadWisdom）で、全部の枚数を渡してくる。ここでは絞って並べて、30枚ずつ出す。
@@ -2336,16 +2381,17 @@ class Component extends DCLogic {
       showCityReturn:!!this.cityReturn && ['experiments','detail','guild'].includes(s.screen),
       isExperiments:s.screen==='experiments', isDetail:s.screen==='detail' && !cur.isFounder,
       isFounderDetail:s.screen==='detail' && !!cur.isFounder,
-      /* #000 はクエストの画面にだけ出す。広場には出さない。
-         広場は「今週どうだったか」を見る場所で、恒久の原点は毎回そこに
-         要るものではない。クエストの画面の頭に置けば、探す人には必ず届く。 */
-      showFounder:!!founder && s.screen==='experiments',
-      /* SchoolParkの年内目標。#000 と同じくクエストの画面の頭に置く。
+      /* 物語と年内目標の入口はギルドホールの詳細内にまとめる。 */
+      showFounder:!!founder && s.screen==='logs',
+      /* SchoolParkの年内目標。#000 と同じく詳細内から開く。
          記録がまだ無いときは出さない（空のカードを見せない）。 */
-      showYearGoals:!!(s.yearDoc && s.yearDoc.blocks) && s.screen==='experiments',
+      showYearGoals:!!(s.yearDoc && s.yearDoc.blocks) && s.screen==='logs',
       isYearGoals:s.screen==='yeargoals',
       yearDoc:s.yearDoc || {},
-      openYearGoals:() => { this.setState({screen:'yeargoals'}); this.toTop(); },
+      openYearGoals:() => { this.setState({screen:'yeargoals',guildRulesOpen:false,helpReturn:true}); this.toTop(); },
+      openSchoolParkStory:() => { if (founder && founder.open) { this.setState({guildRulesOpen:false,helpReturn:true}); founder.open(); } },
+      showGuildHelpReturn:!!s.helpReturn && (s.screen==='yeargoals' || s.screen==='detail' && !!cur.isFounder),
+      backToGuildHelp:() => { this.setState({screen:'logs',guildRulesOpen:true,helpReturn:false}); this.toTop(); requestAnimationFrame(() => document.querySelector('.sp-guild-rules-close')?.focus()); },
       founder:founder || {}, founderSections:(founder && Array.isArray(founder.founderSections)) ? founder.founderSections : [],
       /* SchoolPark論文のすぐ下に EMUER論文を置くため、節を2つに分けて出す（11/6）。 */
       founderLead:((founder && Array.isArray(founder.founderSections)) ? founder.founderSections : []).filter(x => x && x.title === 'SchoolPark論文'),
@@ -2364,8 +2410,9 @@ class Component extends DCLogic {
       guildsOther:(s.guilds || []).filter(g => !GH_KEYS.includes(g.id)),
       hasOtherGuilds:(s.guilds || []).some(g => !GH_KEYS.includes(g.id)),
       ghEntering: s.doorOpen ? '1' : '0',
-      openGuildRules:() => this.setState({guildRulesOpen:true}),
-      closeGuildRules:() => this.setState({guildRulesOpen:false}),
+      openGuildRules:() => { this.setState({guildRulesOpen:true}); requestAnimationFrame(() => document.querySelector('.sp-guild-rules-close')?.focus()); },
+      openQuestBoard:() => { this.setState({screen:'experiments',qTab:'find',qPick:'all',series:'general',filter:'すべて',entryOnly:false,guildRulesOpen:false,helpReturn:false}); this.toTop(); },
+      closeGuildRules:() => { this.setState({guildRulesOpen:false}); requestAnimationFrame(() => document.querySelector('[data-tour="guild-rules"]')?.focus()); },
       isPropose:s.screen==='propose',
       goPractice:() => { try { window.parent.showEmuPractice(); } catch (_) {} },
       goPropose:() => { try { window.parent.openSpQuestForm(this); } catch (e) { this.setState({screen:'propose'}); } }, goLibrary:this.go('library'), goExperiments:this.go('experiments'), goLogs:this.go('logs'),
@@ -2504,6 +2551,19 @@ function walk(node, scope, out) {
 
 /* ───── 起動 ───── */
 var app = new Component();
+document.addEventListener('keydown', function (event) {
+  if (!app.state.guildRulesOpen || app.state.screen !== 'logs') return;
+  if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); app.renderVals().closeGuildRules(); return; }
+  if (event.key !== 'Tab') return;
+  const panel = document.querySelector('.sp-guild-rules-panel');
+  const controls = panel ? Array.from(panel.querySelectorAll('button:not([disabled]),a[href],input,select,textarea,[tabindex="0"]')).filter(el => el.getClientRects().length) : [];
+  if (!controls.length) return;
+  const index = controls.indexOf(document.activeElement);
+  if (index < 0 || (!event.shiftKey && index === controls.length - 1) || (event.shiftKey && index === 0)) {
+    event.preventDefault(); controls[event.shiftKey ? controls.length - 1 : 0].focus();
+  }
+});
+
 var host = document.getElementById('dao-root');
 var tpl = document.getElementById('dao-template');
 var queued = false;
@@ -2569,6 +2629,9 @@ function syncHeadHeight() {
 
 function draw() {
   queued = false;
+  const oldHelp = host.querySelector('.sp-guild-rules-panel');
+  const helpScroll = oldHelp ? oldHelp.scrollTop : 0;
+  const helpFocus = oldHelp && oldHelp.contains(document.activeElement) ? document.activeElement.dataset.guildHelp : null;
   const switchFocus = document.hasFocus() && document.activeElement?.matches('.service-switch,.sp-sidebar-switch')
     ? (document.activeElement.matches('.service-switch') ? '.service-switch' : '.sp-sidebar-switch') : null;
   /* replaceChildren はスクロール中の要素も破棄する。差し替え前の位置を
@@ -2587,6 +2650,11 @@ function draw() {
   walk(tpl.content, vals, frag);
   reopen(frag, open);
   host.replaceChildren(frag);
+  const newHelp = host.querySelector('.sp-guild-rules-panel');
+  if (newHelp) {
+    newHelp.scrollTop = helpScroll;
+    if (helpFocus) Array.from(newHelp.querySelectorAll('[data-guild-help]')).find(el => el.dataset.guildHelp === helpFocus)?.focus({preventScroll:true});
+  }
   if (switchFocus) host.querySelector(switchFocus)?.focus({preventScroll:true});
   syncHeadHeight();
   mountCity();

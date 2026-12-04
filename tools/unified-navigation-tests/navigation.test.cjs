@@ -44,3 +44,5 @@ test('a hidden frame left on City is switched to the quest screen before the wor
  assert.equal(await f.nav.existing('experiments'),true);
  assert.deepEqual(f.opened.slice(0,2),['go:experiments','shown'],'the frame was shown while still on City');
 });
+
+test('practice uses the same gated guild hall entry for desktop and mobile navigation',async()=>{const f=fixture();assert.equal(await f.nav.go('practice'),true);assert.deepEqual(f.initials,['logs']);assert.equal(f.nav.current,'practice');});
