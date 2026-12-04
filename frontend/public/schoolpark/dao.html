@@ -25,7 +25,6 @@
 .sp-section-header[data-sp-screen="city"],
 .sp-section-header[data-sp-screen="logs"],
 .sp-section-header[data-sp-screen="experiments"],
-.sp-section-header[data-sp-screen="tasks"],
 /* 11/18 オーナー：ギルドの中の画面も、上の見出し（GUILD・ギルド名・EMUER・サービス）を出さない。名前は下の黒いカードに出ている */
 .sp-section-header[data-sp-screen="guild"] {display:none;}
 /* 11/19 オーナー：クエスト・クエストの詳細・年内目標などに残っていた上の見出し（QUEST・画面名・EMUER・サービス）も出さない。これで全部の画面で出さない。
@@ -1533,152 +1532,6 @@ if (window.top === window.self) window.location.replace('/');
           </div>
         </sc-if>
 
-        <!-- ───── 自分の宿題 ─────
-             クエストは人に見せる仕事。ここは自分の段取り。
-             自分にしか見えない。 -->
-        <sc-if value="{{ isTasks }}" hint-placeholder-val="{{ false }}">
-          <div style="display:flex; flex-direction:column; gap:28px">
-
-            <!-- 11/7：自分の宿題は知識を読む（左の列）から開くので、「← 知識を試す」は外した -->
-
-            <div data-tour="tasks-intro" style="background:#141310; color:#F4F1EA; padding:{{ L.cardPad }}; border-radius:12px; display:grid; grid-template-columns:{{ L.hero }}; gap:32px">
-              <div style="display:flex; flex-direction:column; gap:16px">
-                <div style="font-family:Inter,sans-serif; font-size:10px; letter-spacing:.22em; color:var(--emu-brand-soft)">MY WORK</div>
-                <div style="font-family:'Zen Old Mincho',serif; font-size:{{ L.heroSize }}; font-weight:900; line-height:1.45" data-tour="tasks-list">{{ taskHead }}</div>
-                <div style="font-size:14px; line-height:1.9; color:rgba(244,241,234,.68)">{{ taskLine }}</div>
-              </div>
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; align-content:center">
-                <sc-for list="{{ taskStats }}" as="st" hint-placeholder-count="4">
-                  <div style="border:1px solid rgba(244,241,234,.16); border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:6px">
-                    <div style="font-family:Inter,sans-serif; font-size:26px; font-weight:600; color:var(--emu-brand-soft)">{{ st.value }}</div>
-                    <div style="font-size:12px; color:rgba(244,241,234,.6)">{{ st.label }}</div>
-                  </div>
-                </sc-for>
-              </div>
-            </div>
-
-            <!-- 受けているクエスト。書かなくても宿題に並ぶ。押すとそのクエストが開く。 -->
-            <sc-if value="{{ hasMyQuests }}">
-              <div style="display:flex; flex-direction:column; gap:18px">
-                <div style="display:flex; align-items:baseline; gap:14px">
-                  <div style="font-size:17px; font-weight:700">受けているクエスト</div>
-                  <div style="flex:1; height:1px; background:rgba(20,19,16,.14)"></div>
-                </div>
-                <div style="display:flex; flex-direction:column; gap:12px">
-                  <sc-for list="{{ myQuests }}" as="mq">
-                    <div onClick="{{ mq.open }}" style="background:#FBF9F3; border:1px solid rgba(20,19,16,.12); border-left:4px solid #f08300; border-radius:10px; padding:18px 20px; display:flex; flex-direction:column; gap:7px; cursor:pointer" style-hover="background:#F4F1EA">
-                      <div style="font-size:15px; font-weight:700; line-height:1.6">{{ mq.title }}</div>
-                      <div style="font-size:13px; color:var(--emu-brand-strong)">{{ mq.next }}</div>
-                      <div style="display:{{ mq.metaShow }}; font-size:12px; color:#6E695C">{{ mq.meta }}</div>
-                    </div>
-                  </sc-for>
-                </div>
-              </div>
-            </sc-if>
-
-            <div style="background:#FBF9F3; border:1px solid rgba(20,19,16,.12); border-radius:12px; padding:{{ L.cardPad }}; display:flex; flex-direction:column; gap:20px">
-              <div style="font-size:17px; font-weight:700">宿題を書く</div>
-
-              <div style="display:flex; flex-direction:column; gap:8px">
-                <div style="font-size:13px; font-weight:700">やること</div>
-                <input onInput="{{ onTaskTitle }}" value="{{ draft.title }}" placeholder="例：Camellia の管理画面から ID をまとめて配る" style="width:100%; min-width:0; box-sizing:border-box; touch-action:manipulation; padding:14px 16px; background:#F4F1EA; border:1px solid rgba(20,19,16,.12); border-radius:8px; font-size:{{ L.inputSize }}; font-family:'Zen Kaku Gothic New',sans-serif; color:#141310; outline:none">
-              </div>
-
-              <div style="display:flex; flex-direction:column; gap:8px">
-                <div style="font-size:13px; font-weight:700">ひとことメモ（任意）</div>
-                <textarea onInput="{{ onTaskNote }}" placeholder="どこから手をつけるか、詰まっていること" style="width:100%; min-width:0; box-sizing:border-box; touch-action:manipulation; min-height:64px; padding:14px 16px; background:#F4F1EA; border:1px solid rgba(20,19,16,.12); border-radius:8px; font-size:{{ L.inputSize }}; line-height:1.8; font-family:'Zen Kaku Gothic New',sans-serif; color:#141310; outline:none; resize:vertical">{{ draft.note }}</textarea>
-              </div>
-
-              <div style="display:flex; flex-direction:column; gap:10px">
-                <div style="font-size:13px; font-weight:700">どの仕事？</div>
-                <div style="display:flex; gap:8px; flex-wrap:wrap">
-                  <sc-for list="{{ taskBrands }}" as="b" hint-placeholder-count="4">
-                    <div onClick="{{ b.go }}" style="padding:9px 16px; border-radius:18px; font-size:13px; font-weight:700; cursor:pointer; border:1px solid {{ b.border }}; background:{{ b.bg }}; color:{{ b.fg }}">{{ b.label }}</div>
-                  </sc-for>
-                </div>
-              </div>
-
-              <div style="display:flex; flex-direction:column; gap:10px">
-                <div style="font-size:13px; font-weight:700">つないでいる{{ word }}</div>
-                <div style="display:flex; gap:8px; flex-wrap:wrap">
-                  <sc-for list="{{ taskQuests }}" as="q" hint-placeholder-count="2">
-                    <div onClick="{{ q.go }}" style="padding:9px 16px; border-radius:18px; font-size:13px; font-weight:500; cursor:pointer; border:1px solid {{ q.border }}; background:{{ q.bg }}; color:{{ q.fg }}">{{ q.label }}</div>
-                  </sc-for>
-                </div>
-              </div>
-
-              <div style="display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap">
-                <div style="display:flex; flex-direction:column; gap:8px">
-                  <div style="font-size:13px; font-weight:700">いつまでに（任意）</div>
-                  <input type="date" onInput="{{ onTaskDue }}" value="{{ draft.due }}" style="max-width:100%; box-sizing:border-box; touch-action:manipulation; padding:13px 14px; background:#F4F1EA; border:1px solid rgba(20,19,16,.12); border-radius:8px; font-size:{{ L.inputSize }}; font-family:'Zen Kaku Gothic New',sans-serif; color:#141310; outline:none">
-                </div>
-                <div style="flex:1"></div>
-                <div onClick="{{ addTask }}" style="padding:14px 26px; background:var(--emu-brand-strong); color:#F4F1EA; border-radius:6px; font-size:14px; font-weight:700; cursor:pointer" style-hover="background:#d97600">これを宿題にする</div>
-              </div>
-            </div>
-
-            <div style="display:flex; flex-direction:column; gap:18px">
-              <div style="display:flex; align-items:baseline; gap:14px">
-                <div style="font-size:17px; font-weight:700">残っていること</div>
-                <div style="flex:1; height:1px; background:rgba(20,19,16,.14)"></div>
-              </div>
-              <sc-if value="{{ noOpenTasks }}">
-                <div style="font-size:13px; line-height:1.9; color:#6E695C">残っている宿題はありません。</div>
-              </sc-if>
-              <div style="display:flex; flex-direction:column; gap:12px">
-                <sc-for list="{{ openTasks }}" as="t" hint-placeholder-count="3">
-                  <div style="background:#FBF9F3; border:1px solid rgba(20,19,16,.12); border-radius:10px; padding:18px 20px; display:flex; align-items:flex-start; gap:16px">
-                    <div onClick="{{ t.toggle }}" title="終わったことにする" style="width:20px; height:20px; border:1.5px solid var(--emu-brand-strong); border-radius:5px; margin-top:2px; flex:0 0 20px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:13px; line-height:1; background:{{ t.markBg }}; color:{{ t.markFg }}">{{ t.mark }}</div>
-                    <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:7px">
-                      <div style="font-size:15px; font-weight:700; line-height:1.6; color:{{ t.titleColor }}; text-decoration:{{ t.titleLine }}">{{ t.title }}</div>
-                      <sc-if value="{{ t.hasNote }}">
-                        <div style="font-size:13px; line-height:1.85; color:#3B382F; white-space:pre-wrap">{{ t.note }}</div>
-                      </sc-if>
-                      <sc-if value="{{ t.hasQuest }}">
-                        <div style="font-size:12px; color:var(--emu-brand-strong)">{{ t.questLabel }}</div>
-                      </sc-if>
-                    </div>
-                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px; white-space:nowrap">
-                      <div style="font-size:12px; font-weight:700; color:{{ t.brandColor }}">{{ t.brandLabel }}</div>
-                      <div style="font-size:12px; color:{{ t.dueColor }}">{{ t.dueLabel }}</div>
-                      <div onClick="{{ t.remove }}" title="消す" style="font-size:12px; color:#9A9484; cursor:pointer">消す</div>
-                    </div>
-                  </div>
-                </sc-for>
-              </div>
-            </div>
-
-            <div style="display:flex; flex-direction:column; gap:18px">
-              <div style="display:flex; align-items:baseline; gap:14px">
-                <div style="font-size:17px; font-weight:700">終わったこと</div>
-                <div style="font-size:12px; color:#6E695C">直近20件</div>
-                <div style="flex:1; height:1px; background:rgba(20,19,16,.14)"></div>
-              </div>
-              <sc-if value="{{ noDoneTasks }}">
-                <div style="font-size:13px; line-height:1.9; color:#6E695C">まだありません。</div>
-              </sc-if>
-              <div style="display:flex; flex-direction:column; gap:8px">
-                <!-- 完走したクエスト（運営が認めたもの）。押すとそのクエストが開く。 -->
-                <sc-for list="{{ doneQuests }}" as="dq">
-                  <div onClick="{{ dq.open }}" style="background:#E7E2D6; border-radius:10px; padding:14px 18px; display:flex; align-items:center; gap:14px; cursor:pointer" style-hover="opacity:.85">
-                    <div style="width:20px; height:20px; border-radius:5px; flex:0 0 20px; display:flex; align-items:center; justify-content:center; font-size:13px; line-height:1; background:var(--emu-brand-strong); color:#F4F1EA">✓</div>
-                    <div style="flex:1; min-width:0; font-size:14px; line-height:1.6; color:#6E695C">{{ dq.title }}</div>
-                    <div style="font-size:12px; font-weight:700; color:var(--emu-brand-strong); white-space:nowrap">完走</div>
-                  </div>
-                </sc-for>
-                <sc-for list="{{ doneTasks }}" as="t" hint-placeholder-count="3">
-                  <div style="background:#E7E2D6; border-radius:10px; padding:14px 18px; display:flex; align-items:center; gap:14px">
-                    <div onClick="{{ t.toggle }}" title="やっぱりまだにする" style="width:20px; height:20px; border:1.5px solid var(--emu-brand-strong); border-radius:5px; flex:0 0 20px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:13px; line-height:1; background:{{ t.markBg }}; color:{{ t.markFg }}">{{ t.mark }}</div>
-                    <div style="flex:1; min-width:0; font-size:14px; line-height:1.6; color:{{ t.titleColor }}; text-decoration:{{ t.titleLine }}">{{ t.title }}</div>
-                    <div style="font-size:12px; color:{{ t.brandColor }}; white-space:nowrap">{{ t.brandLabel }}</div>
-                    <div onClick="{{ t.remove }}" title="消す" style="font-size:12px; color:#9A9484; cursor:pointer; white-space:nowrap">消す</div>
-                  </div>
-                </sc-for>
-              </div>
-            </div>
-
-          </div>
-        </sc-if>
 
       </div>
 
@@ -1699,7 +1552,7 @@ DCLogic.prototype.setState = function (upd) {
   /* 読み込み結果が実際に渡った項目だけを覚える。初期値の空配列とは区別する。
      ガイド専用の一時フラグで、データや進捗として保存しない。 */
   if (next && this.tourDataReady) {
-    ['me','tasks','guilds','quests','wisdom','yearDoc'].forEach(function (key) {
+    ['me','guilds','quests','wisdom','yearDoc'].forEach(function (key) {
       if (Object.prototype.hasOwnProperty.call(next, key)) this.tourDataReady[key] = true;
     }, this);
   }
@@ -1734,15 +1587,6 @@ const STEPS = [
 
 
 
-
-/* 宿題をどの仕事に付けるか。
-   色はブランドの色そのままだと明るい紙の上で読みにくいので、少し濃くしてある。 */
-const TASK_BRANDS = [
-  ['schoolpark', 'SchoolPark', '#0F5C3F'],
-  ['emu',        'Emu',        '#C2703D'],
-  ['camellia',   'Camellia',   '#B0405A'],
-  ['other',      'そのほか',    '#6E695C']
-];
 
 const LAYOUTS = {
   pc: {frameW:1440, frameH:900, scrollY:'auto', frameR:'14px', sidebar:'flex', bottom:'none', pad:'36px 40px 80px', headPad:'22px 40px', headSize:'22px',
@@ -1870,18 +1714,14 @@ function tamaAgo(ms) {
 const QH_GUILD_COLORS = { learn:'#3f7d4a', work:'#3b58a3', play:'#d4652b', connect:'#c97389', web3:'#2b3566' };
 const WISDOM_TAGS = [{t:'すべて',c:'#3a2a20'},{t:'LEARN',c:'#3f7d4a'},{t:'WORK',c:'#3b58a3'},{t:'PLAY',c:'#d4652b'},{t:'CONNECT',c:'#c97389'},{t:'WEB3',c:'#2b3566'},{t:'その他',c:'#7a6a55'}];  /* 11/19 オーナー：Emu の棚はなくした（Emu の知恵カードは LEARN に並ぶ） */
 const requestedScreen = new URLSearchParams(window.location.search).get('screen');
-const initialScreen = ['logs','experiments','library','city','tasks','yeargoals','propose'].includes(requestedScreen) ? requestedScreen : 'experiments';
+const initialScreen = ['logs','experiments','library','city','yeargoals','propose'].includes(requestedScreen) ? requestedScreen : 'experiments';
 
 class Component extends DCLogic {
   tourDataReady = Object.create(null);
   tourRenderedDataReady = Object.create(null);
   tourRenderedScreen = null;
-  state = { screen:initialScreen, expId:'', filter:'すべて', series:'general', entryOnly:false, yearDoc:null, questsDenied:false, questsNote:'', step:0, committed:{}, device:(window.innerWidth < 700 ? 'mobile' : window.innerWidth < 1100 ? 'tablet' : 'pc'), me:{name:'ゲスト', initial:'ー', line:'WISDOM 0 · クエスト 0'}, quests:[], noQuests:true, guilds:[], guildCount:'', guildUnsorted:{count:0, label:'', open:function(){}}, hasUnsorted:false, curGuild:{},  wisdom:[], wOpen:{}, noWisdom:true, citations:0, wtag:'すべて', canGuild:false, trust:{total:0, need:20, detail:'読み込んでいます…'}, vw: window.innerWidth, vh: window.innerHeight, tasks:[], noTasks:true, today:'' };
+  state = { screen:initialScreen, expId:'', filter:'すべて', series:'general', entryOnly:false, yearDoc:null, questsDenied:false, questsNote:'', step:0, committed:{}, device:(window.innerWidth < 700 ? 'mobile' : window.innerWidth < 1100 ? 'tablet' : 'pc'), me:{name:'ゲスト', initial:'ー', line:'WISDOM 0 · クエスト 0'}, quests:[], noQuests:true, guilds:[], guildCount:'', guildUnsorted:{count:0, label:'', open:function(){}}, hasUnsorted:false, curGuild:{},  wisdom:[], wOpen:{}, noWisdom:true, citations:0, wtag:'すべて', canGuild:false, trust:{total:0, need:20, detail:'読み込んでいます…'}, vw: window.innerWidth, vh: window.innerHeight };
 
-  /* 追加欄に打った途中の中身。
-     ここを state に入れると、1文字打つたびに画面を作り直してしまい
-     入力欄からカーソルが外れる。だから state の外に置いてある。 */
-  draft = { title:'', note:'', brand:'schoolpark', questId:'', questTitle:'', due:'' };
   founderExpanded = false;
   libraryExpanded = false;
   bottomRef = React.createRef();
@@ -1911,7 +1751,7 @@ class Component extends DCLogic {
   setQuestFilter(patch){
     this.setState(patch);
   }
-  go(screen){ const aliases={home:'experiments',park:'city',plaza:'city',members:'library',treasury:'experiments'};screen=aliases[screen]||screen;return () => { if(this.bottomRef.current) this.tabScrollLeft = this.bottomRef.current.scrollLeft; this.setState({screen}); this.toTop(); }; }
+  go(screen){ const aliases={tasks:'experiments',home:'experiments',park:'city',plaza:'city',members:'library',treasury:'experiments'};screen=aliases[screen]||screen;return () => { if(this.bottomRef.current) this.tabScrollLeft = this.bottomRef.current.scrollLeft; this.setState({screen}); this.toTop(); }; }
   openExp(id){ return () => { this.setState({screen:'detail', expId:id}); this.toTop(); }; }
   /* 知恵ライブラリ（11/20 オーナー）：棚・言葉で探す・並べ方・自分の知恵だけ・もっと見る。
      読むのは親（index.html の spDaoLoadWisdom）で、全部の枚数を渡してくる。ここでは絞って並べて、30枚ずつ出す。
@@ -2412,7 +2252,6 @@ class Component extends DCLogic {
     const heads = {
       experiments:['QUESTS', W],
       detail:['QUEST', W+'の詳細'],
-      tasks:['MY WORK / 自分の宿題','自分の宿題'],
       logs:['GUILD','ギルド'],
       guild:['GUILD', (s.curGuild && s.curGuild.name) ? s.curGuild.name : 'ギルド'],
       library:['WISDOM','知恵ライブラリ'],
@@ -2451,64 +2290,6 @@ class Component extends DCLogic {
     const kind = k => k==='つまずいた' ? ['#F0DCD2','#A85A33'] : k==='気づいた' ? ['#0F5C3F','#F4F1EA'] : ['#E7E2D6','#3B382F'];
     const logs = LOGS.map(l => { const c = kind(l.kind); return {...l, kindBg:c[0], kindFg:c[1]}; });
 
-    /* ───── 自分の宿題 ───── */
-
-    /* 締切まであと何日か。きょうの日付は親からもらう（端末の時計で作っている）。 */
-    const today = s.today || '';
-    const daysTo = (due) => {
-      if (!due || !today) return null;
-      const a = new Date(today + 'T00:00:00'), b = new Date(due + 'T00:00:00');
-      if (isNaN(a.getTime()) || isNaN(b.getTime())) return null;
-      return Math.round((b - a) / 86400000);
-    };
-    const dueText = (due) => {
-      if (!due) return '締切なし';
-      const when = Number(due.slice(5,7)) + '/' + Number(due.slice(8,10));
-      const n = daysTo(due);
-      if (n === null) return when;
-      if (n < 0)  return when + '・' + (-n) + '日すぎている';
-      if (n === 0) return when + '・きょうまで';
-      if (n === 1) return when + '・あした';
-      return when + '・あと' + n + '日';
-    };
-
-    const brandOf = (id) => TASK_BRANDS.find(b => b[0] === id) || TASK_BRANDS[3];
-    const shapeTask = (t) => {
-      const b = brandOf(t.brand);
-      const n = daysTo(t.due);
-      const late  = !t.done && t.due && n !== null && n < 0;
-      const soon  = !t.done && t.due && n !== null && n === 0;
-      return {...t,
-        brandLabel:b[1], brandColor:b[2],
-        dueLabel:dueText(t.due),
-        dueColor: late ? '#A32020' : soon ? '#C2703D' : '#6E695C',
-        meta: b[1] + '・' + dueText(t.due),
-        label: t.title,
-        mark: t.done ? '✓' : '',
-        markBg: t.done ? '#f08300' : 'transparent',
-        markFg: t.done ? '#F4F1EA' : '#b85f00',
-        titleColor: t.done ? '#9A9484' : '#141310',
-        titleLine: t.done ? 'line-through' : 'none',
-        hasNote: !!t.note, hasQuest: !!t.questTitle,
-        questLabel: t.questTitle ? ('クエスト：' + t.questTitle) : '',
-        toggle: () => { try { window.parent.spTaskToggle(this, t.id, !t.done); } catch (e) {} },
-        remove: () => { try { window.parent.spTaskDelete(this, t.id, t.title); } catch (e) {} }
-      };
-    };
-
-    /* 締切のあるものが先。日付の早い順。締切なしは後ろで、書いた順。 */
-    const byDue = (a, b) => {
-      const ad = a.due || '9999-99-99', bd = b.due || '9999-99-99';
-      if (ad !== bd) return ad < bd ? -1 : 1;
-      return (a.createdAt || 0) - (b.createdAt || 0);
-    };
-    const allTasks = s.tasks || [];
-    const openTasks = allTasks.filter(t => !t.done).sort(byDue).map(shapeTask);
-    /* 受けているクエストも、宿題として並べる（自分で書かなくても出る）。
-       どこにあったか探さなくていいように、押すとそのクエストの詳細が開く。
-       次にやることは、まだ出していない報告（完走までの手順）から決める。
-       #000（原点）は受けるものではないので出さない。 */
-    /* 完走した（運営が認めた）クエストは宿題から外し、「終わったこと」に移す。 */
     const doneQuests = (s.quests || []).filter(q => q.iTook && q.iDone && !q.isFounder)
       .sort((a, b) => (b.iDoneAt || 0) - (a.iDoneAt || 0))
       .map(q => { const r = Math.max(1, Number(q.myRounds) || 0);
@@ -2525,14 +2306,6 @@ class Component extends DCLogic {
         open: this.openExp(q.id)
       };
     });
-    const doneTasks = allTasks.filter(t => t.done)
-      .sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 20).map(shapeTask);
-    const lateCount  = openTasks.filter(t => t.due && daysTo(t.due) < 0).length;
-    const todayCount = openTasks.filter(t => t.due && daysTo(t.due) === 0).length;
-    /* 年末まで。「年末までに結果を出す」ための残り日数。 */
-    const yearEnd = today ? daysTo(today.slice(0,4) + '-12-31') : null;
-
-    const setDraft = (k, v) => { this.draft[k] = v; };
     const isMobile = s.device === 'mobile';
 
     return {
@@ -2593,54 +2366,12 @@ class Component extends DCLogic {
       ghEntering: s.doorOpen ? '1' : '0',
       openGuildRules:() => this.setState({guildRulesOpen:true}),
       closeGuildRules:() => this.setState({guildRulesOpen:false}),
-      isPropose:s.screen==='propose', isTasks:s.screen==='tasks',
-      goTasks:this.go('tasks'), goPractice:() => { try { window.parent.showEmuPractice(); } catch (_) {} },
+      isPropose:s.screen==='propose',
+      goPractice:() => { try { window.parent.showEmuPractice(); } catch (_) {} },
       goPropose:() => { try { window.parent.openSpQuestForm(this); } catch (e) { this.setState({screen:'propose'}); } }, goLibrary:this.go('library'), goExperiments:this.go('experiments'), goLogs:this.go('logs'),
       /* 知恵の数は、読んだ全部の枚数（親が wisdomTotal で渡す）。前は画面に出した50枚までしか数えていなかった */
       stats: {wisdomTotal:(typeof s.wisdomTotal === 'number' ? s.wisdomTotal : (s.wisdom || []).length), citations:s.citations || 0},
-      myQuests, hasMyQuests: myQuests.length > 0,
-      noHomework: openTasks.length === 0 && myQuests.length === 0,
-      openTasks, doneTasks,
-      noOpenTasks: openTasks.length === 0,
-      noDoneTasks: doneTasks.length === 0 && doneQuests.length === 0,
-      doneQuests,
-      taskHead: openTasks.length === 0
-        ? (myQuests.length ? ('受けているクエストが' + myQuests.length + '本ある。') : '宿題は残っていない。')
-        : ('残っている宿題は、' + openTasks.length + '個。'),
-      taskLine: (lateCount ? ('すぎているものが' + lateCount + '個。') : 'すぎているものはない。')
-        + (todayCount ? ('きょうまでが' + todayCount + '個。') : '')
-        + (yearEnd === null ? '' : ('　年末まで、あと' + yearEnd + '日。')),
-      taskStats: [
-        ['残っている', String(openTasks.length)],
-        ['きょうまで', String(todayCount)],
-        ['すぎている', String(lateCount)],
-        ['年末まで', yearEnd === null ? '—' : (yearEnd + '日')]
-      ].map(([label, value]) => ({label, value})),
-      draft: this.draft,
-      onTaskTitle: (ev) => setDraft('title', ev.target.value),
-      onTaskNote:  (ev) => setDraft('note',  ev.target.value),
-      onTaskDue:   (ev) => setDraft('due',   ev.target.value),
-      taskBrands: TASK_BRANDS.map(([id, label, color]) => ({
-        label, go: () => { this.draft.brand = id; this.setState({}); },
-        bg: this.draft.brand === id ? color : 'transparent',
-        fg: this.draft.brand === id ? '#F4F1EA' : color,
-        border: color })),
-      /* つなぐ先は、まだ終わっていないクエストだけ */
-      taskQuests: [{id:'', title:'どれにもつながない'}]
-        .concat(exps.filter(e => e.status !== 'CLOSED').map(e => ({id:e.id, title:e.fullTitle || e.title})))
-        .map(q => ({ label: q.title,
-          go: () => { this.draft.questId = q.id; this.draft.questTitle = q.id ? q.title : ''; this.setState({}); },
-          bg: this.draft.questId === q.id ? SEL_DARK : 'transparent',
-          fg: this.draft.questId === q.id ? '#F4F1EA' : '#3B382F',
-          border: this.draft.questId === q.id ? '#141310' : 'rgba(20,19,16,.16)' })),
-      addTask: async () => {
-        let ok = false;
-        try { ok = await window.parent.spTaskAdd(this, this.draft); } catch (e) {}
-        if (!ok) return;
-        /* 続けて書けるように、どの仕事かだけは残す */
-        this.draft = { title:'', note:'', brand:this.draft.brand, questId:'', questTitle:'', due:'' };
-        this.setState({});
-      },
+      myQuests, hasMyQuests: myQuests.length > 0, doneQuests,
       filters, qhPicks, shownExps, cur,
       /* クエストの拠点（11/19）：タブ・ギルドへの入口・パスポート */
       qhTabs: [['find', '挑戦を探す', exps.filter(e => e.status === 'OPEN' || e.status === 'RUNNING').length],

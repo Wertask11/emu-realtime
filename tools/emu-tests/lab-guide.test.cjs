@@ -41,6 +41,23 @@ async function openLab() {
   return { page, errors, close: () => context.close() };
 }
 
+for (const width of [390,1280]) test(`${width}px: records and writer profile are reachable inside the native Lab`, async () => {
+  const w=await openLab();
+  try {
+    await w.page.setViewportSize({width,height:800});
+    await w.page.locator('nav.tabs [data-view=mine]').click();
+    assert.equal(await w.page.locator('#mine').isVisible(),true);
+    assert.equal(await w.page.locator('nav.tabs [data-view=mine]').getAttribute('aria-pressed'),'true');
+    await w.page.locator('nav.tabs [data-view=writer]').click();
+    assert.equal(await w.page.locator('#writerForm').isVisible(),true);
+    await w.page.locator('nav.tabs [data-view=mix]').click();
+    assert.equal(await w.page.locator('#mix').evaluate(el=>el.hidden),false);
+    assert.equal(await w.page.locator('#adminTab').isVisible(),false);
+    if(width===390){fs.mkdirSync('/workspace/outputs/mobile-navigation-20261204',{recursive:true});await w.page.screenshot({path:'/workspace/outputs/mobile-navigation-20261204/lab-390.png'});}
+    assert.deepEqual(w.errors,[]);
+  }finally{await w.close();}
+});
+
 test('名前と文言：Knowledge Lab・Knowledge Text、説明文と3つのカードはオーナーの指定どおり', async () => {
   const lab = fs.readFileSync(path.join(ROOT, 'knowledge-lab.html'), 'utf8');
   const index = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -62,7 +79,8 @@ test('名前と文言：Knowledge Lab・Knowledge Text、説明文と3つのカ�
     assert.equal(await w.page.locator('.lab-step').count(), 0);
     /* 11/18 オーナー：知識図書館は廃止。タブは出さない（マイライブラリー・書き手プロフィールは Emu のプロフィールボタンから、
        運営管理は管理画面から）。開いたら最初に「分野 → 掛け合わせ」の画面（#mix） */
-    assert.equal(await w.page.locator('nav.tabs').isVisible(), false, 'タブは出さない');
+    assert.equal(await w.page.locator('nav.tabs').isVisible(), true, '記録と書き手プロフィールはラボの中から開く');
+    assert.equal(await w.page.locator('nav.tabs [data-view=mine]').innerText(), 'ナレッジラボの記録');
     assert.equal(await w.page.locator('#library').isVisible(), false, '知識図書館は出さない');
     assert.equal(await w.page.locator('#research').isVisible(), false, '前の研究の画面は最初に出さない');
     assert.equal(await w.page.locator('#mix').count(), 1, '掛け合わせの画面がある');

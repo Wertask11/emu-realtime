@@ -14,7 +14,7 @@
 
 .field input[readonly]{background:#f2efe9;color:#6b6459;cursor:not-allowed}
 /* 投稿のあとの案内（11/7）：公開・下書き・予約のあとに、次にできることを短く出す */
-/* 左の列（11/7）：並び替えとマイライブラリーは外し（本文の上の並び替え・プロフィールのメニュー・右の「ライブラリーを開く」で使える）、
+/* 左の列（11/7）：並び替えと履歴は外し（本文の上の並び替え・プロフィールのメニュー・右の「ライブラリーを開く」で使える）、
    右上にあった冷蔵庫くんとプロフィールを「＋知識を届ける」の下に置く */
 .side-me{display:grid;gap:8px}.side-me[hidden]{display:none}.side-me-btn{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;text-align:left;padding:9px 12px;border-radius:12px;font-weight:700;color:#35322e;min-height:54px}.side-me-btn:hover,.side-me-btn[aria-expanded="true"]{background:var(--soft);color:#bd6100}.side-me-btn img,.side-me-avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;border:1px solid var(--line);background:#fff}.side-me-avatar{display:grid;place-items:center;background:#292724;color:#fff;font-weight:800;overflow:hidden;font-size:15px}.side-me-avatar img{width:100%;height:100%;border:0;object-fit:cover}.side-me-icon{background:#fff4e6;color:#bd6100;border-color:#f2c48a}.side-me-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:760px){.side-me{display:flex;gap:8px;margin:12px 0 12px}.side-me-btn{flex:1 1 0;min-width:0;min-height:48px;padding:6px 10px;border:1px solid var(--line);background:#fff;gap:8px}.side-me-btn img,.side-me-avatar{width:32px;height:32px}#sideMe{display:none!important}}
@@ -57,7 +57,7 @@
 .left .write:active{ transform:scale(.94); }
 .left .nav{ display:none; }          /* ② 下と重複するので消す */
 .search{position:static;margin-bottom:16px;box-shadow:0 5px 16px #3927160d}.filters,.themes{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-14px;padding-right:14px}.filters::-webkit-scrollbar,.themes::-webkit-scrollbar{display:none}.themes>span{flex:0 0 auto}.pill,.theme{min-height:42px;padding:9px 15px}.card{padding:17px;border-radius:15px}.card h3{font-size:21px;margin-top:16px}.impact{padding:13px}.actions{display:grid;grid-template-columns:1fr 1fr;overflow:visible}.actions button{min-height:44px}.actions button:last-child{grid-column:1/-1}.modal{max-height:calc(100dvh - 12px);padding:26px 18px 20px;border-radius:22px 22px 8px 8px}.overlay{align-items:flex-end;padding:6px}.close{width:44px;height:44px}.choices{overflow-x:auto}.choices button{min-height:44px;white-space:nowrap}.field input,.field textarea{font-size:16px}.modal-actions{position:sticky;bottom:-20px;background:#fff;padding:12px 0 4px}}
-/* スマホのEmu（700px以下）では、マイライブラリーは名前のメニュー（興味のあるテーマの下）、
+/* スマホのEmu（700px以下）では、履歴は名前のメニュー（興味のあるテーマの下）、
    Room1 は「知識を探す」の中へ移した。ここに残るのは右下の「＋」だけで、
    「＋」は固定表示なので、この並びは高さを持たない（一覧を上に詰める）。
    パソコン・タブレットは今までどおり左のならびから開く。 */
@@ -72,10 +72,11 @@
 <script src="/tour/reizo-tour-frame.js"></script>
   <script src="/client-errors.js"></script><!-- 画面のエラーを運営に知らせる（人を特定する情報は送らない） -->
   <script src="/emu-analytics.js"></script>
+<style>@media(max-width:760px){#posts,#topFilters{touch-action:pan-y pinch-zoom}}</style>
 </head>
 <body>
 <div class="shell" id="appShell">
-  <aside class="left"><button class="write" data-tour="emu-give" data-compose data-i18n="k.write">＋ 知識を届ける</button><div class="side-me" id="sideMe" hidden><button type="button" class="side-me-btn" id="sideTasks" aria-label="自分の宿題" title="自分の宿題"><span class="side-me-avatar side-me-icon" aria-hidden="true">✓</span><span class="side-me-label">自分の宿題</span></button><button type="button" class="side-me-btn" id="sideReizo" aria-label="冷蔵庫くんのガイド・聞く・頼む" title="冷蔵庫くんのガイド・聞く・頼む"><img src="/assets/mascot.jpg" alt=""><span class="side-me-label">冷蔵庫くん</span></button><button type="button" class="side-me-btn" id="sideProfile" aria-label="プロフィール" title="プロフィール" aria-haspopup="menu" aria-expanded="false"><span class="side-me-avatar" id="sideProfileAvatar" aria-hidden="true">👤</span><span class="side-me-label" id="sideProfileName">プロフィール</span></button></div></aside>
+  <aside class="left"><button class="write" data-tour="emu-give" data-compose data-i18n="k.write">＋ 知識を届ける</button><div class="side-me" id="sideMe" hidden><button type="button" class="side-me-btn" id="sideReizo" aria-label="冷蔵庫くんのガイド・聞く・頼む" title="冷蔵庫くんのガイド・聞く・頼む"><img src="/assets/mascot.jpg" alt=""><span class="side-me-label">冷蔵庫くん</span></button><button type="button" class="side-me-btn" id="sideProfile" aria-label="プロフィール" title="プロフィール" aria-haspopup="menu" aria-expanded="false"><span class="side-me-avatar" id="sideProfileAvatar" aria-hidden="true">👤</span><span class="side-me-label" id="sideProfileName">プロフィール</span></button></div></aside>
   <main><div class="search" data-tour="emu-search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="知識を検索" data-i18n-aria="k.searchAria" placeholder="悩み・体験・タグから探す" data-i18n-placeholder="k.searchPlaceholder"></div><div class="filters" id="topFilters" data-tour="knowledge-sort emu-sort" aria-label="表示順" data-i18n-aria="k.sortAria"></div><div class="themes" id="themes"><span data-i18n="k.themeLabel">テーマ</span></div><div class="result"><span id="countLabel">0件の知識</span><span id="sortLabel">新着</span></div><div class="after-save" id="afterSave" role="status" hidden></div><div class="conclusions" id="conclusions" hidden></div><div class="posts" id="posts" aria-live="polite"></div><button class="load-more" id="loadMore" hidden data-i18n="k.loadMore">さらに読み込む</button><section class="card empty" id="guestWall" hidden></section></main>
   <aside class="right"><section class="side-card"><small data-i18n="k.monthlyLabel">今月のテーマ</small><div class="theme-title" id="monthlyTheme">はじめる</div><p id="monthlyCopy" data-i18n="k.monthlyCopy">新しく始めたこと、始め方。やってみて分かったことを知識に。</p><button class="link" id="monthlyLink" data-tour="emu-theme" data-i18n="k.monthlyLink">テーマの知識を見る →</button></section><section class="side-card"><b data-i18n="k.valueTitle">いま届いている価値</b><p id="valueText" data-i18n="k.valueLoading">読み込み中です。</p></section><section class="side-card"><small data-i18n="k.yourLibrary">あなたのライブラリー</small><div class="metrics"><div class="metric"><b id="helped">0</b><span data-i18n="k.metric.helped">役に立った</span></div><div class="metric"><b id="draftCount">0</b><span data-i18n="k.metric.draft">下書き</span></div><div class="metric"><b id="scheduledCount">0</b><span data-i18n="k.metric.scheduled">予約</span></div></div><button class="link" data-command="library" data-tour="emu-library" data-i18n="k.openLibrary">ライブラリーを開く</button></section></aside>
 </div>
@@ -184,6 +185,7 @@
 <script src="/emu-i18n-pages.js"></script>
 <link rel="stylesheet" href="/compose-simple.css">
 <script src="/reizo/compose-talk.js"></script>
+<script src="/knowledge-swipe.js" defer></script>
 <script src="/compose-simple.js" defer></script>
 <script src="/emu-gifts-knowledge.js" defer></script>
 <script src="/emu-pull-refresh.js" defer></script>
@@ -286,7 +288,6 @@ document.querySelectorAll('[data-share-to]').forEach(b=>b.onclick=()=>shareTo(b.
    単独で開いたとき（親が無いとき）は出さない。写真と名前は親が描く（emuSideIdentity）。 */
 window.emuSideIdentity=function(me){const box=$('#sideProfileAvatar'),nm=$('#sideProfileName'),btn=$('#sideProfile');if(!box||!nm||!btn)return;const on=!!(me&&me.signedIn),name=String(me&&me.name||'').slice(0,60),av=String(me&&me.avatar||'');nm.textContent=on?(name||'Emuer'):'ログイン・プロフィール';box.textContent='';if(on&&av.length<=300000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/.test(av)){const img=document.createElement('img');img.alt='';img.onerror=()=>{box.textContent=(name||'E').slice(0,1)};img.src=av;box.appendChild(img)}else box.textContent=on?(name||'E').slice(0,1):'👤';btn.title=on?'プロフィール：'+(name||'Emuer'):'プロフィール';btn.setAttribute('aria-label',btn.title)};
 (function(){let ok=false;try{ok=parent!==window&&typeof parent.toggleAccountMenu==='function'}catch(e){}if(!ok)return;$('#sideMe').hidden=false;
-$('#sideTasks').onclick=function(){try{parent.openEmuPractice('tasks')}catch(e){}};
 $('#sideReizo').onclick=function(){try{if(parent.ReizoTourAsk)parent.ReizoTourAsk(this);else parent.spReizoOpen()}catch(e){}};
 $('#sideProfile').onclick=function(e){e.stopPropagation();try{parent.toggleAccountMenu(null,this)}catch(_){}};
 document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('#sideProfile'))try{parent.closeAccountMenu()}catch(_){}});
@@ -305,8 +306,8 @@ function request(kind){if(!$('#composeForm').reportValidity())return;if(kind==='
 function finish(ok,error){setBusy(false);if(ok){const kind=state.pending?.kind,hadLab=!!labPayload();closeOverlay($('#composer'));resetComposer();afterSave(kind,hadLab);notify(state.pending?.kind==='draft'?emuT(state.pending.updating?'k.toast.draftUpdated':'k.toast.draftSaved'):state.pending?.kind==='schedule'?emuT('k.toast.scheduled'):emuT('k.toast.published'))}else notify(error||emuT('k.toast.failed'));state.pending=null}
 /* 投稿のあとの案内（11/7）。公開したら：反応の見方・共有・次の投稿。分類を付けていなければ「詳しく整理する」も案内する。
    下書き・予約なら：まだ公開されていないことと、続きの場所。 */
-function afterSave(kind,hadLab){const box=$('#afterSave');if(!box)return;const t={publish:['知識を公開しました。','読んだ人の Good・Change は、マイライブラリーの「自分の投稿」で見られます。'+(hadLab?'':'分野などを付けると Knowledge Lab で見つかりやすくなります（投稿画面の「詳しく整理する」、または Knowledge Lab の「自分の経験知」から）。')],draft:['下書きに保存しました（まだ公開されていません）。','マイライブラリーから、続きを書いて公開できます。'],schedule:['投稿を予約しました。','決めた日時に公開されます。それまでは公開されていません。']}[kind];if(!t){box.hidden=true;return}
-box.innerHTML=`<b>${esc(t[0])}</b><p>${esc(t[1])}</p><div class="row"><button type="button" data-after="library">マイライブラリーを開く</button>${kind==='publish'?'<button type="button" data-after="write">もう1つ書く</button>':''}<button type="button" class="x" data-after="close" aria-label="案内を閉じる">閉じる</button></div>`;box.hidden=false;
+function afterSave(kind,hadLab){const box=$('#afterSave');if(!box)return;const t={publish:['知識を公開しました。','読んだ人の Good・Change は、履歴の「自分の投稿」で見られます。'+(hadLab?'':'分野などを付けると Knowledge Lab で見つかりやすくなります（投稿画面の「詳しく整理する」、または Knowledge Lab の「自分の経験知」から）。')],draft:['下書きに保存しました（まだ公開されていません）。','履歴から、続きを書いて公開できます。'],schedule:['投稿を予約しました。','決めた日時に公開されます。それまでは公開されていません。']}[kind];if(!t){box.hidden=true;return}
+box.innerHTML=`<b>${esc(t[0])}</b><p>${esc(t[1])}</p><div class="row"><button type="button" data-after="library">履歴を開く</button>${kind==='publish'?'<button type="button" data-after="write">もう1つ書く</button>':''}<button type="button" class="x" data-after="close" aria-label="案内を閉じる">閉じる</button></div>`;box.hidden=false;
 box.querySelectorAll('[data-after]').forEach(b=>b.onclick=()=>{box.hidden=true;window.EmuAnalytics?.track('post_after_save',{kind,action:b.dataset.after});if(b.dataset.after==='library')openPanel('library');if(b.dataset.after==='write'){resetComposer();openComposer()}})}
 function openPanel(kind){const panel=$('#panel');$('#panelTitle').textContent=emuT('k.library');$('#panelList').innerHTML=`<p>${esc(emuT('k.panel.loading'))}</p>`;if(!panel.classList.contains('open'))openOverlay(panel);send({type:'emu-knowledge-panel',kind})}
 /* 下書きを開き直す。題名・本文・タグ・画像を入れて投稿の画面を開く。

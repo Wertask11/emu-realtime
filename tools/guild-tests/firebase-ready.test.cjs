@@ -41,7 +41,7 @@ function reloadSection() {
 }
 
 /* 11/2 の画面統合（#265）で、トレジャリーと公園の画面は終了し、読み込みも外れた（11/3 テストを今の形に合わせる） */
-const LOADERS = ['spDaoWhoAmI', 'spDaoLoadTasks', 'spDaoLoadVotes', 'spDaoLoadQuests',
+const LOADERS = ['spDaoWhoAmI', 'spDaoLoadVotes', 'spDaoLoadQuests',
                  'spDaoLoadWisdom', 'spDaoLoadMembers', 'spDaoLoadYearDoc'];
 
 /* 画面のかわりに、呼ばれた名前を書き留めるだけの入れ物を用意する */

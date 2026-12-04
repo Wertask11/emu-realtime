@@ -2780,17 +2780,10 @@ body.paypay-mode #pp-post-fab {
 /* 知識を読む（11/7）：右上の冷蔵庫くんとプロフィールは、知識を読むの左の列（＋知識を届けるの下）へ移した。
    この画面のあいだだけ右上から外す（ほかの画面は今までどおり右上）。
    スマホ（760px 以下）は左の列が横一列になるので、今までどおり右上に出す（11/7 オーナー） */
-/* 自分の宿題（11/7 オーナー）：スマホの知識を読むのときだけ、右上の冷蔵庫くんの右に出す。
-   パソコン・タブレットは知識を読むの左の列にあるので、右上には出さない。ほかの画面でも出さない */
-#emuHeaderTasks { display:none !important; }
 /* 11/20 オーナー：プロフィールのメニューに「EMUER・サービス」は出さない（冷蔵庫くんの「頼む」から入る）。足すのは economy/entry.js（触らない） */
 #economyMenuEntry { display:none !important; }
 /* 11/20 オーナー：価値プロフィールのウォレット欄の「EMUER・サービス」も出さない（同じく economy/entry.js が足す。そちらは触らない） */
 #economyWalletEntry { display:none !important; }
-#emuHeaderTasks span { font:700 20px/1 sans-serif; color:#bd6100; }
-@media (max-width:760px) {
-  body.emu-knowledge-open #emuHeaderTasks { display:inline-flex !important; }
-}
 @media (min-width:761px) {
   body.emu-knowledge-open #emuHeaderProfile, body.emu-knowledge-open #emuHeaderReizo { display:none !important; }
 }
@@ -2868,7 +2861,6 @@ body.emu-workspace-open[data-emu-view="city"] #spDaoPage > .emu-workspace-tools,
 /* ギルド・クエストの一覧（11/7）も同じ。詳しい画面（ギルドの詳細・クエストの内容など）には残す */
 body.emu-workspace-open[data-emu-screen="logs"] #spDaoPage > .emu-workspace-tools,
 body.emu-workspace-open[data-emu-screen="experiments"] #spDaoPage > .emu-workspace-tools,
-body.emu-workspace-open[data-emu-screen="tasks"] #spDaoPage > .emu-workspace-tools,
 /* 11/18 オーナー：ギルドの中の画面も出さない（戻るのは画面の中の「← ギルド」か、左の「知識を試す」） */
 body.emu-workspace-open[data-emu-screen="guild"] #spDaoPage > .emu-workspace-tools { display:none; }
 /* 知識を試す：この画面の説明（知識を自分の現場で試して〜）と、スマホだけの見出しも出さない */
@@ -5632,37 +5624,26 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
     <button id="openPostFormButton" class="post-button" data-i18n="header.post">投稿</button>
     <div class="emu-account-wrap" id="sharedAccountControls" style="display:none">
       <button id="walletAddressButton" class="wallet-button" data-i18n="header.walletDisconnected"
-              onclick="accountGo('me')" title="名前と写真">ウォレット未接続</button>
+              onclick="accountGo('passport')" title="SchoolParkパスポート">ウォレット未接続</button>
       <!-- アカウントメニュー。プラン・プロフィール・対話の予定・ログイン方法・ログアウト -->
       <div id="emuAccountMenu" class="emu-account-menu" role="menu" aria-label="プロフィール">
         <div class="emu-account-head">
           <b id="emuAccountName">ゲスト</b>
           <small id="emuAccountAddr"></small>
         </div>
-        <button type="button" role="menuitem" onclick="accountGo('me')">名前と写真</button>
         <button type="button" role="menuitem" onclick="accountGo('passport')">SchoolParkパスポート</button>
-        <button type="button" role="menuitem" onclick="accountGo('plan')">プラン・お支払い</button>
-        <!-- 11/20 オーナー：「プロフィール」「興味のあるテーマ」「対話の予定」「ログイン方法」はメニューから外した（中の画面と accountGo は残す）。
-             「EMUER・サービス」（economy/entry.js が足す）も出さない。頼むのは冷蔵庫くんから -->
-        <!-- Knowledge Text（旧 Room1）は独立タブではなく、全端末で「知識を探す」から開く -->
-        <button type="button" role="menuitem" data-tour="emu-library" onclick="accountGo('library')">マイライブラリー</button>
-        <!-- 11/18 オーナー：Knowledge Lab のマイライブラリー（掛け合わせの発見・研究ノート・保存した知識）と書き手プロフィールは、ここから開く -->
-        <button type="button" role="menuitem" onclick="emuAccountLab('mine')">Knowledge Lab の記録</button>
-        <button type="button" role="menuitem" onclick="emuAccountLab('writer')">書き手プロフィール</button>
-        <!-- 共通の設定（名前 / プロフィール画像もここから） -->
-        <button type="button" role="menuitem" onclick="closeAccountMenu(); window.spCalendarOpen && window.spCalendarOpen()">📅 カレンダー</button>
-        <button type="button" role="menuitem" onclick="closeAccountMenu(); window.EmuMissions && window.EmuMissions.open()">📜 ミッション</button>
+        <button type="button" role="menuitem" onclick="accountGo('plan')">サブスクリプション</button>
+        <button type="button" role="menuitem" onclick="closeAccountMenu(); window.spCalendarOpen && window.spCalendarOpen()">カレンダー</button>
+        <button type="button" role="menuitem" onclick="closeAccountMenu(); window.EmuMissions && window.EmuMissions.open()">ミッション</button>
+        <button type="button" role="menuitem" data-tour="emu-library" onclick="accountGo('library')">履歴</button>
         <button type="button" role="menuitem" onclick="accountGo('settings')">設定</button>
-        <!-- 気づいたことを送る口。スマホでは画面に浮かぶボタンが知識の本文に
-             かぶっていたので、こちらへ移した。 -->
-        <button type="button" role="menuitem" onclick="accountGo('feedback')">ひとこと</button>
+        <div class="emu-account-sep" role="separator"></div>
+        <button type="button" role="menuitem" onclick="accountGo('feedback')">応援する</button>
         <button type="button" role="menuitem" data-help="contact" onclick="closeAccountMenu();toggleContactPanel()">お問い合わせ</button>
-        <div class="emu-account-sep"></div>
-        <button type="button" role="menuitem" class="danger" onclick="accountGo('logout')">ログアウト</button>
       </div>
     </div>
     <button type="button" class="service-tool service-profile" id="emuHeaderProfile" onclick="toggleAccountMenu(event)" title="プロフィール" aria-label="プロフィール" aria-haspopup="menu" aria-expanded="false">👤</button>
-    <button type="button" class="service-tool" id="emuHeaderReizo" data-tour="fridge" aria-label="冷蔵庫くんのガイド・聞く・頼む" title="冷蔵庫くんのガイド・聞く・頼む" onclick="if(window.ReizoTourAsk) window.ReizoTourAsk(this); else spReizoOpen();"><img src="/assets/mascot.jpg" alt=""></button><button type="button" class="service-tool" id="emuHeaderTasks" aria-label="自分の宿題" title="自分の宿題" onclick="openEmuPractice('tasks')"><span aria-hidden="true">✓</span></button>
+    <button type="button" class="service-tool" id="emuHeaderReizo" data-tour="fridge" aria-label="冷蔵庫くんのガイド・聞く・頼む" title="冷蔵庫くんのガイド・聞く・頼む" onclick="if(window.ReizoTourAsk) window.ReizoTourAsk(this); else spReizoOpen();"><img src="/assets/mascot.jpg" alt=""></button>
   </div>
 </header>
 
@@ -5726,7 +5707,7 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
                プラン選択・プロフィール・対話の予定・解約はすべて会員ページの中にある。 -->
           <a class="emu-membership-cta" id="emuMemberPageCta" href="/membership.html#plan"
              onclick="accountGo('plan');return false;" hidden>
-            <span class="emu-membership-cta-main">プラン・お支払いを確認する</span>
+            <span class="emu-membership-cta-main">サブスクリプションを確認する</span>
           </a>
         </div>
 
@@ -5848,7 +5829,7 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
 
 </section>
 <!-- スマホのEmu（700px以下）の下の固定ナビ。並びは変えないこと（CSSの #emuBottomNav を参照）。 -->
-<nav id="emuBottomNav" aria-label="Emu for SchoolPark"><button type="button" id="ebnFeed" data-unified-view="read" onclick="showEmuFeed()"><span class="ebn-ico" aria-hidden="true">📙</span>知識を読む</button><button type="button" id="ebnRequests" data-unified-view="search" onclick="showEmuRequests()"><span class="ebn-ico" aria-hidden="true">🔎</span>知識を探す</button><button type="button" id="ebnPractice" data-unified-view="practice" onclick="showEmuPractice()"><span class="ebn-ico" aria-hidden="true">🧭</span>知識を試す</button><button type="button" id="ebnWisdom" data-unified-view="wisdom" onclick="showEmuWisdom()"><span class="ebn-ico" aria-hidden="true">📚</span>知恵ライブラリ</button><button type="button" id="ebnCity" data-unified-view="city" onclick="showEmuCity()"><span class="ebn-ico" aria-hidden="true">🏙️</span>City</button></nav>
+<nav id="emuBottomNav" aria-label="Emu for SchoolPark"><button type="button" id="ebnFeed" data-unified-view="read" onclick="showEmuFeed()"><span class="ebn-ico" aria-hidden="true">📙</span>読む</button><button type="button" id="ebnRequests" data-unified-view="search" onclick="showEmuRequests()"><span class="ebn-ico" aria-hidden="true">🔎</span>探す</button><button type="button" id="ebnPractice" data-unified-view="practice" onclick="showEmuPractice()"><span class="ebn-ico" aria-hidden="true">🧭</span>試す</button><button type="button" id="ebnWisdom" data-unified-view="wisdom" onclick="showEmuWisdom()"><span class="ebn-ico" aria-hidden="true">📚</span>知恵</button><button type="button" id="ebnCity" data-unified-view="city" onclick="showEmuCity()"><span class="ebn-ico" aria-hidden="true">🏙️</span>City</button></nav>
 
 
   <div class="container">
@@ -5874,7 +5855,7 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
             </div>
           </li>
           <li>
-            <button id="libraryButton" class="nav-button">マイライブラリー</button>
+            <button id="libraryButton" class="nav-button">履歴</button>
             <div id="librarySubButtons" class="sub-nav hidden">
               <ul>
                 <li><button id="libraryDrafts" class="sub-nav-button">下書き</button></li>
@@ -6516,9 +6497,9 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
       <label class="emu-set-choice"><input type="radio" name="emuHeadMode" value="name">名前</label>
       <label class="emu-set-choice"><input type="radio" name="emuHeadMode" value="avatar">プロフィール画像</label>
     </div>
-    <p class="emu-me-note" id="emuSettingsNoAvatar" hidden>プロフィール画像がまだ無いあいだは、名前を表示します。画像は下の「名前と写真を編集する」から選べます。</p>
+    <p class="emu-me-note" id="emuSettingsNoAvatar" hidden>プロフィール画像がまだ無いあいだは、名前を表示します。画像と名前はパスポートから変更できます。</p>
     <p class="emu-me-msg" id="emuSettingsMsg"></p>
-      <button type="button" class="sp-panel-btn secondary" onclick="closeSettingsSheet(); openMeSheet()">名前と写真を編集する</button>
+      <button type="button" class="sp-panel-btn secondary" onclick="closeSettingsSheet(); openSpPassport()">パスポートで名前と写真を変更する</button>
     </div>
 
     <!-- 1. 招待リンク
@@ -16413,6 +16394,8 @@ function toggleAccountMenu(e, anchor) {
      position:fixed の right はスクロールバーの手前から測るので、スクロールバーを除いた幅で計算する。 */
   const vw = document.documentElement.clientWidth || innerWidth;
   menu.style.right = Math.max(8, Math.min(vw - rect.right - offset.left, vw - 248)) + 'px';
+  menu.style.left = '';
+  if (innerWidth <= 760) { menu.style.left = Math.max(8, Math.min(rect.left + offset.left, vw - 248)) + 'px'; menu.style.right = 'auto'; }
   menu.style.maxHeight = 'calc(100dvh - ' + (parseFloat(menu.style.top) + 12) + 'px)';
   const name = localStorage.getItem('ches_name') || '';
   const addr = window.connectedAccount || localStorage.getItem('emuWallet') || '';
@@ -16467,6 +16450,15 @@ function shrinkImage(file) {
   });
 }
 
+let meReturnToPassport = false;
+function openPassportIdentityEditor(field) {
+  if (window.EmuOnboarding && window.EmuOnboarding.isRunning()) return;
+  closeSpPassport(); meReturnToPassport = true;
+  return openMeSheet().then(function () {
+    const target = document.getElementById(field === 'photo' ? 'emuMeFile' : 'emuMeName');
+    if (target && field !== 'photo') target.focus();
+  });
+}
 let meAvatar = null;        // 編集中の画像（null なら変更なし、'' なら削除）
 
 function paintMeAvatar(dataUrl) {
@@ -16498,6 +16490,7 @@ async function openMeSheet() {
 function closeMeSheet() {
   const sheet = document.getElementById('emuMeSheet');
   if (sheet) sheet.classList.remove('open');
+  if (meReturnToPassport) { meReturnToPassport = false; openSpPassport(); }
 }
 
 document.addEventListener('change', async (e) => {
@@ -16948,7 +16941,7 @@ function openSpDao(initialScreen) {
   if (!page || !frame) return;
   window.spDaoReloadIfBroken();
   if (!frame.getAttribute('src')) {
-    const target = ['logs','experiments','library','city','tasks','yeargoals','propose'].includes(initialScreen) ? initialScreen : 'experiments';
+    const target = ['logs','experiments','library','city','yeargoals','propose'].includes(initialScreen) ? initialScreen : 'experiments';
     frame.src = '/schoolpark/dao.html?unified=1&screen=' + encodeURIComponent(target);
     frame.addEventListener('load', spDaoWatchRender);
   }
@@ -17016,7 +17009,7 @@ async function spDaoWaitReady(maxMs) {
 
   /* ② 8つの読み込みを走らせて、全部が終わるのを待つ。
      1つが転んでも、残りは待つ（catch でつぶす）。 */
-  const names = ['spDaoWhoAmI', 'spDaoLoadTasks', 'spDaoLoadVotes', 'spDaoLoadQuests',
+  const names = ['spDaoWhoAmI', 'spDaoLoadVotes', 'spDaoLoadQuests',
                  'spDaoLoadWisdom', 'spDaoLoadMembers'];
   const jobs = names.map(function (n) {
     const fn = window[n];
@@ -17186,7 +17179,7 @@ async function spDaoRefreshNow(why) {
   if (typeof emuEnsureEntitlement === 'function') {
     try { await _spSoon(emuEnsureEntitlement(true), 6000); } catch (e) {}
   }
-  const names = ['spDaoWhoAmI', 'spDaoLoadTasks', 'spDaoLoadVotes', 'spDaoLoadQuests',
+  const names = ['spDaoWhoAmI', 'spDaoLoadVotes', 'spDaoLoadQuests',
                  'spDaoLoadWisdom', 'spDaoLoadMembers'];
   let failed = 0;
   const jobs = Promise.all(names.map(function (n) {
@@ -17826,7 +17819,7 @@ window.addEventListener('emu-entitlement', function () {
     const fr = document.getElementById('spDaoFrame');
     /* 宿題も読み直す。画面が先に立ち上がっていると、componentDidMount の時点では
        まだ誰か分かっておらず、空のままになってしまう。 */
-    try { if (fr && fr.contentWindow && fr.contentWindow.app) { window.spDaoWhoAmI(fr.contentWindow.app); window.spDaoLoadTasks(fr.contentWindow.app); } } catch (e) {}
+    try { if (fr && fr.contentWindow && fr.contentWindow.app) { window.spDaoWhoAmI(fr.contentWindow.app); } } catch (e) {}
   });
 });
 
@@ -17860,7 +17853,7 @@ window.addEventListener('emu-entitlement', function () {
 
    一覧はここ1か所だけにする。足すときはこの配列に1行足せばよい。 */
 const SP_DAO_LOADERS = [
-  'spDaoWhoAmI', 'spDaoLoadTasks', 'spDaoLoadVotes', 'spDaoLoadQuests',
+  'spDaoWhoAmI', 'spDaoLoadVotes', 'spDaoLoadQuests',
   'spDaoLoadWisdom', 'spDaoLoadMembers',
   'spDaoLoadYearDoc'
 ];
@@ -22467,119 +22460,6 @@ async function _spCreateQuestRetry(fb, body) {
   }
 }
 
-/* ═══════════════════════════════════════
-   自分の宿題
-
-   クエストは「みんなに見える仕事」。こちらは「自分にしか見えない段取り」。
-   クエストを進めるために、今週どこから手をつけるかを並べておく場所。
-
-   置き場は sp_tasks/{uid}/items/{id}。文書のIDが Firebase の uid なので、
-   ルールの時点で本人しか読めない。運営が覗く道も作っていない。
-   端末をまたいで同じものが出るように、端末ではなくサーバーに置く。
-═══════════════════════════════════════ */
-
-/* どの仕事か。色は明るい紙の上でも読めるように、
-   ブランドの色より少し濃くしてある。 */
-const SP_TASK_BRANDS = ['schoolpark', 'emu', 'camellia', 'other'];
-
-function _spTaskCol(uid) {
-  return window.fbLib.collection(window.db, 'sp_tasks', uid, 'items');
-}
-
-/* きょうの日付（この端末の時計で）。締切は日付だけなので時刻は見ない。 */
-function _spTaskToday() {
-  const n = new Date();
-  return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0')
-    + '-' + String(n.getDate()).padStart(2, '0');
-}
-
-window.spDaoLoadTasks = async function (app) {
-  if (!app || typeof app.setState !== 'function') return;
-  if (!window.db || !window.fbLib) return;
-  const p = await spPassportLoad();
-  if (!p) { app.setState({ tasks: [], noTasks: true, today: _spTaskToday() }); return; }
-
-  const list = [];
-  try {
-    /* 自分の宿題も共有の読み口から読む（SDK が戻ってこないときは普通の通信）。
-       書いた直後に読み直すので、取り置きは使わない（fresh）。
-       前は getDocs を上限なしで待っていて、SDK が止まると宿題が出なかった。 */
-    const rows = await _spReadAll('sp_tasks/' + encodeURIComponent(p.uid) + '/items', 4000, true);
-    if (!rows) throw new Error('宿題を読めなかった');
-    rows.forEach(function (d) {
-      list.push({
-        id: d.id, title: d.title || '', note: d.note || '',
-        brand: SP_TASK_BRANDS.indexOf(d.brand) >= 0 ? d.brand : 'other',
-        questId: d.questId || '', questTitle: d.questTitle || '',
-        due: d.due || '', done: !!d.done,
-        createdAt: d.createdAt || 0, doneAt: d.doneAt || 0
-      });
-    });
-  } catch (e) {
-    _spWarnDenied('宿題', e);
-    return;
-  }
-  app.setState({ tasks: list, noTasks: list.length === 0, today: _spTaskToday() });
-};
-
-window.spTaskAdd = async function (app, draft) {
-  const d = draft || {};
-  const title = String(d.title || '').trim();
-  if (!title) { alert('やることを書いてください。'); return false; }
-  const p = await spPassportLoad();
-  if (!p) { alert('宿題を書くにはログインが必要です。'); return false; }
-  try {
-    await window.fbLib.addDoc(_spTaskCol(p.uid), {
-      title: title.slice(0, 200),
-      note: String(d.note || '').trim().slice(0, 500),
-      brand: SP_TASK_BRANDS.indexOf(d.brand) >= 0 ? d.brand : 'schoolpark',
-      questId: String(d.questId || '').slice(0, 80),
-      questTitle: String(d.questTitle || '').slice(0, 120),
-      /* 締切は「2026-09-30」の形だけ。ほかは締切なしとして扱う。 */
-      due: /^\d{4}-\d{2}-\d{2}$/.test(String(d.due || '')) ? String(d.due) : '',
-      done: false, doneAt: 0, createdAt: Date.now()
-    });
-  } catch (e) {
-    console.warn('宿題を書けませんでした:', e && (e.message || e));
-    alert('書けませんでした。通信を確かめて、もう一度お試しください。');
-    return false;
-  }
-  await window.spDaoLoadTasks(app);
-  return true;
-};
-
-/* 普通の通信で、1件の欄だけを書き換える（PATCH + updateMask）。
-   SDK の書き込みが返ってこないとき（パソコンで常時接続が止まるとき）の逃げ道。
-   決まり（firestore.rules）は SDK と同じように効く。 */
-async function _spRestPatch(path, fields) {
-  let opt = {};
-  try { opt = (window.db && window.db.app && window.db.app.options) || {}; } catch (e) {}
-  const u = window.auth && window.auth.currentUser;
-  if (!opt.projectId || !opt.apiKey || !u) throw new Error('設定かログインが読めない');
-  const token = String((await u.getIdToken()) || '');
-  if (!token) throw new Error('ログインの証が取れない');
-  const body = {};
-  const mask = [];
-  Object.keys(fields).forEach(function (k) {
-    const v = fields[k];
-    body[k] = typeof v === 'boolean' ? { booleanValue: v }
-      : Number.isInteger(v) ? { integerValue: String(v) }
-      : typeof v === 'number' ? { doubleValue: v }
-      : { stringValue: String(v) };
-    mask.push('updateMask.fieldPaths=' + encodeURIComponent(k));
-  });
-  const url = 'https://firestore.googleapis.com/v1/projects/' + opt.projectId
-    + '/databases/(default)/documents/' + path
-    + '?' + mask.join('&') + '&currentDocument.exists=true&key=' + opt.apiKey;
-  let signal;
-  try { if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) signal = AbortSignal.timeout(15000); } catch (e) {}
-  const r = await fetch(url, { method: 'PATCH', cache: 'no-store', signal: signal,
-    headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fields: body }) });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return true;
-}
-
 /* 普通の通信で、1件を消す。SDK の書き込みが返ってこないときの逃げ道。
    決まり（firestore.rules）は SDK と同じように効く。もう無ければ、それでよい。 */
 async function _spRestDelete(path) {
@@ -22604,51 +22484,6 @@ async function _spRestDelete(path) {
   return true;
 }
 
-/* 終わった／やっぱりまだ、を切り替える。
-
-   前は SDK の書き込み（updateDoc）を上限なしで待っていた。パソコンでは SDK が
-   返事をしないことがあり、そのあいだチェックを押しても何も変わらず、何も言われなかった。
-   押した見た目はすぐ出し、SDK は8秒で見切って、普通の通信で書き直して確かめる。 */
-window.spTaskToggle = async function (app, taskId, done) {
-  const p = await spPassportLoad();
-  if (!p) { alert('宿題を書き換えるにはログインが必要です。'); return; }
-  const fields = { done: !!done, doneAt: done ? Date.now() : 0 };
-  const path = 'sp_tasks/' + encodeURIComponent(p.uid) + '/items/' + encodeURIComponent(taskId);
-  const before = app && app.state && Array.isArray(app.state.tasks) ? app.state.tasks : null;
-  if (before && app && typeof app.setState === 'function') {
-    app.setState({ tasks: before.map(function (t) { return t.id === taskId ? Object.assign({}, t, fields) : t; }) });
-  }
-  try {
-    const r = await _spSoon(window.fbLib.updateDoc(
-      window.fbLib.doc(window.db, 'sp_tasks', p.uid, 'items', taskId), fields), 8000);
-    if (!r.ok) {
-      await _spRestPatch(path, fields);
-      const saved = await _spRestDoc(path, true, true);
-      if (!saved || !!saved.done !== !!done) throw new Error('宿題の書き換えを確認できませんでした');
-    }
-  } catch (e) {
-    console.warn('宿題を書き換えられませんでした:', e && (e.message || e));
-    if (before && app && typeof app.setState === 'function') app.setState({ tasks: before });
-    alert('うまくいきませんでした。通信を確かめて、もう一度お試しください。');
-    return;
-  }
-  try { _spRestDrop('sp_tasks/'); } catch (e) {}
-  await window.spDaoLoadTasks(app);
-};
-
-window.spTaskDelete = async function (app, taskId, title) {
-  if (!(await emuAsk('「' + (title || 'この宿題') + '」を消します。\n\n消したものは戻せません。よろしいですか？', { ok: '消す' }))) return;
-  const p = await spPassportLoad();
-  if (!p) return;
-  try {
-    await window.fbLib.deleteDoc(window.fbLib.doc(window.db, 'sp_tasks', p.uid, 'items', taskId));
-  } catch (e) {
-    console.warn('宿題を消せませんでした:', e && (e.message || e));
-    alert('消せませんでした。もう一度お試しください。');
-    return;
-  }
-  await window.spDaoLoadTasks(app);
-};
 
 /* ═══════════════════════════════════════
    知恵カード
@@ -23688,7 +23523,7 @@ async function openSpPassport() {
     + '<p class="spp-leaf-head">Holder</p>'
     + '<div class="spp-num" data-tour="pp-id">'
     /* 証明写真（11/20 絵本版）。プロフィールの写真があればそれ、無ければ冷蔵庫くん（下で入れる） */
-    + '<div class="spp-photo" id="sppPhoto" aria-hidden="true"></div>'
+    + '<button type="button" class="spp-photo" id="sppPhoto" aria-label="パスポートの写真を変更" title="写真を変更" onclick="openPassportIdentityEditor(\'photo\')"></button>'
     + '<div class="spp-num-main">'
     /* SchoolPark ID。ログイン方法が変わっても、この番号は変わらない。
        ウォレットアドレスや Firebase の uid は、ここには出さない。 */
@@ -23700,7 +23535,7 @@ async function openSpPassport() {
     + '</div>'
     + '<div class="spp-stamp" aria-hidden="true">School<br>Park<br>入門</div>'
     + '</div>'
-    + _sppRow('名前', p.name)
+    + _sppRowHtml('名前', '<button type="button" class="spp-name-edit" aria-label="パスポートの名前を変更" title="名前を変更" onclick="openPassportIdentityEditor(\'name\')">' + escapeHtml(p.name || '名前を設定') + '</button>')
     + _sppRow('入った日', _sppDate(p.createdAt))
     + _sppRow('入り方', _sppProviderLabel(p.provider, p.uid))
     + _sppRow('区分', p.tierLabel + (p.hasPass ? '（公式パスあり）' : ''))
@@ -24815,11 +24650,6 @@ function accountGo(what, selectedPlan) {
   }
 }
 
-/* プロフィールボタンのメニューから Knowledge Lab の記録・書き手プロフィールを開く（11/18 オーナー） */
-function emuAccountLab(view) {
-  closeAccountMenu();
-  if (typeof window.openEmuKnowledgeLab === 'function') window.openEmuKnowledgeLab(view === 'writer' ? 'writer' : 'mine');
-}
 function emuShortAddr(addr) {
   const a = String(addr || '');
   return a.length > 10 ? a.slice(0, 6) + '...' + a.slice(-4) : a;
@@ -27936,7 +27766,7 @@ function _emuPostErrorText(error) {
     if (plan === 'guest') {
       return '投稿できませんでした。\n\n'
         + '9月1日から、知識を届けるには Emu for SchoolPark light 以上が必要になりました。\n'
-        + '右上のアカウントメニュー →「プラン・お支払い」からご確認ください。';
+        + '右上のアカウントメニュー →「サブスクリプション」からご確認ください。';
     }
     const cap = (plan === 'pro') ? '制限なし' : (plan === 'plus' ? '月30件' : '月5件');
     return '投稿できませんでした。\n\n'
@@ -28714,7 +28544,7 @@ import {
 <div id="emuMeSheet" class="emu-me-sheet" role="dialog" aria-modal="true" aria-labelledby="emuMeTitle">
   <div class="emu-me-card">
     <div class="emu-me-head">
-      <b id="emuMeTitle">名前と写真</b>
+      <b id="emuMeTitle">パスポートの名前と写真</b>
       <button type="button" class="emu-me-close" onclick="closeMeSheet()" aria-label="閉じる">✕</button>
     </div>
     <div class="emu-me-avatar-row">
@@ -28896,7 +28726,7 @@ const FORMS = {
         id:'place', label:'どの画面で起きましたか', type:'select',
         options:['','Emu（知識・議論など）','Knowledge Text（学習教材・旧Room1）',
                  'SchoolPark（クエスト・ギルド・知恵ライブラリなど）',
-                 'SchoolPark パスポート','プラン・お支払い',
+                 'SchoolPark パスポート','サブスクリプション',
                  'ログイン・入場画面','その他・わからない']
       },
       { id:'device', label:'ご利用の端末とブラウザ', type:'text',
@@ -29988,8 +29818,8 @@ document.addEventListener('click', e => {
 </div>
 
 <!-- フィードバック（Emu画面の右下に小さく常駐。押したときだけ開く） -->
-<button type="button" id="emuFeedbackFab" onclick="openEmuFeedback()" title="気づいたことを送る">
-  <span aria-hidden="true">✎</span><span class="efb-fab-text">ひとこと</span>
+<button type="button" id="emuFeedbackFab" onclick="openEmuFeedback()" title="Emu for SchoolParkを応援する">
+  <span aria-hidden="true">✎</span><span class="efb-fab-text">応援する</span>
 </button>
 <div id="emuFeedbackSheet" class="efb-sheet" style="display:none;">
   <div class="efb-backdrop" onclick="closeEmuFeedback()"></div>
@@ -30190,7 +30020,7 @@ async function sendEmuFeedback() {
     tokusho:  { src: '/tokushoho.html',  title: '特定商取引法に基づく表記' },
     guarantee:{ src: '/guarantee.html',  title: '「語り合える一人」保証' },
     // 会員ページ。プロフィール・興味テーマ・対話の予定・解約はここで行う
-    membership:{ src: '/membership.html', title: 'プラン・お支払い' }
+    membership:{ src: '/membership.html', title: 'サブスクリプション' }
   };
   window.openLegal = function (kind, section, selectedPlan) {
     var modal = document.getElementById('chesLegalModal');
@@ -33226,6 +33056,7 @@ window.emuInAppRefresh = async function (source) {
 <link rel="stylesheet" href="/emu-theme/emu-ehon.css">
 <!-- 11/20 オーナー：パスポートを絵本の見た目に（handoff-passport）。emu-ehon.css のあとに読む -->
 <link rel="stylesheet" href="/emu-theme/passport-ehon.css">
+<link rel="stylesheet" href="/mobile-shell.css">
 <script src="/emu-theme/emu-ehon.js" defer></script>
 <script>
 /* 知識を読む（knowledge.html・iframe）にも同じ絵本の見た目を付ける。

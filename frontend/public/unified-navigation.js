@@ -6,7 +6,7 @@
     read:{tab:'emuFeedTab',title:'知識を読む'},search:{tab:'emuRequestsTab',title:'知識を探す'},
     practice:{tab:'emuPracticeTab',title:'知識を試す'},wisdom:{tab:'emuWisdomTab',title:'知恵ライブラリ'},city:{tab:'emuCityTab',title:'City'}
   };
-  const SCREENS = new Set(['logs','guild','experiments','detail','library','city','tasks','yeargoals','propose']);
+  const SCREENS = new Set(['logs','guild','experiments','detail','library','city','yeargoals','propose']);
   const CLASSES = ['emu-knowledge-open','emu-requests-open','emu-profile-open','emu-practice-open','emu-workspace-open','emu-today-open'];
   let current='read', opening=null, requestedScreen='', sequence=0, workspaceScreen=null, restoring=false, restoreEpoch=0;
   function remember(view, options={}) {

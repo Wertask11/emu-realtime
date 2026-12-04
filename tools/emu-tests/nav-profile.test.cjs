@@ -67,7 +67,7 @@ test('両ヘッダーはEmuプロフィールを開き、共通設定で名前�
   assert.ok(header.includes('id="emuHeaderReizo"'));
   assert.ok(!header.includes('id="emuHeaderSettings"') && !header.includes('id="emuHeaderPlan"'));
   assert.ok(INDEX.includes('role="menuitem" onclick="accountGo(\'settings\')">設定'));
-  assert.ok(INDEX.includes('role="menuitem" onclick="accountGo(\'plan\')">プラン・お支払い'));
+  assert.ok(INDEX.includes('role="menuitem" onclick="accountGo(\'plan\')">サブスクリプション'));
   assert.ok(INDEX.includes("openSpPanel('spSettingsPanel');"));
   assert.ok(INDEX.includes('<input type="radio" name="emuHeadMode" value="name">名前</label>'));
   assert.ok(INDEX.includes('<input type="radio" name="emuHeadMode" value="avatar">プロフィール画像</label>'));
