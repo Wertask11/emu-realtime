@@ -55,16 +55,11 @@
 /* ───── クエストの拠点（11/19 オーナー）：挑戦を探す・自分の挑戦・完走した実績。ギルドへの入口もここに ───── */
 .sp-qh{display:flex;flex-direction:column;gap:22px;min-width:0}
 .sp-qh-origin{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-.sp-qh .sp-qh-origin button{appearance:none;font:inherit;font-size:13px;font-weight:700;min-height:40px;padding:8px 16px;border-radius:999px;cursor:pointer}
-.sp-qh-guilds{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px 16px;border-radius:12px;background:#fbf3df;border:2px solid #3a2a20}
-.sp-qh-doors{display:flex;flex-wrap:nowrap;gap:8px;width:100%;min-width:0}
-.sp-qh .sp-qh-door{flex:1 1 auto;min-width:0;padding-left:6px;padding-right:6px;text-align:center;white-space:nowrap}
-.sp-qh-label{font-size:13px;font-weight:700;color:#3a2a20;margin-right:4px}
+.sp-qh-origin button{appearance:none;font:inherit;font-size:13px;font-weight:700;min-height:44px;padding:8px 16px;border-radius:999px;cursor:pointer}
 .sp-qh .sp-qh-chip{appearance:none;margin:0;padding:8px 16px;min-height:40px;border:2px solid var(--wt,#3a2a20);border-radius:999px;background:#fffaf0;color:var(--wt,#3a2a20);font:inherit;font-size:13px;font-weight:700;letter-spacing:.04em;cursor:pointer;line-height:1.4;white-space:nowrap}
 .sp-qh .sp-qh-chip:hover{background:#fbf3df}
 .sp-qh .sp-qh-chip[aria-pressed="true"]{background:var(--wt,#3a2a20)!important;color:#fffaf0!important}
 .sp-qh .sp-qh-chip:focus-visible,.sp-qh .sp-qh-tab:focus-visible{outline:3px solid #b85f00;outline-offset:2px}
-.sp-qh .sp-qh-hall{appearance:none;border:0;background:none;color:#b85f00;font:inherit;font-size:13px;font-weight:700;cursor:pointer;min-height:40px;padding:6px 4px;text-decoration:underline;text-underline-offset:3px}
 .sp-qh-tabs{display:flex;gap:6px;border-bottom:2px solid #3a2a20;overflow-x:auto;scrollbar-width:none}
 .sp-qh .sp-qh-tab{appearance:none;flex:0 0 auto;border:2px solid transparent;border-bottom:0;border-radius:12px 12px 0 0;background:transparent;color:#6e5a48;font:inherit;font-size:15px;font-weight:700;padding:10px 18px;min-height:46px;cursor:pointer;margin-bottom:-2px}
 .sp-qh .sp-qh-tab[aria-selected="true"]{background:#fffaf0;color:#3a2a20;border-color:#3a2a20}
@@ -80,7 +75,7 @@
 .sp-qh-item-next{font-size:13px;line-height:1.8;color:#b85f00;font-weight:700}
 .sp-qh-item-meta{font-size:12px;color:#6E695C}
 .sp-qh-empty{background:#FBF9F3;border:1px dashed rgba(20,19,16,.3);border-radius:12px;padding:22px;font-size:14px;line-height:1.9;color:#3B382F;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
-@media(max-width:700px){.sp-qh-row,.sp-qh-doors{gap:6px}.sp-qh .sp-qh-chip{padding:6px 10px;min-height:36px;font-size:12px;letter-spacing:0}.sp-qh .sp-qh-door{padding:6px 4px;font-size:11.5px}[data-tour="wisdom-tags"]{gap:6px!important}[data-tour="wisdom-tags"] .sp-wtag{padding:6px 10px;font-size:12px;letter-spacing:0}.sp-qh-tabs{gap:2px}.sp-qh .sp-qh-tab{font-size:13px;padding:9px 8px;letter-spacing:0}.sp-qh-n{margin-left:4px;padding:1px 5px;min-width:1.4em;font-size:11px}.sp-qh .sp-qh-hall{margin-left:0}.sp-qh-origin{margin-top:10px;gap:8px}}
+@media(max-width:700px){.sp-qh-row{gap:6px}.sp-qh .sp-qh-chip{padding:6px 10px;min-height:36px;font-size:12px;letter-spacing:0}[data-tour="wisdom-tags"]{gap:6px!important}[data-tour="wisdom-tags"] .sp-wtag{padding:6px 10px;font-size:12px;letter-spacing:0}.sp-qh-tabs{gap:2px}.sp-qh .sp-qh-tab{font-size:13px;padding:9px 8px;letter-spacing:0}.sp-qh-n{margin-left:4px;padding:1px 5px;min-width:1.4em;font-size:11px}.sp-qh-origin{margin-top:10px;gap:8px}}
 /* ───── LEARN（11/19）：かんたんな形。見出しに「参加する」と「詳細」、その下に 学ぶ・やってみる・残す の3つ ───── */
 .sp-gs-hero-acts{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:4px}
 .sp-gs-join{appearance:none;border:2px solid #b85f00;background:#fff8ee;color:#b85f00;border-radius:999px;padding:10px 22px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
@@ -182,7 +177,12 @@
 .sp-hall-heading{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .sp-hall-line{flex:1;min-width:20px;height:1px;background:rgba(20,19,16,.14)}
 .sp-hall-actions{display:flex;gap:8px;align-items:center;margin-left:auto}
-.sp-hall-actions button,.sp-guild-rules-close,.sp-guild-help-return{min-height:44px}
+.sp-hall-actions button,.sp-guild-rules-close{min-height:44px}
+.sp-practice-switch{display:inline-flex;align-self:flex-start;gap:4px;max-width:100%;padding:4px;border:2px solid var(--ehon-line-ink,#3a2a20);border-radius:999px;background:var(--ehon-cream-2,#fbf3df);box-sizing:border-box}
+.sp-practice-switch button{appearance:none;flex:0 1 auto;min-width:0;min-height:44px;padding:7px 16px;border:0;border-radius:999px;background:transparent;color:var(--ehon-ink,#3a2a20);font:inherit;font-size:13px;font-weight:700;line-height:1.5;white-space:nowrap;cursor:pointer}
+.sp-practice-switch button[aria-pressed="true"]{background:var(--ehon-ink,#3a2a20);color:#fffaf0}
+.sp-practice-switch button:hover:not([aria-pressed="true"]){background:#fffaf0}
+.sp-guild-help-header .sp-guild-rules-close{min-width:44px;appearance:none;border:0;background:transparent;color:var(--ehon-ink,#3a2a20);font:inherit;font-size:20px;cursor:pointer}
 .sp-guild-help-section h2,.sp-guild-help-policy-title{font-size:16px;margin:0 0 8px;line-height:1.7}
 .sp-guild-help-section p{font-size:13px;line-height:1.95;margin:8px 0;color:#3B382F}
 .sp-guild-help-list{display:grid;gap:10px;font-size:13px;line-height:1.85;margin:12px 0}
@@ -190,7 +190,7 @@
 .sp-guild-help-list dt{font-weight:700}.sp-guild-help-list dd{margin:0}
 .sp-guild-rules-panel>div:first-child{position:sticky;top:-26px;z-index:1;background:#fffaf0;padding:8px 0;flex-shrink:0}
 .sp-guild-rules-panel{overflow-wrap:anywhere}
-@media(max-width:520px){.sp-hall-heading>[data-tour=guild-list]{flex-basis:100%}.sp-hall-line{display:none}.sp-guild-rules-panel{padding:18px!important}.sp-guild-rules-panel>div:first-child{top:-18px}}
+@media(max-width:520px){.sp-hall-heading>[data-tour=guild-list]{flex-basis:100%}.sp-hall-actions{gap:6px}.sp-practice-switch button{padding:7px 12px}.sp-hall-line{display:none}.sp-guild-rules-panel{padding:18px!important}.sp-guild-rules-panel>div:first-child{top:-18px}}
 
 /* ───── ギルドホール（11/18）：扉の絵は guild-hall/。位置と文字の場所は Claude Design の見本どおり ───── */
 .gh-hall{position:relative;width:100%;aspect-ratio:2/1;border-radius:12px;overflow:hidden;background:#e8efd9 url(guild-hall/hall-pc.webp?v=1119) center/100% 100% no-repeat;box-shadow:0 10px 30px rgba(60,40,15,.14)}
@@ -353,7 +353,6 @@ if (window.top === window.self) window.location.replace('/');
         <sc-if value="{{ isCity }}"><div data-city-slot=""></div></sc-if>
 
 
-        <sc-if value="{{ showGuildHelpReturn }}"><button type="button" class="sp-guild-help-return" onClick="{{ backToGuildHelp }}">← SchoolParkの詳細</button></sc-if>
         <!-- #000（恒久の原点）と年内目標は、ギルドホールの詳細内から開く。
              全文の画面（isFounderDetail・isYearGoals）は変えない -->
         <sc-if value="{{ isFounderDetail }}">
@@ -464,24 +463,12 @@ if (window.top === window.self) window.location.replace('/');
 
         <sc-if value="{{ isExperiments }}" hint-placeholder-val="{{ false }}">
           <!-- 11/19 オーナー：クエストは「挑戦の拠点」。ここで探して、受けて、続けて、完走を見返す。
-               ギルドホールの「クエスト票」からこの一覧を開く。ギルドに戻る入口もここに置く。
+               ギルドホールの「クエスト表」からこの一覧を開く。ギルドに戻る入口もここに置く。
                受ける・報告・完走は今までどおり詳細の画面（isDetail）で、ギルドから開いても同じ詳細に行く。 -->
-          <div class="sp-qh">
-            <section class="sp-qh-hero" style="background:var(--emu-brand-strong); color:#F4F1EA; border-radius:12px; padding:24px; overflow-wrap:anywhere">
-              <div class="sp-founder-kicker" style="font-size:11px; letter-spacing:.12em; color:var(--emu-brand-soft)">QUEST</div>
-              <!-- 11/28 オーナー：「次は、何に挑戦する？」と説明の文は「SchoolPark」に変えた。ガイドの目印（quest-intro）は見出しに移した -->
-              <h2 data-tour="quest-intro" style="font-size:24px; line-height:1.5; margin:6px 0 8px">クエスト票</h2>
-
-            </section>
-
-            <!-- 11/20 オーナー：ギルドは扉から入る。押すとギルドホールへ行き、そのギルドの扉が開いてから入る。5つは横一列 -->
-            <div class="sp-qh-guilds" role="group" aria-label="ギルドから入る">
-              <button type="button" class="sp-qh-hall" onClick="{{ goLogs }}">ギルドホールへ →</button>
-              <div class="sp-qh-doors">
-                <sc-for list="{{ qhGuilds }}" as="g" hint-placeholder-count="5">
-                  <button type="button" class="sp-qh-chip sp-qh-door" style="--wt:{{ g.color }}" aria-label="{{ g.aria }}" onClick="{{ g.go }}">{{ g.short }}</button>
-                </sc-for>
-              </div>
+          <div class="sp-qh" aria-label="クエスト表">
+            <div class="sp-practice-switch" role="group" aria-label="表示を切り替える" data-tour="quest-intro">
+              <button type="button" data-practice-view="guild" aria-pressed="false" onClick="{{ goLogs }}">ギルド</button>
+              <button type="button" data-practice-view="quests" aria-pressed="true" onClick="{{ showQuestTable }}">クエスト表</button>
             </div>
 
             <div class="sp-qh-tabs" role="tablist" aria-label="クエスト">
@@ -854,7 +841,10 @@ if (window.top === window.self) window.location.replace('/');
                 <div data-tour="guild-list" style="font-size:17px; font-weight:700">活動する場所を決めよう！</div>
                 <div class="sp-hall-line"></div>
                 <div class="sp-hall-actions">
-                  <button type="button" class="sp-quest-board-btn" data-tour="quest-board" onClick="{{ openQuestBoard }}">クエスト票</button>
+                  <div class="sp-practice-switch" role="group" aria-label="表示を切り替える">
+                    <button type="button" data-practice-view="guild" aria-pressed="true" onClick="{{ goLogs }}">ギルド</button>
+                    <button type="button" class="sp-quest-board-btn" data-practice-view="quests" data-tour="quest-board" aria-pressed="false" onClick="{{ openQuestBoard }}">クエスト表</button>
+                  </div>
                   <button type="button" class="sp-guild-rules-btn" data-tour="guild-rules" aria-haspopup="dialog" onClick="{{ openGuildRules }}">詳細</button>
                 </div>
               </div>
@@ -946,13 +936,8 @@ if (window.top === window.self) window.location.replace('/');
 
             <sc-if value="{{ guildRulesOpen }}">
             <div class="sp-guild-rules-back" onClick="{{ closeGuildRules }}"></div>
-            <div class="sp-guild-rules-panel" role="dialog" aria-modal="true" aria-label="SchoolParkの詳細" style="background:#E7E2D6; border-radius:12px; padding:26px; display:flex; flex-direction:column; gap:18px">
-              <div style="display:flex; align-items:center; gap:10px"><div style="flex:1; font-size:15px; font-weight:700">SchoolParkの詳細</div><button type="button" class="sp-guild-rules-close" data-guild-help="close" aria-label="閉じる" onClick="{{ closeGuildRules }}">×</button></div>
-              <section class="sp-guild-help-section">
-                <h2>SchoolParkの思い</h2>
-                <p>SchoolParkは、学んだことや気づきを、実際の「やってみた」につなげる場所です。学び・仕事・遊び・人とのつながりを行き来しながら、経験を知恵として残し、次の人へ届けていきます。</p>
-                <p>うまくいったことだけでなく、つまずいたことや、試してわかったことも大切な記録です。小さな挑戦から始めて、仲間と考え、活動の信用・価値・実績を育てていきましょう。</p>
-              </section>
+            <div class="sp-guild-rules-panel" role="dialog" aria-modal="true" aria-label="ギルドとクエストの説明" style="background:#E7E2D6; border-radius:12px; padding:26px; display:flex; flex-direction:column; gap:18px">
+              <div class="sp-guild-help-header" style="display:flex; justify-content:flex-end; align-items:center; gap:10px"><button type="button" class="sp-guild-rules-close" data-guild-help="close" aria-label="閉じる" onClick="{{ closeGuildRules }}">×</button></div>
               <section class="sp-guild-help-section">
                 <h2>活動する5つのギルド</h2>
                 <p>ギルドは、同じ目的や関心を持つ人が集まる活動領域です。扉を開くだけで参加登録はされません。まず内容を読んで、関わりたい活動を選べます。</p>
@@ -968,14 +953,14 @@ if (window.top === window.self) window.location.replace('/');
                 <h2>議題・クエスト・知恵のつながり</h2>
                 <p><b>議題</b>は、みんなで考えて決めること。<b>クエスト</b>は、決めたことや試したいことを実際にやる活動です。議題から生まれるクエストも、小さな実験として直接始めるクエストもあります。</p>
                 <p>クエストでは、内容・条件・締切・報告の手順を読んでから参加します。やってみた経験や、つまずき・気づきを報告し、完走した実績はパスポートへ。元の知識と経験を通して残した一文は、知恵カードとしてライブラリに並びます。</p>
-                <p>ギルドの議題を読んで意見や票を届ける、クエスト票から挑戦を探す、自分の挑戦を続ける、完走した実績や知恵を見返す、といった使い方ができます。</p>
+                <p>ギルドの議題を読んで意見や票を届ける、クエスト表から挑戦を探す、自分の挑戦を続ける、完走した実績や知恵を見返す、といった使い方ができます。</p>
               </section>
               <section class="sp-guild-help-section">
                 <h2>物語と年内目標</h2>
                 <p>SchoolParkの原点となる物語と、いま取り組んでいる年内目標を読めます。</p>
                 <div class="sp-qh-origin">
-                  <sc-if value="{{ showFounder }}"><button type="button" data-guild-help="story" onClick="{{ openSchoolParkStory }}">物語はこの場所から</button></sc-if>
-                  <sc-if value="{{ showYearGoals }}"><button type="button" data-guild-help="goals" onClick="{{ openYearGoals }}">年内目標</button></sc-if>
+                  <sc-if value="{{ showFounder }}"><button type="button" class="sp-ux-button" data-guild-help="story" onClick="{{ openSchoolParkStory }}">物語はこの場所から</button></sc-if>
+                  <sc-if value="{{ showYearGoals }}"><button type="button" class="sp-ux-button" data-guild-help="goals" onClick="{{ openYearGoals }}">年内目標</button></sc-if>
                 </div>
               </section>
               <h2 class="sp-guild-help-policy-title">ギルドの決まり</h2>
@@ -1796,7 +1781,7 @@ class Component extends DCLogic {
   setQuestFilter(patch){
     this.setState(patch);
   }
-  go(screen){ const aliases={tasks:'experiments',home:'experiments',park:'city',plaza:'city',members:'library',treasury:'experiments'};screen=aliases[screen]||screen;return () => { if(this.bottomRef.current) this.tabScrollLeft = this.bottomRef.current.scrollLeft; this.setState({screen,guildRulesOpen:false,helpReturn:false}); this.toTop(); }; }
+  go(screen){ const aliases={tasks:'experiments',home:'experiments',park:'city',plaza:'city',members:'library',treasury:'experiments'};screen=aliases[screen]||screen;return () => { if(this.bottomRef.current) this.tabScrollLeft = this.bottomRef.current.scrollLeft; this.setState({screen,guildRulesOpen:false}); this.toTop(); }; }
   openExp(id){ return () => { this.setState({screen:'detail', expId:id}); this.toTop(); }; }
   /* 知恵ライブラリ（11/20 オーナー）：棚・言葉で探す・並べ方・自分の知恵だけ・もっと見る。
      読むのは親（index.html の spDaoLoadWisdom）で、全部の枚数を渡してくる。ここでは絞って並べて、30枚ずつ出す。
@@ -2388,10 +2373,8 @@ class Component extends DCLogic {
       showYearGoals:!!(s.yearDoc && s.yearDoc.blocks) && s.screen==='logs',
       isYearGoals:s.screen==='yeargoals',
       yearDoc:s.yearDoc || {},
-      openYearGoals:() => { this.setState({screen:'yeargoals',guildRulesOpen:false,helpReturn:true}); this.toTop(); },
-      openSchoolParkStory:() => { if (founder && founder.open) { this.setState({guildRulesOpen:false,helpReturn:true}); founder.open(); } },
-      showGuildHelpReturn:!!s.helpReturn && (s.screen==='yeargoals' || s.screen==='detail' && !!cur.isFounder),
-      backToGuildHelp:() => { this.setState({screen:'logs',guildRulesOpen:true,helpReturn:false}); this.toTop(); requestAnimationFrame(() => document.querySelector('.sp-guild-rules-close')?.focus()); },
+      openYearGoals:() => { this.setState({screen:'yeargoals',guildRulesOpen:false}); this.toTop(); },
+      openSchoolParkStory:() => { if (founder && founder.open) { this.setState({guildRulesOpen:false}); founder.open(); } },
       founder:founder || {}, founderSections:(founder && Array.isArray(founder.founderSections)) ? founder.founderSections : [],
       /* SchoolPark論文のすぐ下に EMUER論文を置くため、節を2つに分けて出す（11/6）。 */
       founderLead:((founder && Array.isArray(founder.founderSections)) ? founder.founderSections : []).filter(x => x && x.title === 'SchoolPark論文'),
@@ -2411,7 +2394,8 @@ class Component extends DCLogic {
       hasOtherGuilds:(s.guilds || []).some(g => !GH_KEYS.includes(g.id)),
       ghEntering: s.doorOpen ? '1' : '0',
       openGuildRules:() => { this.setState({guildRulesOpen:true}); requestAnimationFrame(() => document.querySelector('.sp-guild-rules-close')?.focus()); },
-      openQuestBoard:() => { this.setState({screen:'experiments',qTab:'find',qPick:'all',series:'general',filter:'すべて',entryOnly:false,guildRulesOpen:false,helpReturn:false}); this.toTop(); },
+      showQuestTable:() => { if (this.state.screen !== 'experiments') this.renderVals().openQuestBoard(); },
+      openQuestBoard:() => { this.setState({screen:'experiments',qTab:'find',qPick:'all',series:'general',filter:'すべて',entryOnly:false,guildRulesOpen:false}); this.toTop(); },
       closeGuildRules:() => { this.setState({guildRulesOpen:false}); requestAnimationFrame(() => document.querySelector('[data-tour="guild-rules"]')?.focus()); },
       isPropose:s.screen==='propose',
       goPractice:() => { try { window.parent.showEmuPractice(); } catch (_) {} },
@@ -2428,14 +2412,6 @@ class Component extends DCLogic {
       qhGoFind: () => this.setState({ qTab: 'find' }),
       noMyQuests: myQuests.length === 0, noDoneQuests: doneQuests.length === 0, hasDoneQuests: doneQuests.length > 0,
       qhPassport: () => { try { window.parent.openSpPassport(); } catch (e) {} },
-      qhGuilds: GH_KEYS.map(k => {
-        const g = (s.guilds || []).find(x => x.id === k);
-        const short = (g && g.short) || k.toUpperCase();
-        return { short, color: QH_GUILD_COLORS[k], aria: short + ' ギルドに入る',
-          /* 11/20 オーナー：ギルドは扉から入る。ギルドホールを開き、少し見せてから、そのギルドの扉を開けて入る（動きを減らす設定ではすぐ入る） */
-          go: () => { this.setState({ screen: 'logs' }); this.toTop();
-            if (g && typeof g.open === 'function') setTimeout(() => { if (this.state.screen === 'logs') this.enterGuild(g); }, 450); } };
-      }),
       questsDenied:!!s.questsDenied, questsNote:s.questsNote || '',
       curLogs: cur.logs || [],
       logs, ...this.wisdomVals(s),
