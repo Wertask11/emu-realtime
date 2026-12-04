@@ -528,10 +528,12 @@
   } });
 
   /* ⑫ 知識を試す（12/1 夜 オーナー「ちゃんとフォーカスとほか押せないように」「進まん」）：
-     知識を試す → 「ギルドの活動を見る」（またはクエストの「ギルドホールへ」）→ LEARN の扉 → #001 → やってみる */
+     知識を試す → ギルドホール → LEARN の扉 → #001 → やってみる（旧入口の中継ボタンにも対応） */
   CH.push({ step: 's12', run: async function () {
     await T.say({ step: '⑫ 知識を試す', text: '知識は、読むだけじゃなくて<b>試してこそ</b>！<br>「知識を試す」には、同じ興味の仲間が集まる<b>ギルド</b>と、やってみる<b>クエスト</b>があるよ。' });
-    await guide({ step: '⑫ ギルドホールへ', text: '<b>ギルドホール</b>に行こう。光っているボタンを押してね。', open: function () { return call('showEmuPractice'); }, openWait: 900,
+    await call('showEmuPractice');
+    await T.waitFor(function () { return find('button.gh-door,.gh-slide,[data-tour="practice-guild"],.sp-qh-hall'); }, 6000);
+    if (!find('button.gh-door,.gh-slide')) await guide({ step: '⑫ ギルドホールへ', text: '<b>ギルドホール</b>に行こう。光っているボタンを押してね。', open: function () { return call('showEmuPractice'); }, openWait: 900,
       find: [{ sel: '[data-tour="practice-guild"]' }, { sel: '.sp-qh-hall' }], block: true });
     await guide({ step: '⑫ LEARN の扉', text: 'ギルドは5つ。扉を押すと、そのギルドに入れるよ。<br>まずは学ぶギルド、<b>LEARN の扉</b>を押そう。', find: [{ sel: 'button.gh-door', text: /LEARN/ }, { sel: '.gh-slide', text: /LEARN/ }], block: true });
     /* 12/1 夜 オーナー「読み込めてないとこうなる」：クエストの一覧がまだ読み込めていない（「いま受けられるクエストはありません」）ときも止めない。

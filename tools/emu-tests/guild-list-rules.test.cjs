@@ -1,6 +1,6 @@
 'use strict';
 /* ギルド一覧（11/18 オーナー）
-   ・見出しは「入りたいギルドを選ぼう！」。下の説明文（関心の近い人が〜）は出さない
+   ・見出しは「活動する場所を決めよう！」。下の説明文（関心の近い人が〜）は出さない
    ・「ギルドの決まり」は、見出しの右の「詳細」を押したときだけ出す（× か外側を押すと閉じる）。スマホでも画面からはみ出さない
    ・ギルドの中の画面では、上の「← 知識を試す」と見出し（GUILD・ギルド名・EMUER・サービス）を出さない
    SchoolPark の画面（dao.html）を、何も持たない親の枠の中で開いて確かめる。外への通信はしない。 */
@@ -20,7 +20,7 @@ const PARENT = (extra) => '<!doctype html><meta charset="utf-8"><body style="mar
   + 'window.spDaoReloadAll=function(app){var G=' + JSON.stringify(GUILDS) + (extra ? '.concat([["extra","06","EXTRA","あとから増えたギルド"]])' : '') + ';'
   + 'app.setState({guildCount:G.length,guilds:G.map(function(g,i){return {id:g[0],code:g[1],short:g[2],name:g[2]+" Guild",concept:g[3],accent:"#333",'
   + 'joinCount:String(i+1),supportCount:String(i),proposalCount:"0",questCount:String(i*2),meLabel:i===1?"参加したい":"",meShow:i===1?"inline-block":"none",'
-  + 'open:function(){window.entered.push(g[0]);}};})});};</script>'
+  + 'open:function(){window.entered.push(g[0]);}};})});app.setState({quests:[{id:"founder",title:"SchoolPark物語",isFounder:true,status:"OPEN",founderSections:[]},{id:"q1",title:"知識を試すクエスト",series:"general",status:"OPEN",guildId:"learn",hasGuild:true},{id:"q2",title:"仕事のクエスト",series:"general",status:"OPEN",guildId:"work",hasGuild:true}],noQuests:false,yearDoc:{title:"年内目標の見本",summary:"経験を次の挑戦へつなげる",blocks:[]}});};</script>'
   + '<iframe id="f" src="/schoolpark/dao.html?screen=logs" style="width:100vw;height:100vh;border:0"></iframe>';
 let server, base, browser;
 before(async () => {
@@ -54,7 +54,7 @@ for (const width of [390, 1280]) {
   test(`ギルド一覧（幅${width}）：見出しが変わり、説明文は無く、決まりは「詳細」で開いて閉じられる`, async () => {
     const w = await open(width);
     try {
-      assert.equal((await w.f.locator('[data-tour="guild-list"]').textContent()).trim(), '入りたいギルドを選ぼう！');
+      assert.equal((await w.f.locator('[data-tour="guild-list"]').textContent()).trim(), '活動する場所を決めよう！');
       assert.equal(await w.f.locator('text=関心の近い人が').count(), 0, '説明文は出さない');
       assert.equal(await w.f.locator('.sp-guild-rules-panel').count(), 0, 'はじめは決まりを出さない');
 
@@ -62,7 +62,7 @@ for (const width of [390, 1280]) {
       assert.equal((await btn.textContent()).trim(), '詳細');
       const head = await w.f.locator('[data-tour="guild-list"]').boundingBox();
       const box = await btn.boundingBox();
-      assert.ok(box.x > head.x + head.width, '詳細は見出しの右にある');
+      assert.ok(width < 520 ? box.y >= head.y + head.height : box.x > head.x + head.width, 'スマホでは見出しの下、それ以外では右に収める');
 
       await btn.click();
       const panel = w.f.locator('.sp-guild-rules-panel');
@@ -211,4 +211,57 @@ test('スマホ：PLAY までスワイプして押すと、PLAY の扉が開く�
     assert.deepEqual(await w.page.evaluate(() => window.entered), ['play']);
     assert.deepEqual(w.errors, []);
   } finally { await w.close(); }
+});
+
+for (const width of [320,390,768,1440]) test(`${width}px: quest board sits left of details, clears old filters, and keeps the existing list`,async()=>{
+  const w=await open(width);
+  try{
+    const heading=w.f.locator('.sp-hall-heading');
+    assert.equal((await heading.innerText()).replace(/\s+/g,''),'活動する場所を決めよう！クエスト票詳細');
+    const board=await w.f.locator('.sp-quest-board-btn').boundingBox(),details=await w.f.locator('.sp-guild-rules-btn').boundingBox();
+    assert.ok(board.x+board.width<=details.x+1&&details.x+details.width<=width);
+    await w.f.locator('body').evaluate(()=>app.setState({qTab:'done',qPick:'work',filter:'完了',entryOnly:true}));
+    await w.f.getByRole('button',{name:'クエスト票',exact:true}).click();
+    await w.f.getByRole('heading',{name:'クエスト票',exact:true}).waitFor();
+    await w.f.getByText('知識を試すクエスト',{exact:true}).first().waitFor();
+    await w.f.getByText('仕事のクエスト',{exact:true}).first().waitFor();
+    const state=await w.f.locator('body').evaluate(()=>({screen:app.state.screen,tab:app.state.qTab,pick:app.state.qPick,filter:app.state.filter,entryOnly:app.state.entryOnly}));
+    assert.deepEqual(state,{screen:'experiments',tab:'find',pick:'all',filter:'すべて',entryOnly:false});
+    assert.equal(await w.f.getByRole('button',{name:'物語はこの場所から',exact:true}).count(),0,'物語と年内目標は一覧の上から移す');
+    assert.equal(await w.f.getByRole('button',{name:'年内目標',exact:true}).count(),0);
+    assert.deepEqual(w.errors,[]);
+  }finally{await w.close();}
+});
+
+for (const width of [390,1280]) test(`${width}px: detailed help links to real story/goals, returns, preserves reading position and keyboard focus`,async()=>{
+  const w=await open(width);
+  try{
+    if(width===390)await w.page.setViewportSize({width,height:460});
+    await w.f.locator('.sp-guild-rules-btn').click();
+    const panel=w.f.getByRole('dialog',{name:'SchoolParkの詳細',exact:true});await panel.waitFor();
+    const bounds=await panel.boundingBox();assert.ok(bounds.y>=0&&bounds.y+bounds.height<=(width===390?460:844));
+    for(const text of ['SchoolParkの思い','活動する5つのギルド','議題・クエスト・知恵のつながり','物語と年内目標','ギルドの決まり'])assert.ok((await panel.innerText()).includes(text));
+    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'横にはみ出さない');
+    await panel.getByRole('button',{name:'物語はこの場所から',exact:true}).click();
+    await w.f.getByRole('heading',{name:'物語はこの場所から',exact:true}).waitFor();
+    assert.equal(await panel.count(),0);
+    await w.f.getByRole('button',{name:'← SchoolParkの詳細',exact:true}).click();await panel.waitFor();
+    await panel.getByRole('button',{name:'年内目標',exact:true}).click();
+    await w.f.getByRole('heading',{name:'年内目標の見本',exact:true}).waitFor();
+    await w.f.getByRole('button',{name:'← SchoolParkの詳細',exact:true}).click();await panel.waitFor();
+    const close=panel.locator('.sp-guild-rules-close');await close.focus();
+    await w.page.keyboard.press('Shift+Tab');
+    assert.equal(await panel.locator('[data-guild-help=goals]').evaluate(el=>el===document.activeElement),true,'Tabを詳細の中に保つ');
+    const before=await panel.evaluate(el=>el.scrollTop);
+    await w.f.locator('body').evaluate(()=>app.setState({trust:{total:99,need:20,detail:'読み直した信用'}}));
+    await w.page.waitForTimeout(100);
+    assert.ok(Math.abs(await panel.evaluate(el=>el.scrollTop)-before)<3,'データの読込後も読んでいた位置を保つ');
+    assert.equal(await panel.locator('[data-guild-help=goals]').evaluate(el=>el===document.activeElement),true);
+    await w.page.keyboard.press('Escape');
+    await panel.waitFor({state:'detached'});
+    await w.page.waitForTimeout(60);
+    assert.equal(await w.f.locator('.sp-guild-rules-btn').evaluate(el=>el===document.activeElement),true);
+    if(width===390){fs.mkdirSync('/workspace/outputs/guild-practice-entry-20261204',{recursive:true});await w.f.locator('.sp-guild-rules-btn').click();await w.page.screenshot({path:'/workspace/outputs/guild-practice-entry-20261204/details-390.png'});}
+    assert.deepEqual(w.errors,[]);
+  }finally{await w.close();}
 });
