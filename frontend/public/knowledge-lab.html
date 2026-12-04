@@ -74,15 +74,14 @@
           >既存のログイン方法で続ける</a
         >
       </div>
-      <!-- 11/18 オーナー：タブは出さない。マイライブラリー（Knowledge Lab の記録）と書き手プロフィールは、
-           Emu のプロフィールボタンのメニューから開く。運営管理は管理画面から開く（?view=admin） -->
-      <nav class="tabs" aria-label="Knowledge Labの画面" data-tour="lab-tabs" hidden>
+      <!-- 記録と書き手プロフィールは、ラボの中から開く。 -->
+      <nav class="tabs" aria-label="Knowledge Labの画面" data-tour="lab-tabs">
         <!-- 11/18 オーナー：知識図書館は廃止（投稿の一覧は「知識を読む」で見る。分類で絞るも「知識を読む」の検索バーへ）。
              掛け合わせる画面の名前は「Knowledge Lab」。開いたら最初にここを出す -->
-        <button type="button" data-view="research" aria-pressed="true">
+        <button type="button" data-view="mix" aria-pressed="true">
           Knowledge Lab</button
         ><button type="button" data-view="mine" aria-pressed="false">
-          マイライブラリー</button
+          ナレッジラボの記録</button
         ><button type="button" data-view="writer" aria-pressed="false">
           書き手<wbr />プロフィール</button
         ><button

@@ -12,7 +12,7 @@
     if (document.body.classList.contains('sp-dao-open')) {
       try {
         var app = document.getElementById('spDaoFrame').contentWindow.app;
-        return { logs:'guild', guild:'guild', experiments:'quest', detail:'quest-detail', library:'wisdom', city:'city', tasks:'tasks', yeargoals:'year-goals' }[app.state.screen] || '';
+        return { logs:'guild', guild:'guild', experiments:'quest', detail:'quest-detail', library:'wisdom', city:'city', yeargoals:'year-goals' }[app.state.screen] || '';
       } catch (_) { return ''; }
     }
     var classes = { 'emu-knowledge-open':'emu-read', 'emu-requests-open':'emu-search', 'emu-practice-open':'emu-practice' };

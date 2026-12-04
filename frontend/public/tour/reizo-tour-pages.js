@@ -2,7 +2,7 @@
 (function (window, document) {
   'use strict';
   var tour = window.ReizoTour; if (!tour) return;
-  var SP = {logs:'guilds',guild:'guild',experiments:'quests',detail:'quest-detail',library:'wisdom',city:'city',tasks:'tasks',yeargoals:'year-goals',passport:'passport'};
+  var SP = {logs:'guilds',guild:'guild',experiments:'quests',detail:'quest-detail',library:'wisdom',city:'city',yeargoals:'year-goals',passport:'passport'};
   var EMU = {'emu-knowledge-open':'feed','emu-requests-open':'requests','emu-practice-open':'practice'};
   function frameDoc(id) { try { var fr = document.getElementById(id); return fr && fr.contentDocument; } catch (error) { return null; } }
   function dao() { try { var fr = document.getElementById('spDaoFrame'); return fr && fr.contentWindow && fr.contentWindow.app; } catch (error) { return null; } }
@@ -18,7 +18,7 @@
     var required = {
       logs:['guilds'], guild:[],
       experiments:['quests'], detail:['quests'], library:['wisdom'],
-      tasks:['tasks'], yeargoals:['yearDoc'], city:[]
+      yeargoals:['yearDoc'], city:[]
     }[spScreen];
     if (!required || !required.every(function (key) { return app.tourRenderedDataReady?.[key] === true; })) return false;
     if (spScreen === 'guild') return app.state.curGuild?.loading === false;
@@ -113,7 +113,7 @@
         var panel=document.getElementById('emu-contact-panel');
         if(source?.closest('#emu-contact-panel')&&panel&&!panel.classList.contains('open')&&typeof window.toggleContactPanel==='function')window.toggleContactPanel();
       },
-      auto:!['sp-guild','sp-quest-detail','sp-plaza','sp-tasks','sp-year-goals'].includes(id),
+      auto:!['sp-guild','sp-quest-detail','sp-plaza','sp-year-goals'].includes(id),
       navigate:function () { closeSupport(); if(spScreen === 'passport') { if(!document.body.classList.contains('sp-passport-open')) window.openSpPassport(); return waitFor(function(){return document.body.classList.contains('sp-passport-open');},'パスポートを開けませんでした。'); } return spScreen ? goSchoolPark(spScreen) : goEmu(id.slice(4)); }
     });
   }
@@ -323,8 +323,8 @@
       },
       {
         "target": "emu-library",
-        "label": "マイライブラリー",
-        "text": "自分の投稿は、マイライブラリーにまとまるよ。押して開いてみよう。",
+        "label": "履歴",
+        "text": "自分の投稿は、履歴にまとまるよ。押して開いてみよう。",
         "click": true,
         "screen": "read"
       },
@@ -431,10 +431,6 @@
     step('screen-heading','内容を読む','概要と現場の資料を確認する画面です。'),
     step('quest-detail','条件を確かめる','期限や報告の説明を読んでから判断してください。受ける・提出する必要はありません。')
   ],'detail');
-  register('sp-tasks','自分の宿題',[
-    step('tasks-intro','自分の宿題','取り組むことを確認できます。'),
-    step('tasks-list','一覧の見方','締切やメモを読めます。追加・完了・削除はこの案内では行いません。')
-  ],'tasks');
   register('sp-year-goals','年内目標',[
     step('screen-heading','年内目標','SchoolParkの目標と資料を読む場所です。'),
     step('year-goals','資料を読む','必要な箇所を確認してください。提出・編集は必要ありません。')

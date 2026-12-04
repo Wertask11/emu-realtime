@@ -27,7 +27,7 @@
       "k.searchPlaceholder": "悩み・体験・タグから探す",
       "k.searchAria": "知識を検索",
       "k.sortAria": "表示順",
-      "k.library": "マイライブラリー",
+      "k.library": "履歴",
       "k.ranking": "ランキング",
       "k.write": "＋ 知識を届ける",
       "k.filter.recommended": "おすすめ",

@@ -7,7 +7,7 @@ const { readHtml, build } = require('../year-goals-tests/extract.cjs');
 const INDEX = readHtml('frontend/public/index.html');
 const DAO = readHtml('frontend/public/schoolpark/dao.html');
 
-test('受けているクエスト（#000 以外）を宿題に並べ、次に出す報告と締切を添え、押すと詳細が開く', () => {
+test('受けているクエスト（#000 以外）をクエスト拠点に並べ、次に出す報告と締切を添え、押すと詳細が開く', () => {
   assert.ok(DAO.indexOf("const myQuests = (s.quests || []).filter(q => q.iTook && !q.iDone && !q.isFounder).map(q => {") > 0);
   assert.ok(DAO.indexOf("next: next ? ('次：' + next.head + ' を出す')") > 0);
   /* 11/27 オーナー（「三回も報告はめんどい」）：手順は ① と ② の2つ。② で知恵カードも一緒に置くので、残りは運営の確認だけ */
@@ -15,13 +15,12 @@ test('受けているクエスト（#000 以外）を宿題に並べ、次に出
   assert.ok(DAO.indexOf('const steps = (q.reportSteps || []).slice(0, 2);') > 0);
   assert.ok(DAO.indexOf('open: this.openExp(q.id)') > 0);
   /* 11/2 の画面統合（#265）で SchoolPark のホームは無くなり、「自分の宿題」は知識を試す → 自分の宿題（タスク管理）の1か所になった */
-  assert.equal(DAO.split('<sc-for list="{{ myQuests }}" as="mq">').length - 1, 1);
+  assert.equal(DAO.split('<sc-for list="{{ myQuests }}" as="q"').length - 1, 1);
   assert.equal(DAO.indexOf('myCommit:Object.values(s.committed)'), -1, '受けた記録ではなく、押しただけの数を数えている');
 });
 
-test('自分の宿題・ギルドの定義は共有の読み口で読む（SDK が止まっても待ち続けない）', () => {
-  const tasks = INDEX.slice(INDEX.indexOf('window.spDaoLoadTasks = async function (app) {'));
-  assert.ok(tasks.slice(0, 1200).indexOf("_spReadAll('sp_tasks/' + encodeURIComponent(p.uid) + '/items', 4000, true)") > 0);
+test('宿題を読まず、ギルドの定義は共有の読み口で読む（SDK が止まっても待ち続けない）', () => {
+  assert.equal(INDEX.includes('window.spDaoLoadTasks ='), false, 'マイタスクの読み込みは廃止');
   const guild = INDEX.slice(INDEX.indexOf('async function spGuildDefs(force) {'));
   assert.ok(guild.slice(0, 1200).indexOf("await _spReadAll('sp_guilds');") > 0);
   assert.equal(guild.slice(0, 1200).indexOf("getDocs(window.fbLib.collection(window.db, 'sp_guilds'))"), -1);
@@ -50,8 +49,8 @@ test('完走した（運営が認めた）クエストは宿題から外し、�
   assert.ok(INDEX.indexOf('iTook: iTook, iDone: iDone, iDoneAt: iDoneAt,') > 0);
   assert.ok(DAO.indexOf("const myQuests = (s.quests || []).filter(q => q.iTook && !q.iDone && !q.isFounder).map(q => {") > 0, '完走したものまで宿題に残る');
   assert.ok(DAO.indexOf("const doneQuests = (s.quests || []).filter(q => q.iTook && q.iDone && !q.isFounder)") > 0);
-  assert.ok(DAO.indexOf('<sc-for list="{{ doneQuests }}" as="dq">') > 0, '終わったことに出ていない');
-  assert.ok(DAO.indexOf('noDoneTasks: doneTasks.length === 0 && doneQuests.length === 0,') > 0);
+  assert.ok(DAO.indexOf('<sc-for list="{{ doneQuests }}" as="q"') > 0, '終わったことに出ていない');
+  assert.ok(DAO.includes('noDoneQuests: doneQuests.length === 0'));
 });
 
 test('知恵カードを置いたら、すぐに「運営の確認を待つ」になる（取り置きを捨て、その場で印を立てる）', () => {

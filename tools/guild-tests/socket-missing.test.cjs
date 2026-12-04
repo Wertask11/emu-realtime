@@ -34,7 +34,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 
 /* この行より下で定義しているもの。1つでも欠けたら SchoolPark は動かない */
 const NEEDED = ['spPassportLoad', 'spDaoWhoAmI', 'spDaoLoadVotes', 'spDaoLoadQuests',
-                'spDaoLoadTasks', 'spDaoLoadWisdom', 'spDaoReloadAll', 'spCanGuild'];
+                'spDaoLoadWisdom', 'spDaoReloadAll', 'spCanGuild'];
 
 /* ethers も同じ CDN 頼み。読めないと、その下の定義がまとめて消えていた */
 const NEEDED_AFTER_ETHERS = ['emuPlan', 'emuHasPlan', 'emuNeedPlan', 'claimFreeNFT'];

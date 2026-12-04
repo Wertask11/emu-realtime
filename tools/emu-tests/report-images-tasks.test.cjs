@@ -50,57 +50,6 @@ test('決まり：画像は「やってみた」だけ、JPEG の data URL を3�
   }
 });
 
-function taskHarness(updateDoc, saved) {
-  const calls = { patch: [], alerts: [], states: [], loaded: 0 };
-  const app = { state: { tasks: [{ id: 't1', title: 'まとめた企画書をXに乗せる', done: false }] },
-    setState(s) { calls.states.push(s); Object.assign(this.state, s); } };
-  const window = {
-    fbLib: { updateDoc, doc: (...a) => a.slice(1).join('/') },
-    db: {},
-    spDaoLoadTasks: async () => { calls.loaded++; }
-  };
-  const api = build(INDEX, ['_spSoon', 'spTaskToggle'], {
-    window,
-    setTimeout: (fn) => { setImmediate(fn); return 1; },   /* 8秒を待たず、次の番で見切る */
-    clearTimeout: () => {},
-    spPassportLoad: async () => ({ uid: 'uid-1' }),
-    _spRestPatch: async (path, fields) => { calls.patch.push([path, fields]); },
-    _spRestDoc: async () => saved,
-    _spRestDrop: () => {},
-    alert: (m) => calls.alerts.push(m),
-    console: { warn: () => {} }
-  });
-  return { api, app, calls };
-}
-
-test('宿題のチェック：SDK が返事をしなくても、普通の通信で書いて確かめ、チェックが付く', async () => {
-  const never = () => new Promise(() => {});
-  const { api, app, calls } = taskHarness(never, { done: true });
-  await api.spTaskToggle(app, 't1', true);
-  assert.equal(calls.patch.length, 1, 'SDK を待ちきれなかったら普通の通信で書く');
-  assert.equal(calls.patch[0][0], 'sp_tasks/uid-1/items/t1');
-  assert.equal(calls.patch[0][1].done, true);
-  assert.equal(app.state.tasks[0].done, true, '押した見た目がすぐ変わる');
-  assert.deepEqual(calls.alerts, []);
-  assert.equal(calls.loaded, 1);
-});
-
-test('宿題のチェック：SDK がすぐ返事をすれば、普通の通信は使わない', async () => {
-  const { api, app, calls } = taskHarness(async () => {}, null);
-  await api.spTaskToggle(app, 't1', true);
-  assert.equal(calls.patch.length, 0);
-  assert.equal(app.state.tasks[0].done, true);
-});
-
-test('宿題のチェック：書けたと確かめられなければ、見た目を元に戻して知らせる', async () => {
-  const never = () => new Promise(() => {});
-  const { api, app, calls } = taskHarness(never, { done: false });
-  await api.spTaskToggle(app, 't1', true);
-  assert.equal(app.state.tasks[0].done, false);
-  assert.equal(calls.alerts.length, 1);
-  assert.equal(calls.loaded, 0);
-});
-
 test('完走したクエストは「✓ 完走した」（2周以上なら周回も）。押しても降りる確認は出さず、詳細を開く', () => {
   const dec = DAO.slice(DAO.indexOf('  decorate(e){'));
   assert.ok(dec.indexOf("const done = on && !!e.iDone;") > 0);

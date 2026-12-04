@@ -14,7 +14,7 @@ function fixture(gate=async()=>({allowed:true}),custom=null) {
 test('five canonical views retain existing query parameters and select only valid workspace screens',async()=>{
  const f=fixture();assert.equal(await f.nav.existing('unknown'),false);assert.deepEqual(f.opened,[]);
  await f.nav.existing('library');assert.deepEqual(f.opened,['open','library']);assert.deepEqual(f.initials,['library']);assert.equal(f.nav.current,'wisdom');assert.equal(new URL(f.location.href).searchParams.get('lab'),'library');
- for(const screen of ['logs','experiments','city','tasks','yeargoals'])await f.nav.existing(screen);
+ for(const screen of ['logs','experiments','city','yeargoals'])await f.nav.existing(screen);
  assert.deepEqual(f.opened.slice(-2),['open','yeargoals']);assert.equal(f.nav.current,'practice');
 });
 test('denied entry and account change while waiting never open a workspace',async()=>{
