@@ -192,6 +192,19 @@
 .sp-guild-rules-panel{overflow-wrap:anywhere}
 @media(max-width:520px){.sp-hall-heading>[data-tour=guild-list]{flex-basis:100%}.sp-hall-actions{gap:6px}.sp-practice-switch button{padding:7px 12px}.sp-hall-line{display:none}.sp-guild-rules-panel{padding:18px!important}.sp-guild-rules-panel>div:first-child{top:-18px}}
 
+/* Keep the mobile title and destination controls on one compact row. */
+@media(max-width:699px){
+  .sp-hall-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .sp-hall-heading>[data-tour="guild-list"]{min-width:0;font-size:16px!important;line-height:1.5}
+  .sp-hall-line{display:none}
+  .sp-hall-actions{margin-left:0;gap:6px;align-self:center}
+  .sp-hall-actions .sp-practice-switch{padding:0;border:0;background:transparent}
+  .sp-hall-actions [data-practice-view="guild"]{display:none}
+  .sp-hall-actions .sp-quest-board-btn{min-height:44px;border:2px solid var(--ehon-line-ink,#3a2a20);border-radius:999px;background:#fffaf0;color:var(--ehon-ink,#3a2a20);font-size:12px;padding:6px 10px}
+  .sp-hall-actions .sp-guild-rules-btn{font-size:12px;padding:6px 10px}
+  .sp-hall-content{gap:12px!important}
+}
+
 /* ───── ギルドホール（11/18）：扉の絵は guild-hall/。位置と文字の場所は Claude Design の見本どおり ───── */
 .gh-hall{position:relative;width:100%;aspect-ratio:2/1;border-radius:12px;overflow:hidden;background:#e8efd9 url(guild-hall/hall-pc.webp?v=1119) center/100% 100% no-repeat;box-shadow:0 10px 30px rgba(60,40,15,.14)}
 .gh-swipe{display:none}
@@ -835,7 +848,7 @@ if (window.top === window.self) window.location.replace('/');
              議題はギルドの中にあるので、まずギルドを選ぶ。 -->
         <sc-if value="{{ isLogs }}" hint-placeholder-val="{{ false }}">
           <div style="display:flex; flex-direction:column; gap:32px">
-            <div style="display:flex; flex-direction:column; gap:22px">
+            <div class="sp-hall-content" style="display:flex; flex-direction:column; gap:22px">
 
               <div class="sp-hall-heading">
                 <div data-tour="guild-list" style="font-size:17px; font-weight:700">活動する場所を決めよう！</div>
