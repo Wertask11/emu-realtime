@@ -38,13 +38,14 @@ before(async () => {
 });
 after(async () => { await browser?.close(); server?.close(); });
 
-async function open(width, { extra = false, reducedMotion = 'no-preference' } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion });
+async function open(width, { extra = false, reducedMotion = 'no-preference', height = 844, shell = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, reducedMotion });
   await context.route('**/*', (route) => (new URL(route.request().url()).origin === base ? route.continue() : route.abort()));
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(base + '/p' + (extra ? '?extra' : ''));
+  if(shell)await page.evaluate(()=>{document.body.style.margin='0';const frame=document.getElementById('f');frame.style.cssText='position:fixed;inset:72px 0 64px;width:100%;height:calc(100dvh - 136px);border:0';});
   const f = page.frameLocator('#f');
   await f.locator('[data-tour="guild-list"]').waitFor();
   return { page, f, errors, close: () => context.close() };
@@ -62,7 +63,7 @@ for (const width of [390, 1280]) {
       assert.equal((await btn.textContent()).trim(), '詳細');
       const head = await w.f.locator('[data-tour="guild-list"]').boundingBox();
       const box = await btn.boundingBox();
-      assert.ok(width < 520 ? box.y >= head.y + head.height : box.x > head.x + head.width, 'スマホでは見出しの下、それ以外では右に収める');
+      assert.ok(box.x > head.x + head.width - 1, '詳細を見出しの横に収める');
 
       await btn.click();
       const panel = w.f.locator('.sp-guild-rules-panel');
@@ -217,7 +218,7 @@ for (const width of [320,390,768,1440]) test(`${width}px: quest board sits left 
   const w=await open(width);
   try{
     const heading=w.f.locator('.sp-hall-heading');
-    assert.equal((await heading.innerText()).replace(/\s+/g,''),'活動する場所を決めよう！ギルドクエスト表詳細');
+    assert.equal((await heading.innerText()).replace(/\s+/g,''),width<700?'活動する場所を決めよう！クエスト表詳細':'活動する場所を決めよう！ギルドクエスト表詳細');
     const board=await w.f.locator('.sp-quest-board-btn').boundingBox(),details=await w.f.locator('.sp-guild-rules-btn').boundingBox();
     assert.ok(board.x+board.width<=details.x+1&&details.x+details.width<=width);
     await w.f.locator('body').evaluate(()=>app.setState({qTab:'done',qPick:'work',filter:'完了',entryOnly:true}));
@@ -240,7 +241,7 @@ for (const width of [320,390,768,1440]) test(`${width}px: quest board sits left 
     assert.equal(await w.f.locator('body').evaluate(()=>app.state.qTab),'mine','表示中のボタンを押してもタブを初期化しない');
     await toggle.getByRole('button',{name:'ギルド',exact:true}).click();
     await w.f.locator('[data-tour="guild-list"]').waitFor();
-    assert.equal(await w.f.getByRole('button',{name:'ギルド',exact:true}).getAttribute('aria-pressed'),'true');
+    assert.equal(await w.f.locator('.sp-hall-actions [data-practice-view=guild]').getAttribute('aria-pressed'),'true');
     await w.f.getByRole('button',{name:'クエスト表',exact:true}).click();
     await w.f.getByText('仕事のクエスト',{exact:true}).first().waitFor();
     if(process.env.EMU_TEST_OUTPUT){fs.mkdirSync(process.env.EMU_TEST_OUTPUT,{recursive:true});await w.page.screenshot({path:path.join(process.env.EMU_TEST_OUTPUT,'quest-table-'+width+'.png')});}
@@ -289,5 +290,30 @@ for (const width of [390,1280]) test(`${width}px: detailed help keeps styled sto
     assert.equal(await w.f.locator('.sp-guild-rules-btn').evaluate(el=>el===document.activeElement),true);
     if(process.env.EMU_TEST_OUTPUT){fs.mkdirSync(process.env.EMU_TEST_OUTPUT,{recursive:true});await w.page.setViewportSize({width,height:844});await w.f.locator('.sp-guild-rules-btn').click();await panel.locator('[data-guild-help=story]').scrollIntoViewIfNeeded();await w.page.screenshot({path:path.join(process.env.EMU_TEST_OUTPUT,'details-'+width+'.png')});}
     assert.deepEqual(w.errors,[]);
+  }finally{await w.close();}
+});
+
+
+for(const [width,height] of [[375,740],[390,740],[412,915],[390,620]])test(`${width}x${height}: mobile guild controls share a compact heading above the doors`,async()=>{
+  const w=await open(width,{height,shell:true});
+  try{
+    const heading=w.f.locator('.sp-hall-heading'),actions=w.f.locator('.sp-hall-actions'),rail=w.f.locator('.gh-swipe');
+    const h=await heading.boundingBox(),a=await actions.boundingBox(),r=await rail.boundingBox();
+    assert.ok(h.height<=56,'見出しとボタンが別行になって扉を押し下げない: '+h.height);
+    assert.ok(a.y>=h.y-1&&a.y+a.height<=h.y+h.height+1);
+    assert.ok(r.y-h.y-h.height<=14,'扉までの余白を詰める');
+    assert.equal(await actions.getByRole('button',{name:'ギルド',exact:true}).isVisible(),false);
+    const board=actions.getByRole('button',{name:'クエスト表',exact:true}),details=actions.getByRole('button',{name:'詳細',exact:true});
+    for(const b of [board,details]){const box=await b.boundingBox();assert.ok(box.height>=44&&box.x>=0&&box.x+box.width<=width);}
+    assert.ok(await w.f.locator('body').evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    const floor=w.f.locator('.gh-slide .gh-floor').first();
+    if(height>=740){const box=await floor.boundingBox();assert.ok(box.y+box.height<=height-64+1,'最初のギルドの数が下タブの裏に隠れない');}
+    else{await floor.scrollIntoViewIfNeeded();const box=await floor.boundingBox();assert.ok(box.y>=72&&box.y+box.height<=height-64+1,'短い画面ではスクロールして下の札まで押せる');await heading.scrollIntoViewIfNeeded();}
+    await details.click();await w.f.locator('.sp-guild-rules-panel').waitFor();await w.f.locator('.sp-guild-rules-close').click();
+    await board.click();const switcher=w.f.locator('.sp-qh .sp-practice-switch');
+    await switcher.getByRole('button',{name:'ギルド',exact:true}).click();
+    assert.ok((await heading.boundingBox()).height<=56);
+    assert.deepEqual(w.errors,[]);
+    if(process.env.EMU_TEST_OUTPUT){fs.mkdirSync(process.env.EMU_TEST_OUTPUT,{recursive:true});await w.page.screenshot({path:path.join(process.env.EMU_TEST_OUTPUT,`guild-heading-${width}x${height}.png`)});}
   }finally{await w.close();}
 });
