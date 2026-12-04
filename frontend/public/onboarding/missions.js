@@ -108,7 +108,7 @@
     var v = event.detail || {}, ob = window.EmuOnboarding;
     if (!ob || !v.questId || !v.logId) return;
     // IDs only; the server reads the actual log and verifies its author/kind. No automatic reward claim.
-    ob.tools.api('/quest/verify', { questId: v.questId, logId: v.logId }).catch(function () {});
+    ob.tools.api('/quest/verify', { questId: v.questId, logId: v.logId }, true).catch(function () {});
   });
   // Only observe rendered movement. No Firestore query/poll; one acknowledged write per owner/day.
   var pose = null, poseOwner = '', nextWalk = 0;
@@ -124,7 +124,7 @@
     var day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), key = 'emuOb.walk:' + owner + ':' + day;
     try { if (localStorage.getItem(key)) return; } catch (_) {}
     nextWalk = Date.now() + 60000;
-    try { var result = await window.EmuOnboarding.tools.api('/city/walk', { start: pose, end: current }); if (result.ok && owner === String(window.connectedAccount || '')) localStorage.setItem(key, '1'); } catch (_) {}
+    try { var result = await window.EmuOnboarding.tools.api('/city/walk', { start: pose, end: current }, true); if (result.ok && owner === String(window.connectedAccount || '')) localStorage.setItem(key, '1'); } catch (_) {}
   }, 3000);
 
 })();

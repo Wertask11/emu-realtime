@@ -70,7 +70,12 @@ test("server resolves every evidence ID to an exact original excerpt, without mo
       });
     },
   });
-  const result = await provider.analyze("gemini-test-flash", [], sources);
+  const result = await provider.analyze("gemini-test-flash", ["お金", "法律"], sources.map(s => ({...s,fieldLabels:["お金"]})), {mainSourceId:sources[0].id});
+  const input = JSON.parse(sent.contents[0].parts[0].text);
+  assert.deepEqual(input.fields,["お金","法律"]);
+  assert.deepEqual(input.sources[0].fieldLabels,["お金"]);
+  assert.equal(input.mainSourceId,sources[0].id);
+  assert.match(sent.systemInstruction.parts[0].text,/無関係な職業や分野へ置き換えない/);
   const citationSchema =
     sent.generationConfig.responseSchema.properties.hypotheses.items.properties
       .citations.items;

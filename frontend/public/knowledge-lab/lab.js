@@ -2522,6 +2522,7 @@
     me: () => state.me,
     enabled: () => state.enabled,
     terms: () => state.terms,
+    researchSelection: () => ({ fields: selectedFields(), sources: [...state.selected.values()] }),
     aiStatus: () => state.aiStatus,
     measure,
   };

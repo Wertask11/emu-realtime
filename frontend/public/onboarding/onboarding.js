@@ -3,7 +3,7 @@
 
    - 既存の画面・ログイン・ガイド（reizo-tour）は変えない。上にかぶせて「話す・指す・待つ」だけ。
    - 進み具合はサーバー（/api/emu/onboarding）。LINE・Google のログインで画面が移っても続きから。
-   - 全員に出す（サーバーの rollout。運営が 'owner' にすると運営と ?onboarding=1 だけ）。スキップはできない。
+   - 全員に出す（サーバーの rollout。運営が 'owner' にすると運営と ?onboarding=1 だけ）。スキップは完了と区別し、設定から続きへ戻れる。
    - 音：②は効果音だけ（声は録音が届いたら /onboarding/schoolpark-voice.mp3 を置けば鳴る）。 */
 (function () {
   'use strict';
@@ -88,6 +88,60 @@
      押すところのそばへ小さくよけて、邪魔にならないようにする。
        話すとき（mode:'talk'）：まん中に大きく。うしろを少し暗くする。
        押してもらうとき（mode:'guide'）：押すところを光らせ、吹き出しはそのそば（上か下か横）へ。うしろは暗くしない。 */
+  var runController = null, skipButton = null, skipSaving = Promise.resolve();
+  function cancelled() { return !!(runController && runController.signal.aborted); }
+  function checkCancelled(signal) { if (signal ? signal.aborted : cancelled()) throw new Error('ADVENTURE_SKIPPED'); }
+  function cancellable(promise, signal) {
+    signal = signal || runController && runController.signal;
+    if (!signal) return Promise.resolve(promise);
+    return new Promise(function (resolve, reject) {
+      function abort() { reject(new Error('ADVENTURE_SKIPPED')); }
+      if (signal.aborted) { Promise.resolve(promise).catch(function () {}); return abort(); }
+      signal.addEventListener('abort', abort, { once: true });
+      Promise.resolve(promise).then(resolve, reject).finally(function () { signal.removeEventListener('abort', abort); });
+    });
+  }
+  function skipKey() { return 'emuOb.skip.' + String(w.auth && w.auth.currentUser && w.auth.currentUser.uid || w.connectedAccount || 'beforeLogin'); }
+  function showSkip() {
+    if (!skipButton) {
+      skipButton = el('button', 'ob-skip', '冒険をスキップ'); skipButton.id = 'obSkip'; skipButton.type = 'button';
+      skipButton.onclick = skipAdventure; d.body.appendChild(skipButton);
+    }
+    skipButton.hidden = false;
+  }
+  function stopAdventure() {
+    if (runController) runController.abort();
+    if (!introComplete) introPromise = null;
+    currentStep = ''; quiet(); hidePreview(); stopSceneSounds();
+    if (skipButton) skipButton.hidden = true;
+    d.documentElement.classList.remove('ob-logo-hold');
+    d.querySelectorAll('.ob-layer,.ob-gift').forEach(function (node) { node.remove(); });
+    if (w.SpPassportWelcome) w.SpPassportWelcome.close();
+  }
+  function dismissEntry() { var logo = d.getElementById('logoScreen'); if (logo) logo.style.display = 'none'; d.documentElement.classList.remove('ob-logo-hold'); }
+  function skipAdventure() {
+    var key = skipKey(), loggedIn = entered();
+    store.set(key, '1'); stopAdventure();
+    if (loggedIn) {
+      skipSaving = api('/skip', {}, true).then(function (result) { if (result.ok && result.onboarding.skipped) store.del(key); }).catch(function () {});
+      w.showEmuFeed?.();
+      if (w.auth && w.auth.currentUser) w.dispatchEvent(new CustomEvent('emu-onboarding-finished', { detail: { uid: w.auth.currentUser.uid } }));
+    } else {
+      var wallet = d.getElementById('walletScreen'); if (wallet) wallet.style.display = 'flex';
+    }
+  }
+  async function resumeAdventure() {
+    if (running || entryPending) return;
+    try {
+      await skipSaving;
+      var result = await api('/resume', {}, true);
+      if (!result.ok || result.onboarding.skipped) throw new Error('RESUME_UNCONFIRMED');
+      store.del(skipKey()); store.del('emuOb.skip.beforeLogin');
+      if (typeof w.closeSpPanel === 'function') w.closeSpPanel('spSettingsPanel');
+      runController = null; return run();
+    } catch (_) { w.alert('冒険を再開できませんでした。通信を確かめて、もう一度押してください。'); }
+  }
+
   var coach = null, dim = null, spot = null, spotTarget = null, spotRaf = 0, spotShades = [];
   function el(tag, cls, html) { var e = d.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -108,6 +162,7 @@
   }
   /* say({ text, step, mode, actions:[{label, primary, cls, onClick}], extra(node), wait }) → 押されたボタンの番号（Promise） */
   function say(o) {
+    checkCancelled();
     ensureCoach(); coach.hidden = false; setMode(o.mode || (spotTarget ? 'guide' : 'talk'));
     var b = coach.querySelector('.ob-bubble'), nb = b.cloneNode(true); b.replaceWith(nb); b = nb;
     b.querySelector('.text').innerHTML = o.text || '';
@@ -115,14 +170,14 @@
     var extra = b.querySelector('.ob-extra'); extra.innerHTML = ''; if (o.extra) o.extra(extra);
     var box = b.querySelector('.ob-actions'); box.innerHTML = '';
     /* ボタンを押すたびの音は鳴らさない（12/1 オーナー「ボタン押すときの効果音はいらん」） */
-    return new Promise(function (resolve) {
+    return cancellable(new Promise(function (resolve) {
       (o.actions || [{ label: 'つぎへ ›', primary: true }]).forEach(function (a, i) {
         var btn = el('button', (a.primary ? 'primary ' : '') + (a.cls || ''), a.label); btn.type = 'button';
         btn.onclick = function () { if (a.onClick) { var r = a.onClick(btn); if (r && typeof r.then === 'function') { r.then(function (ok) { if (ok !== false) resolve(i); }).catch(function () { btn.disabled = false; }); return; } if (r === false) return; } resolve(i); };
         box.appendChild(btn);
       });
       if (o.wait) o.wait.then(function (v) { resolve(v == null ? -1 : v); }, function () { resolve('failed'); });
-    });
+    }));
   }
   function quiet() { if (coach) coach.hidden = true; if (dim) dim.hidden = true; point(null); }
   function hideSpot() {
@@ -206,11 +261,14 @@
     coach.style.left = Math.max(8, best[0]) + 'px';
     coach.style.top = Math.max(8, best[1]) + 'px';
   }
-  function waitFor(test, ms, signal) {
-    return new Promise(function (resolve) {
+  function waitFor(test, ms, signal, independent) {
+    if (!independent) checkCancelled();
+    var runSignal = !independent && runController && runController.signal;
+    var waiting = new Promise(function (resolve) {
       var t0 = Date.now(), timer, stopped = false;
-      function done(value) { if (stopped) return; stopped = true; clearTimeout(timer); if (signal) signal.removeEventListener('abort', abort); resolve(value); }
+      function done(value) { if (stopped) return; stopped = true; clearTimeout(timer); if (signal) signal.removeEventListener('abort', abort); if (runSignal) runSignal.removeEventListener('abort', abort); resolve(value); }
       function abort() { done(null); }
+      if (runSignal) runSignal.addEventListener('abort', abort, { once: true });
       if (signal) { if (signal.aborted) return done(null); signal.addEventListener('abort', abort, { once: true }); }
       (async function poll() {
         var value;
@@ -221,16 +279,21 @@
         timer = setTimeout(poll, 500);
       })();
     });
+    return independent ? waiting : cancellable(waiting);
   }
 
   /* ───────── サーバー ───────── */
   async function headers() { return typeof w.emuAuthHeaders === 'function' ? await w.emuAuthHeaders(false) : {}; }
-  async function api(path, body) {
+  async function api(path, body, independent) {
+    var runSignal = runController && runController.signal;
+    if (!independent) checkCancelled(runSignal);
     if (sessionChanged()) throw new Error('ACCOUNT_CHANGED');
     var account = String(w.connectedAccount || ''), ownerUid = w.auth && w.auth.currentUser && w.auth.currentUser.uid;
     var h = Object.assign({ 'Content-Type': 'application/json' }, await headers());
     if (sessionChanged() || account !== String(w.connectedAccount || '') || ownerUid !== (w.auth && w.auth.currentUser && w.auth.currentUser.uid)) throw new Error('ACCOUNT_CHANGED');
+    if (!independent) checkCancelled(runSignal);
     var r = await fetch(API + path, body ? { method: 'POST', headers: h, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) } : { headers: h, signal: AbortSignal.timeout(15000) });
+    if (!independent) checkCancelled(runSignal);
     if (account !== String(w.connectedAccount || '') || ownerUid !== (w.auth && w.auth.currentUser && w.auth.currentUser.uid)) throw new Error('ACCOUNT_CHANGED');
     var v = await r.json().catch(function () { return {}; });
     if (!r.ok) { var e = new Error(v.error || ('HTTP ' + r.status)); e.status = r.status; e.body = v; throw e; }
@@ -239,6 +302,7 @@
   var me = null;
   async function load() { me = await api('/me?summary=1'); return me; }
   async function mark(step) {
+    checkCancelled();
     point(null);
     var write = api('/step', { step: step, evidence: TOOLS.evidence || {} });
     var result = await Promise.all([write, say({ step: '進み具合を保存', text: 'この体験を保存しているよ…', actions: [], wait: write })]);
@@ -259,13 +323,13 @@
     bookCss();
     var s = scene('ob-brand'); s.tabIndex = 0; s.setAttribute('aria-label', 'SchoolPark。タップしてつぎへ');
     // Remember the first input even while fonts/audio are still preparing.
-    var advance = tapOrWait(s, 0);
+    var advance = cancellable(tapOrWait(s, 0)); advance.catch(function () {});
     var a = audio();
     var ready = [sleep(1500).then(function () { return 'late'; })];
     var waits = [];
     if (a && a.state !== 'running') waits.push(Promise.resolve(a.resume()).catch(function () {}));
     try { if (d.fonts && d.fonts.load) waits.push(d.fonts.load('800 100px "Playfair Display"').catch(function () {})); } catch (e) {}
-    await Promise.race(ready.concat([Promise.all(waits)]));
+    await cancellable(Promise.race(ready.concat([Promise.all(waits)])));
     var word = el('div', 'ob-brand-word'); word.setAttribute('aria-hidden', 'true');
     var t0 = now0();
     BRAND.forEach(function (c, i) {
@@ -283,8 +347,7 @@
     s.appendChild(dots); var tap = el('div', 'ob-tap', 'タップしてつぎへ'); tap.style.animationDelay = (allLanded + 900) / 1000 + 's, ' + (allLanded + 1500) / 1000 + 's'; s.appendChild(tap);
     var voiceTimer = setTimeout(voice, allLanded + 250);
     s.focus();
-    await advance;
-    clearTimeout(voiceTimer); stopSceneSounds();
+    try { await advance; } finally { clearTimeout(voiceTimer); stopSceneSounds(); }
     /* 12/1 夜 オーナー「SchoolPark 画面と本の間に一瞬 Emu for SchoolPark の画面が出る」：
        本の画面ができるまで、この白い画面を残す（本の画面ができたら book() が外す）。1.5秒たっても本が出なければ外す */
     s.style.pointerEvents = 'none';
@@ -315,7 +378,7 @@
   }
   function f3(n) { return Math.round(n * 1000) / 1000; }
   async function book() {
-    await bookCss();
+    await cancellable(bookCss()); checkCancelled();
     var B = BOOK, i, leaves = '', rays = '', parts = '', orbit = '', stream = '';
     for (i = 0; i < 5; i++) {
       leaves += '<div class="bfx-fx__leaf" style="--d:' + f3(B.leaf0 + i * 0.2) + 's;--end:' + (-178 + i * 1.2) + 'deg;--z0:' + (6 - i) + 'px;--z1:' + (2 + i) + 'px;animation-duration:.8s">'
@@ -368,13 +431,12 @@
     at(B.opening, function () { door.classList.add('open'); });
     at(B.pull, function () { s.classList.add('is-pull'); cam.classList.add('pull'); });
     at(B.white, function () { white.classList.add('on'); });
-    await new Promise(function (resolve) {
+    try { await cancellable(new Promise(function (resolve) {
       at(B.end, resolve);
       s.addEventListener('click', function () { if (skipped) return; skipped = true; timers.forEach(clearTimeout); white.classList.add('on'); setTimeout(resolve, 500); });
-    });
-    s.remove(); stopSceneSounds();
+    })); } finally { timers.forEach(clearTimeout); s.remove(); stopSceneSounds(); }
   }
-  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function sleep(ms, independent) { if (!independent) checkCancelled(); var p = new Promise(function (r) { setTimeout(r, ms); }); return independent ? p : cancellable(p); }
 
   /* ───────── ④ Emu の見本（知識を読む）─────────
      知識を読む（knowledge.html）は、投稿を親の画面から受け取って並べる。ログイン前の見本では、ここで
@@ -818,7 +880,7 @@
   }
 
   /* ───────── 段取り ───────── */
-  var running = false, currentStep = '', entryPending = false, introPromise = null, runOwner = '', runOwnerUid = '';
+  var running = false, currentStep = '', entryPending = false, introPromise = null, introComplete = false, runOwner = '', runOwnerUid = '';
   function sessionChanged() { return !!runOwner && (runOwner !== String(w.connectedAccount || '') || (runOwnerUid && runOwnerUid !== (w.auth && w.auth.currentUser && w.auth.currentUser.uid))); }
   var CHAPTERS = [];
   function introduction() {
@@ -827,7 +889,7 @@
       if (w.SpPassportWelcome) w.SpPassportWelcome.close();
       var logo = d.getElementById('logoScreen'); if (logo) logo.style.display = 'none';
       d.documentElement.classList.remove('ob-logo-hold');
-      await brand(); await book();
+      await brand(); await book(); introComplete = true;
     })();
     return introPromise;
   }
@@ -843,8 +905,24 @@
   }
   async function run() {
     if (running) return;
-    running = true;
+    running = true; runController = null;
     try {
+      // Read an already signed-in Passport before showing a guide it skipped.
+      if (entered()) {
+        var localSkip = skipKey(), pendingSkip = store.get(localSkip) || store.get('emuOb.skip.beforeLogin');
+        if (pendingSkip) {
+          try { var savedSkip = await api('/skip', {}, true); if (savedSkip.ok) { store.del(localSkip); store.del('emuOb.skip.beforeLogin'); } } catch (_) {}
+          dismissEntry(); return;
+        }
+        await load();
+        if (me.onboarding.skipped) { dismissEntry(); return; }
+      } else if (store.get('emuOb.skip.beforeLogin')) {
+        var login = d.getElementById('walletScreen'); if (login) login.style.display = 'flex';
+        var logo = d.getElementById('logoScreen'); if (logo) logo.style.display = 'none';
+        d.documentElement.classList.remove('ob-logo-hold');
+        return;
+      }
+      runController = new AbortController(); showSkip();
       await introduction();
       // Let the existing authenticated wallet finish its single restoration
       // before deciding that this person needs the login screen again.
@@ -864,6 +942,8 @@
       await load();
       await carryIn();
       store.del(K.stage);
+      if (store.get('emuOb.skip.beforeLogin') || store.get(skipKey())) { skipAdventure(); return; }
+      if (me.onboarding.skipped) return;
       // A legacy done flag alone must not skip chapters that have no saved
       // completion. Both login choices use the same chapter list and progress.
       if (STEP_ALL.every(function (s) { return me.onboarding.steps[s]; }) && !needsFinale()) { quiet(); announceDecember(); return; }
@@ -876,8 +956,9 @@
         var experienced = false;
         for (;;) {
           hidePreview(); point(null);
-          try { if (!experienced) { await ch.run(TOOLS); experienced = true; } await mark(ch.step); break; }
+          try { if (!experienced) { await cancellable(ch.run(TOOLS)); checkCancelled(); experienced = true; } await mark(ch.step); break; }
           catch (error) {
+            if (cancelled()) throw error;
             try { console.warn('[はじめての冒険]', ch.step, error && (error.message || error)); } catch (e) {}
             if (sessionChanged()) throw error;
             if (maintenanceActive()) { quiet(); await waitFor(function () { return !maintenanceActive(); }, 0); continue; }
@@ -896,19 +977,20 @@
       if (STEP_ALL.every(function (s) { return me.onboarding.steps[s]; }) && w.EmuOnboarding.finale) await w.EmuOnboarding.finale();
       quiet();
     } catch (e) {
+      if (cancelled()) return;
       if (sessionChanged()) { me = null; runOwner = ''; quiet(); return; }
       point(null);
       await say({ step: '続きから再開できます', text: '画面か保存を確認できなかったよ。<br>通信を確かめて、もう一度開こう。完了していない体験は、そのまま残してあるよ。', actions: [{ label: 'もう一度開く', primary: true }] });
       queueMicrotask(function () { run(); });
       return;
-    } finally { running = false; runOwner = ''; runOwnerUid = ''; }
+    } finally { running = false; runOwner = ''; runOwnerUid = ''; currentStep = ''; if (skipButton) skipButton.hidden = true; if (me && me.onboarding.skipped || store.get(skipKey())) { var logo = d.getElementById('logoScreen'); if (logo) logo.style.display = 'none'; d.documentElement.classList.remove('ob-logo-hold'); } }
   }
   function announceDecember() {
     if (!sessionChanged() && runOwnerUid) w.dispatchEvent(new CustomEvent('emu-onboarding-finished', { detail: { uid: runOwnerUid } }));
   }
   function needsFinale() { return !!me && (!(me.onboarding.gifts || {}).complete300 || Number(me.onboarding.farewellVersion || 0) < 2 || Number(me.onboarding.linkReviewVersion || 0) < 2); }
   var STEP_ALL = ['s05', 's06', 's07', 's08', 's09', 's10', 's11', 's12', 's13', 's14', 's15', 's16'];
-  var TOOLS = { announceDecember: announceDecember, esc: esc, release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, protectPassport: protectPassport, openPassport: openPassport, openLinkPassport: openLinkPassport, clearLinkPassport: clearLinkPassport, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
+  var TOOLS = { get signal() { return runController && runController.signal; }, cancelled: cancelled, cancellable: cancellable, announceDecember: announceDecember, esc: esc, release: release, maintenanceActive: maintenanceActive, evidence: {}, sessionChanged: sessionChanged, say: say, point: point, quiet: quiet, waitFor: waitFor, sleep: sleep, api: api, mark: mark, sfx: SFX, load: load, connect: connect, protectPassport: protectPassport, openPassport: openPassport, openLinkPassport: openLinkPassport, clearLinkPassport: clearLinkPassport, freshToken: freshToken, isGuest: isGuest, get me() { return me; } };
 
   /* 入口はひとつ。ロゴの連打・認証復帰が重なっても演出と案内を二重に開始しない。 */
   d.addEventListener('click', function (e) {
@@ -928,15 +1010,15 @@
        ログインしたことのある端末は、入場（一覧の読み込み）を待たずに、すぐ SchoolPark →本・扉 でおおう */
     var hadSession = false;
     try { hadSession = !!(localStorage.getItem('ches_uid') || localStorage.getItem('emuWallet')); } catch (e) {}
-    await Promise.race([rolloutReady, sleep(2500)]);
+    await Promise.race([rolloutReady, sleep(2500, true)]);
     /* 12/1 夜 オーナー「ロゴ画面クリック（タップ）で SchoolPark 画面にして。あと音出ない」：
        自動で始めると、ブラウザが音を止める（押すまで音を出せない決まり）。読み込みのあいだはロゴ画面を前に出したままにして、
        押したら SchoolPark →本・扉（音あり）。押されるまでは読み込み・知識を読むの画面を見せない */
     if (hadSession && active() && !entryPending && !running) d.documentElement.classList.add('ob-logo-hold');
     await rolloutReady;
-    if (!await waitFor(entered, 0) || !active()) return;
+    if (!await waitFor(entered, 0, null, true) || !active()) return;
     // 端末の共通 done/introSession は使わない。毎回の入場演出のあと、本人のサーバー記録から再開する。
-    await sleep(500);
+    await sleep(500, true);
     if (d.documentElement.classList.contains('ob-logo-hold')) return;   // ロゴが押されたら、そこから始まる
     if (!entryPending) run();
   }
@@ -964,5 +1046,5 @@
   }
   async function trialPost(data) { return trialCall('/trial/post', data); }
   async function trialGood(postId, reasons, note) { return trialCall('/trial/good', { postId: postId, reasons: reasons || [], note: note || '' }); }
-  w.EmuOnboarding = { trial: trial, trialPost: trialPost, trialGood: trialGood, run: run, chapters: CHAPTERS, tools: TOOLS, active: active, isRunning: function () { return running || entryPending; }, finale: null, connect: connect, _brand: brand, _book: book, _welcome: welcome, _passport: passport };
+  w.EmuOnboarding = { skip: skipAdventure, resume: resumeAdventure, trial: trial, trialPost: trialPost, trialGood: trialGood, run: run, chapters: CHAPTERS, tools: TOOLS, active: active, isRunning: function () { return running || entryPending; }, finale: null, connect: connect, _brand: brand, _book: book, _welcome: welcome, _passport: passport };
 })();

@@ -53,7 +53,7 @@ function setup() {
   const service = {
     ref: s.ref,
     rawPost: async (id) => { if (!POSTS[id]) { const e = new Error('NOT_FOUND'); e.status = 404; throw e; } return JSON.parse(JSON.stringify(POSTS[id])); },
-    taxonomy: async () => [],
+    taxonomy: async () => [{id:"field-money",axis:"field",label:"お金"},{id:"field-law",axis:"field",label:"法律"}],
   };
   const ai = createAI({
     db: s.db, service,
@@ -163,4 +163,32 @@ test('保存した掛け合わせの結果を読み直すと、材料が書き�
   try {
     await assert.rejects(ai.get(me, run.id), /AI_SOURCES_CHANGED/);
   } finally { POSTS.b.body = POSTS.b.body.replace('（追記）', ''); }
+});
+
+
+test('お金・法律の元知識と分類をそのまま生成へ渡し、分類変更後に古い結果を再利用しない', async () => {
+  POSTS.money = {title:'契約更新の支出を確認',body:'自動更新日と解約条件を家計表に残しました。',facets:{field:['field-money']},updatedAt:1};
+  POSTS.law = {title:'契約の解約条件を読む',body:'金額だけでなく解約と自動更新の条項を確認しました。',knowledgeLab:{facets:{field:['field-law']}},updatedAt:1};
+  try {
+    const {ai,calls}=setup();
+    const run=await go(ai,'money',['law']);
+    assert.deepEqual(calls[0].fields,['お金','法律']);
+    assert.deepEqual(calls[0].sources.map(s=>s.id),['money','law']);
+    assert.equal(calls[0].options.mainSourceId,'money');
+    assert.deepEqual(calls[0].sources.map(s=>s.fieldLabels),[['お金'],['法律']]);
+    assert.ok(!JSON.stringify(calls[0].sources).includes('ブロー'));
+    assert.deepEqual(run.fields,['field-money','field-law']);
+    assert.deepEqual(run.fieldLabels,['お金','法律']);
+    POSTS.money.facets.field=['field-law'];
+    await go(ai,'money',['law']);assert.equal(calls.length,2);
+  } finally {delete POSTS.money;delete POSTS.law;}
+});
+
+
+test('分類メタデータを持たない以前の掛け合わせ結果も、本文が同じなら読み直せる',async()=>{
+  const {ai,s}=setup();const run=await go(ai,'main',['b']);
+  const key='kl_ai_runs/'+run.id, legacy=s.docs.get(key);
+  legacy.sources.forEach(source=>{delete source.fields;delete source.fieldLabels;});
+  s.docs.set(key,legacy);
+  assert.equal((await ai.get(me,run.id)).id,run.id);
 });

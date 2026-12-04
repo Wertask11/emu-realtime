@@ -149,6 +149,7 @@ function createAI({
         kind: raw.knowledgeText ? "knowledge-text" : "post",
         authorSchoolParkId: raw.knowledgeText ? null : raw.authorSchoolParkId || null,
         displayName: raw.knowledgeText ? "Knowledge Text" : String(raw.displayName || "Emuer"),
+        fields: raw.knowledgeText ? [] : m.facets(raw).field,
         revision: raw.knowledgeText ? 0 : raw.knowledgeLab?.revision || 0,
         hash: m.hash(raw.knowledgeText
           ? [raw.title, raw.body, raw.updatedAt]
@@ -170,7 +171,12 @@ function createAI({
     if (!others.length) m.fail("AI_SOURCE_COUNT");
     const ids = [mainId, ...others];
     const src = await mixSources(a, ids);
-    const cacheId = m.hash([a.spid, src.map((s) => [s.id, s.hash]), config.model, "mix-v1"]),
+    const terms = await service.taxonomy();
+    const fieldTerms = new Map(terms.filter(t => t.axis === "field").map(t => [t.id, t.label]));
+    src.forEach(s => { s.fieldLabels = (s.fields || []).map(id => fieldTerms.get(id)).filter(Boolean); });
+    const fields = [...new Set(src.flatMap(s => s.fields || []))];
+    const fieldLabels = [...new Set(src.flatMap(s => s.fieldLabels))];
+    const cacheId = m.hash([a.spid, src.map((s) => [s.id, s.hash, s.fields, s.fieldLabels]), config.model, "mix-v2-source-context"]),
       cacheRef = service.ref("ai_cache", cacheId),
       previous = await cacheRef.get();
     if (previous.exists && previous.data().state === "complete" && now() - previous.data().createdAtMs < 86400000) {
@@ -192,18 +198,18 @@ function createAI({
       const result = await budget.call(
         a,
         "analysis",
-        () => provider.analyze(config.model, [], src, { mainSourceId: mainId }),
+        () => provider.analyze(config.model, fieldLabels, src, { mainSourceId: mainId }),
         budget.estimateAnalysis(src.flatMap((p) => [p.title, p.body])),
       );
       const latest = await mixSources(a, ids);
-      if (latest.some((p, i) => p.hash !== src[i].hash)) m.fail("AI_SOURCES_CHANGED", 409);
+      if (latest.some((p, i) => p.hash !== src[i].hash || m.hash(p.fields) !== m.hash(src[i].fields))) m.fail("AI_SOURCES_CHANGED", 409);
       const value = {
         state: "complete",
         mode: "mix",
         mainId,
         authorSchoolParkId: a.spid,
-        fields: [],
-        fieldLabels: [],
+        fields,
+        fieldLabels,
         sources: src.map(({ body, ...s }) => s),
         analysis: result.analysis,
         model: result.model,
@@ -266,7 +272,7 @@ function createAI({
   async function current(a, run) {
     if (run.mode === "mix") {
       const latest = await mixSources(a, run.sources.map((s) => s.id));
-      if (latest.some((p, i) => p.hash !== run.sources[i].hash)) m.fail("AI_SOURCES_CHANGED", 409);
+      if (latest.some((p, i) => p.hash !== run.sources[i].hash || (Array.isArray(run.sources[i].fields) && m.hash(p.fields) !== m.hash(run.sources[i].fields)))) m.fail("AI_SOURCES_CHANGED", 409);
       return run;
     }
     const posts = await sources(

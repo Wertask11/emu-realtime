@@ -465,3 +465,29 @@ test('引きつぎ券：ゲストの冒険の進みを、入り直した本人�
     assert.equal((await t.call('/gift', { method: 'POST', body: { kind: 'complete300' } })).body.amount, 300);
   } finally { t.close(); }
 });
+
+test('Skip is authenticated, shared across the same Passport and reversible without completing actions or granting rewards', async () => {
+  const t = await setup();
+  try {
+    assert.equal((await t.call('/skip', {method:'POST',user:null})).status,401);
+    await t.step('s05');
+    const before = (await t.call('/me?summary=1')).body.onboarding;
+    const skipped = await t.call('/skip',{method:'POST'});
+    assert.equal(skipped.status,200);assert.equal(skipped.body.onboarding.skipped,true);
+    assert.deepEqual(skipped.body.onboarding.steps,before.steps);
+    assert.equal(skipped.body.onboarding.done,false);assert.deepEqual(skipped.body.onboarding.gifts,{});
+    assert.equal((await t.call('/gift',{method:'POST',body:{kind:'complete300'}})).status,409);
+    assert.equal((await t.call('/finish',{method:'POST'})).status,409);
+    await t.passport('alias','0x'+'b'.repeat(40),'SP-u1');
+    assert.equal((await t.call('/me?summary=1',{user:'alias'})).body.onboarding.skipped,true);
+    assert.equal((await t.call('/resume',{method:'POST',user:'alias'})).body.onboarding.skipped,false);
+    assert.equal((await t.call('/me?summary=1')).body.onboarding.skipped,false,'latest preference wins over an old UID skip');
+    assert.deepEqual((await t.call('/me?summary=1')).body.onboarding.steps,before.steps);
+    await t.passport('other','0x'+'c'.repeat(40),'SP-other');
+    assert.equal((await t.call('/me?summary=1',{user:'other'})).body.onboarding.skipped,false);
+    assert.equal(rewards(t.db).length,0);
+    t.db._breakAll('RESOURCE_EXHAUSTED');
+    assert.equal((await t.call('/skip',{method:'POST'})).status,503);
+    t.db._repair();
+  } finally {t.close();}
+});
