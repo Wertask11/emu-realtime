@@ -39,9 +39,10 @@ const POSTS = ['髪を傷めないブローのコツ', '開業1年目の資金�
   id: 'p' + i, title, body: '本文の例です。'.repeat(6), displayName: '書き手' + i,
   knowledgeLab: { aiUseConsent: { allowed: i !== 5 } }, facets: { field: ['field-beauty'] },
 }));
-async function open({ width = 390, remaining = 3, counts = { 'field-beauty': 12, 'field-business': 0 }, empty = false, feed = [] } = {}) {
+async function open({ width = 390, remaining = 3, counts = { 'field-beauty': 12, 'field-business': 0 }, empty = false, feed = [], perField = null, delayField = null, adventure = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 844 } });
   const seen = { mix: [], notes: [], search: [] };
+  const materials = [...POSTS, ...Object.values(perField || {}).flat()];
   let quota = { available: true, used: 3 - remaining, limit: 3, remaining };
   await context.route('**/*', async (route) => {
     const u = new URL(route.request().url());
@@ -53,7 +54,9 @@ async function open({ width = 390, remaining = 3, counts = { 'field-beauty': 12,
     if (p === '/taxonomy') return json(TERMS);
     if (p === '/ai/status') return json({ available: true, semanticAvailable: false, configured: true, environmentEnabled: true, stopped: false, model: 'm' });
     if (p === '/me') return json({ spid: 'sp-test', owner: false });
-    if (p === '/search') { seen.search.push(Object.fromEntries(u.searchParams)); return json({ items: POSTS, next: null }); }
+    if (p === '/search') { seen.search.push(Object.fromEntries(u.searchParams)); const field=u.searchParams.get('field'); if(field===delayField)await new Promise(r=>setTimeout(r,700)); return json({ items: perField ? [...new Map((field || '').split(',').flatMap(f=>perField[f] || []).map(p=>[p.id,p])).values()] : POSTS, next: null }); }
+    if (p === '/compare') { const ids=route.request().postDataJSON().sourceIds; return json({sources:materials.filter(p=>ids.includes(p.id)),common:{},differences:{field:['field-money','field-law']},prompts:['契約を読むときに何を確かめる？']}); }
+    if (p.startsWith('/posts/')) return json(materials.find(x=>x.id===p.slice('/posts/'.length)) || {});
     if (p === '/discoveries') return json({ items: feed });
     if (p === '/field-counts') return counts ? json({ counts }) : json({ error: 'INDEX_NOT_READY' }, 503);
     if (p === '/texts') return json([{ id: 'kt_a1', title: '詐欺の見抜き方', theme: 'money', subTheme: '守り方', subSubTheme: '', excerpt: 'うまい話には理由がある' }]);
@@ -64,9 +67,9 @@ async function open({ width = 390, remaining = 3, counts = { 'field-beauty': 12,
       seen.mix.push(body);
       quota = { ...quota, used: quota.used + 1, remaining: quota.remaining - 1 };
       const ids = [body.mainId, ...body.otherIds];
-      const title = (id) => (id === 'kt_a1' ? '詐欺の見抜き方' : POSTS.find((x) => x.id === id).title);
+      const title = (id) => (id === 'kt_a1' ? '詐欺の見抜き方' : materials.find((x) => x.id === id).title);
       return json({ id: 'run-1', mode: 'mix', mainId: body.mainId, sources: ids.map((id) => ({ id, title: title(id) })),
-        analysis: empty ? { hypotheses: [], connections: [], applications: [], questions: [], cautions: [] } : { hypotheses: [{ text: 'ブローの技術を予約前の動画にすると常連が生まれやすい', citations: [{ sourceId: ids[0] }] }],
+        analysis: empty ? { hypotheses: [], connections: [], applications: [], questions: [], cautions: [] } : { hypotheses: [{ text: perField ? '解約条件と自動更新日を家計表に残すと、支出の見通しを立てられるかもしれない' : 'ブローの技術を予約前の動画にすると常連が生まれやすい', citations: [{ sourceId: ids[0] }] }],
           connections: ids.slice(1).map((id) => ({ text: 'つながり ' + id, citations: [{ sourceId: id }] })), cautions: [{ text: '注意', citations: [{ sourceId: ids[0] }] }] },
         quota: { used: quota.used, limit: 3, remaining: quota.remaining } });
     }
@@ -81,6 +84,12 @@ async function open({ width = 390, remaining = 3, counts = { 'field-beauty': 12,
   const f = page.frameLocator('#f');
   await f.locator('#mixFields .mix-card').first().waitFor();
   await page.evaluate(() => { const w = document.getElementById('f').contentWindow; try { w.ReizoTour?.skip?.(); } catch (_) {} w.document.querySelectorAll('.rk-panel,#rk-tour').forEach((e) => e.remove()); });
+  if (adventure) {
+    await page.addStyleTag({path:path.join(ROOT,'onboarding/onboarding.css')});
+    await page.addScriptTag({path:path.join(ROOT,'onboarding/onboarding.js')});
+    await page.addScriptTag({path:path.join(ROOT,'onboarding/chapters.js')});
+    await page.evaluate(()=>{window.openEmuKnowledgeLab=view=>document.getElementById('f').contentWindow.EmuLabCore.view(view);});
+  }
   return { page, f, seen, errors, close: () => context.close() };
 }
 
@@ -295,14 +304,15 @@ test('みんなの新しい発見：公開された掛け合わせを並べる',
   } finally { await w.close(); }
 });
 
-test('プロフィールボタンのメニューから Knowledge Lab の記録・書き手プロフィール。運営管理は管理画面から', () => {
+test('Knowledge Lab の記録・書き手プロフィールはLabの中。運営管理は管理画面から', () => {
   const index = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.match(index, /onclick="emuAccountLab\('mine'\)">Knowledge Lab の記録<\/button>/);
-  assert.match(index, /onclick="emuAccountLab\('writer'\)">書き手プロフィール<\/button>/);
+  const menu=index.match(/<div[^>]*id="emuAccountMenu"[\s\S]*?<\/div>/)?.[0] || '';
+  assert.ok(!menu.includes('emuAccountLab('));
   const admin = fs.readFileSync(path.join(ROOT, 'membership-admin.html'), 'utf8');
   assert.match(admin, /href="\/\?lab=admin"[^>]*>Knowledge Lab の運営管理/);
   const lab = fs.readFileSync(path.join(ROOT, 'knowledge-lab.html'), 'utf8');
-  assert.match(lab, /<nav class="tabs"[^>]*hidden>/, 'Lab のタブは出さない');
+  assert.match(lab, /data-view="mine"[^>]*>\s*ナレッジラボの記録/);
+  assert.match(lab, /data-view="writer"[^>]*>\s*書き手/);
 });
 
 test('分野のカードの右上に、その分野の知識の数を出す。数えられなかったときは出さない', async () => {
@@ -367,4 +377,81 @@ test('Lab から出す議題：ギルド・選択肢・ログイン・出せる�
   assert.equal(doc.fromPostId, '', 'おかしな ID は入れない');
   assert.deepEqual(doc.options, [{ id: 'o1', label: 'クエストにして試す' }, { id: 'o2', label: 'いまはやらない' }]);
   assert.equal(doc.createdBy, '0xabc');
+});
+
+
+const MONEY = {id:'money',title:'家計と契約更新',body:'解約条件と自動更新を確認した',displayName:'書き手',facets:{field:['field-money']}};
+const LAW = {id:'law',title:'契約の解約条件',body:'契約条項を読んだ',displayName:'書き手',facets:{field:['field-law']}};
+const FIELD_POSTS = {'field-money':[MONEY],'field-law':[LAW],'field-beauty':POSTS};
+test('遅い美容の通信結果が、お金の一覧へ混ざらない。枠の分野も現在の選択を使う', async()=>{
+  const w=await open({perField:FIELD_POSTS,delayField:'field-beauty'});
+  try{
+    await w.f.locator('#mixFields [data-field="field-beauty"]').click();
+    await w.f.locator('#mixBack').click();
+    await w.f.locator('#mixFields [data-field="field-money"]').click();
+    await w.f.locator('.mix-item h3',{hasText:MONEY.title}).waitFor();
+    await w.page.waitForTimeout(850);
+    assert.deepEqual(await w.f.locator('.mix-item h3').allInnerTexts(),[MONEY.title]);
+    await w.f.locator('.mix-switch').click();
+    await w.f.locator('[data-slot="0"]').click();
+    assert.equal(await w.f.locator('#mixPickField').inputValue(),'field-money');
+    await w.f.locator('[data-pick="money"]').click();
+    assert.equal((await state(w)).main,'money');
+    await w.f.locator('#mixBack').click();await w.f.locator('#mixFields [data-field="field-law"]').click();
+    await w.f.locator('.mix-item h3',{hasText:LAW.title}).waitFor();
+    await w.f.locator('[data-slot="1"]').click();
+    assert.equal(await w.f.locator('#mixPickField').inputValue(),'field-law');
+    assert.deepEqual(await w.f.locator('#mixPickList b').allInnerTexts(),[LAW.title]);
+    assert.deepEqual(w.errors,[]);
+  }finally{await w.close();}
+});
+
+for(const width of [390,1440])test(`${width}px: 冒険でくらべたお金・法律の元知識を選んで混ぜる`,async()=>{
+  const w=await open({width,perField:FIELD_POSTS});
+  try{
+    await w.page.evaluate(selection=>document.getElementById('f').contentWindow.EmuLabMix.useResearch(selection),{fields:['field-money','field-law'],sources:[MONEY,LAW]});
+    assert.match(await w.f.locator('#mixListTitle').innerText(),/お金.*法律/);
+    assert.deepEqual(await w.f.locator('.mix-item h3').allInnerTexts(),[MONEY.title,LAW.title]);
+    await w.f.locator('.mix-switch').click();
+    await w.f.locator('[data-take="money"]').click();await w.f.locator('[data-take="law"]').click();
+    await w.f.locator('#mixGo').click();await w.f.locator('#mixStage.done .mix-result').waitFor({timeout:15000});
+    assert.equal(w.seen.mix[0].mainId,'money');assert.deepEqual(w.seen.mix[0].otherIds,['law']);
+    assert.deepEqual((await state(w)).slots.filter(Boolean),['money','law']);
+    assert.deepEqual(w.errors,[]);
+  }finally{await w.close();}
+});
+
+
+test('実際の冒険⑨で選んだお金・法律の知識が⑩の掛け合わせへ引き継がれる',async()=>{
+  const w=await open({perField:FIELD_POSTS,adventure:true});
+  try{
+    await w.page.evaluate(()=>{window.chapterDone=false;window.chapterError=null;EmuOnboarding.chapters.find(c=>c.step==='s09').run().then(()=>window.chapterDone=true,e=>window.chapterError=e.message);});
+    const next=async()=>w.page.locator('#obCoach .ob-actions .primary').click();
+    for(const text of ['ちがう人の経験','研究は3つ']){await w.page.locator('#obCoach .text',{hasText:text}).waitFor();await next();}
+    await w.page.locator('#obCoach .step',{hasText:'⑨ ① 分野を選ぶ'}).waitFor();
+    await w.f.locator('#researchFields input[value="field-money"]').check();await w.f.locator('#researchFields input[value="field-law"]').check();
+    await w.page.locator('#obCoach .text',{hasText:'関連する知識を探す'}).waitFor();
+    await w.f.locator('#researchFind button[type="submit"]').click();
+    await w.page.locator('#obCoach .step',{hasText:'⑨ ② 知識を選ぶ'}).waitFor();
+    await w.f.locator('#researchCandidates [data-source="money"]').click();await w.f.locator('#researchCandidates [data-source="law"]').click();
+    await w.page.locator('#obCoach .step',{hasText:'⑨ ③ くらべる'}).waitFor();await w.f.locator('#compareSources').click();
+    await w.page.getByRole('button',{name:'わかった',exact:true}).click();
+    await w.page.locator('#obCoach .text',{hasText:'いい研究'}).waitFor();await next();
+    await w.page.waitForFunction(()=>chapterDone || chapterError);
+    assert.equal(await w.page.evaluate(()=>chapterError),null);
+    assert.deepEqual(await w.page.evaluate(()=>EmuOnboarding.tools.researchSelection.sources.map(p=>p.id)),['money','law']);
+    await w.page.evaluate(()=>{EmuOnboarding.chapters.find(c=>c.step==='s10').run().catch(e=>window.chapterError=e.message);});
+    for(const text of ['つぎは','手順は3つ']){await w.page.locator('#obCoach .text',{hasText:text}).waitFor();await next();}
+    await w.page.locator('#obCoach .step',{hasText:'⑩ ① オンにする'}).waitFor();
+    assert.deepEqual(await w.f.locator('.mix-item h3').allInnerTexts(),[MONEY.title,LAW.title]);
+    await w.f.locator('.mix-switch').click();
+    await w.page.locator('#obCoach .step',{hasText:'⑩ ② 枠に入れる'}).waitFor();
+    await w.f.locator('[data-take="money"]').click();await w.f.locator('[data-take="law"]').click();
+    await w.page.locator('#obCoach .step',{hasText:'⑩ ③ 混ぜる'}).waitFor();await w.f.locator('#mixGo').click();
+    await w.f.locator('#mixStage.done .mix-find').waitFor({timeout:15000});
+    assert.deepEqual([w.seen.mix[0].mainId,...w.seen.mix[0].otherIds],['money','law']);
+    assert.ok(!(await w.f.locator('.mix-result').innerText()).includes('ブロー'));
+    if(process.env.EMU_TEST_OUTPUT){await w.page.locator('#obCoach .step',{hasText:'⑩ 発見を公開する'}).waitFor();await w.page.waitForTimeout(600);fs.mkdirSync(process.env.EMU_TEST_OUTPUT,{recursive:true});await w.page.screenshot({path:path.join(process.env.EMU_TEST_OUTPUT,'adventure-money-law-390.png')});}
+    assert.deepEqual(w.errors,[]);
+  }finally{await w.close();}
 });

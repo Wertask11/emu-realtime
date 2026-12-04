@@ -220,8 +220,10 @@
       : '<p class="mix-empty">まだ教材がありません。</p>';
     $("#mixThemes").querySelectorAll("[data-theme]").forEach((b) => (b.onclick = () => openTheme(b.dataset.theme)));
   }
+  let fieldRequest = 0;
   async function openField(id) {
     st.field = id;
+    pickField = id;
     st.cursor = null;
     const term = fieldTerms().find((t) => t.id === id);
     $("#mixListTitle").textContent = term ? term.label : "知識";
@@ -237,7 +239,9 @@
     return data;
   }
   async function loadField(more) {
-    const data = await searchField(st.field, more ? st.cursor : null);
+    const field = st.field, request = ++fieldRequest;
+    const data = await searchField(field, more ? st.cursor : null);
+    if (request !== fieldRequest || field !== st.field || st.source !== "posts") return;
     if (!more) $("#mixItems").innerHTML = "";
     $("#mixItems").insertAdjacentHTML(
       "beforeend",
@@ -394,7 +398,7 @@
   let pickSlot = 0, pickTab = "posts", pickField = null;
   function openPick(i) {
     pickSlot = i;
-    pickField = pickField || st.field || fieldTerms()[0]?.id || null;
+    pickField = st.field || pickField || fieldTerms()[0]?.id || null;
     $("#mixPick").hidden = false;
     renderPick();
   }
@@ -430,10 +434,24 @@
     }));
     // まだ読んでいない分野・教材は、ここで読む
     if (!pool.length) {
+      const tab = pickTab, field = pickField;
       const need = pickTab === "texts" ? texts() : pickField ? searchField(pickField) : Promise.resolve();
-      need.then((r) => { if (!$("#mixPick").hidden && (pickTab === "texts" || (r && r.items && r.items.length))) renderPick(); else if (!$("#mixPick").hidden) $("#mixPickList").innerHTML = '<p class="mix-empty">この分野の知識はまだありません。</p>'; })
-        .catch(() => { if (!$("#mixPick").hidden) $("#mixPickList").innerHTML = '<p class="mix-empty">読み込めませんでした。少し待ってからもう一度開いてね。</p>'; });
+      need.then((r) => { if (tab !== pickTab || field !== pickField) return; if (!$("#mixPick").hidden && (pickTab === "texts" || (r && r.items && r.items.length))) renderPick(); else if (!$("#mixPick").hidden) $("#mixPickList").innerHTML = '<p class="mix-empty">この分野の知識はまだありません。</p>'; })
+        .catch(() => { if (tab === pickTab && field === pickField && !$("#mixPick").hidden) $("#mixPickList").innerHTML = '<p class="mix-empty">読み込めませんでした。少し待ってからもう一度開いてね。</p>'; });
     }
+  }
+
+  let researchSeed = null;
+  function useResearch(selection) {
+    if (!selection || researchSeed === selection || !Array.isArray(selection.sources) || selection.sources.length < 2) return;
+    build(); researchSeed = selection; ++fieldRequest;
+    const sources = selection.sources.slice(0, SLOTS);
+    sources.forEach(x => st.items.set(x.id, { ...x, kind: "post", fieldId: x.facets?.field?.[0] || selection.fields?.[0] }));
+    st.field = selection.fields?.[0] || null; pickField = st.field; st.source = "posts";
+    root().querySelectorAll("[data-src]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.src === "posts")));
+    $("#mixListTitle").textContent = "さっきくらべた知識：" + (selection.fields || []).map(id => fieldTerms().find(t => t.id === id)?.label || "").filter(Boolean).join("・");
+    $("#mixItems").innerHTML = sources.map(x => itemCard(st.items.get(x.id))).join("");
+    $("#mixMore").hidden = true; st.cursor = null; showList(); bindItems();
   }
 
   /* ───── ドラッグとスワイプ ─────
@@ -921,6 +939,7 @@
     /* テストと冷蔵庫くんのガイド用 */
     state: () => ({ main: main()?.id || null, others: others().map((o) => o.id), slots: st.slots.map((x) => x?.id || null), mode: st.mode, quota: st.quota }),
     setMode,
+    useResearch,
     guessGuild: () => guessGuild().id,
   };
 })();

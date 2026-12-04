@@ -9,7 +9,7 @@
      応援・公式ショップでそのまま使え、あとでウォレットへ移せる（ログインボーナスの「アプリ内EMUERで受け取る」と同じ）。
    - ミッションの達成は、サーバーが記録から数える（自分で「できた」と言っても受け取れない）。
    - 額は運営が管理画面で変えられる（sp_onboarding_config/main）。1人の合計の上限 1,000（チュートリアルの 400 は別）。
-   - だれに出すか（rollout）：ふだんは全員（12/1 オーナー「全員にやらせる（スキップ不可）」）。止めたいときは運営が 'owner' にする。
+   - だれに出すか（rollout）：ふだんは全員。スキップは完了と区別し、パスポートに保存する。止めたいときは運営が 'owner' にする。
    - ゲストのパスポート（12/1 夜 オーナー：はじめにパスポートを作り、最後に LINE・Google・メール・ウォレットでつなぐ）：
      ゲスト（Firebase の匿名ログイン）は作り直しが簡単なので、もらい直しを防ぐ。
        ⑧ の 100 は、同じ回線から1日に GUEST_GIFTS_PER_DAY 回まで。
@@ -150,6 +150,7 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
       if (Number(row.farewellVersion || 0) > Number(result.farewellVersion || 0)) {
         result.farewellVersion = Number(row.farewellVersion); result.farewellAt = row.farewellAt || null;
       }
+      if (Number(row.skipState?.revision || 0) > Number(result.skipState?.revision || 0)) result.skipState = row.skipState;
       result.linkReviewVersion = Math.max(Number(result.linkReviewVersion || 0), Number(row.linkReviewVersion || 0));
     }
     result.done = STEPS.every(s => result.steps[s]);
@@ -210,7 +211,7 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
   function view(st) {
     const steps = st.steps || {};
     const done = STEPS.every((k) => steps[k]);
-    return { steps, done: !!st.done || done, gifts: st.gifts || {}, startedAt: st.startedAt || null, carried: !!st.carried,
+    return { steps, done: !!st.done || done, skipped: !!st.skipState?.skipped, gifts: st.gifts || {}, startedAt: st.startedAt || null, carried: !!st.carried,
       farewellVersion: Number(st.farewellVersion || 0), farewellAt: st.farewellAt || null, linkReviewVersion: Number(st.linkReviewVersion || 0) };
   }
 
@@ -398,6 +399,25 @@ function createOnboardingRouter({ db, requireFirebaseUser, requireOwner, now = (
         guest: isGuest(req), linked: await guestLinked(req), title: st.title || null });
     } catch (e) { return res.status(500).json({ error: 'ONBOARDING_READ_FAILED' }); }
   });
+
+  // Skipping changes only the guide preference. It never completes actions or issues gifts.
+  async function setSkipped(req, res, skipped) {
+    try {
+      const uid = req.identity.uid, spid = (await passportOf(uid)).spid;
+      if (!spid) return res.status(409).json({ error: 'PASSPORT_REQUIRED' });
+      const inherited = await stateOrCarried(uid), canonicalRef = db.collection('sp_onboarding_passports').doc(spid);
+      await db.runTransaction(async tx => {
+        const own = await tx.get(ref(uid)), canonical = await tx.get(canonicalRef);
+        const merged = mergeStates([inherited, own.exists ? own.data() : {}, canonical.exists ? canonical.data() : {}]);
+        const skipState = { skipped, revision: Number(merged.skipState?.revision || 0) + 1, at: now() };
+        tx.set(ref(uid), { spid, skipState, updatedAt: now(), schemaVersion: 2 }, { merge: true });
+        tx.set(canonicalRef, { ...merged, spid, skipState, updatedAt: now(), schemaVersion: 2 }, { merge: true });
+      });
+      return res.json({ ok: true, onboarding: view(await stateOrCarried(uid)) });
+    } catch (_) { return res.status(503).json({ error: 'ONBOARDING_WRITE_FAILED' }); }
+  }
+  router.post('/skip', requireFirebaseUser, (req, res) => setSkipped(req, res, true));
+  router.post('/resume', requireFirebaseUser, (req, res) => setSkipped(req, res, false));
 
   router.post('/step', requireFirebaseUser, async (req, res) => {
     const step = String((req.body && req.body.step) || '');

@@ -67,6 +67,7 @@
   // One scoped listener set per instruction, including newly mounted same-origin frames.
   // Retry never completes a chapter. All listeners and timers are removed before the next instruction.
   async function guide(o) {
+    var runSignal = T.signal;
     var abort = new AbortController(), hooked = new Set(), clean = [], target = null, clicked = false, received = false, released = false, finished = false, watchError = null, busyShown = '', busyOrig = null, messageMounted = false;
     var resolveDone, done = new Promise(function (resolve) { resolveDone = resolve; }), inlineNote = null;
     // A conversation needs its whole log, not just its input, to remain readable.
@@ -93,7 +94,7 @@
        そこから開いた窓（読む画面など）のほかは押せないようにする（押しても何も起きない） */
     function allowed(node) {
       if (!node || !node.closest) return true;
-      if (node.closest('#obCoach, .ob-gift, [data-ob-inline-guide]')) return true;
+      if (node.closest('#obCoach, #obSkip, .ob-gift, [data-ob-inline-guide]')) return true;
       if (o.readOnly && node.closest('button,a,input,textarea,select,[role="button"]')) return false;
       /* noClose：投稿の画面など、閉じると続けられない窓は、閉じるボタンも押せない（12/2 ChatGPT の確認「投稿フォームを閉じるとガイドが残って進めない」） */
       if (o.noClose) {
@@ -148,7 +149,7 @@
       docs().forEach(function (doc) { try { observe(doc); } catch (e) {} });
       /* 開く（12/1 夜「画面離れたりしてもちゃんと誘導して」「押したら失敗するの辞めて」）：
          開くのに失敗しても止めない。光らせる場所が見つからない（ほかの画面へ行った）ときは、少し待ってから自分で開き直す */
-      var reopen = async function () { if (!o.open) return; labDiscard(); try { await o.open(); } catch (e) {} await T.sleep(o.openWait || 400); };
+      var reopen = async function () { if (!o.open) return; labDiscard(); try { var opening = o.open(); await (T.cancellable ? T.cancellable(opening, runSignal) : opening); } catch (e) { if (runSignal && runSignal.aborted) throw e; } await T.sleep(o.openWait || 400); };
       await reopen();
       var missingSince = 0, lastReopen = Date.now(), lostSince = 0;
       /* 12/1 夜 オーナー「何故か進行不能になる」：見張りの中で1回でもエラーになると、見張りが止まって先へ進めなくなっていた。
@@ -162,9 +163,9 @@
           if (++watchFailures < 3) return false;
           watchError = new Error('GUIDE_WATCH_FAILED'); resolveDone(false); return true;
         }
-      }, 0, abort.signal);
+      }, 0, abort.signal).catch(function (error) { watchError = error; resolveDone(false); });
       async function tick() {
-        if (T.sessionChanged() || T.maintenanceActive()) { resolveDone(false); return true; }
+        if (T.cancelled && T.cancelled() || T.sessionChanged() || T.maintenanceActive()) { resolveDone(false); return true; }
         docs().forEach(function (doc) { try { observe(doc); } catch (e) {} });
         var next = find(o.find);
         if (!next && !clicked && o.open && o.autoReopen !== false) {
@@ -172,7 +173,7 @@
           if (Date.now() - missingSince > 4000 && Date.now() - lastReopen > 9000) {
             lastReopen = Date.now(); missingSince = 0;
             var tx = d.querySelector('#obCoach .text'); if (tx && !tx.querySelector('.ob-back')) tx.insertAdjacentHTML('afterbegin', '<span class="ob-back">画面が変わったみたい。もどるね！<br></span>');
-            reopen();
+            reopen().catch(function () { resolveDone(false); });
           }
         } else missingSince = 0;
         /* 12/2：光らせていた場所が消えたまま戻らない（窓を閉じた・ほかの画面へ行った）のに、開き直す方法がないときは、
@@ -210,7 +211,7 @@
           await T.sleep(150);
         }
       }
-      var acts = (o.open ? [{ label: 'この画面にもどる', onClick: function () { reopen(); return false; } }] : []).concat((o.actions || []).map(function (a) {
+      var acts = (o.open ? [{ label: 'この画面にもどる', onClick: function () { reopen().catch(function () { resolveDone(false); }); return false; } }] : []).concat((o.actions || []).map(function (a) {
         return a.done ? Object.assign({}, a, { onClick: function () { resolveDone(true); return false; } }) : a;
       }));
       var initialBusy = o.busy && o.busy({ clicked: clicked });
@@ -220,7 +221,7 @@
       var saying = o.inlineHost ? done : T.say({ step: o.step, text: busyShown || o.text, mode: 'guide', actions: acts, wait: done });
       messageMounted = true;
       var initialActions = d.querySelector('#obCoach .ob-actions'); if (initialActions && busyShown) initialActions.hidden = !o.busyActions;
-      var result = await saying;
+      var result = await (T.cancellable ? T.cancellable(saying, runSignal) : saying);
       if (result !== true) throw watchError || new Error('CHAPTER_RETRY');
     } finally {
       if (inlineNote) inlineNote.remove();
@@ -229,7 +230,7 @@
       if (busyShown) { var bf = d.querySelector('#obCoach .ob-actions'); if (bf) bf.hidden = false; }
     }
   }
-  function call(name) { var f = w[name]; if (typeof f === 'function') { var a = [].slice.call(arguments, 1); return f.apply(w, a); } }
+  function call(name) { if (T.cancelled && T.cancelled()) throw new Error('ADVENTURE_SKIPPED'); var f = w[name]; if (typeof f === 'function') { var a = [].slice.call(arguments, 1); return f.apply(w, a); } }
   async function nice(text) { await T.say({ step: '', text: text, actions: [{ label: 'つぎへ ›', primary: true }] }); }
   /* いまのアプリ内EMUER（応援・ショップに使える。/api/emu/gifts/me） */
   async function balanceLine() {
@@ -423,6 +424,9 @@
       busy: function (st) { return st.clicked; }, busyText: '<b>くらべているよ…🔍</b><br>結果が出るまで、少し待ってね。',
       signal: function () { var c = find('#comparison'); return c && !c.hidden && c.textContent.trim(); } });
     await show('⑨ 研究の結果', 'これが研究の結果！<br>共通点とちがいを見て、「自分ならどうする？」を考えるのが研究なんだ。下の問いも、ヒントにしてね。', ['#comparison'], 'わかった');
+    // Keep only this tab's selected public source objects; never put their text in browser storage.
+    var researchDoc = labDoc(), researchCore = researchDoc && researchDoc.defaultView.EmuLabCore;
+    T.researchSelection = researchCore && researchCore.researchSelection ? researchCore.researchSelection() : null;
     await nice('いい研究！🔬 ちがう経験をくらべると、ひとりでは気づけないことが見えるんだ。');
   } });
 
@@ -431,9 +435,12 @@
     labDiscard();
     await T.say({ step: '⑩ 掛け合わせる', text: 'つぎは<b>「掛け合わせ」</b>。<br>メインの知識1つに、ほかの知識を混ぜると、新しい発見（まだ試していないアイデア）が生まれるよ。' });
     await T.say({ step: '⑩ 掛け合わせる', text: '手順は3つ。<br>① 「掛け合わせる」をオンにする → ② 知識を枠に入れる（メイン1つ＋掛け合わせ1つ）→ ③ 「混ぜる ⚗️」を押す。' });
-    await guide({ step: '⑩ ① オンにする', text: '右上の<b>「掛け合わせる」</b>のスイッチを押して、オンにしよう。', open: function () { return call('openEmuKnowledgeLab', 'mix'); }, block: true,
+    await guide({ step: '⑩ ① オンにする', text: '右上の<b>「掛け合わせる」</b>のスイッチを押して、オンにしよう。', open: async function () {
+        call('openEmuKnowledgeLab', 'mix');
+        if (T.researchSelection) await T.waitFor(function () { var toggle = find('[data-tour="mix-toggle"]'), mix = toggle && toggle.ownerDocument.defaultView.EmuLabMix; if (!mix) return false; if (T.researchSelection && mix.useResearch) mix.useResearch(T.researchSelection); return true; }, 8000);
+      }, block: true,
       find: ['[data-tour="mix-toggle"]'], signal: function () { return docs().some(function (doc) { var input = doc.querySelector('#mixMode'); return input && input.checked; }); } });
-    await guide({ step: '⑩ ② 枠に入れる', text: '分野を押して開き、知識の<b>「＋ 枠に入れる」</b>を押そう。<br><b>メイン1つ＋掛け合わせ1つ</b>が入れば準備OK。下の空いている枠を押して選んでもいいよ。',
+    await guide({ step: '⑩ ② 枠に入れる', text: (T.researchSelection ? 'さっきくらべた知識を用意したよ。題名と中身を読んで、' : '分野を押して開き、知識の') + '<b>「＋ 枠に入れる」</b>を押そう。<br><b>メイン1つ＋掛け合わせ1つ</b>が入れば準備OK。下の空いている枠を押して選んでもいいよ。',
       find: function () { return find(['#mixPick [data-pick]:not(.is-placed)', '#mixItems [data-take]:not(.on)', '#mixFields [data-field]', '#mixSlots [data-slot].is-empty', '[data-tour="mix-toggle"]']); },
       /* 12/1 夜（本番で通して確認）：1つ入れたところで光が消え、つぎに何をするか言わなかった。2つ入るまで光らせ、ほかは押せない */
       block: true,

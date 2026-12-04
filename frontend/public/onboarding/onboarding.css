@@ -211,3 +211,8 @@ body.ob-city-navigation-locked [data-unified-view] { opacity:.45; cursor:not-all
 #obDecemberNotice [data-dec-calendar] { background:#bc4f28; color:white; }
 #obDecemberNotice > [data-dec-close] { position:absolute; top:6px; right:6px; border:0; }
 #obDecemberNotice small { display:block; margin-top:10px; }
+
+/* Always reachable while the adventure is guiding, including blocked steps. */
+.ob-skip {position:fixed;z-index:100100;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));min-height:44px;padding:8px 14px;border:1px solid #795e48;border-radius:999px;background:#fffaf0;color:#4a3022;font:700 13px/1.5 system-ui,sans-serif;box-shadow:0 2px 8px #0002;cursor:pointer}
+.ob-skip[hidden]{display:none!important}
+.ob-skip:focus-visible{outline:3px solid #3b6fd8;outline-offset:2px}
