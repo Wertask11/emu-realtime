@@ -124,3 +124,7 @@
 /* 11/29 狙った台のボタンと下の大きいボタンを両方出すときは、台のボタンを大きいボタンのすぐ上に積む（重ならない） */
 #city-explorer.cs-stacked .cs-pick{top:auto;bottom:178px}
 @media(max-width:699px){#city-explorer.cs-stacked .cs-pick{bottom:calc(max(22px,env(safe-area-inset-bottom)) + 210px)}}
+
+#city-explorer .cs-district-action{position:absolute;z-index:4;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);border:1px solid #beaa83;border-radius:24px;background:#fff9ec;color:#483c2e;padding:10px 18px;min-height:44px;font:inherit;cursor:pointer}
+#city-explorer .cs-district-action[hidden]{display:none}
+@media(max-width:600px){#city-explorer .cs-district-action{left:12px;transform:none;max-width:58%;bottom:max(18px,env(safe-area-inset-bottom))}}
