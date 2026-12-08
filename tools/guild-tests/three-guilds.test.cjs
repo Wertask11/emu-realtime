@@ -30,6 +30,8 @@ test('承認されたら、2027-01-01 0:00（日本時間）から新3ギルド�
 
 test('Preview と ?guilds=3 では承認前でも3ギルド、?guilds=5 で戻せる', () => {
   assert.equal(G.mode({ host: 'emu-realtime-qzrq-git-claude-x-school-park.vercel.app', search: '', now: 0 }), 'three');
+  assert.equal(G.mode({ host: 'emu-realtime-qzrq-36oggia2d-school-park.vercel.app', search: '', now: 0 }), 'three');
+  assert.equal(G.mode({ host: 'schoolpark-emu.vercel.app', search: '', now: JAN1 + 1 }), 'five');
   assert.equal(G.mode({ host: PROD.host, search: '?guilds=3', now: 0 }), 'three');
   assert.equal(G.mode({ host: 'emu-realtime-qzrq-git-x.vercel.app', search: '?a=1&guilds=5', now: 0 }), 'five');
 });

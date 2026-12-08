@@ -143,8 +143,9 @@
     const now = o.now != null ? Number(o.now) : Date.now();
     const approved = o.approved != null ? !!o.approved : THREE_GUILDS.approved;
     if (approved && now >= THREE_GUILDS.from) return 'three';
-    /* Vercel のブランチ Preview（…-git-…）では、承認前でも3ギルドで確かめられるようにする */
-    if (/-git-/.test(host)) return 'three';
+    /* Vercel の Preview（ブランチの …-git-… と、各デプロイの …-school-park.vercel.app）では、
+       承認前でも3ギルドで確かめられるようにする。本番（emu-for-schoolpark / schoolpark-emu）は当たらない */
+    if (/-git-/.test(host) || /-school-park\.vercel\.app$/.test(host)) return 'three';
     return 'five';
   }
   function isThree(opts) { return mode(opts) === 'three'; }

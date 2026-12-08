@@ -47,7 +47,8 @@
       } catch (e) {}
     }
     if (o.approved != null ? o.approved : RELEASE.approved) return true;
-    return /-git-/.test(host);
+    /* Vercel の Preview（ブランチの …-git-… と、各デプロイの …-school-park.vercel.app）。本番のドメインは当たらない */
+    return /-git-/.test(host) || /-school-park\.vercel\.app$/.test(host);
   }
 
   /* SchoolPark Method（4サービス共通の探究手法。5番目のサービスとしては数えない）。順序は強制しない */

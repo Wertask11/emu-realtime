@@ -75,6 +75,8 @@ test('本番では承認まで出さない。Preview と ?sp2027=1 では出す'
   assert.equal(S.RELEASE.approved, false);
   assert.equal(S.enabled({ host: 'emu-for-schoolpark.vercel.app', search: '' }), false);
   assert.equal(S.enabled({ host: 'emu-realtime-qzrq-git-claude-x-school-park.vercel.app', search: '' }), true);
+  assert.equal(S.enabled({ host: 'emu-realtime-qzrq-36oggia2d-school-park.vercel.app', search: '' }), true);
+  assert.equal(S.enabled({ host: 'schoolpark-emu.vercel.app', search: '' }), false);
   assert.equal(S.enabled({ host: 'emu-for-schoolpark.vercel.app', search: '?sp2027=1' }), true);
   assert.equal(S.enabled({ host: 'x-git-y', search: '?sp2027=0' }), false);
   assert.equal(S.enabled({ host: 'emu-for-schoolpark.vercel.app', search: '', approved: true }), true);
