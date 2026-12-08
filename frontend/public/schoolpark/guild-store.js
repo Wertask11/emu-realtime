@@ -69,6 +69,89 @@
     }
   ];
 
+  /* ───── 2027：新しい3ギルド ─────
+
+     全12章の決定（第3章・Q8）：旧5ギルドを新3ギルドへ。
+       LEARN・WORK → SCHOOL ／ PLAY・CONNECT → PARK ／ WEB3 → SOCIETY
+     旧名称・所属・活動履歴は内部に残し、移行後は新3ギルドだけを表示する。
+     複数のギルドに自由に参加できる。
+
+     記録（議題・クエスト・参加・知恵カード）の guildId は書き換えない。
+     読むときに旧IDを新ギルドへ寄せる（guildIdOf）。参加の数は、
+     新ギルドと旧ギルドの記録を合わせて数える（memberIdsOf）。
+
+     切り替えは承認後。1/1 目標・条件付き（年末の完走判定・報酬を壊さないため）。
+     承認前は、Preview（ブランチのURL）か ?guilds=3 のときだけ3ギルドで出す。 */
+  const NEXT = [
+    {
+      id: 'school', code: '01', short: 'SCHOOL', name: 'SCHOOL Guild',
+      concept: '自分で考え、自分で生きる力を。',
+      body: '探究・実践のギルド。知識をやってみるに変え、貢献を仕事と次の機会へつなぐ。'
+          + 'SchoolPark の Bridge・Quest・WIL・Craft と、共通の探究手法 SchoolPark Method につながる。',
+      themes: ['探究', '学び', '知識→知恵', 'WIL（仕事・社会実践）', '仕事のシミュレーション',
+               '企業・地域のプロジェクト', '教材・教具', '学習・経験の証明'],
+      accent: '#0F5C3F', legacy: ['learn', 'work']
+    },
+    {
+      id: 'park', code: '02', short: 'PARK', name: 'PARK Guild',
+      concept: '世界を、もっと遊べる場所に。',
+      body: '遊び・交流のギルド。冒険、集まり、夢中になれる催し、創作、居場所。'
+          + '学びや仕事を遊びの必須目的にしない。一人でも、家族でも、仲間とでも。',
+      themes: ['冒険・探索', '交流・居場所', 'イベント', 'ゲーム・創作', '施設・場所',
+               '現実の町や公園との接続', 'ファン交流', '支え合い'],
+      accent: '#C2703D', legacy: ['play', 'connect']
+    },
+    {
+      id: 'society', code: '03', short: 'SOCIETY', name: 'SOCIETY Guild',
+      concept: '新しい社会を、ここから。',
+      body: '次世代のデジタル信用・社会循環のギルド。Passport・EMUER・DAO・AI・権利など、'
+          + '新しい社会の仕組みを研究し、一緒につくる。Web3 だけに限らない。',
+      themes: ['Quest', 'Governance（DAO）', 'Economy（EMUER）', 'Technology', 'Research',
+               'Collaboration', 'Passport・信用・証明', 'AI'],
+      accent: '#3B382F', legacy: ['web3']
+    }
+  ];
+  const LEGACY_TO_NEXT = { learn: 'school', work: 'school', play: 'park', connect: 'park', web3: 'society' };
+  /* 知恵カードの棚（記録は LEARN などの文字のまま） */
+  const TAG_TO_NEXT = { LEARN: 'SCHOOL', WORK: 'SCHOOL', PLAY: 'PARK', CONNECT: 'PARK', WEB3: 'SOCIETY', Emu: 'SCHOOL' };
+
+  /* 承認されたら approved を true にする（創業者の承認後。1/1 目標・条件付き） */
+  const THREE_GUILDS = { approved: false, from: Date.parse('2027-01-01T00:00:00+09:00') };
+
+  function _loc() {
+    try { return (typeof location !== 'undefined' && location) ? location : null; } catch (e) { return null; }
+  }
+  /* いまどちらで見せるか。'three'（新3ギルド）か 'five'（旧5ギルド）。
+     opts.now / opts.search / opts.host はテスト用。 */
+  function mode(opts) {
+    const o = opts || {};
+    const loc = _loc();
+    const search = o.search != null ? String(o.search) : (loc ? String(loc.search || '') : '');
+    const host = o.host != null ? String(o.host) : (loc ? String(loc.hostname || '') : '');
+    const m = /[?&]guilds=(3|5)\b/.exec(search);
+    if (m) {
+      try { if (o.search == null) sessionStorage.setItem('sp_guild_mode', m[1]); } catch (e) {}
+      return m[1] === '3' ? 'three' : 'five';
+    }
+    if (o.search == null) {
+      try {
+        const s = sessionStorage.getItem('sp_guild_mode');
+        if (s === '3') return 'three';
+        if (s === '5') return 'five';
+      } catch (e) {}
+    }
+    const now = o.now != null ? Number(o.now) : Date.now();
+    const approved = o.approved != null ? !!o.approved : THREE_GUILDS.approved;
+    if (approved && now >= THREE_GUILDS.from) return 'three';
+    /* Vercel のブランチ Preview（…-git-…）では、承認前でも3ギルドで確かめられるようにする */
+    if (/-git-/.test(host)) return 'three';
+    return 'five';
+  }
+  function isThree(opts) { return mode(opts) === 'three'; }
+  function current(opts) {
+    return (isThree(opts) ? NEXT : OFFICIAL).map(function (g) { return Object.assign({}, g); });
+  }
+
   /* 古い議題・古いクエストには guildId が無い。
      どこかのギルドへ勝手に寄せず、「未分類」として別に出す。
      運営があとから割り当てられる（Rulesでも、空のときだけ入れられる）。 */
@@ -104,10 +187,13 @@
   /* 公式の5つと、記録にある追加分を1つの並びにする。
      同じIDがあれば、記録の側で上書きする（言葉づかいを直せるように）。
      並びは code の順。 */
-  function merge(extra) {
-    const out = OFFICIAL.map(function (g) { return Object.assign({}, g); });
+  function merge(extra, opts) {
+    const three = isThree(opts);
+    const out = current(opts);
     (extra || []).forEach(function (e) {
       if (!isValidId(e.id)) return;
+      /* 3ギルドの表示では、旧5ギルドの言葉直し（sp_guilds/learn など）は出さない */
+      if (three && LEGACY_TO_NEXT[e.id]) return;
       const at = out.findIndex(function (g) { return g.id === e.id; });
       if (at >= 0) out[at] = Object.assign({}, out[at], normalize(e.id, e));
       else out.push(normalize(e.id, e));
@@ -124,11 +210,59 @@
      知らないIDや空のときは「未分類」に落とす（画面が落ちないように）。 */
   function guildIdOf(doc, list) {
     const id = doc && typeof doc.guildId === 'string' ? doc.guildId : '';
+    return displayIdOf(id, list);
+  }
+  /* guildId（旧でも新でも）を、いま出している並びのどれかへ。
+     3ギルドの表示では旧IDを新ギルドへ寄せる。
+     5ギルドの表示で新ID（school など）の記録が来たときは未分類（承認前に新IDの記録は作らない）。 */
+  function displayIdOf(id, list) {
+    id = typeof id === 'string' ? id : '';
     if (!id) return '';
-    return byId(list, id) ? id : '';
+    if (byId(list, id)) return id;
+    const next = LEGACY_TO_NEXT[id];
+    if (next && byId(list, next)) return next;
+    return '';
+  }
+  /* このギルドの参加・応援を数えるときに読む記録の置き場。
+     新ギルドは、自分のIDと旧ギルドのIDを合わせて数える（同じ人は1人）。 */
+  function memberIdsOf(g) {
+    if (!g || !g.id) return [];
+    const out = [g.id];
+    (Array.isArray(g.legacy) ? g.legacy : []).forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+    return out;
+  }
+  /* 知恵カードの棚の文字。記録は書き換えず、3ギルドの表示では新しい棚へ寄せる。 */
+  function wisdomTags(opts) {
+    return isThree(opts) ? ['SCHOOL', 'PARK', 'SOCIETY'] : ['LEARN', 'WORK', 'PLAY', 'CONNECT', 'WEB3'];
+  }
+  function wisdomTagOf(tag, opts) {
+    const t = String(tag || '').trim();
+    const tags = wisdomTags(opts);
+    if (isThree(opts)) {
+      if (TAG_TO_NEXT[t]) return TAG_TO_NEXT[t];
+      return tags.indexOf(t) >= 0 ? t : 'その他';
+    }
+    if (t === 'Emu') return 'LEARN';
+    return tags.indexOf(t) >= 0 ? t : 'その他';
+  }
+  /* 旧ギルドの名前（「旧 LEARN」など、履歴を示すとき用） */
+  function legacyShortOf(id) {
+    const g = byId(OFFICIAL, id);
+    return g ? g.short : '';
+  }
+  /* どのIDでも、いまの表示名。証明書・一覧の小さな札に使う */
+  function shortOf(id, opts) {
+    const list = current(opts);
+    const shown = displayIdOf(id, list);
+    const g = shown ? byId(list, shown) : null;
+    if (g) return g.short;
+    const any = byId(OFFICIAL, id) || byId(NEXT, id);
+    return any ? any.short : '';
   }
 
-  const api = { OFFICIAL, UNSORTED, isValidId, normalize, merge, byId, guildIdOf };
+  const api = { OFFICIAL, NEXT, UNSORTED, LEGACY_TO_NEXT, THREE_GUILDS, isValidId, normalize, merge, byId,
+                guildIdOf, displayIdOf, memberIdsOf, mode, isThree, current,
+                wisdomTags, wisdomTagOf, legacyShortOf, shortOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SpGuildStore = api;
 })(typeof window !== 'undefined' ? window : this);

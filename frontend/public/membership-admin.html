@@ -3154,7 +3154,7 @@ async function renderSchoolPark() {
     + '進行中・完了への切り替えだけ、あとからできます。</p>'
     + '<label>どのギルドの活動か</label><select id="aqGuild">'
     + '<option value="">どのギルドにも属さない</option>'
-    + SpGuildStore.OFFICIAL.map(g => '<option value="' + esc(g.id) + '">' + esc(g.short + '　' + g.concept) + '</option>').join("")
+    + SpGuildStore.current().map(g => '<option value="' + esc(g.id) + '">' + esc(g.short + '　' + g.concept) + '</option>').join("")
     + '</select>'
     /* 番号は自動では振らない。出すときに決める。
        系列が違えば同じ #001 が両方にあるので、系列も合わせて指定する。 */
@@ -3205,7 +3205,7 @@ async function renderSchoolPark() {
     + '<label>議題</label><input id="avTitle" placeholder="例：来月の予算を何に使うか">'
     + '<label>説明</label><textarea id="avBody" rows="2" placeholder="決めたいことと、判断の材料"></textarea>'
     + '<label>どのギルドの議題か</label><select id="avGuild">'
-    + SpGuildStore.OFFICIAL.map(g => '<option value="' + esc(g.id) + '">' + esc(g.short + '　' + g.concept) + '</option>').join("")
+    + SpGuildStore.current().map(g => '<option value="' + esc(g.id) + '">' + esc(g.short + '　' + g.concept) + '</option>').join("")
     + '</select>'
     + '<label>誰が投票できるか</label><select id="avKind">'
     + '<option value="free">一般議題（投票は誰でもできる）</option>'
@@ -3474,7 +3474,7 @@ async function renderSchoolPark() {
         return '<div style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">'
           + '<div class="row"><span><b>' + esc(v.title || "") + '</b><br>'
           + '<small style="color:var(--muted)">'
-          + esc((SpGuildStore.byId(SpGuildStore.OFFICIAL, v.guildId) || {}).short || "未分類") + ' · '
+          + esc(SpGuildStore.shortOf(v.guildId) || "未分類") + ' · '
           + ((v.kind || "free") === "special" ? "特殊議題" : "一般議題") + ' · '
           + (v.adoptedOptionId ? "採択済み · " : "")
           + (closed ? "締め切り済み" : "受付中")

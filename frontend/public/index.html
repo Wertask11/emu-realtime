@@ -18086,6 +18086,29 @@ async function spGuildDefs(force) {
   return _spGuildDefsBusy;
 }
 
+/* 2027：新3ギルドは、旧ギルドの参加・応援も合わせて数える（同じ人は1人）。
+   記録は書き換えない。旧5ギルドの表示のときは、そのギルドの記録だけを読む（今までどおり）。
+   どれか1つでも読めなかったときは null（数えきれていない。0人とは書かない）。 */
+async function _spGuildMembersOf(g, sub) {
+  const ids = SpGuildStore.memberIdsOf(g);
+  if (!ids.length) return null;
+  const all = await Promise.all(ids.map(function (id) {
+    return _spReadAll('sp_guild_members/' + encodeURIComponent(id) + '/' + sub).catch(function () { return null; });
+  }));
+  if (all.some(function (rows) { return !rows; })) return null;
+  const seen = new Set();
+  const out = [];
+  all.forEach(function (rows) {
+    rows.forEach(function (d) {
+      const k = String((d && d.id) || '').toLowerCase();
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      out.push(d);
+    });
+  });
+  return out;
+}
+
 /* ───── 完走したクエストを、パスポート本人の名義ぜんぶで拾う ─────
 
    受けた記録は sp_quests/{id}/commits/{名義} にあり、文書のIDが名義そのもの。
@@ -18349,8 +18372,8 @@ window.spDaoLoadVotes = async function (app) {
      「クエスト 0」のままに見えていた。 */
   const memberReads = defs.map(function (g) {
     return Promise.all([
-      _spReadAll('sp_guild_members/' + encodeURIComponent(g.id) + '/joins').catch(function () { return null; }),
-      _spReadAll('sp_guild_members/' + encodeURIComponent(g.id) + '/supports').catch(function () { return null; })
+      _spGuildMembersOf(g, 'joins').catch(function () { return null; }),
+      _spGuildMembersOf(g, 'supports').catch(function () { return null; })
     ]);
   });
   /* 本人はパスポートから取る。ほかの画面と同じ道にそろえる。返ってこないときは見切る（11/18） */
@@ -18602,14 +18625,14 @@ window.spGuildOpen = async function (guildId, app, quiet) {
   let joins = null, supports = null, iJoined = false, iSupport = false;
   if (g.id) {
     try {
-      const js = await _spReadAll('sp_guild_members/' + encodeURIComponent(g.id) + '/joins');
+      const js = await _spGuildMembersOf(g, 'joins');
       if (js) {
         joins = 0;
         js.forEach(function (d) { joins++; if (mine && String(d.id || '').toLowerCase() === mine) iJoined = true; });
       }
     } catch (e) {}
     try {
-      const ss = await _spReadAll('sp_guild_members/' + encodeURIComponent(g.id) + '/supports');
+      const ss = await _spGuildMembersOf(g, 'supports');
       if (ss) {
         supports = 0;
         ss.forEach(function (d) { supports++; if (mine && String(d.id || '').toLowerCase() === mine) iSupport = true; });
@@ -18678,6 +18701,55 @@ function _spGuildShell(g, loading, app) {
   };
 }
 
+/* ギルドの参加・応援の記録が、この人の分として今あるか（1つの置き場）。
+
+   SDK の読みは、Listen が切れているあいだ
+   「Failed to get document because the client is offline」で断る。
+   そのたびに押しても何も起きなかった。投稿の回数を数えるところ
+   （_emuAddUsage）と同じ症状なので、同じ手当てをする。
+
+   まず専用の通信路で読み、だめなら普通の通信（REST）で読み直す。
+   どちらも読めなかったときだけ、あきらめて理由を出す。
+   ここを飛ばして書くことはできない。すでに入っているのに
+   もう一度 setDoc すると、記録の決まりが update を認めていないので
+   断られる（入るのは1回だけ、という決まりのため）。
+   getDoc は見切る前に「client is offline」で断ってくることがある。
+   断られても、読めなかったとして扱う（2026-10-24、CONNECT Guild の応援）。 */
+async function _spGuildHasMine(fb, guildId, sub, addr) {
+  const ref = fb.doc(window.db, 'sp_guild_members', guildId, sub, addr);
+  const path = 'sp_guild_members/' + encodeURIComponent(guildId) + '/' + sub + '/' + encodeURIComponent(addr);
+  const cur = await _spSoon(fb.getDoc(ref).catch(function () { return null; }), 4000);
+  if (cur.ok && cur.value && typeof cur.value.exists === 'function') return cur.value.exists();
+  try {
+    const has = !!(await _spRestDoc(path, true, true));
+    console.warn('ギルドの参加・応援を、普通の通信で確かめました。');
+    return has;
+  } catch (e2) {
+    throw new Error('いまの状態を確かめられませんでした');
+  }
+}
+/* 置く（joined=false のとき）か外す（joined=true のとき）。
+   SDK が返事をしない・offline で断るときは、普通の通信で、書けているかを確かめてから書く。
+   決まりは SDK と同じように効く。断られた（決まりで拒まれた）ときだけは、そのまま理由を出す。 */
+async function _spGuildWriteMine(fb, guildId, sub, addr, joined, data) {
+  const ref = fb.doc(window.db, 'sp_guild_members', guildId, sub, addr);
+  const coll = 'sp_guild_members/' + encodeURIComponent(guildId) + '/' + sub;
+  const path = coll + '/' + encodeURIComponent(addr);
+  const sdk = (joined ? fb.deleteDoc(ref) : fb.setDoc(ref, data))
+    .then(function () { return true; }, function (err) { return err || new Error('保存できませんでした'); });
+  const done = await _spSoon(sdk, 6000);
+  if (done.ok && done.value !== true && _spDenied(done.value)) throw done.value;
+  if (!(done.ok && done.value === true)) {
+    const has = async function () { return !!(await _spRestDoc(path + '?mask.fieldPaths=at', true, true)); };
+    if ((await has()) === joined) {
+      if (joined) await _spRestDelete(path);
+      else await _spRestCreate(coll, addr, data);
+      if ((await has()) === joined) throw new Error('保存が返ってきませんでした');
+    }
+    console.warn('ギルドの参加・応援を、普通の通信で保存しました。');
+  }
+}
+
 /* 「参加したい」「応援する」を押す。文書のIDを自分の番号にする。
    同じパスポートから同じギルドへは1回だけ。もう一度押すと取り消す。 */
 let _spGuildBusy = false;
@@ -18697,65 +18769,36 @@ window.spGuildToggle = async function (guildId, kind, app) {
   const wasMine = _spGuildMineNow(guildId, kind, app);
   _spGuildApplyLocal(guildId, kind, !wasMine, app);
   const fb = window.fbLib;
-  const ref = fb.doc(window.db, 'sp_guild_members', guildId, sub, p.addr);
+  /* 2027：新3ギルド（SCHOOL など）は、旧ギルド（LEARN・WORK）の参加・応援も同じ参加として扱う。
+     入るときは新ギルドの置き場に置く。外すときは、その人自身の記録を新・旧とも外す
+     （旧の記録だけ残ると、外したのに「✓」のままになる）。
+     旧5ギルドの表示のときは ids がそのギルド1つだけなので、今までと同じ動き。 */
+  let ids = [guildId];
+  try {
+    const gdef = SpGuildStore.byId(await spGuildDefs(), guildId);
+    if (gdef) ids = SpGuildStore.memberIdsOf(gdef);
+  } catch (e0) {}
   /* 通信が切れているとき、getDoc も setDoc も例外を投げず、値も返さない。
      そのまま止まる。前はここで await したまま _spGuildBusy が true に
      居座り、以後は何度押しても最初の行（if (_spGuildBusy) return;）で
      跳ね返された。押しても何も起きず、断りの言葉すら出ない。
      見切って、必ず _spGuildBusy を戻す。 */
   try {
-    /* いま入っているかどうかを確かめる。
-
-       SDK の読みは、Listen が切れているあいだ
-       「Failed to get document because the client is offline」で断る。
-       そのたびに押しても何も起きなかった。投稿の回数を数えるところ
-       （_emuAddUsage）と同じ症状なので、同じ手当てをする。
-
-       まず専用の通信路で読み、だめなら普通の通信（REST）で読み直す。
-       どちらも読めなかったときだけ、あきらめて理由を出す。
-       ここを飛ばして書くことはできない。すでに入っているのに
-       もう一度 setDoc すると、記録の決まりが update を認めていないので
-       断られる（入るのは1回だけ、という決まりのため）。 */
-    /* getDoc は見切る前に「client is offline」で断ってくることがある。
-       前はその断りがそのまま下の catch へ落ち、普通の通信で読み直す前に
-       「うまくいきませんでした」を出していた。何度か押すと通ったのはこのため
-       （2026-10-24、CONNECT Guild の応援）。断られても、読めなかったとして扱う。 */
-    const coll = 'sp_guild_members/' + encodeURIComponent(guildId) + '/' + sub;
-    const path = coll + '/' + encodeURIComponent(p.addr);
-    let joined = null;
-    const cur = await _spSoon(fb.getDoc(ref).catch(function () { return null; }), 4000);
-    if (cur.ok && cur.value && typeof cur.value.exists === 'function') {
-      joined = cur.value.exists();
-    }
-    if (joined === null) {
-      try {
-        joined = !!(await _spRestDoc(path, true, true));
-        console.warn('ギルドの参加・応援を、普通の通信で確かめました。');
-      } catch (e2) {
-        throw new Error('いまの状態を確かめられませんでした');
-      }
-    }
+    const states = [];
+    for (const id of ids) states.push({ id: id, joined: await _spGuildHasMine(fb, id, sub, p.addr) });
+    const joined = states.some(function (x) { return x.joined; });
     const data = { name: p.name, at: Date.now() };
-    /* 書くほうも同じ。SDK が返事をしない・offline で断るときは、
-       普通の通信で、書けているかを確かめてから書く。決まりは SDK と同じように効く。
-       断られた（決まりで拒まれた）ときだけは、そのまま理由を出す。 */
-    const sdk = (joined ? fb.deleteDoc(ref) : fb.setDoc(ref, data))
-      .then(function () { return true; }, function (err) { return err || new Error('保存できませんでした'); });
-    const done = await _spSoon(sdk, 6000);
-    if (done.ok && done.value !== true && _spDenied(done.value)) throw done.value;
-    if (!(done.ok && done.value === true)) {
-      const has = async function () { return !!(await _spRestDoc(path + '?mask.fieldPaths=at', true, true)); };
-      if ((await has()) === joined) {
-        if (joined) await _spRestDelete(path);
-        else await _spRestCreate(coll, p.addr, data);
-        if ((await has()) === joined) throw new Error('保存が返ってきませんでした');
-      }
-      console.warn('ギルドの参加・応援を、普通の通信で保存しました。');
+    if (joined) {
+      for (const st of states) if (st.joined) await _spGuildWriteMine(fb, st.id, sub, p.addr, true, data);
+    } else {
+      await _spGuildWriteMine(fb, guildId, sub, p.addr, false, data);
     }
     try { _spRestDrop('sp_guild_members/'); } catch (e3) {}
     /* 読み直しの取り置き（25秒）も捨てる。捨てないと、下の読み直しが押す前の
        人数を返し、押したはずの「✓」と数字が元に戻って見えた（もう一度押すと取り消しになる）。 */
-    try { _spMemoDrop('readall:sp_guild_members/' + encodeURIComponent(guildId) + '/'); } catch (e4) {}
+    ids.forEach(function (id) {
+      try { _spMemoDrop('readall:sp_guild_members/' + encodeURIComponent(id) + '/'); } catch (e4) {}
+    });
   } catch (e) {
     console.warn('ギルドの参加・応援を保存できませんでした:', e && (e.message || e));
     /* 先に動かした画面を、元へ戻す。戻さないと、入っていないのに
@@ -20323,7 +20366,8 @@ const _spEvCache = new Map();
 const SP_EV_WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 function _spEvCandidate(q) {
   /* 11/30 オーナー「PLAY と CONNECT はカレンダーからも選べるようにしたい」：PLAY も、運営が日程を出したら日程から参加する形 */
-  return !!q && !SpQuestStore.isFounder(q) && ['connect', 'play'].indexOf(String(q.guildId || '')) >= 0;
+  /* 2027：新しい PARK ギルド（旧 PLAY・CONNECT）のクエストも、日程から参加できる */
+  return !!q && !SpQuestStore.isFounder(q) && ['connect', 'play', 'park'].indexOf(String(q.guildId || '')) >= 0;
 }
 /* #004 はいつも日程から選ぶ形。ほかの CONNECT のクエストは、運営が日程を出して「日程から選ぶ」にしたときだけ */
 function _spEvIs(q, data) {
@@ -20667,7 +20711,14 @@ window._spEvShape = _spEvShape;
              日程のある PLAY・CONNECT のクエストの回（押すとその場で参加＝クエストを受ける）。
    中身はサーバーの /api/schoolpark/quest-events（1か所）から読む。 */
 const SP_CAL_KIND = { notice: '📢', bonus: '🎁', city: '🏙️', x: '🎯', event: '✨' };
-const SP_CAL_GUILD = { connect: { label: 'CONNECT', color: '#B0405A' }, play: { label: 'PLAY', color: '#C2703D' } };
+const SP_CAL_GUILD = { connect: { label: 'CONNECT', color: '#B0405A' }, play: { label: 'PLAY', color: '#C2703D' },
+                       park: { label: 'PARK', color: '#C2703D' } };
+/* 2027：3ギルドの表示では、旧 PLAY・CONNECT の会も PARK として見せる（記録は書き換えない） */
+function _spCalGuild(id) {
+  const raw = String(id || '');
+  const shown = (window.SpGuildStore && SpGuildStore.isThree()) ? (SpGuildStore.LEGACY_TO_NEXT[raw] || raw) : raw;
+  return SP_CAL_GUILD[shown] || { label: shown.toUpperCase(), color: '#B0405A' };
+}
 let _spCal = null;
 function _spCalOn(e, key) { return e.date === key || (e.end && e.date <= key && key <= e.end); }
 window.spCalendarOpen = async function (app) {
@@ -20745,7 +20796,7 @@ function _spCalRender() {
     const icons = evs.map(function (e) { return SP_CAL_KIND[e.kind] || '📢'; })
       .filter(function (v, i, a) { return a.indexOf(v) === i && v !== '🎁'; }).join('');
     const dots = ss.map(function (x) { return x.q.guildId; }).filter(function (v, i, a) { return a.indexOf(v) === i; })
-      .map(function (g) { return '<i style="color:' + ((SP_CAL_GUILD[g] || {}).color || '#B0405A') + '">●</i>'; }).join('');
+      .map(function (g) { return '<i style="color:' + (_spCalGuild(g).color || '#B0405A') + '">●</i>'; }).join('');
     cells += _spEvCellHtml(idx, key, d, (startWd + d - 1) % 7, {
       cls: [ss.length ? 'has' : '', key < today ? 'past' : '', key === C.day ? 'sel' : '', isMine ? 'mine' : ''],
       label: (evs.length ? 'お知らせ ' + evs.length : '') + (ss.length ? (evs.length ? '・' : '') + '会 ' + ss.length : ''),
@@ -20766,7 +20817,7 @@ function _spCalRender() {
     });
     const nowMs = Date.now();
     ss.forEach(function (x) {
-      const q = x.q, s = x.s, g = SP_CAL_GUILD[q.guildId] || { label: q.guildId.toUpperCase(), color: '#B0405A' };
+      const q = x.q, s = x.s, g = _spCalGuild(q.guildId);
       const my = C.mine[q.questId], mineS = !!(my && my.sessionId === s.id), past = _spEvEndMs(s) <= nowMs;
       let btn;
       if (s.canceled) btn = '<span class="ev-tag">この回は中止になりました</span>';
@@ -20787,13 +20838,17 @@ function _spCalRender() {
     if (!sp && !evs.length && !ss.length) list += '<div class="ev-sub">この日は予定がありません。</div>';
   }
   const g = function (k) { return '<i style="font-style:normal;color:' + SP_CAL_GUILD[k].color + '">●</i> ' + SP_CAL_GUILD[k].label; };
+  /* 2027：3ギルドの表示では「PARK の会」（旧 PLAY・CONNECT） */
+  const calThree = !!(window.SpGuildStore && SpGuildStore.isThree());
+  const calGuildText = calThree ? 'PARK の会' : 'PLAY と CONNECT の会';
+  const calGuildLegend = calThree ? g('park') : (g('connect') + '・' + g('play'));
   el.innerHTML = '<div class="ev-box">'
-    + '<div class="ev-head"><div style="flex:1"><h2>📅 カレンダー</h2><div class="ev-sub">Emu for SchoolPark の予定（お知らせ・ログインボーナス・PLAY と CONNECT の会）</div></div><button type="button" data-ev-close aria-label="閉じる">✕</button></div>'
+    + '<div class="ev-head"><div style="flex:1"><h2>📅 カレンダー</h2><div class="ev-sub">Emu for SchoolPark の予定（お知らせ・ログインボーナス・' + calGuildText + '）</div></div><button type="button" data-ev-close aria-label="閉じる">✕</button></div>'
     + (idx.error ? '<div class="ev-empty">カレンダーを読み込めませんでした。通信を確かめて、もう一度開いてください。</div>' : '')
     + '<div class="ev-nav"><button type="button" data-ev-month="-1" aria-label="前の月">‹</button><span>' + y + '年' + (m + 1) + '月</span><button type="button" data-ev-month="1" aria-label="次の月">›</button></div>'
     + _spEvBanner(idx, y, m)
     + '<div class="ev-grid">' + cells + '</div>'
-    + '<div class="ev-sub">🎄 ログインボーナスが増える日　📢 お知らせ　🏙️ City の催し　🎯 Xの抽選　✨ イベント　' + g('connect') + '・' + g('play') + ' の会（押して参加できます）　★ あなたの参加する回</div>'
+    + '<div class="ev-sub">🎄 ログインボーナスが増える日　📢 お知らせ　🏙️ City の催し　🎯 Xの抽選　✨ イベント　' + calGuildLegend + ' の会（押して参加できます）　★ あなたの参加する回</div>'
     + '<div class="ev-list">' + list + '</div></div>';
 }
 async function _spCalJoin(questId, sessionId) {
@@ -20880,13 +20935,16 @@ async function _spShapeQuest(q, p, mine, gdefs, app) {
      Quest #000（原点）は、どのギルドにも属さない。 */
   const qGuildId = SpQuestStore.isFounder(q) ? '' : SpGuildStore.guildIdOf(q, gdefs);
   const qGuild = qGuildId ? SpGuildStore.byId(gdefs, qGuildId) : null;
+  /* 記録に書かれたままのギルド（旧 learn・connect など）。3ギルドの表示でも、
+     日程の形・#001 の報酬枠など「どのクエストか」の判定はこちらで見る（2027） */
+  const qRawGuildId = SpQuestStore.isFounder(q) ? '' : String(q.guildId || '');
   /* 日程から参加するクエスト（CONNECT #004 など）。日を選ぶ・会場/URL・感想の形にする */
-  const ev = _spEvCandidate(Object.assign({}, q, { guildId: qGuildId }))
-    ? await _spEvShape(Object.assign({}, q, { guildId: qGuildId }), myCommit, iTook, iWisdom,
+  const ev = _spEvCandidate(Object.assign({}, q, { guildId: qRawGuildId }))
+    ? await _spEvShape(Object.assign({}, q, { guildId: qRawGuildId }), myCommit, iTook, iWisdom,
         logs.filter(function (l) { return mine && String(l.author || '').toLowerCase() === mine; })).catch(function () { return null; })
     : null;
   const fromId = SpQuestStore.isFounder(q) ? '' : String(q.fromProposalId || '');
-  const isLearn001 = q.series === 'general' && Number(q.questNumber) === 1 && qGuildId === 'learn';
+  const isLearn001 = q.series === 'general' && Number(q.questNumber) === 1 && qRawGuildId === 'learn';
   let rewardBudget = null;
   if (isLearn001) {
     try {
@@ -22793,20 +22851,23 @@ window.closeSpWisdomCelebrate = closeSpWisdomCelebrate;
 
    色はギルドの accent（schoolpark/guild-store.js）と同じものを使う。
    変えるときは guild-store.js と schoolpark/dao.html も一緒に直すこと。 */
-const SP_WISDOM_GUILD_TAGS = ['LEARN', 'WORK', 'PLAY', 'CONNECT', 'WEB3'];
+/* 2027：3ギルドの表示では棚も SCHOOL・PARK・SOCIETY。記録（LEARN など）は書き換えず、読むときに寄せる */
+const SP_WISDOM_GUILD_TAGS = (window.SpGuildStore && SpGuildStore.wisdomTags) ? SpGuildStore.wisdomTags()
+  : ['LEARN', 'WORK', 'PLAY', 'CONNECT', 'WEB3'];
 const SP_WISDOM_TAGS = SP_WISDOM_GUILD_TAGS.concat(['その他']);
 const SP_WISDOM_TAG_COLORS = {
   /* 11/19 オーナー：ギルドそれぞれの色（絵本の色。dao.html の WISDOM_TAGS と同じ） */
   'LEARN': '#3f7d4a', 'WORK': '#3b58a3', 'PLAY': '#d4652b',
   'CONNECT': '#c97389', 'WEB3': '#2b3566',
+  'SCHOOL': '#3f7d4a', 'PARK': '#d4652b', 'SOCIETY': '#2b3566',
   'その他': '#7a6a55'
 };
 
 /* この知恵カードが入る棚を決める。 */
 function spWisdomTagFor(quest, fromPostId) {
-  if (fromPostId) return 'LEARN';   /* 記録はサーバーが今までどおり「Emu」で置く。画面では LEARN に並べる（spWisdomNormalizeTag） */
+  if (fromPostId) return spWisdomNormalizeTag('Emu');   /* 記録はサーバーが今までどおり「Emu」で置く。画面では LEARN（3ギルドでは SCHOOL）に並べる */
   const short = String((quest && quest.guildLabel) || '').toUpperCase();
-  return SP_WISDOM_GUILD_TAGS.indexOf(short) >= 0 ? short : 'その他';
+  return spWisdomNormalizeTag(short);
 }
 
 /* 古い知恵カードの分類（RELATIONSHIP・MONEY・FOCUS など）は、いまの棚に無い。
@@ -22814,6 +22875,7 @@ function spWisdomTagFor(quest, fromPostId) {
    11/19 オーナー：Emu の棚はなくした。「Emu」と記録された知恵カードも、記録は書き換えず読むときに LEARN に並べる。 */
 function spWisdomNormalizeTag(tag) {
   const t = String(tag || '').trim();
+  if (window.SpGuildStore && SpGuildStore.wisdomTagOf) return SpGuildStore.wisdomTagOf(t);
   if (t === 'Emu') return 'LEARN';
   return SP_WISDOM_TAGS.indexOf(t) >= 0 ? t : 'その他';
 }
@@ -23712,11 +23774,15 @@ async function openSpPassport() {
     const defs = await spGuildDefs();
     /* ここも1ギルドずつ2往復していた。まとめて同時に聞く。
        並び順はギルドの並びのままにしたいので、結果を受け取ってから詰める。 */
+    /* 新3ギルドでは、旧ギルドでの参加・応援も、その新ギルドの参加・応援として見せる（2027） */
+    const hasAny = async function (g, sub) {
+      const got = await Promise.all(SpGuildStore.memberIdsOf(g).map(function (id) {
+        return _spHasDoc('sp_guild_members/' + encodeURIComponent(id) + '/' + sub + '/' + encodeURIComponent(p.addr));
+      }));
+      return got.some(Boolean);
+    };
     const pairs = await Promise.all(defs.map(function (g) {
-      return Promise.all([
-        _spHasDoc('sp_guild_members/' + encodeURIComponent(g.id) + '/joins/' + encodeURIComponent(p.addr)),
-        _spHasDoc('sp_guild_members/' + encodeURIComponent(g.id) + '/supports/' + encodeURIComponent(p.addr))
-      ]);
+      return Promise.all([hasAny(g, 'joins'), hasAny(g, 'supports')]);
     }));
     defs.forEach(function (g, i) {
       /* _spHasDoc は「有る／無い」を真偽で返す。 */

@@ -9,12 +9,16 @@ const { enabled: emuerV2EnabledByEnv } = require("./emuer-v2/flags");
 
 /* ギルドの色。frontend/public/schoolpark/guild-store.js と同じ値。
    証明書の絵と、星空の星の色をそろえるために使う。 */
+/* 2027：新3ギルド（SCHOOL・PARK・SOCIETY）。旧5ギルドの記録はそのまま旧の名前で残す
+   （完走の証明書・知恵カードの分類は、受けたときのギルドの名前で書かれている）。 */
 const GUILD_COLOR = {
   learn: "#0F5C3F", work: "#141310", play: "#C2703D",
-  connect: "#B0405A", web3: "#3B382F"
+  connect: "#B0405A", web3: "#3B382F",
+  school: "#0F5C3F", park: "#C2703D", society: "#3B382F"
 };
 const GUILD_LABEL = {
-  learn: "LEARN", work: "WORK", play: "PLAY", connect: "CONNECT", web3: "WEB3"
+  learn: "LEARN", work: "WORK", play: "PLAY", connect: "CONNECT", web3: "WEB3",
+  school: "SCHOOL", park: "PARK", society: "SOCIETY"
 };
 
 /* 証明書に書くクエストの名前。「一般 #001 入門」のような形。
