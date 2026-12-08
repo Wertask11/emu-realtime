@@ -91,7 +91,8 @@ export function createAtmosphere(T, kit, mode = 'day') {
     const im = instanced(new T.BoxGeometry(1, 1, 1), basic('#ffffff', { map }), count);
     for (let i = 0; i < count; i++) {
       const a = i / count * Math.PI * 2 + rnd() * .08, r = 34 + rnd() * 30, w = 4 + rnd() * 5, h = 5 + rnd() * rnd() * 22, d = 4 + rnd() * 5;
-      dummy.position.set(Math.cos(a) * r, h / 2 - .2, 3 + Math.sin(a) * r); dummy.rotation.set(0, rnd() * Math.PI, 0); dummy.scale.set(w, h, d);
+      const horizonRadius=Math.sin(a)>.26?220:r;
+      dummy.position.set(Math.cos(a)*horizonRadius, h / 2 - .2, 3+Math.sin(a)*horizonRadius); dummy.rotation.set(0, rnd() * Math.PI, 0); dummy.scale.set(w, h, d);
       dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, tint.set(pick(colors)));
     }
   }
