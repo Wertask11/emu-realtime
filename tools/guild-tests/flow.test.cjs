@@ -25,7 +25,9 @@ const http = require('node:http');
 const ROOT = path.join(__dirname, '..', '..');
 const PUB = path.join(ROOT, 'frontend', 'public');
 const START = 'let _spVoteBusy = false;';
-const END = '   自分の宿題';
+/* 12/4（79d454cd）に「自分の宿題」の見出しが無くなった。クエストを出す処理のすぐ後ろにある
+   「普通の通信で、1件を消す」（_spRestDelete）の手前で切る */
+const END = 'async function _spRestDelete(path) {';
 
 function guildSection() {
   const src = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8');
@@ -33,8 +35,8 @@ function guildSection() {
   const b = src.indexOf(END, a);
   assert.ok(a > 0, 'ギルドの部分の始まりが見つからない: ' + START);
   assert.ok(b > a, 'ギルドの部分の終わりが見つからない: ' + END);
-  /* 終わりの目印は次の見出しの中にあるので、その見出しの手前で切る */
-  const cut = src.lastIndexOf('/* ═', b);
+  /* 終わりの目印の直前の説明（/* … *\/）の手前で切る */
+  const cut = src.lastIndexOf('/*', b);
   const code = src.slice(a, cut);
   assert.ok(code.includes('window.spDaoLoadVotes'), 'ギルドの読み込みが範囲に入っていない');
   assert.ok(code.includes('window.spVoteToQuest'), 'Quest化が範囲に入っていない');
