@@ -35,10 +35,11 @@ export function inDistrict(x,z){
 export function nearestFloor(x,z,previous,extra=[]){
   let best=null,distance=.32;
   for(const h of [...floorCandidates(x,z),...extra]){
+    if(h===0)continue;
     const d=Math.abs(h-previous);
     if(d<distance){best=h;distance=d;}
   }
-  return best;
+  return best??(Math.abs(previous)<.32?0:null);
 }
 export const destinations={
   avenue:['並木道',18,0,48,18,111,10],
