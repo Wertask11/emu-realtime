@@ -1,3 +1,4 @@
+import { placeStations,nearbyStation } from './district/stations.js';
 import * as T from './vendor/city-three.min.js';
 import { isBlocked } from './city-motion.js';
 import { createDistrict } from './district/structure.js';
@@ -310,6 +311,7 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
     obstacle(tx,tz,2.4,2.4);
   }catch(error){console.warn('City tree unavailable',error);}}
   const district=createDistrict(scene,{woodMap:woodTexture,time,season});
+  placeStations(district);
   function support(x,z,previous){
     if(!district.inDistrict(x,z) && isBlocked({x,z},[],bounds))return null;
     if(isBlocked({x,z},boxes,cityBounds))return null;
@@ -505,7 +507,8 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
       /* あそび場の前に来たら知らせる（ボタンを出す）。離れたら消す */
       /* 屋台の前（店先から2.6以内）に来たら 'stall:屋台の名前' を知らせる。遊べるかどうかは city-shop.js が決める */
       const stallNear=()=>{for(const s of atmosphere?.stalls||[]){const fx=s.x+Math.sin(s.rotation)*2,fz=s.z+Math.cos(s.rotation)*2;if(Math.hypot(camera.position.x-fx,camera.position.z-fz)<2.6)return 'stall:'+s.name;}return null;};
-      const nowNear=plays.length&&Math.hypot(camera.position.x-(ARCADE.x+1.2),camera.position.z-ARCADE.z)<ARCADE_NEAR?'arcade'
+      const station=nearbyStation(camera.position.x,groundHeight,camera.position.z);
+      const nowNear=station?'district:'+station:plays.length&&Math.hypot(camera.position.x-(ARCADE.x+1.2),camera.position.z-ARCADE.z)<ARCADE_NEAR?'arcade'
         :stallNear()||(wish&&Math.hypot(camera.position.x-PLAZA.x,camera.position.z-PLAZA.z)<WISH_NEAR?'wish':null);
       if(nowNear!==near){near=nowNear;canvas.dataset.near=near||'';onNear(near);}
       canvas.dataset.drawCalls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);
