@@ -3180,6 +3180,16 @@ async function renderSchoolPark() {
     + '</select></div>'
     + '<label>成立に必要な人数</label><input id="aqNeed" type="number" min="1" max="50" value="5">'
     + '<label>締切まで（日）</label><input id="aqDays" type="number" min="1" max="90" value="14">'
+    /* 2027：活動のかたち（任意）。金額は書かない（料金は Pricing Master）。作ったあとは変えられない */
+    + '<label>活動のかたち（任意）</label><select id="aqMode"><option value="">指定しない</option>'
+    + Object.keys(SpQuestStore.ACTIVITY_MODES).map(k => '<option value="' + k + '">' + SpQuestStore.ACTIVITY_MODES[k] + '</option>').join('')
+    + '</select>'
+    + '<label>地域（任意）</label><input id="aqArea" maxlength="60" placeholder="例：福岡市中央区／オンライン">'
+    + '<label>場所（任意）</label><input id="aqPlace" maxlength="120" placeholder="例：〇〇公園の入口／Zoom（URLは参加者だけに）">'
+    + '<label>参加費の種類（任意）</label><select id="aqFee"><option value="">指定しない</option>'
+    + Object.keys(SpQuestStore.ACTIVITY_FEES).map(k => '<option value="' + k + '">' + SpQuestStore.ACTIVITY_FEES[k] + '</option>').join('')
+    + '</select>'
+    + '<label>条件（任意）</label><textarea id="aqConditions" rows="2" maxlength="300" placeholder="例：小学生は保護者と一緒に／雨天中止（前日18時にお知らせ）"></textarea>'
     + '<div class="actions"><button class="btn primary" id="aqSubmit">クエストを出す</button></div></div>'
     /* まとめて出す。
 
@@ -3565,6 +3575,8 @@ async function renderSchoolPark() {
         budget: String(budgetValue),
         budgetCurrency: CURRENCIES.indexOf(v("aqCurrency")) >= 0 ? v("aqCurrency") : "JPY",
         need: Math.max(1, Math.min(50, parseInt(v("aqNeed"), 10) || 5)),
+        /* 2027：活動のかたち。かたちを選んだときだけ置く（quest-store が整える） */
+        activity: { mode: v("aqMode"), area: v("aqArea"), place: v("aqPlace"), fee: v("aqFee"), conditions: v("aqConditions") },
         owner: ownerAddr, ownerName: (auth.currentUser && auth.currentUser.displayName) || "運営",
         status: "OPEN", createdAt: Date.now(), closesAt: Date.now() + days * 86400000
       }));
@@ -3644,6 +3656,8 @@ async function renderSchoolPark() {
           budget: String(Math.max(0, Number(r.budget) || 0)),
           budgetCurrency: cur,
           need: Math.max(1, Math.min(50, Number(r.need) || 5)),
+          /* 2027：活動のかたち（任意。{"mode":"offline","area":"…","place":"…","fee":"free","conditions":"…"}） */
+          activity: SpQuestStore.normalizeActivity(r.activity) || undefined,
           owner: ownerAddr,
           ownerName: (auth.currentUser && auth.currentUser.displayName) || "運営",
           status: "OPEN", createdAt: Date.now(), closesAt: closesAt

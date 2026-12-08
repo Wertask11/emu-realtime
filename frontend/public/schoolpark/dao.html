@@ -523,6 +523,7 @@ if (window.top === window.self) window.location.replace('/');
                         <div style="font-family:Inter,sans-serif; font-size:10px; letter-spacing:.16em; padding:5px 10px; border-radius:4px; background:{{ e.statusBg }}; color:{{ e.statusFg }}">{{ e.status }}</div>
                         <span class="sp-qh-tag" style="display:{{ e.guildShow }}; --wt:{{ e.guildColor }}">{{ e.guildLabel }}</span>
                         <span class="sp-qh-tag" style="display:{{ e.entryShow }}; --wt:#b85f00">入門</span>
+                        <span class="sp-qh-tag" style="display:{{ e.activityShow }}; --wt:#3B382F">{{ e.activityMode }}</span>
                         <span class="sp-qh-tag" style="display:{{ e.markShow }}; --wt:#0F5C3F">{{ e.markLabel }}</span>
                       </div>
                       <div style="font-size:12px; color:#6E695C">締切 {{ e.due }}</div>
@@ -605,6 +606,13 @@ if (window.top === window.self) window.location.replace('/');
                   </div>
                 </sc-if>
                 <div style="display:{{ cur.introShow }}; font-size:14px; line-height:2.05; color:#3B382F; white-space:pre-wrap; background:#F4F1EA; border-radius:10px; padding:18px 20px">{{ cur.intro }}</div>
+                <!-- 2027：活動のかたち（入っているクエストだけ） -->
+                <div style="display:{{ cur.activityBoxShow }}; grid-template-columns:88px 1fr; gap:8px 16px; font-size:13px; line-height:1.85; border:1px solid rgba(20,19,16,.12); border-radius:10px; padding:14px 16px; background:#FFFDF9">
+                  <div style="color:var(--emu-brand-strong); font-weight:700">かたち</div><div style="color:#3B382F; font-weight:700">{{ cur.activityMode }}</div>
+                  <div style="color:var(--emu-brand-strong); font-weight:700">地域・場所</div><div style="color:#3B382F; overflow-wrap:anywhere">{{ cur.activityWhere }}</div>
+                  <div style="color:var(--emu-brand-strong); font-weight:700">参加費</div><div style="color:#3B382F">{{ cur.activityFee }}</div>
+                  <div style="color:var(--emu-brand-strong); font-weight:700">条件</div><div style="color:#3B382F; white-space:pre-wrap; overflow-wrap:anywhere">{{ cur.activityConditions }}</div>
+                </div>
                 <!-- 仮説検証の形（#001 LEARN など）。案件ものでは出さない。 -->
                 <sc-if value="{{ cur.showTrial }}">
                   <div style="display:flex; flex-direction:column; gap:18px">

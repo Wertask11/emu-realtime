@@ -20983,6 +20983,13 @@ async function _spShapeQuest(q, p, mine, gdefs, app) {
     cardText: q.intro || q.hypothesis || '',
     introShow: q.intro ? 'block' : 'none',
     isFounder: SpQuestStore.isFounder(q),
+    /* 2027：活動のかたち（オンライン／現実／ハイブリッド・地域・場所・条件）。入っていなければ出さない */
+    activityShow: SpQuestStore.activityView(q).show ? 'inline-flex' : 'none',
+    activityBoxShow: SpQuestStore.activityView(q).show ? 'grid' : 'none',
+    activityMode: SpQuestStore.activityView(q).mode,
+    activityWhere: SpQuestStore.activityView(q).where || '—',
+    activityFee: SpQuestStore.activityView(q).fee || '—',
+    activityConditions: SpQuestStore.activityView(q).conditions || '—',
     guildId: qGuildId,
     guildLabel: qGuild ? qGuild.short : '',
     hasGuild: !!qGuild,
