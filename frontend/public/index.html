@@ -9,6 +9,7 @@
 <script src="/membership-entry.js"></script>
 <script src="/schoolpark/quest-store.js"></script>
 <script src="/schoolpark/guild-store.js"></script>
+<script src="/schoolpark/services-2027.js"></script><!-- 2027：SchoolPark の3事業・20サービス（承認前は Preview だけで画面に出す） -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 
@@ -5585,7 +5586,7 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
     <a class="emu-nav-brand" href="/?view=read" onclick="showEmuFeed();return false">Emu for<br>SchoolPark</a>
     <button type="button" class="esn-collapse" onclick="emuNavToggle()" title="サイドバーを閉じる">‹</button>
   </div>
-  <div class="esn-list" data-tour="emu-tabs"><button type="button" class="esn-item active" id="esnFeed" data-unified-view="read" onclick="showEmuFeed()"><i>01</i>知識を読む</button><button type="button" class="esn-item" id="esnRequests" data-unified-view="search" onclick="showEmuRequests()"><i>02</i>知識を探す</button><button type="button" class="esn-item" id="esnPractice" data-unified-view="practice" onclick="showEmuPractice()"><i>03</i>知識を試す</button><button type="button" class="esn-item" id="esnWisdom" data-unified-view="wisdom" onclick="showEmuWisdom()"><i>04</i>知恵ライブラリ</button><button type="button" class="esn-item" id="esnCity" data-unified-view="city" onclick="showEmuCity()"><i>05</i>City</button></div>
+  <div class="esn-list" data-tour="emu-tabs"><button type="button" class="esn-item active" id="esnFeed" data-unified-view="read" onclick="showEmuFeed()"><i>01</i>知識を読む</button><button type="button" class="esn-item" id="esnRequests" data-unified-view="search" onclick="showEmuRequests()"><i>02</i>知識を探す</button><button type="button" class="esn-item" id="esnPractice" data-unified-view="practice" onclick="showEmuPractice()"><i>03</i>知識を試す</button><button type="button" class="esn-item" id="esnWisdom" data-unified-view="wisdom" onclick="showEmuWisdom()"><i>04</i>知恵ライブラリ</button><button type="button" class="esn-item" id="esnCity" data-unified-view="city" onclick="showEmuCity()"><i>05</i>City</button><button type="button" class="esn-item" id="esnServices" data-sp2027 hidden onclick="openSpServices('nav')"><i>06</i>SchoolPark</button></div>
   <!-- SchoolPark のサイドバー下と同じ作り。残高と、いま入っている人。
        数字は「今日のEmu」の報酬カード（画面には出さず、残高の欄だけ残してある）と
        アカウントから写しているので、二重に持たない（ずれない）。 -->
@@ -5653,7 +5654,7 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
       <h1 class="eth-title" id="emuPageTitle" data-tour="screen-title" data-i18n="tab.feed">知識を読む</h1>
       <p class="eth-subtitle" data-i18n="home.subtitle">あなたの熱に、ついてこられる場所。</p>
     </div>
-    <div class="eth-tabs" data-tour="emu-tabs" role="navigation" aria-label="Emu for SchoolPark"><button type="button" class="eth-tab" id="emuFeedTab" data-unified-view="read" onclick="showEmuFeed()">知識を読む</button><button type="button" class="eth-tab" id="emuRequestsTab" data-unified-view="search" onclick="showEmuRequests()">知識を探す</button><button type="button" class="eth-tab" id="emuPracticeTab" data-unified-view="practice" onclick="showEmuPractice()">知識を試す</button><button type="button" class="eth-tab" id="emuWisdomTab" data-unified-view="wisdom" onclick="showEmuWisdom()">知恵ライブラリ</button><button type="button" class="eth-tab" id="emuCityTab" data-unified-view="city" onclick="showEmuCity()">City</button></div>
+    <div class="eth-tabs" data-tour="emu-tabs" role="navigation" aria-label="Emu for SchoolPark"><button type="button" class="eth-tab" id="emuFeedTab" data-unified-view="read" onclick="showEmuFeed()">知識を読む</button><button type="button" class="eth-tab" id="emuRequestsTab" data-unified-view="search" onclick="showEmuRequests()">知識を探す</button><button type="button" class="eth-tab" id="emuPracticeTab" data-unified-view="practice" onclick="showEmuPractice()">知識を試す</button><button type="button" class="eth-tab" id="emuWisdomTab" data-unified-view="wisdom" onclick="showEmuWisdom()">知恵ライブラリ</button><button type="button" class="eth-tab" id="emuCityTab" data-unified-view="city" onclick="showEmuCity()">City</button><button type="button" class="eth-tab" id="emuServicesTab" data-sp2027 hidden onclick="openSpServices('nav')">SchoolPark</button></div>
   </div>
 
   <!-- 「今日のEmu」の中身。2026-10-07 にパソコンからも無くした（スマホはその前に無くした）。
@@ -24535,10 +24536,25 @@ function openSpRoom(url, title) {
   if (title) frame.title = title;
   /* Knowledge Lab・Knowledge Text は、パソコンでは左のメニューと上の帯を残して、本文の場所に出す（11/7）。
      ほかの画面と同じく、左のメニューを閉じると広くなる。ほかの小部屋は今までどおり画面いっぱい */
-  document.body.classList.toggle('sp-room-embed', /^\/(?:knowledge-lab(?:-guide)?\.html|admin\/room1\/)/.test(String(url)));
+  document.body.classList.toggle('sp-room-embed', /^\/(?:knowledge-lab(?:-guide)?\.html|admin\/room1\/|schoolpark\/services\.html)/.test(String(url)));
   window._emuRoomFit?.();
   document.body.classList.add('sp-room-open');
 }
+/* 2027：SchoolPark の事業とサービス（3事業・20サービス）。小部屋の中で開き、入口から今ある画面へ移る。
+   承認前は Preview（…-git-…）と ?sp2027=1 のときだけ、入口のボタンを出す（data-sp2027）。 */
+function openSpServices(from, biz) {
+  const q = (biz && /^[a-z]+$/.test(biz)) ? '?biz=' + biz : '';
+  try { window.EmuAnalytics && window.EmuAnalytics.track('sp2027_services_view', { from: ['nav','home','menu'].indexOf(from) >= 0 ? from : 'direct' }); } catch (_) {}
+  return openSpRoom('/schoolpark/services.html' + q, 'SchoolPark の事業とサービス');
+}
+window.openSpServices = openSpServices;
+function _sp2027Reveal() {
+  let on = false;
+  try { on = !!(window.SpServices2027 && SpServices2027.enabled()); } catch (_) {}
+  document.body.classList.toggle('sp2027', on);
+  document.querySelectorAll('[data-sp2027]').forEach(function (el) { el.hidden = !on; });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _sp2027Reveal, { once: true }); else _sp2027Reveal();
 function _emuRoomFit() {
   try {
     const head = document.querySelector('#mainApp header.service-header');
@@ -32688,6 +32704,7 @@ async function sendEmuFeedback() {
 <button class="smm-row" type="button" data-unified-view="practice" onclick="closeSpMobileMenu();EmuNavigation.go('practice')"><span>知識を試す</span><span class="smm-go">→</span></button>
 <button class="smm-row" type="button" data-unified-view="wisdom" onclick="closeSpMobileMenu();EmuNavigation.go('wisdom')"><span>知恵ライブラリ</span><span class="smm-go">→</span></button>
 <button class="smm-row" type="button" data-unified-view="city" onclick="closeSpMobileMenu();EmuNavigation.go('city')"><span>City</span><span class="smm-go">→</span></button>
+<button class="smm-row" type="button" data-sp2027 hidden onclick="closeSpMobileMenu();openSpServices('menu')"><span>SchoolPark の事業とサービス<br><small style="opacity:.6;font-weight:400">SCHOOL・PARK・SOCIETY と20のサービス</small></span><span class="smm-go">→</span></button>
 <button class="smm-row" type="button" onclick="closeSpMobileMenu();window.EmuMissions&&window.EmuMissions.open()"><span>📜 ミッション</span><span class="smm-go">→</span></button>
     <div class="smm-label">こまったとき</div>
     <button type="button" class="smm-row" onclick="closeSpMobileMenu(); toggleContactPanel();">

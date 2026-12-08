@@ -87,3 +87,6 @@ body.emu-workspace-open #emuTodayHome > .eth-topbar > div:first-child {display:n
    知識を試すでは、その画面の説明（知識を自分の現場で試して〜）を見出しの下の一文として使い、カードとのあいだを空ける。 */
 body.emu-practice-open #emuTodayHome .eth-subtitle[data-i18n="home.subtitle"] { display:none; }
 #emuPracticePage > .eth-subtitle:first-of-type { margin:4px 0 18px; }
+
+/* 2027：承認前の新しい入口（data-sp2027）は、hidden のときは必ず隠す（ほかの display 指定に負けない） */
+[data-sp2027][hidden]{display:none!important}
