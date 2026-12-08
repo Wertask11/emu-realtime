@@ -1,3 +1,4 @@
+import { destinations } from './district/layout.js';
 import { cityTime, CITY_TIME_LABEL, cityDay, citySeason } from './city-time.js';
 import { fetchRealWeather, WEATHER_KINDS, WEATHER_LABEL, WEATHER_ICON } from './city-weather.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -57,6 +58,8 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
       <div class="cs-menu-row"><button type="button" data-shop="products">商品を見る</button>${onPlay&&!preview?'<button type="button" data-shop="plays">遊ぶ</button>':''}<button type="button" data-shop="help">歩き方</button></div>
       <p class="cs-menu-h">行き先</p>
       <div class="cs-menu-grid"><button type="button" data-shop="waypoint" data-value="entrance">入店する ↗</button><button type="button" data-shop="waypoint" data-value="shelves">商品棚</button><button type="button" data-shop="waypoint" data-value="counter">カウンター</button>${onPlay&&!preview?'<button type="button" data-shop="waypoint" data-value="arcade">あそび場</button>':''}<button type="button" data-shop="waypoint" data-value="plaza">${timeLabel.plaza}</button><button type="button" data-shop="waypoint" data-value="wish">${wishText.place}</button>${time==='night'?'<button type="button" data-shop="waypoint" data-value="yatai">縁日の屋台</button>':''}<button type="button" data-shop="waypoint" data-value="neighbor" hidden>となりのお店</button></div>
+      <p class="cs-menu-h">南地区へ移動</p>
+      <div class="cs-menu-grid">${Object.entries(destinations).map(([key,[name]])=>`<button type="button" data-shop="waypoint" data-value="${key}">${name}</button>`).join('')}</div>
       <p class="cs-menu-h">天気 <small class="cs-weather-now"></small></p>
       <div class="cs-chips" data-group="weather">${WEATHER_KINDS.map(k=>chip('weather',k,WEATHER_ICON[k]+' '+WEATHER_LABEL[k],k===weatherPref)).join('')}</div>
       <p class="cs-menu-h">視点</p>

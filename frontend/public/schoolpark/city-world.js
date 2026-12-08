@@ -1,5 +1,7 @@
 import * as T from './vendor/city-three.min.js';
-import { isBlocked, slideMove } from './city-motion.js';
+import { isBlocked } from './city-motion.js';
+import { createDistrict } from './district/structure.js';
+import { destinations } from './district/layout.js';
 import { buildProduct, PLACEMENTS } from './city-products-3d.js';
 import { createAtmosphere, PLAZA } from './city-atmosphere.js';
 import { buildAvatar } from './city-avatar.js';
@@ -48,6 +50,9 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
   const camera=new T.PerspectiveCamera(64,1,.08,240);camera.rotation.order='YXZ';
   // 店の南の広場まで歩ける（前は x±10・z15 まで）
   const bounds={minX:-16,maxX:sideSign?20:12,minZ:-8,maxZ:24}, boxes=[], disposables=new Set();
+  const cityBounds={minX:-107,maxX:98,minZ:-8,maxZ:194};
+  let groundHeight=0,seated=false;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let yaw=0,pitch=0,drag=null,joystick={x:0,y:0,run:false},moveTarget=null,blockedFrames=0,raf=0,last=0,dead=false,paused=false,visible=true,frames=0,near=null;
   const keys=new Set(), ray=new T.Raycaster(), pointer=new T.Vector2(), abort=new AbortController();
   const options={signal:abort.signal};
@@ -304,6 +309,17 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
     const treeLight=new T.PointLight('#ffd9a0',atmosphere?.mode==='night'?8:2,8,2);treeLight.position.set(tx,2.6,tz);scene.add(treeLight);
     obstacle(tx,tz,2.4,2.4);
   }catch(error){console.warn('City tree unavailable',error);}}
+  const district=createDistrict(scene,{woodMap:woodTexture,time});
+  function support(x,z,previous){
+    if(!district.inDistrict(x,z) && isBlocked({x,z},[],bounds))return null;
+    if(isBlocked({x,z},boxes,cityBounds))return null;
+    const h=district.floor(x,z,previous);
+    return h===null || district.blocked(x,z,h)?null:h;
+  }
+  function advance(x,z){
+    const h=support(x,z,groundHeight);
+    if(h!==null){groundHeight=h;camera.position.x=x;camera.position.z=z;}
+  }
   const forward=new T.Vector3(),rightward=new T.Vector3(),pivot=new T.Vector3(),wanted=new T.Vector3(),aimPoint=new T.Vector3();
   function measureAim(){
     // 目の先に何があるか（画面の真ん中をそこに合わせる）
@@ -317,7 +333,7 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
     rightward.set(Math.cos(yaw),0,-Math.sin(yaw));
     if(viewMode!=='third')return;
     if(snapView||++aimFrame%3===0){const d=measureAim();aimDistance=snapView?d:aimDistance+(d-aimDistance)*.35;}
-    pivot.set(camera.position.x,1.5,camera.position.z);
+    pivot.set(camera.position.x,groundHeight+(seated?.88:1.5),camera.position.z);
     // 縦長の画面（スマホ）は横が狭いので、少しうしろから映す
     const back=(viewCam.aspect<.8?3.4:2.8)+runBlend*.45;
     wanted.copy(pivot).addScaledVector(forward,-back).addScaledVector(rightward,viewCam.aspect<.8?.3:.42);wanted.y+=.45;
@@ -338,10 +354,10 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
   }
   function resize(){const r=canvas.getBoundingClientRect();if(r.width<1||r.height<1)return;renderer.setSize(r.width,r.height,false);camera.aspect=viewCam.aspect=r.width/r.height;camera.updateProjectionMatrix();viewCam.updateProjectionMatrix();}
   function look(){camera.rotation.set(pitch,yaw,0,'YXZ');}
-  function publishPose(){canvas.dataset.position=JSON.stringify({x:+camera.position.x.toFixed(3),z:+camera.position.z.toFixed(3),yaw:+yaw.toFixed(3)});}
+  function publishPose(){canvas.dataset.position=JSON.stringify({x:+camera.position.x.toFixed(3),z:+camera.position.z.toFixed(3),height:+groundHeight.toFixed(3),yaw:+yaw.toFixed(3)});}
   function cancelWalk(state='idle'){moveTarget=null;blockedFrames=0;canvas.dataset.navigation=state;delete canvas.dataset.navigationTarget;publishPose();}
-  function view(v){camera.position.set(v.x,1.68,v.z);yaw=Math.atan2(v.x-v.lookX,v.z-v.lookZ);pitch=Math.atan2((v.lookY??1.68)-1.68,Math.hypot(v.x-v.lookX,v.z-v.lookZ));look();keys.clear();joystick={x:0,y:0,run:false};cancelWalk();moveMarker.visible=false;snapView=true;avatar?.face(yaw);}
-  function waypoint(name){const v=VIEWPOINTS[name];if(v)view(v);}
+  function view(v){seated=false;groundHeight=v.height||0;camera.position.set(v.x,groundHeight+1.68,v.z);yaw=Math.atan2(v.x-v.lookX,v.z-v.lookZ);pitch=Math.atan2((v.lookY??camera.position.y)-camera.position.y,Math.hypot(v.x-v.lookX,v.z-v.lookZ));look();keys.clear();joystick={x:0,y:0,run:false};cancelWalk();moveMarker.visible=false;snapView=true;avatar?.face(yaw);}
+  function waypoint(name){const d=destinations[name];const v=d?{x:d[1],height:d[2],z:d[3],lookX:d[4],lookZ:d[5],lookY:d[6]}:VIEWPOINTS[name];if(v)view(v);}
   function focusProduct(id){
     // 公式ショップの品は、その正面（模型の +z の向き）1.3m から見る
     const at=placed.get(id);
@@ -371,10 +387,10 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
       if(!hit.object.userData.walkable)return null;
       const point={x:hit.point.x,z:hit.point.z};
       const dx=point.x-camera.position.x,dz=point.z-camera.position.z,distance=Math.hypot(dx,dz),steps=Math.max(1,Math.ceil(distance/.12));
-      let reachable={x:camera.position.x,z:camera.position.z};
+      let reachable={x:camera.position.x,z:camera.position.z,height:groundHeight};
       for(let step=1;step<=steps;step++){
         const candidate={x:camera.position.x+dx*step/steps,z:camera.position.z+dz*step/steps};
-        if(isBlocked(candidate,boxes,bounds))break;reachable=candidate;
+        const h=support(candidate.x,candidate.z,reachable.height);if(h===null)break;reachable={...candidate,height:h};
       }
       return Math.hypot(reachable.x-camera.position.x,reachable.z-camera.position.z)>.12 ? reachable : null;
     }
@@ -382,7 +398,7 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
   }
   function showMarker(point,pulse=false){
     if(!point){if(!moveTarget)moveMarker.visible=false;return;}
-    moveMarker.position.set(point.x,.085,point.z);moveMarker.visible=true;moveMarker.scale.setScalar(1);markerMaterial.opacity=.82;
+    moveMarker.position.set(point.x,(point.height||0)+.085,point.z);moveMarker.visible=true;moveMarker.scale.setScalar(1);markerMaterial.opacity=.82;
     if(pulse)markerPulseUntil=performance.now()+520;
   }
   function beginWalk(point){
@@ -448,15 +464,19 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
         }
       }
       const fromX=camera.position.x,fromZ=camera.position.z;
-      if(dx||dz){const p=slideMove(camera.position,dx,dz,boxes,bounds);camera.position.x=p.x;camera.position.z=p.z;}
+      if(dx||dz){
+        seated=false;
+        const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.12));
+        for(let i=0;i<steps;i++){advance(camera.position.x+dx/steps,camera.position.z);advance(camera.position.x,camera.position.z+dz/steps);}
+      }
       const movedX=camera.position.x-fromX,movedZ=camera.position.z-fromZ,speedNow=dt>0?Math.hypot(movedX,movedZ)/dt:0;
       runBlend+=((running&&speedNow>3?1:0)-runBlend)*Math.min(1,dt*5);pace=speedNow>.2?(running?'run':'walk'):'stop';
       // 一人称：歩くと少しだけ目線がゆれる。走ると視野が少し広がる
-      if(viewMode==='first'){bob+=speedNow*dt*2.3;camera.position.y+=((1.68+(speedNow>.2?Math.sin(bob*2)*.028*Math.min(1.5,speedNow/2.7):0))-camera.position.y)*Math.min(1,dt*12);}
+      {camera.position.y=groundHeight+(seated?1.02:1.68);if(viewMode==='first'&&!reduced&&!seated){bob+=speedNow*dt*2.3;camera.position.y+=((groundHeight+1.68+(speedNow>.2?Math.sin(bob*2)*.028*Math.min(1.5,speedNow/2.7):0))-camera.position.y)*Math.min(1,dt*12);}}
       const fov=64+runBlend*7;if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix();}
       const vfov=60+runBlend*6;if(Math.abs(viewCam.fov-vfov)>.01){viewCam.fov=vfov;viewCam.updateProjectionMatrix();}
       avatar.place(camera.position.x,camera.position.z);
-      avatar.update(dt,speedNow,speedNow>.15?Math.atan2(-movedX,-movedZ):null,floorAt(camera.position.x,camera.position.z),viewMode==='third'&&(cinema||viewCam.position.distanceTo(pivot)<1.6)?.4:1,ms/1000);
+      avatar.update(dt,speedNow,speedNow>.15?Math.atan2(-movedX,-movedZ):null,groundHeight+floorAt(camera.position.x,camera.position.z)-(seated?.36:0),viewMode==='third'&&(cinema||viewCam.position.distanceTo(pivot)<1.6)?.4:1,ms/1000);
       if(moveTarget){
         const distance=Math.hypot(moveTarget.x-camera.position.x,moveTarget.z-camera.position.z);
         blockedFrames=distance>=moveTarget.lastDistance-.001?blockedFrames+1:0;moveTarget.lastDistance=distance;
@@ -466,7 +486,7 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
     }
     if(moveMarker.visible&&markerPulseUntil>ms){const phase=1-(markerPulseUntil-ms)/520;moveMarker.scale.setScalar(1+phase*.7);markerMaterial.opacity=.82*(1-phase);}
     else if(markerPulseUntil&&markerPulseUntil<=ms){markerPulseUntil=0;markerMaterial.opacity=.82;if(!moveTarget&&matchMedia('(pointer:coarse)').matches)moveMarker.visible=false;}
-    if(paused){avatar.place(camera.position.x,camera.position.z);avatar.update(dt,0,null,floorAt(camera.position.x,camera.position.z),1,ms/1000);}
+    if(paused){avatar.place(camera.position.x,camera.position.z);avatar.update(dt,0,null,groundHeight+floorAt(camera.position.x,camera.position.z)-(seated?.36:0),1,ms/1000);}
     placeViewCam(dt);
     atmosphere?.update(ms);
     weather?.update(ms/1000,dt,camera.position);
@@ -499,11 +519,11 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
   document.addEventListener('visibilitychange',()=>{release();if(document.hidden){cancelAnimationFrame(raf);raf=0;}else start();},options);
   canvas.style.cursor='grab';canvas.dataset.navigation='idle';canvas.dataset.view=viewMode;resize();waypoint(sideSign?'streetBoth':'street');start();
   return {
-    waypoint, selectCenter, focusProduct,
+    waypoint, toggleSeat(){const x=camera.position.x-18,z=camera.position.z-113;if(Math.abs(x)>5||z< -18||z>2)return false;seated=!seated;cancelWalk();return seated;}, selectCenter, focusProduct,
     focus(){canvas.focus({preventScroll:true});},
     /* run … スティックを外側まで倒したとき（走る） */
     setJoystick(x,y,run=false){if(paused)return;joystick={x:Math.max(-1,Math.min(1,x)),y:Math.max(-1,Math.min(1,y)),run:!!run};if(joystick.x||joystick.y){cancelWalk('manual');moveMarker.visible=false;}},
-    setView(mode){viewMode=mode==='third'?'third':'first';avatar.show(viewMode==='third');canvas.dataset.view=viewMode;camera.position.y=1.68;snapView=true;},
+    setView(mode){viewMode=mode==='third'?'third':'first';avatar.show(viewMode==='third');canvas.dataset.view=viewMode;camera.position.y=groundHeight+1.68;snapView=true;},
     get view(){return viewMode;},
     /* 願いを届ける。終わると true（願いが無い・届けている途中・置物が無いときは false） */
     makeWish(text){
