@@ -1,10 +1,11 @@
+import {connectDistrict} from './landscape.js';
 import { furnish } from './interiors.js';
 import * as T from '../vendor/city-three.min.js';
 import {HUB,PAVILION,TAU,RAMP_IN,RAMP_OUT,rampHeight,polar,nearestFloor,inDistrict} from './layout.js';
 
 // Repeated members share geometry and material per building. Structural surfaces
 // and pick targets retain ray tests; small purely ornamental instances skip them.
-export function createDistrict(scene,{woodMap,time}) {
+export function createDistrict(scene,{woodMap,time,season}) {
   const root=new T.Group();scene.add(root);
   const night=time==='night';
   const color=(c,more={})=>new T.MeshStandardMaterial({color:c,roughness:.7,side:T.DoubleSide,...more});
@@ -88,7 +89,7 @@ export function createDistrict(scene,{woodMap,time}) {
     beam(hub,[x,0,z],[x*.96,19.5,z*.96],.62,.84,m.cedar);
     beam(hub,[x*.96,19.5,z*.96],[tx,23,tz],.45,.75,m.cedar);
     wall(hub,[x,z],[x,z],.7,0,19);
-    if(i%8!==0 && i%8!==7){
+    if(i%4!==0 && i%4!==3){
       const p=polar(40,i*TAU/32),q=polar(40,(i+1)*TAU/32);
       surface(hub,4,1,(u,v)=>{const [xx,zz]=polar(40,(i+u)*TAU/32);return [xx,19*v,zz];},m.glass);
       wall(hub,p,q,.16,0,19);
@@ -125,5 +126,6 @@ export function createDistrict(scene,{woodMap,time}) {
   flush();
   const district={...kit,hub,pavilion,blocked,floor,inDistrict};
   Object.assign(district,furnish(district));
+  connectDistrict(district,season);
   return district;
 }

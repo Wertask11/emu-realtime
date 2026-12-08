@@ -309,7 +309,7 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
     const treeLight=new T.PointLight('#ffd9a0',atmosphere?.mode==='night'?8:2,8,2);treeLight.position.set(tx,2.6,tz);scene.add(treeLight);
     obstacle(tx,tz,2.4,2.4);
   }catch(error){console.warn('City tree unavailable',error);}}
-  const district=createDistrict(scene,{woodMap:woodTexture,time});
+  const district=createDistrict(scene,{woodMap:woodTexture,time,season});
   function support(x,z,previous){
     if(!district.inDistrict(x,z) && isBlocked({x,z},[],bounds))return null;
     if(isBlocked({x,z},boxes,cityBounds))return null;
