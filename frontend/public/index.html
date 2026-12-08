@@ -5665,6 +5665,12 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
     <button type="button" class="sp27h-card" style="--c:#3B382F" onclick="openSpServices('home','society')"><b>SOCIETY</b><span>新しい社会を、ここから。</span><i>信用・経済・AI｜Passport・EMUER・冷蔵庫くん</i></button>
     <button type="button" class="sp27h-all" onclick="openSpServices('home')">20のサービスを見る →</button>
   </nav>
+  <!-- 2027：これからの予定（お知らせ・City の催し・集まりの回）。カレンダーと同じ記録から、今日以降を3件。
+       読めなかったときは何も出さない（「予定なし」と書かない） -->
+  <section id="sp2027Agenda" class="sp27a" data-sp2027 hidden aria-labelledby="sp27aTitle">
+    <div class="sp27a-head"><h2 id="sp27aTitle">これからの予定</h2><button type="button" onclick="spCalendarOpen()">カレンダー →</button></div>
+    <ul id="sp27aList"></ul>
+  </section>
 
   <!-- 「今日のEmu」の中身。2026-10-07 にパソコンからも無くした（スマホはその前に無くした）。
        開く入口は無く、どの幅でも CSS で隠している。
@@ -20731,6 +20737,47 @@ function _spCalGuild(id) {
 }
 let _spCal = null;
 function _spCalOn(e, key) { return e.date === key || (e.end && e.date <= key && key <= e.end); }
+/* 2027：ホームの「これからの予定」。カレンダーと同じ公開の一覧（SP_EV_API）から、今日以降の予定を3件。
+   ここは表示だけ。参加はカレンダーの中で（これまでどおり）。読めなければ枠ごと隠す。 */
+function sp2027AgendaPick(idx, todayKey, limit) {
+  const out = [];
+  ((idx && idx.siteEvents) || []).forEach(function (e) {
+    const end = e.end || e.date;
+    if (!e.date || end < todayKey || e.kind === 'bonus') return;
+    out.push({ date: e.date < todayKey ? todayKey : e.date, time: String(e.time || ''), icon: SP_CAL_KIND[e.kind] || '📢', title: String(e.title || '') });
+  });
+  ((idx && idx.quests) || []).forEach(function (q) {
+    (q.sessions || []).forEach(function (x) {
+      if (!x.date || x.canceled || x.date < todayKey) return;
+      out.push({ date: x.date, time: String(x.start || ''), icon: '●', color: _spCalGuild(q.guildId).color, title: String(q.title || '') + ' の会' });
+    });
+  });
+  out.sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
+  return out.slice(0, limit || 3);
+}
+async function sp2027HomeAgenda() {
+  const box = document.getElementById('sp2027Agenda');
+  const list = document.getElementById('sp27aList');
+  if (!box || !list || box.hidden) return;
+  let idx = null;
+  try {
+    const r = await fetch(SP_EV_API);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    idx = await r.json();
+  } catch (e) { box.classList.add('sp27a-off'); return; }
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const items = sp2027AgendaPick(idx, today, 3);
+  if (!items.length) { box.classList.add('sp27a-off'); return; }
+  const esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  list.innerHTML = items.map(function (it) {
+    const d = Number(it.date.slice(5, 7)) + '/' + Number(it.date.slice(8, 10));
+    return '<li><button type="button" onclick="spCalendarOpen()"><time>' + esc(d + (it.time ? ' ' + it.time : '')) + '</time>'
+      + '<span' + (it.color ? ' style="color:' + esc(it.color) + '"' : '') + ' aria-hidden="true">' + esc(it.icon) + '</span>'
+      + '<b>' + esc(it.title) + '</b></button></li>';
+  }).join('');
+  box.classList.remove('sp27a-off');
+}
+window.sp2027HomeAgenda = sp2027HomeAgenda;
 window.spCalendarOpen = async function (app) {
   _spEvStyle();
   let el = document.getElementById('spCalModal');
@@ -24569,6 +24616,7 @@ function _sp2027Reveal() {
   try { on = !!(window.SpServices2027 && SpServices2027.enabled()); } catch (_) {}
   document.body.classList.toggle('sp2027', on);
   document.querySelectorAll('[data-sp2027]').forEach(function (el) { el.hidden = !on; });
+  if (on && typeof window.sp2027HomeAgenda === 'function') window.sp2027HomeAgenda();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _sp2027Reveal, { once: true }); else _sp2027Reveal();
 function _emuRoomFit() {

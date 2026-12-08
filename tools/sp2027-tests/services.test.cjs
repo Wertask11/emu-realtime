@@ -84,11 +84,33 @@ test('本番では承認まで出さない。Preview と ?sp2027=1 では出す'
 
 test('Emu の入口は、はじめは隠れている（hidden）。見せるのは _sp2027Reveal だけ', () => {
   const tags = INDEX.match(/<[a-z]+[^>]*data-sp2027[^>]*>/g) || [];
-  assert.equal(tags.length, 4, 'サイドバー・タブ・スマホのメニュー・ホームの3事業');
+  assert.equal(tags.length, 5, 'サイドバー・タブ・スマホのメニュー・ホームの3事業・これからの予定');
   tags.forEach(t => assert.match(t, /\shidden[\s>]/, '最初から見えている: ' + t));
   assert.match(fs.readFileSync(path.join(PUB, 'emu-theme.css'), 'utf8'), /\[data-sp2027\]\[hidden\]\{display:none!important\}/);
 });
 
 test('計測は決まった語だけ（サービスID・入口）。全サービスIDが許可されている', () => {
   S.all().concat(S.BRANDS).forEach(s => assert.ok(ANALYTICS.includes("'" + s.id + "'"), s.id + ' が計測の許可にない'));
+});
+
+test('ホームの「これからの予定」：今日以降を日付順に3件。ログボ・中止の回・過去は出さない', () => {
+  const vm = require('node:vm');
+  const a = INDEX.indexOf('function sp2027AgendaPick(');
+  const b = INDEX.indexOf('async function sp2027HomeAgenda(');
+  const ctx = vm.createContext({ SP_CAL_KIND: { notice: '📢', bonus: '🎁', city: '🏙️' },
+    _spCalGuild: () => ({ color: '#C2703D' }), String });
+  vm.runInContext(INDEX.slice(a, b) + ';this.f=sp2027AgendaPick;', ctx);
+  const idx = {
+    siteEvents: [
+      { date: '2026-12-01', end: '2026-12-31', kind: 'notice', title: '冬の投稿' },
+      { date: '2026-12-09', kind: 'bonus', title: 'ログボ' },
+      { date: '2026-12-05', kind: 'city', title: '過去' },
+      { date: '2026-12-20', kind: 'city', title: '屋台の夜' }
+    ],
+    quests: [{ title: 'カフェ会', guildId: 'connect', sessions: [
+      { date: '2026-12-12', start: '14:00' }, { date: '2026-12-10', start: '10:00', canceled: true }] }]
+  };
+  const got = JSON.parse(JSON.stringify(ctx.f(idx, '2026-12-08', 3)));
+  assert.deepEqual(got.map(x => x.title), ['冬の投稿', 'カフェ会 の会', '屋台の夜']);
+  assert.equal(got[0].date, '2026-12-08', '期間中のお知らせは今日の日付で並べる');
 });

@@ -101,3 +101,14 @@ body:not(.emu-knowledge-open) .sp27h{display:none}
 .sp27h-all{appearance:none;border:1.5px solid var(--emu-brand-border);background:var(--emu-brand-soft);color:#954600;font:inherit;font-weight:700;font-size:13px;border-radius:12px;padding:8px 12px;cursor:pointer;white-space:nowrap}
 @media(max-width:900px){.sp27h{grid-template-columns:repeat(3,minmax(0,1fr))}.sp27h-all{grid-column:1/-1;justify-self:end}}
 @media(max-width:560px){.sp27h{display:flex;overflow-x:auto;scrollbar-width:none;margin:8px -16px 2px;padding:0 16px}.sp27h::-webkit-scrollbar{display:none}.sp27h-card{flex:0 0 72%}.sp27h-all{flex:none;align-self:center}}
+/* 2027：ホームの「これからの予定」（#sp2027Agenda） */
+.sp27a{margin:6px 0 4px;border:1px solid #e7e2d6;border-radius:12px;background:#fffdf9;padding:10px 14px}
+body:not(.emu-knowledge-open) .sp27a,.sp27a.sp27a-off{display:none}
+.sp27a-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sp27a-head h2{font-size:13px;margin:0;color:#6e695c;letter-spacing:.04em}
+.sp27a-head button{appearance:none;border:0;background:none;color:#954600;font:inherit;font-weight:700;font-size:12px;cursor:pointer;padding:6px 0}
+.sp27a ul{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:2px}
+.sp27a li button{appearance:none;border:0;background:none;width:100%;text-align:left;font:inherit;color:var(--emu-ink);display:flex;gap:10px;align-items:baseline;padding:6px 0;cursor:pointer;border-top:1px dashed #eee7d9}
+.sp27a li:first-child button{border-top:0}
+.sp27a time{flex:none;font-size:12px;color:#6e695c;min-width:6.5em;font-variant-numeric:tabular-nums}
+.sp27a b{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
