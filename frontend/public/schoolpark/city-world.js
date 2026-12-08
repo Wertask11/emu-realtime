@@ -1,3 +1,4 @@
+import {createActivity} from './district/activity.js';
 import { placeStations,nearbyStation } from './district/stations.js';
 import * as T from './vendor/city-three.min.js';
 import { isBlocked } from './city-motion.js';
@@ -48,7 +49,7 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   const scene=new T.Scene();scene.background=new T.Color('#dce3da');scene.fog=new T.Fog('#dce3da',24,70);
-  const camera=new T.PerspectiveCamera(64,1,.08,240);camera.rotation.order='YXZ';
+  const camera=new T.PerspectiveCamera(64,1,.08,520);camera.rotation.order='YXZ';
   // 店の南の広場まで歩ける（前は x±10・z15 まで）
   const bounds={minX:-16,maxX:sideSign?20:12,minZ:-8,maxZ:24}, boxes=[], disposables=new Set();
   const cityBounds={minX:-107,maxX:98,minZ:-8,maxZ:194};
@@ -275,7 +276,7 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
   /* 11/28 オーナー：「アバターの追加」「リアルタイム天気の同期と、カスタム天候の追加」「没入感のある世界観に」。
      camera は「自分の目」（歩く・ぶつかる・位置の記録はこれまでどおりこれで決める）。
      アバター視点では、うしろ斜め上のカメラ（viewCam）から自分（冷蔵庫くん）を映す。画面の真ん中は、目の先にある物に合わせる。 */
-  const viewCam=new T.PerspectiveCamera(60,1,.08,240);
+  const viewCam=new T.PerspectiveCamera(60,1,.08,520);
   let viewMode=startView==='third'?'third':'first',snapView=true,cameraReach=1,pace='stop',aimDistance=6,aimFrame=0,bob=0,runBlend=0;
   const avatar=buildAvatar(T,{disposables});scene.add(avatar.group);avatar.show(viewMode==='third');
   const roofs=[{minX:-5.3,maxX:5.3,minZ:-8.3,maxZ:4.3}];
@@ -312,6 +313,7 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
   }catch(error){console.warn('City tree unavailable',error);}}
   const district=createDistrict(scene,{woodMap:woodTexture,time,season});
   placeStations(district);
+  const activity=createActivity(district);
   function support(x,z,previous){
     if(!district.inDistrict(x,z) && isBlocked({x,z},[],bounds))return null;
     if(isBlocked({x,z},boxes,cityBounds))return null;
@@ -522,7 +524,7 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
   document.addEventListener('visibilitychange',()=>{release();if(document.hidden){cancelAnimationFrame(raf);raf=0;}else start();},options);
   canvas.style.cursor='grab';canvas.dataset.navigation='idle';canvas.dataset.view=viewMode;resize();waypoint(sideSign?'streetBoth':'street');start();
   return {
-    waypoint, toggleSeat(){const x=camera.position.x-18,z=camera.position.z-113;if(Math.abs(x)>5||z< -18||z>2)return false;seated=!seated;cancelWalk();return seated;}, selectCenter, focusProduct,
+    setPublicBooks:activity.publicBooks,questTrail:activity.questTrail,waypoint, toggleSeat(){const x=camera.position.x-18,z=camera.position.z-113;if(Math.abs(x)>5||z< -18||z>2)return false;seated=!seated;cancelWalk();return seated;}, selectCenter, focusProduct,
     focus(){canvas.focus({preventScroll:true});},
     /* run … スティックを外側まで倒したとき（走る） */
     setJoystick(x,y,run=false){if(paused)return;joystick={x:Math.max(-1,Math.min(1,x)),y:Math.max(-1,Math.min(1,y)),run:!!run};if(joystick.x||joystick.y){cancelWalk('manual');moveMarker.visible=false;}},
@@ -543,7 +545,7 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
     pause(value){paused=!!value;release();if(paused)cancelWalk();},
     destroy(){if(dead)return;dead=true;release();cancelAnimationFrame(raf);abort.abort();ro.disconnect();io.disconnect();
       scene.traverse(o=>{if(o.geometry)disposables.add(o.geometry);if(o.material){for(const m of [].concat(o.material)){disposables.add(m);if(m.map)disposables.add(m.map);}}});
-      for(const d of disposables)d.dispose?.();renderer.dispose();renderer.forceContextLoss();canvas.dataset.ready='false';
+      activity.dispose();for(const d of disposables)d.dispose?.();renderer.dispose();renderer.forceContextLoss();canvas.dataset.ready='false';
     }
   };
 }

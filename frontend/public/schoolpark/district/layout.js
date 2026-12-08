@@ -44,7 +44,7 @@ export function nearestFloor(x,z,previous,extra=[]){
 export const destinations={
   avenue:['並木道',18,0,48,18,111,10],
   pavilion:['木の葉の館',-78,0,75,-78,106,7],
-  hall:['Nexus 中央広場',18,0,94,18,117,6],
+  hall:['Nexus 中央広場',5,0,101,20,115,7],
   ramp:['環状スロープ',18,0,88.8,35,90,3],
   discovery:['2F 探究回廊',45,5,116,16,112,7],
   creation:['3F 共創回廊',-10,10,115,19,113,9],

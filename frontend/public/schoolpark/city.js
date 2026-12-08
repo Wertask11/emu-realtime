@@ -528,7 +528,7 @@ export function createCity(host, app, bridge = createBridge(window.parent, app))
         try {
           const mod = await import('./city-shop.js');
           if(version !== epoch) return;
-          immersive = mod.openShopWorld({bridge,spots:spots || [],wantedShop:value || 'schoolpark-official',onClose:()=>{immersive=null;},onMyCity:()=>go('my'),onSpot:id=>go('spot',id),
+          immersive = mod.openShopWorld({bridge,spots:spots || [],wantedShop:value || 'schoolpark-official',onClose:()=>{immersive=null;},onMyCity:()=>go('my'),onSpot:id=>go('spot',id),quests:app.state.quests||[],
             /* 11/21 オーナー：遊び（ECHO FIELD・林檎の方程式・日常の神々・エレベーター）は、3Dの City の「遊ぶ」から開く。
                「あの空間が全て City」なので、City のトップの遊びのカードと入口のボタン（公式ショップ／街のお店／3Dの街を歩く）は置かない */
             onPlay:id=>id==='elevator'?bridge.openElevator():bridge.openPlay(id),

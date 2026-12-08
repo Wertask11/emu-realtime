@@ -30,7 +30,7 @@ const NEWYEAR_WISH={
   night:{place:'除夜の鐘',button:'🔔 年越しの願いを書く',title:'年越しの願い・除夜の鐘',lead:'来年の願いを書いて鐘を鳴らすと、除夜の鐘とともに花火が上がります。今年もおつかれさまでした。',go:'🔔 鐘を鳴らす'}
 };
 const PLAYS=[['echo','ECHO FIELD','記憶・配置戦略・心理戦で遊ぶ。'],['ringo','林檎の方程式','手札のカードを使い、交渉を進める。'],['gods','日常の神々','神々のカードをCPUと同時に公開して勝負。'],['elevator','エレベーター','階を巡り、これまでの発見を続ける。']];
-export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=()=>{},onMyCity=()=>{},onSpot=()=>{},onRecord=()=>{},onPlay=null}) {
+export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=()=>{},onMyCity=()=>{},onSpot=()=>{},quests=[],onRecord=()=>{},onPlay=null}) {
   if(!document.querySelector('link[data-city-shop-style]')){
     const css=document.createElement('link');css.rel='stylesheet';css.href='/schoolpark/city-shop.css';css.dataset.cityShopStyle='';document.head.appendChild(css);
   }
@@ -192,9 +192,9 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
     if(['stars','books','tree'].includes(id)){
       const version=++request;showPanel(title+'<p role="status">公開された知識を読み込んでいます…</p>');
       try{
-        bookRows=await publishedBooks(AbortSignal.any([abort.signal,AbortSignal.timeout(16000)]));
+        const rows=await publishedBooks(AbortSignal.any([abort.signal,AbortSignal.timeout(16000)]));
         if(closed||version!==request||panel.hidden)return;
-        world.setPublicBooks?.(bookRows);
+        bookRows=rows;world.setPublicBooks(bookRows);
         const list=bookRows.map((b,i)=>service('post-'+i,b.title)).join('');
         showPanel(title+(id==='tree'?'<p>公開書架から読み込んだ '+bookRows.length+' 件を、樹冠の光で示します。</p>':'')+(list||'<p>公開された知識はまだありません。</p>')+service('text','Knowledge Text')+service('lab','Knowledge Lab'));
       }catch{
@@ -207,9 +207,16 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
     const links=id==='work'?[['guild','ギルドの活動'],['quests','クエスト表'],['services','WIL・事業案内']]:
       id==='society'?[['passport','SchoolParkパスポート'],['wallet','EMUER'],['guild','議題と投票']]:
       [['quests','クエスト表'],['calendar','イベントカレンダー'],['reizo','冷蔵庫くんに聞く']];
-    showPanel(title+links.map(([key,label])=>service(key,label)).join(''));
+    const paths=id==='welcome'?quests.map((q,i)=>['learn','work','play','connect'].includes(q.guildId)?service('trail-'+i,q.title+'の活動棟へ案内'):'').join(''):'';
+    showPanel(title+links.map(([key,label])=>service(key,label)).join('')+(paths?'<h4>クエストの光路</h4>'+paths:''));
+
   }
   async function openService(key){
+    if(key.startsWith('trail-')){
+      const q=quests[Number(key.slice(6))];
+      if(q&&world.questTrail(q.guildId)){closePanel();say(q.title+' · 足元の光をたどってください');}
+      return;
+    }
     if(key.startsWith('retry-'))return stationPanel(key.slice(6));
     const post=key.startsWith('post-')?bookRows[Number(key.slice(5))]:null;
     if(preview){
@@ -228,6 +235,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
     }catch{say('開けませんでした。ログイン状態を確認してください。');}
   }
   function productPanel(id){
+    if(String(id).startsWith('publication:')){const i=bookRows.findIndex(b=>b.id===id.slice(12));if(i>=0)openService('post-'+i);return;}
     if(String(id).startsWith('district:')){stationPanel(id.slice(9));return;}
     if(playOf(id)){play(playOf(id));return;}
     const owner=ownerOf(id);if(owner)shop=owner;
@@ -374,9 +382,10 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
         mainSign:main.storeType==='schoolpark_virtual'?'SCHOOLPARK OFFICIAL STORE':main.name,sideSign:side?.name||'',
         time,season,day:today,view:viewPref,plays:playable?PLAYS.map(([id,title])=>[id,title]):[],onSelect:productPanel,onFocus:id=>{
         focusedProduct=id;
+        const special=String(id||'').startsWith('publication:')?bookRows.find(b=>b.id===id.slice(12))?.title:stations.find(s=>'district:'+s[0]===id)?.[1];
         const game=playable&&playTitle(playOf(id));
-        const p=game?null:ownerOf(id)?.products.find(p=>p.id===id);pick.hidden=!(p||game)||!panel.hidden;
-        if(game)pick.textContent=game+' で遊ぶ ↗';else if(p)pick.textContent=p.name+' を見る ↗';
+        const p=game?null:ownerOf(id)?.products.find(p=>p.id===id);pick.hidden=!(p||game||special)||!panel.hidden;
+        if(special)pick.textContent=special+' を開く';else if(game)pick.textContent=game+' で遊ぶ ↗';else if(p)pick.textContent=p.name+' を見る ↗';
         showArcade();showWish();showStall();
       },onNear:where=>{nearby=String(where||'').startsWith('district:')?where.slice(9):'';updateStation();nearArcade=where==='arcade';nearWish=where==='wish';nearStall=String(where||'').startsWith('stall:')?where.slice(6):'';showArcade();showWish();showStall();},onLost:()=>{load.hidden=false;load.innerHTML='3D描画が中断しました。<button type="button" data-shop="retry">再開する</button>';}});
       load.hidden=true;root.dataset.view=viewPref;root.dataset.season=season;setWeather(weatherPref);world.focus();
