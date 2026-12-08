@@ -91,6 +91,14 @@
       c.appendChild(el('ol', { class: 'steps', 'aria-label': 'WIL の7段階（柔軟に使う）' },
         S.WIL_STAGES.map(function (x) { return el('li', { text: x }); })));
     }
+    if (s.id === 'reizo') {
+      c.appendChild(el('ul', { class: 'steps', 'aria-label': '専門AI（10種・段階提供）' },
+        S.AI_AGENTS.map(function (a) { return el('li', {}, [document.createTextNode(a.name.replace(' Agent', '')), el('i', { text: a.ja })]); })));
+    }
+    if (s.id === 'passport') {
+      c.appendChild(el('ul', { class: 'steps', 'aria-label': 'Passport の10分類' },
+        S.PASSPORT_10.map(function (x) { return el('li', {}, [document.createTextNode(x.en), el('i', { text: S.stateOf(x.state).label })]); })));
+    }
     if (s.note) c.appendChild(el('p', { class: 'note', text: s.note }));
     const keys = (s.entries || []).filter(function (k) { return ENTRY[k]; });
     if (keys.length) {

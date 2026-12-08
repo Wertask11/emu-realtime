@@ -114,3 +114,30 @@ test('ホームの「これからの予定」：今日以降を日付順に3件�
   assert.deepEqual(got.map(x => x.title), ['冬の投稿', 'カフェ会 の会', '屋台の夜']);
   assert.equal(got[0].date, '2026-12-08', '期間中のお知らせは今日の日付で並べる');
 });
+
+test('Passport の10分類と専門AI 10種（第6章）', () => {
+  assert.deepEqual(S.PASSPORT_10.map(x => x.en), ['Identity', 'Experience', 'Knowledge & Wisdom', 'Skills', 'Achievements',
+    'Credentials', 'Contribution', 'Portfolio', 'Endorsements', 'Rights']);
+  S.PASSPORT_10.forEach(x => {
+    if (x.state === 'available') assert.ok(x.page >= 1 && x.page <= 3, x.id + ' は記録のあるページを持つ');
+    else assert.equal(x.page, 0, x.id + ' は準備中なのにページへ移れる');
+  });
+  assert.equal(S.AI_AGENTS.length, 10);
+  assert.equal(S.AI_AGENTS[9].id, 'orchestrator');
+});
+
+test('Passport の10の記録は、承認前の本番では出さない', () => {
+  const vm = require('node:vm');
+  const a = INDEX.indexOf('function _spp2027TenHtml() {');
+  const b = INDEX.indexOf('const SPP_PAGES = [');
+  const run = enabled => {
+    const ctx = vm.createContext({ window: { SpServices2027: Object.assign({}, S, { enabled: () => enabled }) },
+      SpServices2027: Object.assign({}, S, { enabled: () => enabled }), String });
+    vm.runInContext(INDEX.slice(a, b) + ';this.f=_spp2027TenHtml;', ctx);
+    return ctx.f();
+  };
+  assert.equal(run(false), '');
+  const html = run(true);
+  assert.equal((html.match(/class="spp10-item"/g) || []).length, 10);
+  assert.equal((html.match(/ disabled>/g) || []).length, 5, '準備中の5分類は押せない');
+});

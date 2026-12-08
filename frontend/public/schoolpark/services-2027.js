@@ -74,6 +74,36 @@
     { id: 'hybrid', label: 'ハイブリッド' }
   ];
 
+  /* Passport の10分類（第6章）。どこに記録があるか（page＝パスポートのページ番号）と、いまの提供状況。
+     単一のスコアにしない。外部証明は条件付き。個人情報を無条件でチェーンに書かない。 */
+  const PASSPORT_10 = [
+    { id: 'identity', en: 'Identity', ja: '本人・ID', state: 'available', page: 1 },
+    { id: 'experience', en: 'Experience', ja: '経験（完走したクエスト）', state: 'available', page: 2 },
+    { id: 'knowledge', en: 'Knowledge & Wisdom', ja: '知識と知恵', state: 'available', page: 2 },
+    { id: 'skills', en: 'Skills', ja: 'スキル', state: 'preparing', page: 0 },
+    { id: 'achievements', en: 'Achievements', ja: '達成（完走の証明書）', state: 'available', page: 2 },
+    { id: 'credentials', en: 'Credentials', ja: '資格・外部の証明', state: 'preparing', page: 0 },
+    { id: 'contribution', en: 'Contribution', ja: '貢献（渡した価値）', state: 'available', page: 3 },
+    { id: 'portfolio', en: 'Portfolio', ja: 'ポートフォリオ', state: 'preparing', page: 0 },
+    { id: 'endorsements', en: 'Endorsements', ja: '推薦', state: 'preparing', page: 0 },
+    { id: 'rights', en: 'Rights', ja: '権利（パス・チケットなど）', state: 'partial', page: 0 }
+  ];
+
+  /* 冷蔵庫くんの専門AI（10種。第6章・Q7-12）。段階提供。いまは「聞く・頼む」の中で応える。
+     重要な操作は人が承認する。 */
+  const AI_AGENTS = [
+    { id: 'research', name: 'Research Agent', ja: '調べる' },
+    { id: 'learning', name: 'Learning Agent', ja: '学ぶ' },
+    { id: 'work', name: 'Work Agent', ja: '働く' },
+    { id: 'creative', name: 'Creative Agent', ja: 'つくる' },
+    { id: 'business', name: 'Business Agent', ja: '事業' },
+    { id: 'developer', name: 'Developer Agent', ja: '開発' },
+    { id: 'city', name: 'City Agent', ja: 'City' },
+    { id: 'society', name: 'Society Agent', ja: '社会' },
+    { id: 'personal', name: 'Personal Agent', ja: 'わたし' },
+    { id: 'orchestrator', name: 'Orchestrator Agent', ja: 'まとめ役' }
+  ];
+
   const BUSINESSES = [
     {
       id: 'school', name: 'SCHOOL', ja: '探究・実践事業', guild: 'school',
@@ -194,7 +224,7 @@
   function byId(id) { return all().concat(BRANDS).find(function (s) { return s.id === id; }) || null; }
   function stateOf(id) { return STATE[id] || STATE.preparing; }
 
-  const api = { STATE, RELEASE, enabled, METHOD, WIL_STAGES, ACTIVITY_MODES, BUSINESSES, BRANDS, all, counted, byId, stateOf };
+  const api = { STATE, RELEASE, enabled, PASSPORT_10, AI_AGENTS, METHOD, WIL_STAGES, ACTIVITY_MODES, BUSINESSES, BRANDS, all, counted, byId, stateOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SpServices2027 = api;
 })(typeof window !== 'undefined' ? window : this);

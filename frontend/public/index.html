@@ -23710,6 +23710,7 @@ async function openSpPassport() {
     + 'ここに出るのは、実際に確かめられたことだけです。</p>'
     + '</div>'
     + '</div>'
+    + _spp2027TenHtml()
     + '</div>'
 
     /* ───── 2ページ目：私は何をしてきたのか ───── */
@@ -24328,6 +24329,26 @@ window.addEventListener('resize', _sppUpdateMore);
 
 /* 3ページぶんの見出し。めくりのボタンの文字もここから作る。
    ページを足すときは、この並びに1行足せばよい。 */
+/* 2027：Passport の10分類（第6章）。どこに記録があるかの見取り図。承認前は Preview のみ。
+   ひとつのスコアにまとめない。記録が無い分類は「準備中」と書き、推測で埋めない。 */
+function _spp2027TenHtml() {
+  let on = false;
+  try { on = !!(window.SpServices2027 && SpServices2027.enabled()); } catch (_) {}
+  if (!on) return '';
+  const esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  return '<section class="spp10" aria-labelledby="spp10Title">'
+    + '<p class="spp-leaf-head" id="spp10Title">Passport の10の記録</p>'
+    + '<p class="spp-note" style="margin:0 0 8px">あなたの経験と信用を、10の分類で持ち運びます。ひとつの点数にはまとめません。</p>'
+    + '<ol class="spp10-list">'
+    + SpServices2027.PASSPORT_10.map(function (x, i) {
+        const st = SpServices2027.stateOf(x.state);
+        const go = x.page ? ' onclick="spPassportGoPage(' + x.page + ')"' : ' disabled';
+        return '<li><button type="button" class="spp10-item"' + go + '>'
+          + '<i>' + String(i + 1).padStart(2, '0') + '</i><b>' + esc(x.en) + '</b><span>' + esc(x.ja) + '</span>'
+          + '<em class="spp10-st ' + st.tone + '">' + esc(x.page ? 'PAGE ' + x.page : st.label) + '</em></button></li>';
+      }).join('')
+    + '</ol></section>';
+}
 const SPP_PAGES = [
   { id: 'sppPage1', label: '私は誰なのか' },
   { id: 'sppPage2', label: '私は何をしてきたのか' },
