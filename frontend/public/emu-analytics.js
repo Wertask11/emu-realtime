@@ -26,7 +26,15 @@
     /* 11/7 投稿の入口をひとつに。数・はい/いいえ・決まった語だけ（本文・題名・分類名・検索語は送らない） */
     post_details: { stage: ['open','attached','attach_failed'], facet_count: 'count', ai_consent: 'boolean' },
     post_after_save: { kind: ['publish','draft','schedule'], action: ['library','write','close'] },
-    post_entry_redirect: { from: ['lab'] }
+    post_entry_redirect: { from: ['lab'] },
+    /* 2027：SchoolPark の事業とサービスの画面。どのサービスのどの入口を押したかだけ（決まった語だけ） */
+    sp2027_services_view: { from: ['nav','home','menu','direct'] },
+    sp2027_service_entry: {
+      service: ['bridge','quest','wil','craft','method','journey','lounge','moments','studio','space','festival',
+                'emuer','passport','wallet','dao','pay','partner','finance','reizo','ai-market','api','next','research',
+                'camellia','heartoo'],
+      entry: ['knowledgeLab','knowledgeText','questBoard','guildHall','city','calendar','passport','wallet','reizoAsk','reizoRequest']
+    }
   };
   const get = (storage, key) => { try { return storage.getItem(key); } catch (_) { return null; } };
   const put = (storage, key, value) => { try { storage.setItem(key,value); return true; } catch (_) { return false; } };

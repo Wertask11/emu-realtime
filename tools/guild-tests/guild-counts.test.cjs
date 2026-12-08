@@ -258,7 +258,11 @@ test('押した瞬間に先へ出し、だめなら戻す', () => {
   const src = toggle();
   const flip = src.indexOf('_spGuildApplyLocal(guildId, kind, !wasMine, app)');
   const back = src.indexOf('_spGuildApplyLocal(guildId, kind, wasMine, app)');
-  const write = src.indexOf('fb.setDoc(ref');
+  /* 2027：書くところは _spGuildWriteMine に分けた（新3ギルドは新・旧の置き場を扱うため） */
+  const write = src.indexOf('_spGuildWriteMine(');
+  const helper = INDEX.slice(INDEX.indexOf('async function _spGuildWriteMine('),
+                             INDEX.indexOf('window.spGuildToggle = async function'));
+  assert.ok(helper.includes('fb.setDoc(ref'), '書くところが見つかりません');
   assert.ok(flip > 0, '押しても画面が動かない');
   assert.ok(flip < write, '書き終わるまで待ってから画面を動かしている');
   assert.ok(back > write, 'だめだったときに元へ戻していない');

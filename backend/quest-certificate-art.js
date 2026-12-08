@@ -17,7 +17,11 @@ const ART = {
   work:    { glow: "#C9A86A", deep: "#3A2E1C", ink: "#F3E6C8" },
   play:    { glow: "#F08A4B", deep: "#4A2412", ink: "#FFE2CC" },
   connect: { glow: "#E0607F", deep: "#4A1724", ink: "#FFD9E2" },
-  web3:    { glow: "#8C7CF0", deep: "#241C52", ink: "#E3DEFF" }
+  web3:    { glow: "#8C7CF0", deep: "#241C52", ink: "#E3DEFF" },
+  /* 2027：新3ギルド。旧ギルドの色を受け継ぐ（SCHOOL←LEARN、PARK←PLAY、SOCIETY←WEB3） */
+  school:  { glow: "#3FB57E", deep: "#0E3B2B", ink: "#CFF2DE" },
+  park:    { glow: "#F08A4B", deep: "#4A2412", ink: "#FFE2CC" },
+  society: { glow: "#8C7CF0", deep: "#241C52", ink: "#E3DEFF" }
 };
 const NONE = { glow: "#A8A090", deep: "#2A2822", ink: "#EEE9DD" };
 

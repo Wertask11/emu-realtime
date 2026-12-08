@@ -38,7 +38,7 @@
   };
   const TEXT_THEMES = { money: "マネーリテラシー", net: "ネットリテラシー", life: "ライフリテラシー", blue: "ブルーファイル" };
   /* ギルドは5つ（schoolpark/guild-store.js と同じ ID）。議題を出すときに、発見の中身からおすすめを選ぶ（11/18 オーナー） */
-  const GUILDS = [
+  const GUILDS5 = [
     { id: "learn", short: "LEARN", concept: "知識を、やってみるに変える。", fields: ["field-education"],
       words: ["学", "勉強", "教育", "授業", "資格", "試験", "習慣", "知識", "練習", "読書", "探究", "子ども", "先生"] },
     { id: "work", short: "WORK", concept: "貢献を、仕事と次の機会へ。", fields: ["field-work", "field-business", "field-sales", "field-food", "field-money"],
@@ -50,6 +50,19 @@
     { id: "web3", short: "WEB3", concept: "信用・価値・実績を持ち運べる社会基盤をつくる。", fields: ["field-it", "field-law"],
       words: ["Web3", "ブロックチェーン", "NFT", "DAO", "トークン", "暗号", "ウォレット", "EMUER", "Passport", "パスポート", "信用", "証明", "デジタル", "AI", "IT"] },
   ];
+  /* 2027：新3ギルドの表示では、おすすめも SCHOOL・PARK・SOCIETY から選ぶ（旧5ギルドの手がかりを合わせて使う） */
+  const GUILDS = (() => {
+    let three = false;
+    try { three = !!(window.SpGuildStore && window.SpGuildStore.isThree()); } catch (e) {}
+    if (!three) return GUILDS5;
+    const next = (window.SpGuildStore && window.SpGuildStore.NEXT) || [];
+    const map = (window.SpGuildStore && window.SpGuildStore.LEGACY_TO_NEXT) || {};
+    return next.map((n) => {
+      const olds = GUILDS5.filter((g) => map[g.id] === n.id);
+      return { id: n.id, short: n.short, concept: n.concept,
+        fields: [].concat(...olds.map((g) => g.fields)), words: [].concat(...olds.map((g) => g.words)) };
+    });
+  })();
   const MESSAGES = {
     AI_DISABLED: "掛け合わせは、いま準備中です。少し待ってから試してね。",
     AI_STOPPED: "掛け合わせは、いま準備中です。少し待ってから試してね。",

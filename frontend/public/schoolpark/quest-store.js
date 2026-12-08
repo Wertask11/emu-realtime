@@ -180,6 +180,37 @@
     } catch (e) { return null; }
   }
 
+  /* ───── 2027：活動のかたち（全12章 Q7-7） ─────
+     現実／オンライン／ハイブリッド、地域・場所・条件、無料／有料／報酬。
+     どれも任意。入っていないクエスト（これまでのもの）は、何も出さない（推測で埋めない）。
+     金額は書かない（料金は Pricing Master で決める）。Emu 未登録の人を現実の活動から排除しない。 */
+  const ACTIVITY_MODES = { online: 'オンライン', offline: '現実', hybrid: 'ハイブリッド' };
+  const ACTIVITY_FEES = { free: '無料', paid: '有料', reward: '報酬あり', undecided: '未定' };
+  function _clip(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n); }
+  function normalizeActivity(a) {
+    if (!a || typeof a !== 'object') return null;
+    const mode = Object.prototype.hasOwnProperty.call(ACTIVITY_MODES, a.mode) ? a.mode : '';
+    if (!mode) return null;
+    return {
+      mode: mode,
+      area: _clip(a.area, 60),
+      place: _clip(a.place, 120),
+      fee: Object.prototype.hasOwnProperty.call(ACTIVITY_FEES, a.fee) ? a.fee : '',
+      conditions: _clip(a.conditions, 300)
+    };
+  }
+  function activityView(q) {
+    const a = normalizeActivity(q && q.activity);
+    if (!a) return { show: false, mode: '', where: '', fee: '', conditions: '' };
+    return {
+      show: true,
+      mode: ACTIVITY_MODES[a.mode],
+      where: [a.area, a.place].filter(Boolean).join('・'),
+      fee: a.fee ? ACTIVITY_FEES[a.fee] : '',
+      conditions: a.conditions
+    };
+  }
+
   /* クエストを出す。番号は data に入れて渡す（series / questNumber / branch / stage）。
 
      クエスト本体と予約札を、1つの取引でいっしょに作る。
@@ -206,6 +237,9 @@
       branch: branch,
       stage: stage
     });
+    /* 活動のかたちは、決まった形に整えてから置く。無ければ欄ごと置かない */
+    const activity = normalizeActivity(data.activity);
+    if (activity) body.activity = activity; else delete body.activity;
 
     return await fb.runTransaction(db, async function (tx) {
       if ((await tx.get(reserve)).exists()) throw new Error('QUEST_NUMBER_TAKEN');
@@ -220,7 +254,8 @@
     seriesName, branchName, seriesOf, isSpecial, seriesTag,
     isValidSeries, isValidNumber, isValidBranch, isValidStage,
     numberKey, numberKeyOf, takenNumbers,
-    label, fullLabel, isFounder, sections, createQuest, compare
+    label, fullLabel, isFounder, sections, createQuest, compare,
+    ACTIVITY_MODES, ACTIVITY_FEES, normalizeActivity, activityView
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SpQuestStore = api;
