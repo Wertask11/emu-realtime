@@ -5657,6 +5657,15 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
     <div class="eth-tabs" data-tour="emu-tabs" role="navigation" aria-label="Emu for SchoolPark"><button type="button" class="eth-tab" id="emuFeedTab" data-unified-view="read" onclick="showEmuFeed()">知識を読む</button><button type="button" class="eth-tab" id="emuRequestsTab" data-unified-view="search" onclick="showEmuRequests()">知識を探す</button><button type="button" class="eth-tab" id="emuPracticeTab" data-unified-view="practice" onclick="showEmuPractice()">知識を試す</button><button type="button" class="eth-tab" id="emuWisdomTab" data-unified-view="wisdom" onclick="showEmuWisdom()">知恵ライブラリ</button><button type="button" class="eth-tab" id="emuCityTab" data-unified-view="city" onclick="showEmuCity()">City</button><button type="button" class="eth-tab" id="emuServicesTab" data-sp2027 hidden onclick="openSpServices('nav')">SchoolPark</button></div>
   </div>
 
+  <!-- 2027：ホームの3事業の入口（全12章 Q7-3「3事業の入口」）。承認前は Preview のみ（data-sp2027）。
+       「知識を読む」を開いているときだけ出す。残高・課金・順位は出さない。押すと事業とサービスの画面へ -->
+  <nav id="sp2027Home" class="sp27h" data-sp2027 hidden aria-label="SchoolPark の3つの事業">
+    <button type="button" class="sp27h-card" style="--c:#0F5C3F" onclick="openSpServices('home','school')"><b>SCHOOL</b><span>自分で考え、自分で生きる力を。</span><i>探究・実践｜Quest・WIL・Knowledge Lab</i></button>
+    <button type="button" class="sp27h-card" style="--c:#C2703D" onclick="openSpServices('home','park')"><b>PARK</b><span>世界を、もっと遊べる場所に。</span><i>遊び・交流｜City・集まり・イベント</i></button>
+    <button type="button" class="sp27h-card" style="--c:#3B382F" onclick="openSpServices('home','society')"><b>SOCIETY</b><span>新しい社会を、ここから。</span><i>信用・経済・AI｜Passport・EMUER・冷蔵庫くん</i></button>
+    <button type="button" class="sp27h-all" onclick="openSpServices('home')">20のサービスを見る →</button>
+  </nav>
+
   <!-- 「今日のEmu」の中身。2026-10-07 にパソコンからも無くした（スマホはその前に無くした）。
        開く入口は無く、どの幅でも CSS で隠している。
        要素を残しているのは、残高の欄（#emuTodayBalance）を左の EMUER 表示（#esnBalance）と

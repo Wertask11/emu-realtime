@@ -90,3 +90,14 @@ body.emu-practice-open #emuTodayHome .eth-subtitle[data-i18n="home.subtitle"] { 
 
 /* 2027：承認前の新しい入口（data-sp2027）は、hidden のときは必ず隠す（ほかの display 指定に負けない） */
 [data-sp2027][hidden]{display:none!important}
+/* 2027：ホームの3事業の入口（#sp2027Home）。「知識を読む」のときだけ出す */
+.sp27h{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;margin:12px 0 4px;align-items:stretch}
+body:not(.emu-knowledge-open) .sp27h{display:none}
+.sp27h-card{appearance:none;text-align:left;border:1px solid #e7e2d6;border-top:4px solid var(--c);background:#fffdf9;border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;color:var(--emu-ink);display:flex;flex-direction:column;gap:2px;min-width:0}
+.sp27h-card:hover{border-color:var(--c)}
+.sp27h-card b{color:var(--c);letter-spacing:.08em;font-size:15px}
+.sp27h-card span{font-size:13px;font-weight:700;line-height:1.5}
+.sp27h-card i{font-style:normal;font-size:11px;color:#6e695c;line-height:1.5}
+.sp27h-all{appearance:none;border:1.5px solid var(--emu-brand-border);background:var(--emu-brand-soft);color:#954600;font:inherit;font-weight:700;font-size:13px;border-radius:12px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+@media(max-width:900px){.sp27h{grid-template-columns:repeat(3,minmax(0,1fr))}.sp27h-all{grid-column:1/-1;justify-self:end}}
+@media(max-width:560px){.sp27h{display:flex;overflow-x:auto;scrollbar-width:none;margin:8px -16px 2px;padding:0 16px}.sp27h::-webkit-scrollbar{display:none}.sp27h-card{flex:0 0 72%}.sp27h-all{flex:none;align-self:center}}
