@@ -60,7 +60,7 @@ export function createAtmosphere(T, kit, mode = 'day') {
     const map = texture((c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); for (const [at, color] of stops) g.addColorStop(at, color); c.fillStyle = g; c.fillRect(0, 0, w, h); }, 16, 512);
     // 空は細かい模様が無いので、補間は最小限でいい（描くのが軽くなる）
     map.anisotropy = 1; map.generateMipmaps = false; map.minFilter = 1006;
-    const dome = add(new T.SphereGeometry(180, 24, 16), basic('#ffffff', { map, side: 1, fog: false }), 0, 0, 0, sky);
+    const dome = add(new T.SphereGeometry(345, 36, 24), basic('#ffffff', { map, side: 1, fog: false }), 0, 0, 0, sky);
     dome.renderOrder = 3; return dome; // 空はいちばん最後（見えているところだけ塗る）
   }
   function atmosphere(background, fogNear, fogFar) {
@@ -288,7 +288,7 @@ export function createAtmosphere(T, kit, mode = 'day') {
       }
       tickers.push((time) => { if (!reduced) holder.rotation.y = time * speed; });
     }
-    clouds(26, [48, 150], [-16, -5], 8, .006); clouds(12, [42, 140], [22, 60], 7, -.004); clouds(6, [26, 40], [9, 16], 2.2, .012);
+    clouds(26, [130, 215], [-32, -22], 8, .006); clouds(12, [115, 190], [49, 70], 7, -.004); clouds(6, [26, 40], [9, 16], 2.2, .012);
 
     // 遠くに浮かぶ島々。小さな家と木、いくつかは滝つき。
     const fall = texture((c, w, h) => { c.clearRect(0, 0, w, h); for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(255,255,255,${.25 + rnd() * .6})`; c.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 3, 20 + rnd() * 60); } }, 64, 256);

@@ -181,12 +181,12 @@ export function createBridge(parent, app) {
     async openDistrictService(id, postId) {
       await allowNavigation();
       switch(id){
-        case 'lab': return parent.openEmuKnowledgeLab('search',postId?{post:postId}:{});
+        case 'lab': return parent.openEmuKnowledgeLab('library',postId?{post:postId}:{});
         case 'text': return parent.openSpRoom('/admin/room1/index.html','Knowledge Text');
         case 'guild': leaveForExisting(); return app.go('logs')();
         case 'calendar': return parent.spCalendarOpen();
-        case 'wallet': return parent.document.getElementById('myWalletButton')?.click() ?? undefined;
-        case 'reizo': return parent.spReizoOpen();
+        case 'wallet': {const button=parent.document.getElementById('myWalletButton');return button?button.click():parent.showEmuValueProfile();}
+        case 'reizo': return parent.ReizoMode?.open?parent.ReizoMode.open('city'):parent.spReizoOpen();
         case 'services': return parent.openSpRoom('/schoolpark/services.html','SchoolParkの事業');
         default: throw Error('UNKNOWN_DESTINATION');
       }
