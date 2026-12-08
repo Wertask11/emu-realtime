@@ -1,3 +1,4 @@
+import { furnish } from './interiors.js';
 import * as T from '../vendor/city-three.min.js';
 import {HUB,PAVILION,TAU,RAMP_IN,RAMP_OUT,rampHeight,polar,nearestFloor,inDistrict} from './layout.js';
 
@@ -12,7 +13,7 @@ export function createDistrict(scene,{woodMap,time}) {
     terra:color('#b66d4c'), stone:color('#d8d4cc'), ivory:color('#f4f0e8'),
     brass:color('#856947',{roughness:.35,metalness:.5}),
     glass:color('#83bdd7',{transparent:true,opacity:.20,depthWrite:false,roughness:.1}),
-    blue:color('#325483',{transparent:true,opacity:.65,depthWrite:false}),
+    blueBook:color('#425674'),blue:color('#325483',{transparent:true,opacity:.65,depthWrite:false}),
     green:color('#67865b'), leaf:color('#829b66'), bark:color('#745239'),
     amber:color('#f2ce91',{emissive:'#ffbd60',emissiveIntensity:night?1.1:.24}),
     shade:color('#504035'),water:color('#669aa1',{roughness:.18,metalness:.25})
@@ -122,5 +123,7 @@ export function createDistrict(scene,{woodMap,time}) {
     }
   }
   flush();
-  return {...kit,hub,pavilion,blocked,floor,inDistrict};
+  const district={...kit,hub,pavilion,blocked,floor,inDistrict};
+  Object.assign(district,furnish(district));
+  return district;
 }
