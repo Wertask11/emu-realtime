@@ -279,6 +279,16 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
   const viewCam=new T.PerspectiveCamera(60,1,.08,520);
   let viewMode=startView==='third'?'third':'first',snapView=true,cameraReach=1,pace='stop',aimDistance=6,aimFrame=0,bob=0,runBlend=0;
   const avatar=buildAvatar(T,{disposables});scene.add(avatar.group);avatar.show(viewMode==='third');
+  const peerModels=new Map();
+  function showPeers(peers){
+    const live=new Set(peers.map(p=>p.id));
+    for(const [id,g] of peerModels)if(!live.has(id)){scene.remove(g);peerModels.delete(id);}
+    for(const p of peers){
+      let g=peerModels.get(p.id);
+      if(!g){g=avatar.group.clone(true);g.traverse(o=>{o.raycast=()=>{};});scene.add(g);peerModels.set(p.id,g);}
+      g.visible=true;g.position.set(p.x,p.height,p.z);g.rotation.y=p.yaw;
+    }
+  }
   const roofs=[{minX:-5.3,maxX:5.3,minZ:-8.3,maxZ:4.3}];
   if(sideSign)roofs.push({minX:-5.3+SIDE_X,maxX:5.3+SIDE_X,minZ:-8.3,maxZ:4.3});
   if(plays.length)roofs.push({minX:ARCADE.x-2.1,maxX:ARCADE.x+2.1,minZ:ARCADE.z-2.9,maxZ:ARCADE.z+2.9});
@@ -524,6 +534,7 @@ export function createWorld(canvas, { products = [], sideProducts = [], mainSign
   document.addEventListener('visibilitychange',()=>{release();if(document.hidden){cancelAnimationFrame(raf);raf=0;}else start();},options);
   canvas.style.cursor='grab';canvas.dataset.navigation='idle';canvas.dataset.view=viewMode;resize();waypoint(sideSign?'streetBoth':'street');start();
   return {
+    showPeers,getPose(){return {x:camera.position.x,z:camera.position.z,height:groundHeight,yaw};},
     setPublicBooks:activity.publicBooks,questTrail:activity.questTrail,waypoint, toggleSeat(){const x=camera.position.x-18,z=camera.position.z-113;if(Math.abs(x)>5||z< -18||z>2)return false;seated=!seated;cancelWalk();return seated;}, selectCenter, focusProduct,
     focus(){canvas.focus({preventScroll:true});},
     /* run … スティックを外側まで倒したとき（走る） */

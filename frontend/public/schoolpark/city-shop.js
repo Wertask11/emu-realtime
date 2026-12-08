@@ -1,3 +1,4 @@
+import {presenceSession} from './district/presence.js';
 import {stations,publishedBooks} from './district/stations.js';
 import { destinations } from './district/layout.js';
 import { cityTime, CITY_TIME_LABEL, cityDay, citySeason } from './city-time.js';
@@ -60,6 +61,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
       <div class="cs-menu-row"><button type="button" data-shop="products">商品を見る</button>${onPlay&&!preview?'<button type="button" data-shop="plays">遊ぶ</button>':''}<button type="button" data-shop="help">歩き方</button></div>
       <p class="cs-menu-h">行き先</p>
       <div class="cs-menu-grid"><button type="button" data-shop="waypoint" data-value="entrance">入店する ↗</button><button type="button" data-shop="waypoint" data-value="shelves">商品棚</button><button type="button" data-shop="waypoint" data-value="counter">カウンター</button>${onPlay&&!preview?'<button type="button" data-shop="waypoint" data-value="arcade">あそび場</button>':''}<button type="button" data-shop="waypoint" data-value="plaza">${timeLabel.plaza}</button><button type="button" data-shop="waypoint" data-value="wish">${wishText.place}</button>${time==='night'?'<button type="button" data-shop="waypoint" data-value="yatai">縁日の屋台</button>':''}<button type="button" data-shop="waypoint" data-value="neighbor" hidden>となりのお店</button></div>
+      <button type="button" data-shop="social" hidden>近くの人と歩く</button>
       <p class="cs-menu-h">南地区へ移動</p>
       <div class="cs-menu-grid">${Object.entries(destinations).map(([key,[name]])=>`<button type="button" data-shop="waypoint" data-value="${key}">${name}</button>`).join('')}</div>
       <p class="cs-menu-h">天気 <small class="cs-weather-now"></small></p>
@@ -81,6 +83,20 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
      両方出すときは、狙った台のボタンを大きいボタンのすぐ上に積む（cs-stacked） */
   let nearby='',bookRows=[];
   const stationButton=root.querySelector('.cs-district-action');
+  const socialButton=root.querySelector('[data-shop=social]');
+  fetch('/api/city-preview-presence',{signal:abort.signal,credentials:'omit'})
+    .then(r=>r.ok?r.json():null).then(d=>{if(d?.enabled)socialButton.hidden=false;}).catch(()=>{});
+  const social=presenceSession({pose:()=>world?.getPose(),display:list=>world?.showPeers(list),
+    status:(state,n)=>{socialButton.textContent=state==='active'?'交流中 · 近くに'+n+'人':'近くの人と歩く';
+      if(state==='offline')say('交流が切れました。メニューから再参加できます。');}});
+  window.addEventListener('pagehide',()=>social.leave(),listener);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&social.active){social.leave();socialButton.textContent='近くの人と歩く';}},listener);
+  function socialPanel(){
+    const hide=social.peers.map(p=>service('block-'+p.id,'近くの人 '+p.id.slice(0,4)+' を非表示')).join('');
+    showPanel('<h3>近くの人と歩く</h3><p>参加中だけ、3Dの位置と向きを匿名で共有します。近くの同じ階の人に姿が見えます。退出すると共有を終了します。</p>'+
+      service(social.active?'leave':'join',social.active?'交流から退出':'位置と向きの共有に参加')+hide+
+      (social.active&&!preview?service('report','運営に相談・通報する'):''));
+  }
   function updateStation(){
     const s=stations.find(row=>row[0]===nearby);
     stationButton.hidden=!s||!panel.hidden||!menu.hidden;
@@ -183,7 +199,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
   function say(message){clearTimeout(toastTimer);toast.textContent=message;toast.hidden=false;toastTimer=setTimeout(()=>{toast.hidden=true;},6000);}
   function showPanel(html){openMenu(false);resetStick();wishButton.hidden=true;stallButton.hidden=true;delete panel.dataset.kind;panel.innerHTML=`<button type="button" class="cs-panel-close" data-shop="panel-close" aria-label="商品パネルを閉じる">×</button>${html}`;panel.scrollTop=0;panel.hidden=false;world?.pause(true);pick.hidden=true;showArcade();updateStation();panel.querySelector('button')?.focus({preventScroll:true});}
   function closePanel(){request++;busy=false;panel.hidden=true;panel.innerHTML='';delete panel.dataset.kind;selected=null;world?.pause(false);showArcade();showWish();showStall();updateStation();world?.focus();}
-  function destroy(){if(closed)return;closed=true;request++;loadNumber++;abort.abort();clearTimeout(toastTimer);world?.destroy();world=null;root.remove();priorFocus?.isConnected&&priorFocus.focus?.({preventScroll:true});onClose();}
+  function destroy(){if(closed)return;closed=true;social.leave();request++;loadNumber++;abort.abort();clearTimeout(toastTimer);world?.destroy();world=null;root.remove();priorFocus?.isConnected&&priorFocus.focus?.({preventScroll:true});onClose();}
   const service=(id,label)=>`<button class="cs-secondary" type="button" data-shop="service" data-value="${esc(id)}">${esc(label)}</button>`;
   async function stationPanel(id){
     const row=stations.find(s=>s[0]===id);if(!row)return;
@@ -212,6 +228,10 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
 
   }
   async function openService(key){
+    if(key==='join'){closePanel();await social.join();return;}
+    if(key==='leave'){social.leave();socialButton.textContent='近くの人と歩く';closePanel();return;}
+    if(key.startsWith('block-')){social.block(key.slice(6));socialPanel();return;}
+    if(key==='report'){bridge.openContact('general');return;}
     if(key.startsWith('trail-')){
       const q=quests[Number(key.slice(6))];
       if(q&&world.questTrail(q.guildId)){closePanel();say(q.title+' · 足元の光をたどってください');}
@@ -319,6 +339,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
     const b=e.target.closest('[data-shop]');if(!b||b.disabled)return;
     const action=b.dataset.shop,value=b.dataset.value;
     if(action==='menu'){openMenu(menu.hidden);updateStation();return;}
+    if(action==='social')return socialPanel();
     if(action==='station')return stationPanel(nearby);
     if(action==='service')return openService(value);
     if(action==='weather'){setWeather(value);return;}
