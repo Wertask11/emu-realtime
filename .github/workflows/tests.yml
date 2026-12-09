@@ -44,3 +44,4 @@ jobs:
           tools/guild-tests/flow.test.cjs
           tools/sp2027-tests/services.test.cjs
           tools/sp2027-tests/activity.test.cjs
+          tools/city-district-tests/walk.test.cjs

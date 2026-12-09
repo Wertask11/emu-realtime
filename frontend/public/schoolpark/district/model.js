@@ -147,7 +147,8 @@ export function buildModel(scene, { lite = false } = {}) {
    // 多目的大階段（10段×0.5m, 方位205–245°）
    for(let i=0;i<10;i++){const r=10+1.2*i,y=.5*(i+1);add(g,ring(r,22,0,y,205,245),M.oak,{walk:1});add(g,ring(r-.02,r+.05,y-.07,y-.02,205,245),M.glow,{cast:false});}
    add(g,ring(22,26.5,4.45,5,213,237),M.oak,{walk:1});
-   for(const b of [212.6,237.4]){add(g,ring(22,26.5,5,6.1,b-.15,b+.15),M.glass,{coll:1});}
+   /* Emu: 踊り場の両端の手すり（方位212.6°・237.4°、R22–26.5）はスロープの2周目（2F→3F）を横切ってふさいでいた
+     （設計の検証も 1F→2F と 3F→4F だけ）。2周目は踊り場と同じ高さ（+5.2〜5.5m）を通るので落ちる段差は無い。外す */
    // 光の柱・ブリッジ・星空デッキ（SKY層 +24m）
    add(g,ring(15,22.2,14.5,15,195,205),M.oak,{walk:1});
    const [cx,cz]=pol(14,200);const col=add(g,new THREE.CylinderGeometry(1.4,1.4,9.5,32,1,true).translate(cx,19.6,cz),M.beam,{cast:false});starCol={x:cx,z:cz};

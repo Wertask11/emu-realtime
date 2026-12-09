@@ -426,7 +426,7 @@ function frame() {
   for (const p of pods) p.o.position.y = p.y + Math.sin(T * .6 + p.ph) * .35;
   if (constellation) constellation.rotation.y = T * .01;
   if (tour) controls.update(); else walkStep(dt);
-  if (!tour && frameN % 8 === 0) { let best = null, bd = 1e9; for (const h of HOT) { const d = Math.hypot(av.p.x - h.x, av.p.z - h.z); if (d < h.r && Math.abs(av.p.y - h.y) < h.dy && d < bd) { bd = d; best = h; } }
+  if (!tour && T - (frame.nearAt || 0) > .12) { frame.nearAt = T; let best = null, bd = 1e9; for (const h of HOT) { const d = Math.hypot(av.p.x - h.x, av.p.z - h.z); if (d < h.r && Math.abs(av.p.y - h.y) < h.dy && d < bd) { bd = d; best = h; } }
     if (best !== near) { near = best; $('act').hidden = !near; if (near) { $('actT').textContent = near.t; } } if (near) $('actS').textContent = near.s(); arriveTrail(); }
   renderer.info.reset(); composer.render();
   perf.frames++; const now = performance.now(); if (now - perf.t >= 1000) { perf.fps = perf.frames * 1000 / (now - perf.t); perf.samples.push(perf.fps); if (perf.samples.length > 30) perf.samples.shift(); perf.frames = 0; perf.t = now;
@@ -453,4 +453,9 @@ window.SPCD = { debug: { scene, sky, sky2, renderer, bloom, M }, view, teleport:
   state: () => ({ p: av.p.toArray().map(v => +v.toFixed(2)), yaw: +av.yaw.toFixed(3), seated, inPod: !!inPod, near: near && near.id, quality, mode, fps: +perf.fps.toFixed(1) }),
   info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, buildMs, merge }),
   sim: (sec, code = 'KeyW', yaw) => { setTour(false); if (yaw !== undefined) av.yaw = yaw; keys[code] = true; for (let t = 0; t < sec; t += 1 / 30) walkStep(1 / 30); keys[code] = false; return av.p.toArray().map(v => +v.toFixed(2)); },
-  look: (yaw, pitch = 0) => { av.yaw = yaw; av.pitch = pitch; }, data: () => DATA, hot: () => HOT.map(h => h.id), act: (id) => HOT.find(h => h.id === id)?.act() };
+  look: (yaw, pitch = 0) => { av.yaw = yaw; av.pitch = pitch; },
+  /* 自動テスト：目標の点へ向かって歩く（毎フレーム向きを合わせる）。着いたら止まる */
+  walkTo: (pts, maxSec = 60, run = false) => { setTour(false); let t = 0; for (const [x, z] of pts) { while (t < maxSec && Math.hypot(av.p.x - x, av.p.z - z) > .6) { av.yaw = Math.atan2(-(x - av.p.x), -(z - av.p.z)); keys.KeyW = true; if (run) keys.ShiftLeft = true; walkStep(1 / 30); t += 1 / 30; } } keys.KeyW = false; keys.ShiftLeft = false; return { p: av.p.toArray().map(v => +v.toFixed(2)), t: +t.toFixed(1) }; },
+  place: (x, y, z) => { setTour(false); av.p.set(x, y, z); av.vy = 0; airTime = 0; lastSafe.set(x, y, z); },
+  drop: (x, y, z) => { av.p.set(x, y, z); av.vy = 0; },
+  step: (sec) => { for (let t = 0; t < sec; t += 1 / 30) walkStep(1 / 30); return av.p.toArray().map(v => +v.toFixed(2)); }, data: () => DATA, hot: () => HOT.map(h => h.id), act: (id) => HOT.find(h => h.id === id)?.act() };

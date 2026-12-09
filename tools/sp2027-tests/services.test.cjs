@@ -84,7 +84,7 @@ test('本番では承認まで出さない。Preview と ?sp2027=1 では出す'
 
 test('Emu の入口は、はじめは隠れている（hidden）。見せるのは _sp2027Reveal だけ', () => {
   const tags = INDEX.match(/<[a-z]+[^>]*data-sp2027[^>]*>/g) || [];
-  assert.equal(tags.length, 5, 'サイドバー・タブ・スマホのメニュー・ホームの3事業・これからの予定');
+  assert.equal(tags.length, 7, 'サイドバー2・タブ・スマホのメニュー2・ホームの3事業・これからの予定');
   tags.forEach(t => assert.match(t, /\shidden[\s>]/, '最初から見えている: ' + t));
   assert.match(fs.readFileSync(path.join(PUB, 'emu-theme.css'), 'utf8'), /\[data-sp2027\]\[hidden\]\{display:none!important\}/);
 });
