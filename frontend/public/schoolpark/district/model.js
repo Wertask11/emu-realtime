@@ -310,7 +310,9 @@ export function buildModel(scene, { lite = false } = {}) {
   function buildTrees(){const tr=[],cr=[],col=new THREE.Color();for(const t of TREES){tr.push({m:m4(t.x,t.y,t.z,0,1,t.h*.55,1),c:0x6E5139});const n=t.r>2?4:2;
     for(let k=0;k<n;k++){const a=rnd()*6.28,o=k?t.r*.5:0,s=t.r*(k?.62+rnd()*.15:1);col.set(t.c).offsetHSL((rnd()-.5)*.02,0,(rnd()-.5)*.09+(k?.03:0));
      cr.push({m:m4(t.x+Math.cos(a)*o,t.y+t.h*.55+t.r*.55+(k?t.r*(.15+rnd()*.35):0),t.z+Math.sin(a)*o,rnd()*6,s,s*.8,s),c:col.getHex()});}}
-   inst(scene,new THREE.CylinderGeometry(.16,.3,1,6).translate(0,.5,0),tr,{coll:1});inst(scene,new THREE.IcosahedronGeometry(1,lite?1:2),cr,{mat:M.instR});}
+   inst(scene,new THREE.CylinderGeometry(.16,.3,1,6).translate(0,.5,0),tr,{coll:1});/* Emu: 樹冠は約4000個のインスタンス。細分2（320面）だと全体で約130万面になり予算（都市120k）を大きく超えるので、
+     通常は細分1（80面）、低画質は細分0（20面）にする */
+   inst(scene,new THREE.IcosahedronGeometry(1,lite?0:1),cr,{mat:M.instR});}
   function buildLife(){const ppl=[],heads=[],CL=[0x142D54,0xF4F0E8,0xB66D4C,0x67865B,0xE3C69E,0x3E5F8A,0x8E6644,0xD8D4CC,0xC98B6B,0xF2CE91];
    const person=(x,y,z,sit)=>{const s=.9+rnd()*.18,hh=sit?.6:1;ppl.push({m:m4(x,y,z,rnd()*6,s,s*hh,s),c:pick(CL)});heads.push({m:m4(x,y+(sit?.98:1.5)*s,z,0,s,s,s),c:pick([0xE8C4A0,0xC99A73,0x8A5A3C,0xF0D2B4,0x3A2A20])});};
    for(let i=0;i<110;i++)person((rnd()-.5)*15,.05,100+rnd()*360);
@@ -328,13 +330,14 @@ export function buildModel(scene, { lite = false } = {}) {
    for(let i=0;i<40;i++){const x=30+rnd()*140,z=90+rnd()*240;if(Math.hypot((x-88)/38,(z-215)/24)<1.1)continue;person(x,0,z,rnd()<.25);}
    for(let i=0;i<40;i++)person(-460+rnd()*370,0,(rnd()-.5)*14);
    for(const s of [-1,1])for(let i=0;i<10;i++)person(s*(75+rnd()*35),15*(1-(rnd()*.9+.05)),(rnd()-.5)*6);
-   inst(scene,new THREE.CapsuleGeometry(.21,.95,3,8).translate(0,.68,0),ppl);inst(scene,new THREE.SphereGeometry(.13,10,8),heads);
+   /* Emu: 人物はプレースホルダ（既存アバターへ置換予定）。約550人分なので形を粗くして面数を抑える */
+   inst(scene,new THREE.CapsuleGeometry(.21,.95,2,6).translate(0,.68,0),ppl);inst(scene,new THREE.SphereGeometry(.13,8,5),heads);
    const posts=[],bulbs=[],bench=[];const lamp=(x,z,y=0)=>{posts.push({m:m4(x,y,z,0,1,4,1),c:0x5A4632});bulbs.push({m:m4(x,y+4.1,z,0,1,1,1),c:0xffffff});};
    for(let z=96;z<=460;z+=24){lamp(-8.6,z);lamp(8.6,z);bench.push({m:m4(-6.6,0,z+12,0,.6,.45,2.4),c:PAL.oak});bench.push({m:m4(6.6,0,z+12,0,.6,.45,2.4),c:PAL.oak});}
    for(let a=0;a<360;a+=10){const[x,z]=pol(80,a+5);lamp(x,z);}
    for(let a=0;a<360;a+=12){if(a>108&&a<252)continue;const[x,z]=pol(53,a);lamp(FA.x+x,FA.z+z);}
    for(let x=-470;x<=-100;x+=28){lamp(x,-9.5);lamp(x,9.5);}
-   inst(scene,cylUp(.07,6),posts);inst(scene,new THREE.SphereGeometry(.24,12,8),bulbs,{mat:M.glow,cast:false});inst(scene,boxUp(1,1,1),bench);}
+   inst(scene,cylUp(.07,6),posts);inst(scene,new THREE.SphereGeometry(.24,8,5),bulbs,{mat:M.glow,cast:false});inst(scene,boxUp(1,1,1),bench);}
 
   const NXo=buildNexus();buildFolia();buildCity();buildLife();buildTrees();
   scene.traverse(o=>{if(o.material&&'envMapIntensity' in o.material)o.material.envMapIntensity=.45;});

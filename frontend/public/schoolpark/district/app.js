@@ -228,7 +228,7 @@ function buildConstellation() {
 const stage = (() => {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 576; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 6.75), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-  const [x, z] = pol(19.2, 45); m.position.set(x, 6.2, z); m.rotation.y = -45 * D + Math.PI; m.userData.keep = true; scene.add(m);
+  const [x, z] = pol(19.2, 45); m.position.set(x, 6.2, z); m.rotation.y = -45 * D; /* 中央（大階段の側）を向く */ m.userData.keep = true; scene.add(m);
   const frame = new THREE.Mesh(new THREE.BoxGeometry(12.6, 7.3, .3), M.cedar); frame.position.copy(m.position); frame.rotation.copy(m.rotation); frame.translateZ(-.2); frame.userData.keep = true; scene.add(frame);
   return { c, tex };
 })();
