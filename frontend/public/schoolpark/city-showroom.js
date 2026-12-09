@@ -2,7 +2,7 @@ import {openShopWorld} from './city-shop.js';
 let viewer;
 function open(){
  if(viewer)return;
- viewer=openShopWorld({preview:true,spots:[],bridge:{async getShops(){
+ viewer=openShopWorld({preview:true,startPlace:new URLSearchParams(location.search).get('place')||'',spots:[],bridge:{async getShops(){
    const res=await fetch('./city-showroom-catalog.json',{cache:'no-cache'});
    if(!res.ok)throw Error('CATALOG_UNAVAILABLE');
    const data=await res.json();

@@ -377,7 +377,7 @@ export function createCity(host, app, bridge = createBridge(window.parent, app))
     const focusAction = focus?.dataset.action, focusValue = focus?.dataset.value;
     const focusField = focus?.dataset.shipField && focus.type !== 'radio' ? focus.dataset.shipField : '';
     const caret = focusField ? focus.selectionStart : null;
-    host.innerHTML = `${page === 'home' ? `<section class="city-hero city-hero-3d" data-tour="city-3d"><img src="/schoolpark/city-showroom-preview.webp" alt="SchoolPark Cityの3Dのお店。木の棚と台とカウンターに、公式ショップの商品が並ぶ店内。" width="1200" height="675"><div class="city-hero-copy"><p class="city-eyebrow">DXR（分散型複合現実）</p><h2 data-city-heading tabindex="-1">SchoolPark City</h2><p>活動でたまったEMUERで、公式ショップの商品と交換できる街。</p>${button('walk','3Dの街へ入る ↗','',false,loading || !spots)}</div></section>` : ''}
+    host.innerHTML = `${page === 'home' ? `<section class="city-hero city-hero-3d" data-tour="city-3d"><img src="/schoolpark/city-showroom-preview.webp" alt="SchoolPark Cityの3Dのお店。木の棚と台とカウンターに、公式ショップの商品が並ぶ店内。" width="1200" height="675"><div class="city-hero-copy"><p class="city-eyebrow">DXR（分散型複合現実）</p><h2 data-city-heading tabindex="-1">SchoolPark City</h2><p>活動でたまったEMUERで、公式ショップの商品と交換できる街。</p>${button('walk','3Dの街へ入る ↗','',false,loading || !spots)} ${button('walk','並木道からNexusへ','nexus',true,loading || !spots)}</div></section>` : ''}
       ${page === 'home' ? showcaseSection() : ''}
       <nav class="city-nav ${page === 'home' ? 'city-nav-sub' : 'city-nav-compact'}" aria-label="Cityのページ">${[...(page === 'home' ? [] : [['commerce','公式ショップ','EMUERで交換'],['partners','街のお店','円・JPYC']]),['orders','交換履歴','引換コード'],...(commerceMe?.isOwner?[['event-ops','イベント運営','商品QR・引渡し']]:[]),['my','MY CITY','自分の部屋']].map(([id,label,note]) => `<button type="button"${id === 'orders' ? ' data-tour="city-orders"' : ''} data-action="${id === 'quest' ? 'quest' : 'page'}" data-value="${id === 'quest' ? '' : id}"${page === id || (id === 'commerce' && ['products','product'].includes(page) && officialShop()?.id === productShopId) ? ' aria-current="page"' : ''}><b>${label}</b><span>${note}</span></button>`).join('')}</nav>
       ${page !== 'home' ? '<button type="button" class="city-link" data-action="page" data-value="home">← City HOME</button>' : ''}
@@ -528,7 +528,7 @@ export function createCity(host, app, bridge = createBridge(window.parent, app))
         try {
           const mod = await import('./city-shop.js');
           if(version !== epoch) return;
-          immersive = mod.openShopWorld({bridge,spots:spots || [],wantedShop:value || 'schoolpark-official',onClose:()=>{immersive=null;},onMyCity:()=>go('my'),onSpot:id=>go('spot',id),quests:app.state.quests||[],
+          immersive = mod.openShopWorld({bridge,spots:spots || [],startPlace:value==='nexus'?'avenue':'',wantedShop:value==='nexus'?'schoolpark-official':value || 'schoolpark-official',onClose:()=>{immersive=null;},onMyCity:()=>go('my'),onSpot:id=>go('spot',id),quests:app.state.quests||[],
             /* 11/21 オーナー：遊び（ECHO FIELD・林檎の方程式・日常の神々・エレベーター）は、3Dの City の「遊ぶ」から開く。
                「あの空間が全て City」なので、City のトップの遊びのカードと入口のボタン（公式ショップ／街のお店／3Dの街を歩く）は置かない */
             onPlay:id=>id==='elevator'?bridge.openElevator():bridge.openPlay(id),

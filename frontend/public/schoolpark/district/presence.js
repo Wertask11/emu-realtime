@@ -4,7 +4,7 @@ export function presenceSession({pose,display,status}){
   let token='',generation=0,timer,active=false,peers=[];
   const render=()=>display(peers.filter(p=>!blocked.has(p.id)));
   function leave(){
-    ++generation;clearTimeout(timer);active=false;peers=[];render();
+    ++generation;blocked.clear();clearTimeout(timer);active=false;peers=[];render();
     if(token)sendLeave(token);
     token='';
   }
@@ -30,5 +30,11 @@ export function presenceSession({pose,display,status}){
     }
     await sync();
   }
-  return {join,leave,get active(){return active;},get peers(){return peers.filter(p=>!blocked.has(p.id));},block(id){blocked.add(id);render();}};
+  return {join,leave,get active(){return active;},get peers(){return peers.filter(p=>!blocked.has(p.id));},async block(id){
+    if(!token)return;
+    const res=await fetch(url,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'block',token,peer:id}),signal:AbortSignal.timeout(6000)});
+    if(!res.ok)throw Error('BLOCK_FAILED');
+    blocked.add(id);render();
+  }};
 }

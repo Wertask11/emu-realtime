@@ -1,3 +1,4 @@
+import {views} from './district/views.js';
 import {presenceSession} from './district/presence.js';
 import {stations,publishedBooks} from './district/stations.js';
 import { destinations } from './district/layout.js';
@@ -31,7 +32,7 @@ const NEWYEAR_WISH={
   night:{place:'除夜の鐘',button:'🔔 年越しの願いを書く',title:'年越しの願い・除夜の鐘',lead:'来年の願いを書いて鐘を鳴らすと、除夜の鐘とともに花火が上がります。今年もおつかれさまでした。',go:'🔔 鐘を鳴らす'}
 };
 const PLAYS=[['echo','ECHO FIELD','記憶・配置戦略・心理戦で遊ぶ。'],['ringo','林檎の方程式','手札のカードを使い、交渉を進める。'],['gods','日常の神々','神々のカードをCPUと同時に公開して勝負。'],['elevator','エレベーター','階を巡り、これまでの発見を続ける。']];
-export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=()=>{},onMyCity=()=>{},onSpot=()=>{},quests=[],onRecord=()=>{},onPlay=null}) {
+export function openShopWorld({bridge,spots,wantedShop='',preview=false,startPlace='',onClose=()=>{},onMyCity=()=>{},onSpot=()=>{},quests=[],onRecord=()=>{},onPlay=null}) {
   if(!document.querySelector('link[data-city-shop-style]')){
     const css=document.createElement('link');css.rel='stylesheet';css.href='/schoolpark/city-shop.css';css.dataset.cityShopStyle='';document.head.appendChild(css);
   }
@@ -62,10 +63,14 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
       <p class="cs-menu-h">行き先</p>
       <div class="cs-menu-grid"><button type="button" data-shop="waypoint" data-value="entrance">入店する ↗</button><button type="button" data-shop="waypoint" data-value="shelves">商品棚</button><button type="button" data-shop="waypoint" data-value="counter">カウンター</button>${onPlay&&!preview?'<button type="button" data-shop="waypoint" data-value="arcade">あそび場</button>':''}<button type="button" data-shop="waypoint" data-value="plaza">${timeLabel.plaza}</button><button type="button" data-shop="waypoint" data-value="wish">${wishText.place}</button>${time==='night'?'<button type="button" data-shop="waypoint" data-value="yatai">縁日の屋台</button>':''}<button type="button" data-shop="waypoint" data-value="neighbor" hidden>となりのお店</button></div>
       <button type="button" data-shop="social" hidden>近くの人と歩く</button>
-      <p class="cs-menu-h">南地区へ移動</p>
+      <button type="button" data-shop="map">Cityマップ</button><p class="cs-menu-h">南地区へ移動</p>
       <div class="cs-menu-grid">${Object.entries(destinations).map(([key,[name]])=>`<button type="button" data-shop="waypoint" data-value="${key}">${name}</button>`).join('')}</div>
       <p class="cs-menu-h">天気 <small class="cs-weather-now"></small></p>
       <div class="cs-chips" data-group="weather">${WEATHER_KINDS.map(k=>chip('weather',k,WEATHER_ICON[k]+' '+WEATHER_LABEL[k],k===weatherPref)).join('')}</div>
+      <p class="cs-menu-h">描画品質</p>
+      <div class="cs-chips" data-group="quality">${['auto','low','medium','high'].map(id=>chip('quality',id,id[0].toUpperCase()+id.slice(1),(store.get('sp-city-quality')||'auto')===id)).join('')}</div>
+      <label><input type="checkbox" data-comfort="steady"> 歩行時の視点を安定させる</label>
+      <label><input type="checkbox" data-comfort="slow"> ゆっくり歩く</label>
       <p class="cs-menu-h">視点</p>
       <div class="cs-chips" data-group="view">${chip('view','third','🧍 アバター',viewPref==='third')}${chip('view','first','👀 一人称',viewPref==='first')}</div>
       <button type="button" class="cs-passport" data-shop="checkin">Passport <b>チェックイン</b></button>
@@ -92,10 +97,30 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
   window.addEventListener('pagehide',()=>social.leave(),listener);
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&social.active){social.leave();socialButton.textContent='近くの人と歩く';}},listener);
   function socialPanel(){
-    const hide=social.peers.map(p=>service('block-'+p.id,'近くの人 '+p.id.slice(0,4)+' を非表示')).join('');
+    const hide=social.peers.map(p=>service('block-'+p.id,'近くの人 '+p.id.slice(0,4)+' と相互に非表示')).join('');
     showPanel('<h3>近くの人と歩く</h3><p>参加中だけ、3Dの位置と向きを匿名で共有します。近くの同じ階の人に姿が見えます。退出すると共有を終了します。</p>'+
       service(social.active?'leave':'join',social.active?'交流から退出':'位置と向きの共有に参加')+hide+
-      (social.active&&!preview?service('report','運営に相談・通報する'):''));
+      (social.active?service('report','運営に相談・通報する'):''));
+  }
+  const steady=root.querySelector('[data-comfort=steady]'),slow=root.querySelector('[data-comfort=slow]');
+  steady.checked=store.get('sp-city-steady')==='true'||matchMedia('(prefers-reduced-motion:reduce)').matches;
+  slow.checked=store.get('sp-city-slow')==='true';
+  for(const input of [steady,slow])input.addEventListener('change',()=>{
+    store.set('sp-city-'+input.dataset.comfort,input.checked);world?.setComfort(slow.checked,steady.checked);
+  },listener);
+  function mapPanel(){
+    const pose=world?.getPose()||{x:0,z:0};
+    const diagram=`<svg role="img" aria-label="街の平面図。北から商店街、並木道、木の葉の館、Nexus" viewBox="-113 -15 221 215" width="100%" height="210">
+      <rect x="-113" y="-15" width="221" height="215" rx="5" fill="#ededda"/>
+      <path d="M7 4 L9 34 L18 55 L18 75 M18 55 L-30 50 L-78 73 L-78 95" fill="none" stroke="#b7986c" stroke-width="5"/>
+      <circle cx="18" cy="113" r="40" fill="#bfaa89"/><circle cx="18" cy="113" r="22" fill="#d6e7e7"/>
+      <ellipse cx="-78" cy="106" rx="22" ry="17" fill="#c48f60"/>
+      <g fill="#82a076"><circle cx="-25" cy="70" r="12"/><circle cx="61" cy="70" r="12"/><circle cx="61" cy="156" r="12"/><circle cx="-25" cy="156" r="12"/></g>
+      <g text-anchor="middle" font-size="7" fill="#342f28"><text x="5" y="0">商店街</text><text x="-78" y="109">木の葉の館</text><text x="18" y="116">Nexus</text></g>
+      <circle cx="${pose.x}" cy="${pose.z}" r="3" fill="#d34d33"><title>現在地</title></circle></svg>`;
+    const places=Object.entries(destinations).map(([id,[name]])=>`<button class="cs-secondary" data-shop="waypoint" data-value="${id}">${name}</button>`).join('');
+    const angles=Object.entries(views).map(([id,[name]])=>`<button class="cs-secondary" data-shop="outlook" data-value="${id}">${name}</button>`).join('');
+    showPanel('<h3>Cityマップ</h3>'+diagram+'<button class="cs-primary" data-shop="garden-walk">木の葉の館から屋上まで歩く</button>'+'<details open><summary>この場所へ移動</summary>'+places+'</details><details><summary>建築を眺める</summary>'+angles+'</details>');
   }
   function updateStation(){
     const s=stations.find(row=>row[0]===nearby);
@@ -160,7 +185,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
       clearTimeout(wishMessage._t);wishMessage._t=setTimeout(()=>{wishMessage.hidden=true;},4500);
     });
   }
-  function openMenu(open){menu.hidden=!open;more.setAttribute('aria-expanded',String(open));if(open){menu.scrollTop=0;resetStick();}}
+  function openMenu(open){menu.hidden=!open;updateStation();more.setAttribute('aria-expanded',String(open));if(open){menu.scrollTop=0;resetStick();}}
   function markChips(group,value){root.querySelectorAll(`[data-group="${group}"] [data-value]`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===value)));}
   function setView(mode){viewPref=mode==='first'?'first':'third';store.set('sp-city-view',viewPref);markChips('view',viewPref);world?.setView(viewPref);root.dataset.view=viewPref;}
   async function setWeather(kind){
@@ -220,7 +245,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
     if(id==='region'){
       showPanel(title+(spots?.length?spots.map((spot,i)=>service('spot-'+i,spot.name)).join(''):'<p>この展示プレビューには地域スポットの登録情報がありません。</p>'));return;
     }
-    const links=id==='work'?[['guild','ギルドの活動'],['quests','クエスト表'],['services','WIL・事業案内']]:
+    const links=id==='work'?[['guild','ギルドの活動'],['connect','CONNECTのたまり場'],['quests','クエスト表'],['services','WIL・事業案内']]:
       id==='society'?[['passport','SchoolParkパスポート'],['wallet','EMUER'],['guild','議題と投票']]:
       [['quests','クエスト表'],['calendar','イベントカレンダー'],['reizo','冷蔵庫くんに聞く']];
     const paths=id==='welcome'?quests.map((q,i)=>['learn','work','play','connect'].includes(q.guildId)?service('trail-'+i,q.title+'の活動棟へ案内'):'').join(''):'';
@@ -230,8 +255,8 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
   async function openService(key){
     if(key==='join'){closePanel();await social.join();return;}
     if(key==='leave'){social.leave();socialButton.textContent='近くの人と歩く';closePanel();return;}
-    if(key.startsWith('block-')){social.block(key.slice(6));socialPanel();return;}
-    if(key==='report'){bridge.openContact('general');return;}
+    if(key.startsWith('block-')){try{await social.block(key.slice(6));socialPanel();}catch{say('非表示の設定を保存できませんでした。');}return;}
+    if(key==='report'){if(preview)window.open('/?contact=general','_blank','noopener');else bridge.openContact('general');return;}
     if(key.startsWith('trail-')){
       const q=quests[Number(key.slice(6))];
       if(q&&world.questTrail(q.guildId)){closePanel();say(q.title+' · 足元の光をたどってください');}
@@ -250,6 +275,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
       if(key.startsWith('spot-')){const spot=spots[Number(key.slice(5))];if(spot){destroy();onSpot(spot.spotId);}return;}
       if(key==='quests')await bridge.openQuest();
       else if(key==='passport')await bridge.openPassport();
+      else if(key==='connect')await bridge.openGuild('connect');
       else await bridge.openDistrictService(post?'lab':key,post?.id);
       destroy();
     }catch{say('開けませんでした。ログイン状態を確認してください。');}
@@ -339,6 +365,10 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
     const b=e.target.closest('[data-shop]');if(!b||b.disabled)return;
     const action=b.dataset.shop,value=b.dataset.value;
     if(action==='menu'){openMenu(menu.hidden);updateStation();return;}
+    if(action==='quality'){world?.setQuality(value);store.set('sp-city-quality',value);root.querySelectorAll('[data-shop=quality]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.value===value)));return;}
+    if(action==='garden-walk'){closePanel();world.walkGarden();say('並木道とスロープを歩きます。歩行操作で自由に散策できます。');return;}
+    if(action==='map')return mapPanel();
+    if(action==='outlook'){closePanel();world.inspect(value);world.focus();return;}
     if(action==='social')return socialPanel();
     if(action==='station')return stationPanel(nearby);
     if(action==='service')return openService(value);
@@ -401,7 +431,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
       if(module.status!=='fulfilled')throw module.reason;
       world=module.value.createWorld(canvas,{products:main.products,sideProducts:side?.products||[],
         mainSign:main.storeType==='schoolpark_virtual'?'SCHOOLPARK OFFICIAL STORE':main.name,sideSign:side?.name||'',
-        time,season,day:today,view:viewPref,plays:playable?PLAYS.map(([id,title])=>[id,title]):[],onSelect:productPanel,onFocus:id=>{
+        time,season,day:today,view:viewPref,quality:store.get('sp-city-quality')||'auto',startPlace,plays:playable?PLAYS.map(([id,title])=>[id,title]):[],onSelect:productPanel,onFocus:id=>{
         focusedProduct=id;
         const special=String(id||'').startsWith('publication:')?bookRows.find(b=>b.id===id.slice(12))?.title:stations.find(s=>'district:'+s[0]===id)?.[1];
         const game=playable&&playTitle(playOf(id));
@@ -409,7 +439,7 @@ export function openShopWorld({bridge,spots,wantedShop='',preview=false,onClose=
         if(special)pick.textContent=special+' を開く';else if(game)pick.textContent=game+' で遊ぶ ↗';else if(p)pick.textContent=p.name+' を見る ↗';
         showArcade();showWish();showStall();
       },onNear:where=>{nearby=String(where||'').startsWith('district:')?where.slice(9):'';updateStation();nearArcade=where==='arcade';nearWish=where==='wish';nearStall=String(where||'').startsWith('stall:')?where.slice(6):'';showArcade();showWish();showStall();},onLost:()=>{load.hidden=false;load.innerHTML='3D描画が中断しました。<button type="button" data-shop="retry">再開する</button>';}});
-      load.hidden=true;root.dataset.view=viewPref;root.dataset.season=season;setWeather(weatherPref);world.focus();
+      world.setComfort(slow.checked,steady.checked);load.hidden=true;root.dataset.view=viewPref;root.dataset.season=season;setWeather(weatherPref);world.focus();
       if(season==='toji')say('🌙 今日は冬至。願いの泉で、今年の挑戦をふり返ってみませんか。');
       else if(season==='xmas')say('🎄 メリークリスマス！ お店の前にツリーが立っています。');
       else if(season==='newyear')say('🎍 今日は大晦日。広場で年越しの願いを書けます。');

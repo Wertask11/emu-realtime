@@ -17,15 +17,18 @@ export function connectDistrict(k,season){
       return t>=-.04&&t<=len+.04&&Math.abs(px*nx+pz*nz)<=width/2;
     }});
   }
+  k.park=park;
   strip(park,9,20,9,37,8,0,0,m.stone);
-  surface(park,1,1,(u,v)=>[-107+205*u,-.08,35+159*v],m.green,true);
+  k.land=surface(park,1,1,(u,v)=>[-107+205*u,-.08,35+159*v],m.green,true);
   strip(park,9,35,18,54,8,.008,.008,m.stone);
   strip(park,18,51,18,75,8,.01,.01,m.stone);
-  strip(park,18,54,-78,73,7,.015,.015,m.stone);
+  strip(park,18,54,-30,50,7,.015,.015,m.stone);
+  strip(park,-30,50,-78,73,7,.015,.015,m.stone);
   strip(park,-78,70,-78,93,7,.02,.02,m.stone);
   for(let i=0;i<12;i++){
     const t=(i+.5)/12;
-    for(const sign of [-1,1])tree(park,18-96*t,0,54+19*t+sign*6.5,4.7+.6*Math.sin(i*1.7),i);
+    const z=t<.5?54-8*t:50+46*(t-.5);
+    for(const sign of [-1,1])tree(park,18-96*t,0,z+sign*6.5,4.7+.6*Math.sin(i*1.7),i);
   }
   strip(park,-98,79,-90,129,5,.02,.02,m.water);
   for(let i=0;i<7;i++){
@@ -67,14 +70,16 @@ export function connectDistrict(k,season){
   }
   strip(hub,0,39,0,40,5,15,15,m.cedar);
   strip(hub,0,40,0,68,5,skyHeight(40),21,m.cedar,true);
-  for(const [z,r,h] of [[68,5,21]]){
-    surface(hub,64,1,(u,v)=>[r*v*Math.sin(u*TAU),h,z-r*v*Math.cos(u*TAU)],m.oak,true);
+  for(const side of [-1,1])strip(hub,0,68,side*10,66,2.6,21,21,m.oak,true);
+  for(const [cx,z,r,h] of [[0,68,5,21],[-12,66,3.3,21],[12,66,3.3,21]]){
+    decks.push({height:h,contains:(x,pz)=>Math.hypot(x-HUB.x-cx,pz-HUB.z-z)<=r});
+    surface(hub,64,1,(u,v)=>[cx+r*v*Math.sin(u*TAU),h,z-r*v*Math.cos(u*TAU)],m.oak,true);
     for(let i=0;i<12;i++){
       const a=i*TAU/12,x=Math.sin(a)*r,ez=z-Math.cos(a)*r;
-      beam(hub,[x,h,ez],[x*.82,h+2.9,z+(ez-z)*.82],.11,.11,m.brass,pole);
+      beam(hub,[cx+x,h,ez],[cx+x*.82,h+2.9,z+(ez-z)*.82],.11,.11,m.brass,pole);
     }
-    surface(hub,64,8,(u,v)=>[r*Math.sin(u*TAU)*v,h+4.2-1.5*v*v,z-r*Math.cos(u*TAU)*v],m.glass);
-    table(hub,1,h,z,1);
+    surface(hub,64,8,(u,v)=>[cx+r*Math.sin(u*TAU)*v,h+4.2-1.5*v*v,z-r*Math.cos(u*TAU)*v],m.glass);
+    table(hub,cx+1,h,z,Math.min(.8,r/5));
   }
   if(season==='xmas'||season==='newyear'){
     for(const w of wings)for(let i=0;i<18;i++){
