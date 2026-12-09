@@ -1,3 +1,4 @@
+import {finish} from './finishes.js';
 import {connectDistrict} from './landscape.js';
 import { furnish } from './interiors.js';
 import * as T from '../vendor/city-three.min.js';
@@ -5,7 +6,7 @@ import {HUB,PAVILION,TAU,RAMP_IN,RAMP_OUT,rampHeight,polar,nearestFloor,inDistri
 
 // Repeated members share geometry and material per building. Structural surfaces
 // and pick targets retain ray tests; small purely ornamental instances skip them.
-export function createDistrict(scene,{woodMap,time,season}) {
+export function createDistrict(scene,{woodMap,time,season,day}) {
   const root=new T.Group();scene.add(root);
   const night=time==='night';
   const color=(c,more={})=>new T.MeshStandardMaterial({color:c,roughness:.7,side:T.DoubleSide,...more});
@@ -15,11 +16,12 @@ export function createDistrict(scene,{woodMap,time,season}) {
     brass:color('#856947',{roughness:.35,metalness:.5}),
     glass:color('#83bdd7',{transparent:true,opacity:.20,depthWrite:false,roughness:.1}),
     blueBook:color('#425674'),blue:color('#325483',{transparent:true,opacity:.65,depthWrite:false}),
-    green:color('#67865b'), leaf:color('#829b66'), bark:color('#745239'),
+    green:color('#537049'), leaf:color(({3:'#88a568',4:'#93b574',9:'#a38d54',10:'#bc7951',11:'#a6875b',12:'#708659'})[Number(day?.slice(5,7))]||'#819e67'), bark:color('#745239'),
     amber:color('#f2ce91',{emissive:'#ffbd60',emissiveIntensity:night?1.1:.24}),
     shade:color('#504035'),water:color('#669aa1',{roughness:.18,metalness:.25})
   };
   const cube=new T.BoxGeometry(1,1,1), sphere=new T.SphereGeometry(1,12,8), pole=new T.CylinderGeometry(.5,.5,1,10);
+  const details=[];
   const walls=new Map(), decks=[], batches=new Map(), dummy=new T.Object3D(), up=new T.Vector3(0,1,0);
   function group(x,z){const g=new T.Group();g.position.set(x,0,z);root.add(g);return g;}
   function object(g,geo,mat,x,y,z,w,h,d,yaw=0){
@@ -28,8 +30,10 @@ export function createDistrict(scene,{woodMap,time,season}) {
   }
   function instance(g,geo,mat){
     let list=batches.get(g);if(!list)batches.set(g,list=new Map());
-    const key=geo.uuid+mat.uuid;let spec=list.get(key);
-    if(!spec)list.set(key,spec={geo,mat,matrices:[]});
+    const small=Math.max(dummy.scale.x,dummy.scale.y,dummy.scale.z)<1.35;
+    const zone=small?[Math.floor(dummy.position.x/14),Math.floor(dummy.position.y/6),Math.floor(dummy.position.z/14)].join('/'):'';
+    const key=geo.uuid+mat.uuid+zone;let spec=list.get(key);
+    if(!spec)list.set(key,spec={geo,mat,small,matrices:[]});
     spec.matrices.push(dummy.matrix.clone());
   }
   function beam(g,a,b,width,depth,mat,geo=cube){
@@ -41,7 +45,7 @@ export function createDistrict(scene,{woodMap,time,season}) {
     const geometry=new T.PlaneGeometry(1,1,nu,nv),pos=geometry.attributes.position;
     for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++)pos.setXYZ(j*(nu+1)+i,...fn(i/nu,j/nv));
     geometry.computeVertexNormals();geometry.computeBoundingSphere();
-    const mesh=new T.Mesh(geometry,mat);mesh.userData.walkable=walk;g.add(mesh);return mesh;
+    const mesh=new T.Mesh(geometry,mat);mesh.userData.walkable=walk;mesh.receiveShadow=true;mesh.castShadow=!walk&&!mat.transparent;g.add(mesh);return mesh;
   }
   const ring=(g,inner,outer,y,mat,walk=false)=>surface(g,96,1,(u,v)=>{
     const [x,z]=polar(inner+(outer-inner)*v,u*TAU);return [x,y,z];},mat,walk);
@@ -61,12 +65,13 @@ export function createDistrict(scene,{woodMap,time,season}) {
     }
     return false;
   }
-  function floor(x,z,h){return nearestFloor(x,z,h,decks.filter(d=>d.contains(x,z)).map(d=>d.height));}
+  function floor(x,z,h){return nearestFloor(x,z,h,decks.filter(d=>d.contains(x,z)).map(d=>d.at?d.at(x,z):d.height));}
   function flush(){
-    for(const [g,list] of batches)for(const {geo,mat,matrices} of list.values()){
+    for(const [g,list] of batches)for(const {geo,mat,small,matrices} of list.values()){
       const mesh=new T.InstancedMesh(geo,mat,matrices.length);
       matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));mesh.computeBoundingSphere();
-      mesh.raycast=()=>{};g.add(mesh);
+      mesh.castShadow=!small;mesh.receiveShadow=!small;mesh.raycast=()=>{};g.add(mesh);
+      if(small)details.push({mesh,center:mesh.boundingSphere.center.clone().add(g.position)});
     }
     batches.clear();
   }
@@ -124,8 +129,15 @@ export function createDistrict(scene,{woodMap,time,season}) {
     }
   }
   flush();
-  const district={...kit,hub,pavilion,blocked,floor,inDistrict};
+  let lastX=Infinity,lastY=Infinity,lastZ=Infinity,lastQuality='';
+  function updateDetail(at,quality){
+    if(quality===lastQuality&&Math.abs(at.x-lastX)+Math.abs(at.y-lastY)+Math.abs(at.z-lastZ)<1)return;
+    lastX=at.x;lastY=at.y;lastZ=at.z;lastQuality=quality;
+    const distance={low:19,medium:34,high:65}[quality];
+    for(const d of details)d.mesh.visible=d.center.distanceToSquared(at)<distance*distance;
+  }
+  const district={...kit,hub,pavilion,blocked,floor,inDistrict,updateDetail};
   Object.assign(district,furnish(district));
-  connectDistrict(district,season);
+  connectDistrict(district,season);finish(district);
   return district;
 }

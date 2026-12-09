@@ -49,6 +49,7 @@ export function buildAvatar(T, { disposables }) {
   const shadow = part(new T.CircleGeometry(.42, 24), shadowMaterial, 0, .012, 0, group); shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = 1;
   group.traverse((o) => { o.raycast = () => {}; o.castShadow = false; o.receiveShadow = false; });
 
+  let sitting=false;
   let phase = 0, swing = 0, facing = 0, fade = 1, see = true;
   function setFade(value) {
     const next = Math.max(.3, Math.min(1, value));
@@ -57,6 +58,7 @@ export function buildAvatar(T, { disposables }) {
   }
   return {
     group,
+    sit(value){sitting=!!value;},
     get facing() { return facing; },
     /* dt 秒・速さ（m/s）・向き（rad、null なら今の向き）・床の高さ・見せる濃さ（カメラが近いと薄くする） */
     update(dt, speed, heading, floor, opacity, time) {
@@ -67,7 +69,7 @@ export function buildAvatar(T, { disposables }) {
       swing += (amount - swing) * Math.min(1, dt * 8);
       phase += dt * (3 + speed * 2.6);
       const s = Math.sin(phase) * swing;
-      legs[0].rotation.x = s * .7; legs[1].rotation.x = -s * .7;
+      legs[0].rotation.x = sitting ? 1.24 : s*.7; legs[1].rotation.x = sitting ? 1.24 : -s*.7;
       arms[0].rotation.x = -s * .8; arms[1].rotation.x = s * .8;
       const breathe = swing < .05 ? Math.sin(time * 2.2) * .012 : 0;
       body.position.y = Math.abs(Math.sin(phase)) * .05 * swing + breathe;

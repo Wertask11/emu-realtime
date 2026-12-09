@@ -17,7 +17,8 @@ export function furnish(k){
         const dir=a+j*2.1,spread=h*.14;
         const end=[tip[0]+Math.sin(dir)*spread,tip[1]+h*.1,tip[2]+Math.cos(dir)*spread];
         trunk(tip,end,h*.014);
-        object(g,sphere,j===1?m.leaf:m.green,...end,h*.20,h*.109,h*.16,dir);
+        object(g,sphere,j===1?m.leaf:m.green,...end,h*.165,h*.081,h*.14,dir);
+        if(j===1)object(g,sphere,m.leaf,end[0]+h*.07,end[1]+h*.065,end[2],h*.11,h*.06,h*.12,dir);
       }
     }
     wall(g,[x,z],[x,z],h*.1,y,y+h*.45);
