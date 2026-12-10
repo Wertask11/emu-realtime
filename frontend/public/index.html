@@ -5586,7 +5586,7 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
     <a class="emu-nav-brand" href="/?view=read" onclick="showEmuFeed();return false">Emu for<br>SchoolPark</a>
     <button type="button" class="esn-collapse" onclick="emuNavToggle()" title="サイドバーを閉じる">‹</button>
   </div>
-  <div class="esn-list" data-tour="emu-tabs"><button type="button" class="esn-item active" id="esnFeed" data-unified-view="read" onclick="showEmuFeed()"><i>01</i>知識を読む</button><button type="button" class="esn-item" id="esnRequests" data-unified-view="search" onclick="showEmuRequests()"><i>02</i>知識を探す</button><button type="button" class="esn-item" id="esnPractice" data-unified-view="practice" onclick="showEmuPractice()"><i>03</i>知識を試す</button><button type="button" class="esn-item" id="esnWisdom" data-unified-view="wisdom" onclick="showEmuWisdom()"><i>04</i>知恵ライブラリ</button><button type="button" class="esn-item" id="esnCity" data-unified-view="city" onclick="showEmuCity()"><i>05</i>City</button><button type="button" class="esn-item" id="esnServices" data-sp2027 hidden onclick="openSpServices('nav')"><i>06</i>SchoolPark</button></div>
+  <div class="esn-list" data-tour="emu-tabs"><button type="button" class="esn-item active" id="esnFeed" data-unified-view="read" onclick="showEmuFeed()"><i>01</i>知識を読む</button><button type="button" class="esn-item" id="esnRequests" data-unified-view="search" onclick="showEmuRequests()"><i>02</i>知識を探す</button><button type="button" class="esn-item" id="esnPractice" data-unified-view="practice" onclick="showEmuPractice()"><i>03</i>知識を試す</button><button type="button" class="esn-item" id="esnWisdom" data-unified-view="wisdom" onclick="showEmuWisdom()"><i>04</i>知恵ライブラリ</button><button type="button" class="esn-item" id="esnCity" data-unified-view="city" onclick="showEmuCity()"><i>05</i>City</button><button type="button" class="esn-item" id="esnServices" data-sp2027 hidden onclick="openSpServices('nav')"><i>06</i>SchoolPark</button><button type="button" class="esn-item" id="esnDistrict" data-sp2027 hidden onclick="openSpDistrict()"><i>07</i>中央地区 3D</button></div>
   <!-- SchoolPark のサイドバー下と同じ作り。残高と、いま入っている人。
        数字は「今日のEmu」の報酬カード（画面には出さず、残高の欄だけ残してある）と
        アカウントから写しているので、二重に持たない（ずれない）。 -->
@@ -24632,6 +24632,13 @@ function openSpServices(from, biz) {
   return openSpRoom('/schoolpark/services.html' + q, 'SchoolPark の事業とサービス');
 }
 window.openSpServices = openSpServices;
+/* SchoolParkCity 中央地区（建築A Folia・建築B Nexus の3D）。承認前は Preview のみ（data-sp2027）。
+   3D 側は読み取りだけ。知識・クエスト・ギルド・Passport・EMUER は Emu の画面に戻って開く */
+function openSpDistrict(spot) {
+  const q = (spot && /^[a-z0-9]+$/.test(spot)) ? '?spot=' + spot : '';
+  return openSpRoom('/schoolpark/district.html' + q, 'SchoolParkCity 中央地区');
+}
+window.openSpDistrict = openSpDistrict;
 function _sp2027Reveal() {
   let on = false;
   try { on = !!(window.SpServices2027 && SpServices2027.enabled()); } catch (_) {}
@@ -32789,6 +32796,7 @@ async function sendEmuFeedback() {
 <button class="smm-row" type="button" data-unified-view="practice" onclick="closeSpMobileMenu();EmuNavigation.go('practice')"><span>知識を試す</span><span class="smm-go">→</span></button>
 <button class="smm-row" type="button" data-unified-view="wisdom" onclick="closeSpMobileMenu();EmuNavigation.go('wisdom')"><span>知恵ライブラリ</span><span class="smm-go">→</span></button>
 <button class="smm-row" type="button" data-unified-view="city" onclick="closeSpMobileMenu();EmuNavigation.go('city')"><span>City</span><span class="smm-go">→</span></button>
+<button class="smm-row" type="button" data-sp2027 hidden onclick="closeSpMobileMenu();openSpDistrict()"><span>SchoolParkCity 中央地区（3D）<br><small style="opacity:.6;font-weight:400">Nexus・Folia を歩く</small></span><span class="smm-go">→</span></button>
 <button class="smm-row" type="button" data-sp2027 hidden onclick="closeSpMobileMenu();openSpServices('menu')"><span>SchoolPark の事業とサービス<br><small style="opacity:.6;font-weight:400">SCHOOL・PARK・SOCIETY と20のサービス</small></span><span class="smm-go">→</span></button>
 <button class="smm-row" type="button" onclick="closeSpMobileMenu();window.EmuMissions&&window.EmuMissions.open()"><span>📜 ミッション</span><span class="smm-go">→</span></button>
     <div class="smm-label">こまったとき</div>

@@ -135,7 +135,7 @@
       about: '人が生きることを自由に楽しめる社会環境。学び・仕事・収益・交流を遊びの必須目的にしない。',
       services: [
         { id: 'journey', name: 'Journey', copy: '世界は、まだ知らないことでいっぱいだ。', role: '冒険・探索',
-          state: 'partial', entries: ['city', 'calendar'],
+          state: 'partial', entries: ['city', 'calendar', 'district'],
           note: 'City の中の冒険は Emu で。現実の宝探し・謎解きは準備中。' },
         { id: 'lounge', name: 'Lounge', copy: '気軽に集まれる、もう一つの居場所。', role: '交流・居場所',
           state: 'partial', entries: ['calendar', 'guildHall'],
