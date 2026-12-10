@@ -141,6 +141,10 @@ const sun = new THREE.DirectionalLight(); sun.castShadow = true; const SC = sun.
 sun.shadow.bias = -.0003; sun.shadow.normalBias = .5; sun.target.position.set(110, 0, 130); scene.add(sun, sun.target);
 const pA = new THREE.PointLight(PAL.amber, 1, 70, 0); pA.position.set(0, 11, 0); const pF = new THREE.PointLight(PAL.amber, 1, 45, 0); pF.position.set(FA.x, 7, FA.z); scene.add(pA, pF);
 const composer = new THREE.EffectComposer(renderer); composer.addPass(new THREE.RenderPass(scene, camera));
+/* 陰影の深み（GTAO：柱の根元・書架の奥・軒下の暗がり）。画質「中」以上だけ */
+const gtao = new THREE.GTAOPass(scene, camera, 16, 9); gtao.blendIntensity = .85;
+try { gtao.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1.4, thickness: 1.5, scale: 1, samples: 12 }); gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 }); } catch (e) {}
+composer.addPass(gtao);
 const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(16, 9), .3, .6, .82); composer.addPass(bloom); composer.addPass(new THREE.OutputPass());
 const sky = new THREE.Sky(); sky.scale.setScalar(4800); scene.add(sky);
 /* three r186 の Sky は深度を書かないまま不透明の列に並ぶので、建物の後に描かれると上に重なる。いちばん先に描く */
@@ -155,7 +159,8 @@ const MODES = {
   golden: { bg: 0xE9C29C, fog: 0xE8C39C, hemi: [0xF2CE91, 0x6E5A44, .85], sun: [0xFFB36A, 2.6, [-330, 95, 240]], glow: 1.1, win: .6, dome: .7, bloom: .38, pt: 1.4, exp: 1.05 },
   night: { bg: 0x0B1730, fog: 0x0E1C38, hemi: [0x34507E, 0x1A120C, .4], sun: [0x9DB4E0, .35, [160, 300, -120]], glow: 2.4, win: 1.15, dome: 1.35, bloom: .7, pt: 2.6, exp: 1.1 }
 };
-let mode = 'day', modePref = 'auto';
+/* 時間帯の初期値は夕（参考画像と同じ金色の光）。選んだものは覚えておく */
+let mode = 'golden', modePref = (() => { try { return localStorage.getItem('spc.mode') || 'golden'; } catch (e) { return 'golden'; } })();
 const ENV_I = Number(QS.get('env')) || .28;
 /* 時間帯の自動（日本時間）：朝 5–9時・昼 9–16時・夕 16–18時・夜 */
 function autoMode() { const h = (new Date().getUTCHours() + 9) % 24; return h >= 5 && h < 9 ? 'morning' : h >= 9 && h < 16 ? 'day' : h >= 16 && h < 18 ? 'golden' : 'night'; }
@@ -185,7 +190,7 @@ function setQuality(q, remember = true) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.dpr)); composer.setPixelRatio(renderer.getPixelRatio());
   renderer.shadowMap.enabled = !!Q.shadow; sun.castShadow = !!Q.shadow;
   if (Q.shadow) sun.shadow.mapSize.set(Q.shadow, Q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  people.forEach(o => (o.visible = Q.people));
+  people.forEach(o => (o.visible = Q.people)); gtao.enabled = quality !== 'low';
   scene.traverse(o => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   setMode(mode); fit();
   if (remember) try { localStorage.setItem('spc.quality', q); } catch (e) {}
@@ -264,7 +269,9 @@ const PORTAL = { x: -104, z: 0 };
 
 /* ───── 歩くところ（設計の検証済みの歩行スポット＋Emu の行き先） ───── */
 const SPOTS = [
-  { id: 'gate', t: 'City Gate（はじめの場所）', p: [0, 0, 500], l: [0, 0] },
+  /* はじめの場所：Nexus の正面広場（12/10 オーナー：Gate からは遠すぎる）。中央の水路（x=0）を避けて少し西に立つ */
+  { id: 'front', t: 'Nexus 正面広場（はじめの場所）', p: [-3, 0, 112], l: [0, 0] },
+  { id: 'gate', t: 'City Gate（並木道の入口）', p: [0, 0, 500], l: [0, 0] },
   { id: 'nx1', t: 'Nexus 1F 中央広場・知恵の樹', p: [0, .1, 30], l: [0, 0] },
   { id: 'nx2', t: 'Nexus 2F 知識と探究の回廊', p: [-27.3, 5, -10], l: [0, 0] },
   { id: 'nx4', t: 'Nexus 4F 社会と未来の展望', p: [5.73, 15, 32.5], l: [0, 0] },
@@ -397,7 +404,7 @@ $('listClose').onclick = () => closeList();
 $('mapBtn').onclick = () => openMap();
 $('backBtn').onclick = () => { if (P) EMU.city(); else location.href = '/'; };
 $('unstuck').onclick = () => { const s = SPOTS.reduce((a, b) => (Math.hypot(b.p[0] - av.p.x, b.p[2] - av.p.z) < Math.hypot(a.p[0] - av.p.x, a.p[2] - av.p.z) ? b : a)); teleport(s); };
-document.querySelectorAll('[data-mode]').forEach(b => (b.onclick = () => { modePref = b.dataset.mode; setMode(modePref === 'auto' ? autoMode() : modePref); }));
+document.querySelectorAll('[data-mode]').forEach(b => (b.onclick = () => { modePref = b.dataset.mode; try { localStorage.setItem('spc.mode', modePref); } catch (e) {} setMode(modePref === 'auto' ? autoMode() : modePref); }));
 document.querySelectorAll('[data-quality]').forEach(b => (b.onclick = () => setQuality(b.dataset.quality)));
 $('menuBtn').onclick = () => { const m = $('menu'); m.hidden = !m.hidden; };
 
@@ -415,7 +422,7 @@ const VIEWS = {
 function setTour(on) { tour = on; controls.enabled = on; document.body.classList.toggle('tour', on); }
 function view(id) { const v = VIEWS[id]; if (!v) return false; setTour(true); modePref = v[2]; setMode(v[2]); camera.position.set(...v[0]); controls.target.set(...v[1]); camera.fov = v[3]; camera.updateProjectionMatrix(); controls.update(); return true; }
 
-function fit() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; if (!w || !h) return; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h, false); composer.setSize(w, h); bloom.setSize(w, h); }
+function fit() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; if (!w || !h) return; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h, false); composer.setSize(w, h); bloom.setSize(w, h); gtao.setSize(w * renderer.getPixelRatio(), h * renderer.getPixelRatio()); }
 addEventListener('resize', fit); new ResizeObserver(fit).observe(canvas);
 
 /* ───── 計測（?perf=1）：FPS・描画回数・三角形数 ───── */
@@ -439,9 +446,9 @@ function frame() {
 
 /* ───── 起動 ───── */
 setQuality(qualityPref, false);
-const startSpot = SPOTS.find(s => s.id === (QS.get('spot') || 'gate')) || SPOTS[0];
+const startSpot = SPOTS.find(s => s.id === (QS.get('spot') || 'front')) || SPOTS[0];
 teleport(startSpot); $('toast').hidden = true;
-setMode(autoMode());
+setMode(modePref === 'auto' ? autoMode() : modePref);
 if (HP.get('v')) view(HP.get('v'));
 if (HP.has('clean')) document.body.classList.add('clean');
 fit(); frame();
