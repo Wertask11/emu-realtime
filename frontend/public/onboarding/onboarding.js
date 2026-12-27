@@ -348,15 +348,15 @@
     var voiceTimer = setTimeout(voice, allLanded + 250);
     s.focus();
     try { await advance; } finally { clearTimeout(voiceTimer); stopSceneSounds(); }
-    /* 12/1 夜 オーナー「SchoolPark 画面と本の間に一瞬 Emu for SchoolPark の画面が出る」：
+    /* 12/1 夜 オーナー「SchoolPark 画面と本の間に一瞬 Emu forS の画面が出る」：
        本の画面ができるまで、この白い画面を残す（本の画面ができたら book() が外す）。1.5秒たっても本が出なければ外す */
     s.style.pointerEvents = 'none';
     setTimeout(function () { if (s.parentNode) s.remove(); }, 3000);
   }
 
   /* ───────── ③ 本（12/1 夜 オーナー）─────────
-     「表紙は Emu for SchoolPark で、音符とかいろいろ飛んでたろ」「扉がゆっくり開いて、吸い込まれるような演出」「めくる音がキモい」：
-       1. 閉じた本（表紙「Emu for SchoolPark」）が机に落ちてくる。まわりを音符がふわふわ飛ぶ。オルゴール
+     「表紙は Emu forS で、音符とかいろいろ飛んでたろ」「扉がゆっくり開いて、吸い込まれるような演出」「めくる音がキモい」：
+       1. 閉じた本（表紙「Emu forS」）が机に落ちてくる。まわりを音符がふわふわ飛ぶ。オルゴール
        2. 表紙が開き、紙が数枚めくれる（音なし）
        3. 光があふれ、音符・星・花・電球やロケットの絵が飛び出す（Knowledge Text の絵本の絵）
        4. 光の中から扉が立ち上がり、ゆっくり開く
@@ -409,7 +409,7 @@
       + '<div class="bfx-fx__bg"></div><div class="bfx-fx__stage"><div class="bfx-fx__drop"><div class="bfx-fx__zoom"><div class="bfx-fx__shift"><div class="bfx-fx__book">'
       + '<div class="bfx-fx__back"></div><div class="bfx-fx__edge-r"></div><div class="bfx-fx__edge-b"></div>'
       + '<div class="bfx-fx__page"></div><div class="bfx-fx__seam"></div>' + leaves
-      + '<div class="bfx-fx__cover"><div class="bfx-fx__cf"><span class="bfx-cov" data-theme="blue"><span class="bfx-cov__frame"><span class="bfx-cov__label">ようこそ</span><span class="bfx-cov__title ob-cov-title">Emu for<br>SchoolPark</span></span></span></div><div class="bfx-fx__cb"></div><div class="bfx-fx__cedge"></div></div>'
+      + '<div class="bfx-fx__cover"><div class="bfx-fx__cf"><span class="bfx-cov" data-theme="blue"><span class="bfx-cov__frame"><span class="bfx-cov__label">ようこそ</span><span class="bfx-cov__title ob-cov-title">Emu forS</span></span></span></div><div class="bfx-fx__cb"></div><div class="bfx-fx__cedge"></div></div>'
       + '</div></div></div></div>'
       + '<div class="ob-orbit">' + orbit + '</div>'
       + '<div class="bfx-fx__rays ob-rays"><i class="bfx-fx__glow"></i>' + rays + '</div>'
@@ -417,7 +417,7 @@
       + '<div class="ob-door"><div class="frame"><div class="light"></div><div class="panel"></div></div><i class="ob-door-glow"></i></div>'
       + '</div>'
       + '<div class="ob-stream">' + stream + '</div>'
-      + '<div class="ob-door-caption">Emu for SchoolPark</div><div class="ob-white"></div>';
+      + '<div class="ob-door-caption">Emu forS</div><div class="ob-white"></div>';
     var root = s.querySelector('.ob-bfx');
     root.style.setProperty('--ob-open', B.open + 's'); root.style.setProperty('--ob-glow', B.glow + 's');
     var door = s.querySelector('.ob-door'), cap = s.querySelector('.ob-door-caption'), white = s.querySelector('.ob-white'), cam = s.querySelector('.ob-cam');
@@ -510,7 +510,7 @@
       await waitFor(entered, 0); return;
     }
     await say({ step: '⑤ はじめまして', text: 'やあ、はじめまして！ぼくは<b>冷蔵庫くん</b>。<br><b>SchoolPark の頼れる相棒</b>さ！' });
-    await say({ step: '⑤ はじめまして', text: 'ここは <b>Emu for SchoolPark</b>。<br>みんなが経験したことや気づいたことを、<b>知識</b>として届け合う街なんだ。' });
+    await say({ step: '⑤ はじめまして', text: 'ここは <b>Emu forS</b>。<br>みんなが経験したことや気づいたことを、<b>知識</b>として届け合う街なんだ。' });
     await say({ step: '⑤ パスポート', text: 'まずは、きみの <b>SchoolPark パスポート</b>を作ろう。<br>名前と顔が入った、世界にひとつだけのパスポート。<br>これを持っていると、街のみんなに「きみ」だって分かってもらえるんだ。' });
     var used = await say({ step: '⑤ パスポート', text: 'その前に、ひとつだけ。<br>前に SchoolPark や Emu を使ったことはある？',
       actions: [{ label: 'はじめて！', primary: true }, { label: '使ったことがある' }] });

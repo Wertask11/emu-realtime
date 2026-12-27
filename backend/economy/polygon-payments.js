@@ -105,7 +105,7 @@ function createPolygonPayments({
       nonce = randomUUID(),
       expiresAtMs = now() + 300000;
     const message = [
-      "Emu for SchoolPark: 冷蔵庫くんに頼む",
+      "Emu forS: 冷蔵庫くんに頼む",
       "Origin: https://emu-for-schoolpark.vercel.app",
       "Purpose: bind one 5 EMUER exchange order (not a transfer)",
       "Chain: " + chain().chainId,

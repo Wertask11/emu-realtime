@@ -199,7 +199,7 @@
     attach(win, btn, 'request', function () { return bar.offsetTop + bar.offsetHeight - 2; });
   }
 
-  /* 頼む窓の中（/economy/）の「← 戻る｜Emu for SchoolPark」の帯は、浮かぶ窓では要らない（閉じるは右上の ×、切り替えは左上）。
+  /* 頼む窓の中（/economy/）の「← 戻る｜Emu forS」の帯は、浮かぶ窓では要らない（閉じるは右上の ×、切り替えは左上）。
      中の画面のファイルは変えず、頼む窓で開いたときだけ隠す（小部屋で開いたときは今までどおり出る）。 */
   function hideInnerBar(win) {
     var frame = win.querySelector('iframe'); if (!frame || frame._rrwHide) return;

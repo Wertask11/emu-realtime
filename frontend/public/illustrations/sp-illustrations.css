@@ -1,4 +1,4 @@
-/* Emu for SchoolPark — 挿絵の時間帯カラー（カードの絵4枚＋ワンポイント） */
+/* Emu forS — 挿絵の時間帯カラー（カードの絵4枚＋ワンポイント） */
 /* html[data-sp-time] に合わせて差し替わる。未指定時は昼。 */
 :root,
 [data-sp-time="day"] {

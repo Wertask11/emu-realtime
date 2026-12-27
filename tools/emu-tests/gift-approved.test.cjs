@@ -63,7 +63,7 @@ test('延長が認められたら、見出しで知らせ、いつまで使え�
   try {
     assert.equal(await w.page.locator('#emuGiftTitle').innerText(), '🎉 延長が認められました');
     const box = await w.page.locator('.emu-gift-granted').innerText();
-    assert.match(box, /Emu for SchoolPark light を/);
+    assert.match(box, /Emu forS light を/);
     assert.match(box, /まで/);
     assert.match(box, /使えます（あと 30 日）。/);
     const card = await w.page.locator('.emu-gift-card').innerText();

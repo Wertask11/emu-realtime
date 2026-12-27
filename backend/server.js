@@ -23,7 +23,7 @@ const server = http.createServer(app);
 const io = new Server(server, {
   maxHttpBufferSize: 16 * 1024,
   cors: {
-    /* API と同じ許可リストを使う（旧URL・新URL Emu for SchoolPark・プレビュー）。
+    /* API と同じ許可リストを使う（旧URL・新URL Emu forS・プレビュー）。
        ここだけ旧URL固定だと、新URLから開いた人の広場チャットがつながらない。 */
     origin: corsOptions(process.env).origin,
     methods: ["GET", "POST"],

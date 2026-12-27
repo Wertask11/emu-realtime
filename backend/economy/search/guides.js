@@ -71,7 +71,7 @@ function guides(now = Date.now()) {
       "service",
       "service_guide",
       "navigation",
-      "Emu for SchoolParkの使い方",
+      "Emu forSの使い方",
       "知識を読む、知識を探す、知識を試す、知恵ライブラリ、Cityから利用します。知識を試すにはギルドとクエストの入口があります。閲覧だけでは参加・投稿・購入になりません。",
     ],
     [

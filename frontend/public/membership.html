@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>プラン・お支払い — Emu for SchoolPark</title>
+<title>プラン・お支払い — Emu forS</title>
 <style>
 :root{
   --ink:#1a1840; --muted:#6f6a86; --line:#e6e2dc; --bg:#faf8f5; --card:#fff;
@@ -78,7 +78,7 @@ ul.cond li{margin:4px 0}
   <!-- 戻る導線はモーダル側の「← Emuに戻る」に一本化する -->
   <!-- Emuer は「Emuを使う人」の呼び名。トークンの EMUER とは別物なので大文字にしない -->
   <h1>プラン・お支払い</h1>
-  <p><a href="/" id="membershipBack">← Emu for SchoolParkに戻る</a> · <a href="/membership-plans.html" target="_blank" rel="noopener">プラン・公式パスを比較する</a></p>
+  <p><a href="/" id="membershipBack">← Emu forSに戻る</a> · <a href="/membership-plans.html" target="_blank" rel="noopener">プラン・公式パスを比較する</a></p>
   <p class="lead">SchoolParkとEmuで共通のプランです。内容を選び、条件を確認して、カードで申し込めます。</p><ol class="purchase-steps" aria-label="お申し込みの流れ"><li>プランを選ぶ</li><li>条件を確認</li><li>カードでお支払い</li></ol>
 
   <div id="gate" class="gate" role="status">ログイン情報を確認しています…</div><p class="err hide" id="loadNotice" role="alert"></p><button type="button" class="btn sub hide" id="retryLoad">もう一度読み込む</button>
@@ -344,7 +344,7 @@ async function loadBilling() {
   }
   window._emuActivePlan = active ? s.plan : null;
 
-  /* 保証がつくのは Emu for SchoolPark pro だけ。ほかのプランでは保証の行も申請欄も出さない。
+  /* 保証がつくのは Emu forS pro だけ。ほかのプランでは保証の行も申請欄も出さない。
      出してしまうと、約束していない返金を約束したことになる。 */
   show($("#guaranteeRow"), !!s.guaranteed);
   if (s.guarantee && s.guaranteed) {
@@ -362,7 +362,7 @@ async function loadBilling() {
     show($("#refundForm"), false);
     $("#refundWindow").textContent = "—";
     if ($("#refundNote")) $("#refundNote").textContent =
-      "「語り合える一人」保証は Emu for SchoolPark pro（月額10,000円）のみが対象です。";
+      "「語り合える一人」保証は Emu forS pro（月額10,000円）のみが対象です。";
   }
   const rs = { pending:"確認中", refunded:"返金済み", rejected:"却下" };
   if (s.refundStatus) $("#refundState").textContent = rs[s.refundStatus] || s.refundStatus;

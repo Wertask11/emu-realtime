@@ -19,15 +19,15 @@ const POSTS = [
   { id: 'cook', title: 'カレーの作り方', tags: '料理', body: '玉ねぎを炒める', address: '0xd', goodUsers: [] }
 ];
 
-test('決まり文句（私に合う・知識・投稿・探して・Emu for SchoolPark）は手がかりにしない', () => {
+test('決まり文句（私に合う・知識・投稿・探して・Emu forS）は手がかりにしない', () => {
   const m = load();
-  assert.deepEqual([...m.cues('私に合う知識やその投稿を、Emu for SchoolPark内で探して')], []);
+  assert.deepEqual([...m.cues('私に合う知識やその投稿を、Emu forS内で探して')], []);
   assert.ok(m.cues('お金の守り方を探して').includes('お金'));
 });
 
 test('「私に合う」だけのときは、あなたの興味（書いた投稿・役に立ったを押した投稿のテーマ）で選ぶ。自分の投稿・押し済みは出さない', () => {
   const m = load();
-  const got = m.rank(POSTS, '私に合う知識やその投稿を、Emu for SchoolPark内で探して', [ME], ['心構え'], 3);
+  const got = m.rank(POSTS, '私に合う知識やその投稿を、Emu forS内で探して', [ME], ['心構え'], 3);
   const ids = got.map((g) => g.post.id);
   assert.ok(ids.includes('money') && ids.includes('mind'), JSON.stringify(ids));
   assert.ok(!ids.includes('mine') && !ids.includes('liked') && !ids.includes('cook'));

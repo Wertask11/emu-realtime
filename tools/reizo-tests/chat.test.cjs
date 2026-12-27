@@ -39,10 +39,10 @@ test('all existing FAQ data and exact matcher outputs are preserved', () => {
   // Reviewed rewrite (10/28): EMUER exchange in the City official shop is open; the old
   // "受付停止中" note was removed from the answers that carried it.
   // Reviewed rename (11/2): Room1 became 「Knowledge Text」, opened from its card beside Knowledge Lab.
-  // Reviewed rewrite (11/9): the self-introduction now says 「Emu for SchoolParkの頼れる相棒」.
+  // Reviewed rewrite (11/9): the self-introduction now says 「Emu forSの頼れる相棒」.
   const rewritten=['冷蔵庫くん','emuerを稼ぐ','schoolparkとは','emuとは','一日シェア','メンバー','トレジャリー','公園','dao','プラン','マップ','ches','クエスト','ギルド','スマホ','チュートリアル','問い合わせ','emuerで何ができる','かっこの中','emuer','ショッピング','room1はどこ'];
-  // Reviewed rename (#232, 10/27): the plan names became 「Emu for SchoolPark light/plus/pro」; nothing else in these answers changed.
-  const renamed=['プラン','公式パス'],rename=text=>text.replace(/Emu (light|plus|pro)/g,'Emu for SchoolPark $1');
+  // Reviewed rename (#232, 10/27): the plan names became 「Emu forS light/plus/pro」; nothing else in these answers changed.
+  const renamed=['プラン','公式パス'],rename=text=>text.replace(/Emu (light|plus|pro)/g,'Emu forS $1');
   // Reviewed addition (11/9): 「何を書けばいいか分からない」 — the most common first-post question.
   // Reviewed additions (11/10): the features added that day (話して書く・整える・テンプレート・予約投稿・応援・協賛・投票・体験チケット).
   const added=['冷蔵庫くんに頼む','何を書いて','話して書く','整えてもらう','テンプレート','予約投稿','応援する','協賛','みんなで決める','体験チケット'];
@@ -64,7 +64,7 @@ test('all existing FAQ data and exact matcher outputs are preserved', () => {
 });
 test('English keywords do not match inside a longer word, and weak matches go to the AI (11/9)', () => {
   // 「SchoolPark」の中の park が、公園の答えに当たっていた。
-  const q='Emu for SchoolParkで投稿したいけど何書いていいかわからない';
+  const q='Emu forSで投稿したいけど何書いていいかわからない';
   assert.doesNotMatch(faq.answer(q), /公園/);
   assert.match(faq.confident(q), /書き方の型/);
   assert.match(faq.answer('park'), /公園/);

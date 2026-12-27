@@ -42,7 +42,7 @@
 .ob-bfx .bfx-fx__page::after { --d: var(--ob-glow, 3.9s); animation-duration: 3.2s !important; }
 .ob-bfx .bfx-fx__seam { --d: calc(var(--ob-glow, 3.9s) - .3s); animation-duration: 3.4s !important; }
 .ob-bfx .bfx-fx__rays { --d: var(--ob-glow, 3.9s); animation-duration: 3.2s !important; }
-/* 表紙の白い札：「Emu for SchoolPark」 */
+/* 表紙の白い札：「Emu forS」 */
 .ob-bfx .bfx-cov__label { font-size: max(7px, 4.6cqi) !important; letter-spacing: .2em !important; }
 .ob-bfx .ob-cov-title { font-size: clamp(10px, 8cqi, 24px) !important; line-height: 1.18 !important; letter-spacing: 0 !important; -webkit-line-clamp: 3; text-align: center; }
 /* 飛び出すもの（音符・星・花・絵本の絵）は少し大きめ・ゆっくり */

@@ -103,7 +103,7 @@
     await new Promise(function (resolve) { requestAnimationFrame(resolve); });
   }
   function register(id, label, steps, spScreen, emuFrame) {
-    var brand = 'Emu for SchoolPark';
+    var brand = 'Emu forS';
     tour.register(id,steps,{
       label:label,brand:brand,isActive:function () { return screen() === id; },
       isReady:function (item) { return ready(spScreen) && emuReady(id,emuFrame,item); },
@@ -460,10 +460,10 @@
     if (mode==='guides') {
       var defs=tour.list(), unfinished=defs.filter(function(def){return tour.progress(def.id).state==='in_progress';});
       if(unfinished.length){var resume=element('section',undefined,'rk-resume-list');resume.append(element('h3','途中のガイド'));unfinished.forEach(function(def){resume.append(guideRow(def,'unfinished-'));});catalog.append(resume);}
-      ['Emu for SchoolPark'].forEach(function(brand){catalog.append(element('h3',brand));defs.filter(function(def){return def.brand===brand;}).forEach(function(def){catalog.append(guideRow(def));});});
+      ['Emu forS'].forEach(function(brand){catalog.append(element('h3',brand));defs.filter(function(def){return def.brand===brand;}).forEach(function(def){catalog.append(guideRow(def));});});
     } else {
       catalog.append(element('p','実際の操作動画は準備中です。画面別ガイドは今すぐ使えます。'));
-      ['Emu for SchoolPark'].forEach(function(brand){['PC版','スマホ版'].forEach(function(device){var row=element('section',undefined,'rk-video-row');row.append(element('strong',brand+' · '+device),element('p','動画準備中'));catalog.append(row);});});
+      ['Emu forS'].forEach(function(brand){['PC版','スマホ版'].forEach(function(device){var row=element('section',undefined,'rk-video-row');row.append(element('strong',brand+' · '+device),element('p','動画準備中'));catalog.append(row);});});
     }
     var link=element('a','文章のチュートリアルを読む');link.href='/schoolpark/tutorial.html';link.target='_blank';link.rel='noopener';catalog.append(link);
     catalog.parentElement.scrollTop=scrolling;

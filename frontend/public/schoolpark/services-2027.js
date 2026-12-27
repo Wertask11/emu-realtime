@@ -2,7 +2,7 @@
 
    全12章の決定（第3〜8章）：SchoolPark の3事業（SCHOOL・PARK・SOCIETY）＋独立2ブランド
    （Camellia・Heartoo）＝全5事業。3事業のサービスは 4＋5＋11＝20。
-   Emu for SchoolPark は第6事業ではなく、SchoolPark のオンライン版・現実活動への接続環境。
+   Emu forS は第6事業ではなく、SchoolPark のオンライン版・現実活動への接続環境。
 
    ここに置くのは、採用された名前・役割・コピーと、Emu から今どこまで使えるか（提供状況）。
    価格・料金帯は暫定なので置かない（SchoolPark Pricing Master で一元管理）。

@@ -27,7 +27,7 @@ function boot(){
   window.spLogout=()=>window.__calls.push('logout');window.ReizoTourAsk=()=>window.__calls.push('reizo');
   window.openSpPanel=id=>{const panel=document.getElementById(id);panel.style.display='flex';panel.classList.add('open');};
   window.closeSpPanel=id=>{const panel=document.getElementById(id);panel.style.display='none';panel.classList.remove('open');};
-  window._spPassport={uid:'fixture',spid:'SP-SAME-PASSPORT',name:'冒険者',addr:window.connectedAccount,provider:'line',createdAt:1,tierLabel:'Emu for SchoolPark pro',spLinks:[]};
+  window._spPassport={uid:'fixture',spid:'SP-SAME-PASSPORT',name:'冒険者',addr:window.connectedAccount,provider:'line',createdAt:1,tierLabel:'Emu forS pro',spLinks:[]};
   window.spPassportLoad=async()=>window._spPassport;
   window.fbLib={doc:()=>({}),getDoc:async()=>({exists:()=>false})};
   window._sppBindSwipe=()=>{};window._spReadAll=()=>new Promise(()=>{});

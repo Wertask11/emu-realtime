@@ -41,7 +41,7 @@ const DEFAULT_SITE_EVENTS = Object.freeze([
   { id: "e_toji1222", date: "2026-12-22", end: "", time: "", kind: "city", title: "冬至｜願いの泉の夜（City）", detail: "City の願いの泉で、今年の挑戦をふり返るひとこと。" },
   { id: "e_xmas1224", date: "2026-12-24", end: "2026-12-25", time: "", kind: "city", title: "City に雪とクリスマスツリー", detail: "街に雪が降り、お店の前にクリスマスツリーが立ちます。" },
   { id: "e_ny1231", date: "2026-12-31", end: "", time: "", kind: "city", title: "年越しの願い・除夜の鐘・花火（City）", detail: "来年の願いが光になって空へ。夜は除夜の鐘と花火。" },
-  { id: "e_x1231", date: "2026-12-31", end: "", time: "23:59まで", kind: "x", title: "Xの抽選の締切（3,000 JPYC × 3名）", detail: "① @DAO_SchoolPark をフォロー ② 固定ポストをリポスト ③ Emu for SchoolPark か Camellia を使ってみる（無料でOK）。当選した人には1月上旬にDMで連絡し、1月中旬に送ります。" },
+  { id: "e_x1231", date: "2026-12-31", end: "", time: "23:59まで", kind: "x", title: "Xの抽選の締切（3,000 JPYC × 3名）", detail: "① @DAO_SchoolPark をフォロー ② 固定ポストをリポスト ③ Emu forS か Camellia を使ってみる（無料でOK）。当選した人には1月上旬にDMで連絡し、1月中旬に送ります。" },
   { id: "e_back0101", date: "2027-01-01", end: "", time: "", kind: "bonus", title: "ログインボーナスがふだんの額に戻る", detail: "1/1 からは1日 1 EMUER です。12月の特別な日の JPYC は、1月中旬にまとめて送ります。" }
 ]);
 function cleanSiteEvent(raw, rand) {

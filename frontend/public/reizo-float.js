@@ -29,7 +29,7 @@
     var vp = viewport(), r = el.getBoundingClientRect(), w = r.width || 360;
     var side = document.getElementById('emuSideNav');
     var left = side && getComputedStyle(side).display !== 'none' ? side.getBoundingClientRect().right : 0;
-    // 上の帯（Emu for SchoolPark の見出しの帯）の下から。見つからなければ画面の上から
+    // 上の帯（Emu forS の見出しの帯）の下から。見つからなければ画面の上から
     var head = document.getElementById('emuHeaderProfile');
     head = head && head.closest('header');
     var top = head && head.getBoundingClientRect().height ? Math.min(head.getBoundingClientRect().bottom, 120) : 0;

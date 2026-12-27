@@ -208,7 +208,7 @@
         app.EmuNavigation.go(view);
       } else location.assign(target);
     } else if (app !== window && app.openSpRoom)
-      app.openSpRoom(target, "Emu for SchoolPark");
+      app.openSpRoom(target, "Emu forS");
     else location.assign(target);
   }
   const domainNames = {

@@ -71,7 +71,7 @@
         events: ['chainChanged', 'accountsChanged'],
         rpcMap: { 137: 'https://polygon-bor-rpc.publicnode.com' },
         metadata: {
-          name: 'Emu for SchoolPark',
+          name: 'Emu forS',
           description: 'SchoolPark / Emu にウォレットで入ります',
           url: location.origin,
           icons: [location.origin + '/logo.jpg'],

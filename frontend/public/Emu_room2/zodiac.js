@@ -587,7 +587,7 @@
   }
   function shareDone(k) {
     const z = ZODIAC[k], doneCount = ZODIAC.filter((zz, kk) => isDone(kk)).length;
-    const text = `🌌 ${z.name}が完成しました（${doneCount}/12星座）\nEmu for SchoolPark で、行動と貢献が星になって星座に。\n\n#EmuforSchoolPark`;
+    const text = `🌌 ${z.name}が完成しました（${doneCount}/12星座）\nEmu forS で、行動と貢献が星になって星座に。\n\n#EmuforS`;
     window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(text), "_blank", "noopener");
   }
 

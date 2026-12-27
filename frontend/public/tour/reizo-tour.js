@@ -461,7 +461,7 @@
     source = originalSource || document.activeElement;
     sourceSelector = ''; sourceRestore = null;
     ui.panel.hidden = false; ui.spot.hidden = true; ui.panel.classList.add('rk-choice');
-    ui.live.textContent='';ui.title.textContent = '冷蔵庫くん'; ui.fold.hidden=true; ui.note.hidden=true; ui.panel.classList.remove('rk-collapsed'); ui.service.textContent='Emu for SchoolParkの頼れる相棒';
+    ui.live.textContent='';ui.title.textContent = '冷蔵庫くん'; ui.fold.hidden=true; ui.note.hidden=true; ui.panel.classList.remove('rk-collapsed'); ui.service.textContent='Emu forSの頼れる相棒';
     var saved = definitions.has(id) ? progress(id) : null;
     ui.count.textContent = saved && saved.state === 'in_progress'
       ? '前回のガイドは途中です（'+(saved.index+1)+'/'+saved.total+'）。続きから再開できます。'

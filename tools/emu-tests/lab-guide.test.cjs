@@ -70,12 +70,12 @@ test('名前と文言：Knowledge Lab・Knowledge Text、説明文と3つのカ�
   const w = await openLab();
   try {
     const intro = await w.page.locator('.intro').innerText();
-    /* 11/18 オーナー：説明文と研究所の注意書きは消す。11/17 オーナー：上の帯の「KNOWLEDGE LAB」の文字も消す。単独で開いたときは「← Emu for SchoolParkに戻る」 */
+    /* 11/18 オーナー：説明文と研究所の注意書きは消す。11/17 オーナー：上の帯の「KNOWLEDGE LAB」の文字も消す。単独で開いたときは「← Emu forSに戻る」 */
     assert.doesNotMatch(intro, /誰かの経験が、あなたのヒントになる/);
     assert.doesNotMatch(await w.page.content(), /人が考える研究ノートとして利用できます/);
     assert.equal((await w.page.locator('.lab-header > div:first-child').innerText()).trim(), '');
     assert.doesNotMatch(await w.page.locator('body').innerText(), /KNOWLEDGE LAB/);
-    assert.equal((await w.page.locator('#backToEmu').innerText()).trim(), '← Emu for SchoolParkに戻る');
+    assert.equal((await w.page.locator('#backToEmu').innerText()).trim(), '← Emu forSに戻る');
     assert.equal(await w.page.locator('.lab-step').count(), 0);
     /* 11/18 オーナー：知識図書館は廃止。タブは出さない（マイライブラリー・書き手プロフィールは Emu のプロフィールボタンから、
        運営管理は管理画面から）。開いたら最初に「分野 → 掛け合わせ」の画面（#mix） */
@@ -332,7 +332,7 @@ test('Knowledge Text のボタンは「Knowledge Textを開く」', () => {
     assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /教科書をひらく/, f);
 });
 
-/* 11/17 オーナー：スマホで Lab・Text を開いても、上は Emu と同じ（Emu for SchoolPark・プロフィール・冷蔵庫くん）。
+/* 11/17 オーナー：スマホで Lab・Text を開いても、上は Emu と同じ（Emu forS・プロフィール・冷蔵庫くん）。
    中の画面は自分の上の帯を隠す。タブレットは今までどおり（自分の「← 戻る」を出す） */
 test('スマホとパソコンでは、Emu の中の Lab・Text は自分の上の帯を隠す。タブレットは出す', async () => {
   const PARENT = (src) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body class="sp-room-embed" style="margin:0"><iframe id="r" src="${src}" style="width:100%;height:700px;border:0"></iframe></body>`;

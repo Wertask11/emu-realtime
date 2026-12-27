@@ -108,7 +108,7 @@ test('HashPort Wallet など：WalletConnect でつなぎ、window.ethereum に�
     assert.deepEqual(init.chains, [137], 'Polygon（EMUER のあるところ）');
     assert.equal(init.showQrModal, true, 'パソコンでは QR、スマホではウォレットの一覧を出す');
     assert.ok(init.methods.includes('personal_sign') && init.methods.includes('eth_sendTransaction'));
-    assert.equal(init.metadata.name, 'Emu for SchoolPark');
+    assert.equal(init.metadata.name, 'Emu forS');
     assert.equal(await w.pg.evaluate(() => window.ethereum.isFakeWc), true);
     assert.deepEqual(await w.pg.evaluate(() => window.ethereum.request({ method: 'eth_requestAccounts' })), [PHONE]);
     assert.equal(await w.pg.evaluate(() => window.emuWalletIsWalletConnect()), true);
@@ -173,7 +173,7 @@ test('同梱した WalletConnect の部品が、ブラウザで読み込める',
     const notice = fs.readFileSync(path.join(ROOT, 'vendor/walletconnect/readme.txt'), 'utf8');
     assert.match(notice, /Portions © 2025 Reown, Inc\. All Rights Reserved/, 'ライセンスが求める表記');
     assert.match(CHOICE, /var WC_SRC = '\/vendor\/walletconnect\/ethereum-provider-2\.26\.0\.js';/);
-    assert.match(CHOICE, /var WC_PROJECT_ID = '80d72a3cd33769b8dfc50bd48b224c6a';/, '本番は Reown の Emu for SchoolPark');
+    assert.match(CHOICE, /var WC_PROJECT_ID = '80d72a3cd33769b8dfc50bd48b224c6a';/, '本番は Reown の Emu forS');
   } finally { await context.close(); }
 });
 

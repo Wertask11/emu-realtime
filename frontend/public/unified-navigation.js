@@ -33,7 +33,7 @@
     if (!workspace)document.body.classList.remove('sp-dao-open','sp-dao-sidebar');
     window._setEmuHomeTab?.(ROUTES[view].tab);
     const title=document.getElementById('emuPageTitle');if(title){title.removeAttribute('data-i18n');title.textContent=ROUTES[view].title;}
-    document.title=ROUTES[view].title+' | Emu for SchoolPark';
+    document.title=ROUTES[view].title+' | Emu forS';
     document.querySelectorAll('[data-unified-view]').forEach(el=>{const on=el.dataset.unifiedView===view;el.classList.toggle('active',on);if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
     remember(view,options);fit();
   }

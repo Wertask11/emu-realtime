@@ -1,6 +1,6 @@
 /* 運営からのギフト（2026-10-27から）。サーバーは backend/emu-gift.js。
 
-   見学（無料）の人は、画面上の「🎁 ギフト」から Emu for SchoolPark light を1週間ためせる。
+   見学（無料）の人は、画面上の「🎁 ギフト」から Emu forS light を1週間ためせる。
    そのあと SchoolPark パスポートID を運営に送ると、運営が確かめて、さらに1か月使える。
    ボタンは、受け取れる人と、受け取ったあとの人にだけ出す（払っている人には出さない）。
 
@@ -69,7 +69,7 @@
   function close() { var el = document.getElementById('emuGiftSheet'); if (el) el.hidden = true; var b = button(); if (b) b.focus(); }
 
   function view(s, message) {
-    var light = 'Emu for SchoolPark light';
+    var light = 'Emu forS light';
     var can = '投稿・知識の募集・回答ができます（light の月の回数まで）。';
     var head = '<button type="button" class="emu-gift-close" aria-label="閉じる" data-gift="close">×</button>'
       + '<p class="emu-gift-eyebrow">🎁 運営からのギフト</p>';

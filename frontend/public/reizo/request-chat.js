@@ -100,7 +100,7 @@
       var view = new URL(target, location.origin).searchParams.get('view');
       if (window.EmuNavigation && window.EmuNavigation.go) { if (window.closeSpRoom) window.closeSpRoom(); window.EmuNavigation.go(view); }
       else location.assign(target);
-    } else if (window.openSpRoom) window.openSpRoom(target, 'Emu for SchoolPark');
+    } else if (window.openSpRoom) window.openSpRoom(target, 'Emu forS');
     else location.assign(target);
   }
   function openEconomy(query) {
