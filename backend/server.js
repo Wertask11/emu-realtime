@@ -45,6 +45,7 @@ app.use((req, res, next) => {
 const STRIPE_WEBHOOK_PATH = "/api/billing/webhook";
 const jsonParser = express.json({ limit: '10mb' });
 app.use((req, res, next) => {
+  if (req.path.startsWith('/api/schoolpark/effort/v1/')) return next();
   if (req.path === STRIPE_WEBHOOK_PATH) return next();
   return jsonParser(req, res, next);
 });
@@ -363,6 +364,15 @@ app.use("/api/schoolpark/quest-completions", questCompletion);
 /* はじめての冒険（チュートリアル）とミッションクエスト（12/1 オーナー。backend/onboarding.js・docs/plans/09） */
 app.use("/api/emu/onboarding", rateLimit({ windowMs: 60_000, max: 60, key: "onboarding" }),
   require("./onboarding").createOnboardingRouter({ db, requireOwner, requireFirebaseUser }).router);
+if (process.env.POE_ENABLED === "1") {
+  app.use("/api/schoolpark/effort/v1", rateLimit({ windowMs: 60000, max: 90, key: "effort" }),
+    require("./effort").createEffortRouter({ db, requireFirebaseUser }));
+}
+/* Emu Inquiry OS に、パスポートで入る（backend/inquiry-link.js）。旗が1のときだけ */
+if (process.env.INQUIRY_LINK_ENABLED === "1") {
+  app.use("/api/schoolpark/inquiry", rateLimit({ windowMs: 60_000, max: 120, key: "inquiry-link" }),
+    require("./inquiry-link").createInquiryLinkRouter({ db, identity, entitlement, requireFirebaseUser }));
+}
 /* 2027：SchoolPark API（INTERNAL）。事業・サービス・ギルドの対応と提供状況。読むだけ・個人の記録なし（backend/schoolpark-catalog.js） */
 app.use("/api/schoolpark", rateLimit({ windowMs: 60_000, max: 60, key: "schoolpark-catalog" }),
   require("./schoolpark-catalog").createSchoolParkCatalogRouter());

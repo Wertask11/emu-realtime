@@ -1,0 +1,254 @@
+(() => {
+  const base = "https://emu-realtime.onrender.com/api/schoolpark/effort/v1";
+  const names = { bridge: "SchoolPark Bridge", inquiry: "Emu Inquiry OS" };
+  const types = {
+    action: "行動記録",
+    inquiry: "探究記録",
+    assessment: "第三者評価",
+    completion: "完走記録",
+  };
+  const codes = {
+    participated: "活動に参加",
+    tested: "試した",
+    retried: "再挑戦",
+    question: "問いを立てた",
+    observed: "観察した",
+    revised: "仮説を更新",
+    reflected: "振り返った",
+    teacher_checked: "先生が確認",
+    partner_responded: "協力先から返答",
+    program_completed: "プログラム完走",
+  };
+  const describe = (p) =>
+    [
+      names[p.source],
+      types[p.kind],
+      codes[p.code],
+      "受信 " +
+        new Date(p.receivedAt).toLocaleString("ja-JP", {
+          timeZone: "Asia/Tokyo",
+        }) +
+        " JST",
+    ].join(" ｜ ");
+  async function api(path, body, auth = true) {
+    const headers = auth
+      ? await emuAuthHeaders(!!body)
+      : { "Content-Type": "application/json" };
+    const r = await fetch(base + path, {
+      headers,
+      cache: "no-store",
+      redirect: "error",
+      method: body ? "POST" : "GET",
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!r.ok) throw Object.assign(Error("通信エラー"), { status: r.status });
+    const v = await r.json();
+    if (!v.ok) throw Error();
+    return v;
+  }
+  const view = document.querySelector("#effort-check");
+  if (view) {
+    const token = location.hash.slice(1);
+    if (!/^[\w-]{43}$/.test(token)) {
+      view.textContent = "共有リンクを確認してください。";
+      return;
+    }
+    api("/verify", { token }, false)
+      .then((v) => {
+        view.textContent =
+          "署名と公開状態を確認しました。 " + describe(JSON.parse(v.receipt));
+      })
+      .catch(
+        (e) =>
+          (view.textContent =
+            e.status === 404
+              ? "公開停止、または無効なリンクです。"
+              : "確認できませんでした。時間をおいて再度お試しください。"),
+      );
+    return;
+  }
+  const dialog = document.createElement("dialog");
+  dialog.style.cssText =
+    "background:#fffdf8;color:#153b33;width:min(90vw,560px);box-sizing:border-box;padding:24px;border:1px solid #a9bdb4;border-radius:18px;line-height:1.7;max-height:82vh;overflow:auto";
+  document.body.append(dialog);
+  function add(parent, tag, label = "") {
+    const el = document.createElement(tag);
+    el.textContent = label;
+    parent.append(el);
+    return el;
+  }
+  function field(p, value) {
+    const f = add(p, "input");
+    f.readOnly = true;
+    f.value = value;
+    f.style.width = "95%";
+    f.onclick = () => f.select();
+    f.select();
+  }
+  function choices(p, entries, label) {
+    const s = add(p, "select");
+    s.setAttribute("aria-label", label);
+    s.style.cssText = "min-height:44px;color:#153b33;background:white";
+    for (const [k, v] of entries) add(s, "option", v).value = k;
+    return s;
+  }
+  let epoch = 0;
+  dialog.onclose = () => {
+    epoch++;
+    dialog.replaceChildren();
+  };
+  function button(p, label, fn) {
+    const b = add(p, "button", label);
+    b.type = "button";
+    b.style.cssText =
+      "background:#076554;color:white;padding:10px 14px;margin:5px;border:0;border-radius:12px;min-height:44px;cursor:pointer";
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        await fn();
+      } catch {
+        if (b.isConnected)
+          add(p, "p", "処理を確認できません。閉じてもう一度開いてください。");
+      } finally {
+        b.disabled = false;
+      }
+    };
+  }
+  async function open() {
+    const id = ++epoch;
+    dialog.replaceChildren();
+    dialog.showModal();
+    button(dialog, "閉じる", () => dialog.close());
+    add(dialog, "h2", "探究・活動の記録");
+    const msg = add(dialog, "p", "読み込み中…");
+    try {
+      const { sources, linked = [] } = await api("/sources", null, false);
+      const { records, certificates } = await api("/mine");
+      if (id !== epoch) return;
+      msg.textContent =
+        "登録時は非公開です。共有すると、リンクを知る人がその1件を閲覧できます。氏名は表示されません。";
+      if (linked.includes("inquiry")) {
+        const a = add(dialog, "a", "Emu Inquiry OSを開く");
+        a.href = "https://emu-inquiry-os.onrender.com/";
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.style.cssText = "display:inline-block;min-height:44px;line-height:44px;color:#076554";
+        add(dialog, "p", "Inquiry OSの記録は、そちらの「記録と証明」で、送るものを自分で選びます。");
+      }
+      if (sources.length) {
+        add(dialog, "h3", "記録を受け取る");
+        const source = choices(
+            dialog,
+            sources.map((k) => [k, names[k]]),
+            "発行元",
+          ),
+          slot = add(dialog, "span"),
+          out = add(dialog, "div");
+        let kind;
+        source.onchange = () => {
+          slot.replaceChildren();
+          out.replaceChildren();
+          kind = choices(
+            slot,
+            Object.entries(types).filter(
+              ([k]) =>
+                source.value !== "bridge" ||
+                ["action", "assessment"].includes(k),
+            ),
+            "記録の種類",
+          );
+          kind.onchange = () => out.replaceChildren();
+        };
+        source.onchange();
+        button(dialog, "受取コードを発行", async () => {
+          const data = { source: source.value, kind: kind.value };
+          out.replaceChildren();
+          const r = await api("/grants", data);
+          if (id !== epoch) return;
+          out.replaceChildren();
+          add(
+            out,
+            "p",
+            names[data.source] +
+              "・" +
+              types[data.kind] +
+              " 用。10分間、1回限り。自分の記録の受取欄にだけ入力してください。",
+          );
+          field(out, r.grant);
+        });
+      }
+      button(dialog, "一覧を更新", open);
+      add(dialog, "h3", "受け取った記録（" + records.length + "件）");
+      for (const p of records) {
+        const row = add(dialog, "section");
+        add(row, "hr");
+        add(row, "p", describe(p));
+        const actions = add(row, "div"),
+          result = add(row, "div");
+        function render(shared) {
+          actions.replaceChildren();
+          result.replaceChildren();
+          add(actions, "strong", shared ? "共有中" : "非公開");
+          async function change(op) {
+            for (const b of actions.querySelectorAll("button"))
+              b.disabled = true;
+            const r = await api("/records/" + p.id + "/" + op, {});
+            render(!!r.token);
+            if (r.token) {
+              add(
+                result,
+                "p",
+                "共有URLをコピーして保管してください。再発行すると以前のURLは無効になります。",
+              );
+              field(result, location.origin + "/effort.html#" + r.token);
+            }
+          }
+          button(
+            actions,
+            shared ? "旧URLを無効にして再発行" : "共有URLを作る",
+            () => change("share"),
+          );
+          if (shared) button(actions, "共有停止", () => change("stop"));
+          let sure = false;
+          button(actions, "この証明を消す", async () => {
+            if (!sure) {
+              sure = true;
+              add(result, "p", "消すと元に戻せません。共有したリンクも開けなくなります。消すときは、もう一度押してください。");
+              return;
+            }
+            await api("/records/" + p.id + "/erase", {});
+            row.remove();
+          });
+        }
+        render(p.shared);
+      }
+      add(
+        dialog,
+        "p",
+        "Emu forSの完走 " +
+          certificates.length +
+          "件は、Passportの完走欄から個別に共有できます。",
+      );
+    } catch {
+      msg.textContent =
+        "取得できません。ログインと接続を確認して再度お試しください。";
+    }
+  }
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-effort-open]")) open();
+  });
+
+  window.bindEffortPassport = (parent) => {
+    const b = parent.querySelector("[data-effort-open]");
+    if (b)
+      api("/sources", null, false)
+        .then((v) => {
+          b.hidden = false;
+          const a = parent.querySelector("[data-inquiry-open]");
+          if (a) a.hidden = !(v.linked || []).includes("inquiry");
+        })
+        .catch(() => {});
+  };
+  window.bindEffortPassport(document);
+})();

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<script defer src="/effort.js"></script>
 <script src="/reizo/knowledge.js"></script>
 <script src="/reizo/chat.js"></script>
 <script src="/reizo/interview.js"></script>
@@ -23960,9 +23961,12 @@ async function openSpPassport() {
 
   if (rec) rec.innerHTML = _sppRow('SchoolPark｜投票した議題', votes + '件')
     + doneHtml
+    + '<button type="button" class="spp-star-claim" hidden data-effort-open>探究・活動の記録を開く</button>'
+    + '<a class="spp-star-claim" hidden data-inquiry-open href="https://emu-inquiry-os.onrender.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Emu Inquiry OS で探究する</a>'
     + limitedHtml
     + _sppRow('SchoolPark｜参加ギルド', joined.length ? joined.join(' / ') : 'まだありません')
     + _sppRow('SchoolPark｜応援ギルド', supported.length ? supported.join(' / ') : 'まだありません');
+  if (rec && window.bindEffortPassport) window.bindEffortPassport(rec);
   if (rec) rec.querySelectorAll('[data-quest-star]').forEach(function (button) {
     button.onclick = function () { spClaimQuestStar(button.dataset.questStar, button); };
   });
