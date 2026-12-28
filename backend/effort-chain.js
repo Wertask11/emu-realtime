@@ -2,16 +2,20 @@
 /* 完走の証明を、ブロックチェーンに残す（本人がボタンを押したときだけ）。
    コントラクトは、クエストの完走と同じ、公開ずみの SchoolParkQuestStar（譲渡不可）。新しくは作らない。
    書くのは、受取先のウォレット、鍵（ハッシュ）、中身を返すURLだけ。名前、パスポート番号、学校名、文は書かない。
-   POE_CHAIN_ENABLED=1 で、コントラクトと発行係の鍵があるときだけ動く。 */
+   送る前に署名まで済ませ（prepare）、取引番号を記録してから送る（push）。どうなったかは、必ずチェーンから読む（look）。
+   POE_CHAIN_ENABLED=1 で送れる。旗を外しても、送りかけの分を読むことはできる。 */
 const ethers = require("ethers");
+const { utils } = ethers;
 const ABI = [
   "function tokenForCompletion(bytes32) view returns (uint256)",
   "function ownerOf(uint256) view returns (address)",
   "function mint(address,bytes32,string) returns (uint256)",
 ];
+const CHAIN_ID = 137;
 const TIP = "30"; // Polygonの下限（25 gwei）より少し上。quest-completion.js の polygonFees と同じ考え方
+const pol = (wei) => Number(utils.formatEther(wei));
 async function fees(provider) {
-  let tip = ethers.utils.parseUnits(TIP, "gwei"),
+  let tip = utils.parseUnits(TIP, "gwei"),
     base = null;
   try {
     const fd = await provider.getFeeData();
@@ -28,52 +32,80 @@ async function fees(provider) {
 function openChain(env, make) {
   const address = String(env.SP_QUEST_STAR_CONTRACT || ""),
     key = env.SP_QUEST_STAR_MINTER_PRIVATE_KEY || "";
-  if (env.POE_CHAIN_ENABLED !== "1" || !ethers.utils.isAddress(address) || !key)
-    return null;
+  if (!utils.isAddress(address) || !key) return null;
   let parts;
   const open = () =>
-    (parts ||= make
-      ? make()
-      : (() => {
-          const provider = new ethers.providers.JsonRpcProvider(
-            env.POLYGON_RPC_URL || "https://polygon-bor-rpc.publicnode.com",
+    (parts ||= (() => {
+      const provider = make
+        ? make()
+        : new ethers.providers.StaticJsonRpcProvider(
+            {
+              url: env.POLYGON_RPC_URL || "https://polygon-bor-rpc.publicnode.com",
+              timeout: 20_000,
+            },
+            CHAIN_ID,
           );
-          return {
-            provider,
-            contract: new ethers.Contract(
-              address,
-              ABI,
-              new ethers.Wallet(key, provider),
-            ),
-          };
-        })());
-  // 発行係は1人なので、1件ずつ順番に送る（同時に送ると、送信の番号がぶつかる）
-  let line = Promise.resolve();
-  async function mint(to, id, uri) {
-    const { provider, contract } = open();
-    let token = await contract.tokenForCompletion(id),
-      tx = "";
-    if (token.isZero()) {
-      const sent = await contract.mint(to, id, uri, await fees(provider));
-      tx = sent.hash;
-      await provider.waitForTransaction(tx, 2, 90_000);
-      token = await contract.tokenForCompletion(id);
-    }
-    // 送り直しで、もう発行ずみのときもここに来る。だれの手元にあるかは、必ずチェーンから読む
-    if (token.isZero()) throw new Error("MINT_NOT_CONFIRMED");
-    return {
-      tokenId: token.toString(),
-      tx,
-      wallet: (await contract.ownerOf(token)).toLowerCase(),
-    };
-  }
+      return {
+        provider,
+        signer: new ethers.Wallet(key, provider),
+        contract: new ethers.Contract(address, ABI, provider),
+      };
+    })());
   return {
+    on: env.POE_CHAIN_ENABLED === "1",
     contract: address,
-    mint(...a) {
-      const run = line.then(() => mint(...a));
-      line = run.catch(() => {});
-      return run;
+    // もう発行ずみなら、番号と、だれの手元にあるか
+    async find(id) {
+      const { contract } = open(),
+        token = await contract.tokenForCompletion(id);
+      return token.isZero()
+        ? null
+        : { tokenId: token.toString(), wallet: (await contract.ownerOf(token)).toLowerCase() };
+    },
+    // 署名まで。まだ送らない。cost は、いちばん高くついたときの手数料（POL）
+    async prepare(to, id, uri) {
+      const { provider, signer, contract } = open(),
+        from = signer.address,
+        data = contract.interface.encodeFunctionData("mint", [to, id, uri]);
+      const [nonce, fee, gas, balance] = await Promise.all([
+        provider.getTransactionCount(from, "pending"),
+        fees(provider),
+        provider.estimateGas({ from, to: address, data }),
+        provider.getBalance(from),
+      ]);
+      const gasLimit = gas.mul(12).div(10),
+        raw = await signer.signTransaction({
+          type: 2, chainId: CHAIN_ID, nonce, to: address, data, value: 0, gasLimit, ...fee,
+        });
+      return {
+        to: to.toLowerCase(), tx: utils.keccak256(raw), raw, nonce,
+        cost: pol(gasLimit.mul(fee.maxFeePerGas)), balance: pol(balance),
+      };
+    },
+    // 送る。同じ署名を何度送っても、1件にしかならない
+    async push(sent, wait = 90_000) {
+      const { provider } = open();
+      try {
+        if (!(await provider.getTransactionReceipt(sent.tx)))
+          await provider.sendTransaction(sent.raw);
+      } catch (e) {
+        console.error("effort chain push:", e.code || String(e.message).slice(0, 60)); // もう届いている、も含む。結果は look で読む
+      }
+      if (wait) await provider.waitForTransaction(sent.tx, 2, wait);
+    },
+    /* minted … 発行ずみ／gone … この取引では発行されない／open … まだ分からない */
+    async look(sent, id) {
+      const { provider, signer, contract } = open();
+      const latest = await provider.getTransactionCount(signer.address, "latest"),
+        r = await provider.getTransactionReceipt(sent.tx),
+        token = await contract.tokenForCompletion(id),
+        cost = r ? pol(r.gasUsed.mul(r.effectiveGasPrice)) : undefined;
+      if (r && r.confirmations < 2) return { state: "open" };
+      if (!token.isZero())
+        return { state: "minted", tokenId: token.toString(), wallet: (await contract.ownerOf(token)).toLowerCase(), cost };
+      if (r) return r.status === 0 ? { state: "gone", cost } : { state: "open" };
+      return { state: latest > sent.nonce ? "gone" : "open" }; // 同じ番号を、別の取引が使った
     },
   };
 }
-module.exports = { openChain, isAddress: ethers.utils.isAddress };
+module.exports = { openChain, isAddress: utils.isAddress };

@@ -4,9 +4,14 @@ const express = require("express");
 const crypto = require("node:crypto");
 const { LINKS, subjectOk } = require("./inquiry-link");
 const { openChain, isAddress } = require("./effort-chain");
-// ブロックチェーンに残せる数。手数料は発行係が払うので、上限を置く
+const { createMintLine } = require("./mint-line");
+// ブロックチェーンに残せる数と、手数料の上限。手数料は発行係が払う。数えるのは、実際に送ったとき
 const CHAIN_PERSON = 5; // 1人、30日で
 const CHAIN_DAY = 30; // 全員で、1日に
+const POL_ONE = 0.3; // 1件（いちばん高くついたとき）
+const POL_DAY = 1; // 全員で、1日に
+const POL_MONTH = 3; // 全員で、30日に。POE_CHAIN_POL_MONTH で変えられる
+const POL_KEEP = 1; // クエストの証明書のために、残しておく額
 const DAY = 86400000;
 const META =
   "https://emu-realtime.onrender.com/api/schoolpark/effort/v1/chain/";
@@ -43,6 +48,7 @@ function createEffortRouter({
   env = process.env,
   now = Date.now,
   chain = openChain(env),
+  line = db && createMintLine(db),
 }) {
   const router = express.Router();
   // Subcollections inherit the existing recursive exclusion from generic client access.
@@ -182,7 +188,7 @@ function createEffortRouter({
             linked(s) && enabled(s) && available(s).some((k) => SELF.includes(k)),
         ),
         types: Object.fromEntries(sources.map((s) => [s, available(s)])),
-        chain: !!chain,
+        chain: !!chain?.on,
       };
     }),
   );
@@ -383,9 +389,10 @@ function createEffortRouter({
           pending: row.pending,
           retainUntil: p.retainUntil || null,
           shared: !!row.share && row.shareUntil > now(),
-          chain: row.chain
-            ? { tokenId: row.chain.tokenId || "", tx: row.chain.tx || "" }
+          chain: row.chain?.tokenId
+            ? { tokenId: row.chain.tokenId, tx: row.chain.tx || "" }
             : null,
+          sending: !!row.flight,
         });
       });
       legacy.forEach((doc) => {
@@ -420,70 +427,166 @@ function createEffortRouter({
   };
   // ウォレットは、本人が署名して連携したものだけ。アプリの名義のアドレスには出さない（本人が鍵を持っていないため）。
   // 書いたら取り消せないので、持ち主の台帳（sp_auth_links）でも同じ人のものと分かったときだけ使う
-  async function walletOf(spid) {
-    const p = (await db.collection("sp_identities").doc(spid).get()).data();
+  const person = (spid) => db.collection("sp_identities").doc(spid);
+  function linkedWallet(p) {
     if (p?.status !== "active" || p.duplicateReview) no(409, "PASSPORT_INACTIVE");
-    const w = (p.links || [])
+    return (p.links || [])
       .find((x) => x && x.kind === "wallet" && isAddress(x.subject))
       ?.subject.toLowerCase();
+  }
+  async function walletOf(spid) {
+    const w = linkedWallet((await person(spid).get()).data());
     if (!w || (await identity?.findByAddress(w)) !== spid)
       no(409, "WALLET_REQUIRED");
     return w;
   }
-  // 完走だけを、本人が選んだときに、ブロックチェーンへ残す。途中で切れても、もう一度押せば続きから。2つはできない
+  const uses = (spid) => [ref("chainuse", hash(spid)), ref("chainuse", "all")];
+  const recent = (snap) =>
+    (snap.data()?.sends || []).filter((x) => x.at > now() - 30 * DAY);
+  const keepUses = (tx, r, sends) =>
+    tx.set(r, { sends, expiresAt: now() + 30 * DAY });
+  // 受取先が、送った相手とちがうときは、成功にしない
+  function owned(key, got, sent) {
+    if (got.wallet === sent.to) return { key, tokenId: got.tokenId, tx: sent.tx };
+    console.error("effort chain: OWNER_MISMATCH", key);
+    return { key, tx: sent.tx, wrong: true };
+  }
+  // 送った取引がどうなったかを読み、記録に書く。数と手数料も、実際の分に直す。まだ分からないときは、そのまま
+  async function settle(id, { spid, chain: { key, sent } }) {
+    const got = await chain.look(sent, key);
+    if (got.state === "open") return { key, sent };
+    const doc = ref("records", id),
+      both = uses(spid);
+    return db.runTransaction(async (tx) => {
+      const row = (await tx.get(doc)).data(),
+        old = [await tx.get(both[0]), await tx.get(both[1])].map(recent);
+      if (row?.chain?.sent?.n !== sent.n) return row?.chain || { key };
+      // 実際の手数料が読めないときは、多めに見た額のまま数える
+      both.forEach((r, i) =>
+        keepUses(
+          tx, r,
+          old[i].map((x) =>
+            x.n === sent.n
+              ? { ...x, at: now(), ...(i ? { cost: got.cost ?? x.cost } : {}) }
+              : x,
+          ),
+        ),
+      );
+      const next =
+        got.state === "gone"
+          ? { key, last: { to: sent.to, tx: sent.tx } }
+          : owned(key, got, sent);
+      const { flight, ...rest } = row;
+      tx.set(doc, { ...rest, chain: next });
+      return next;
+    });
+  }
+  const say = (e) =>
+    console.error("effort chain:", e.code || String(e.message).slice(0, 60));
+  // 完走だけを、本人が選んだときに、ブロックチェーンへ残す。
+  // 1件ずつ順番に、署名 → 「送る」と記録 → 送信。記録する前に消されていたら、送らない。記録したあとは、終わるまで消せない
   async function toChain(req) {
     const { id } = req.params;
     check(/^[a-f0-9]{64}$/.test(id));
     exact(req.body, ["sure"]);
     check(req.body.sure === "1");
-    check(chain, 503);
+    check(chain?.on, 503);
     const spid = owner(req),
-      doc = ref("records", id),
-      mine = ref("chainuse", hash(spid)),
-      all = ref("chainuse", "all");
-    const seen = (await doc.get()).data();
-    check(seen && seen.spid === spid, 404);
-    const wallet = await walletOf(spid);
-    const got = await db.runTransaction(async (tx) => {
-      const row = (await tx.get(doc)).data();
+      doc = ref("records", id);
+    const fit = (row) => {
       check(row && row.spid === spid, 404);
+      if (row.chain?.wrong) no(409, "CHAIN_CHECK");
+      if (row.chain?.tokenId) return null;
       check(alive(row), 410);
       check(!row.pending, 403);
       const p = validate(row, id);
       check(p.kind === "completion", 403);
-      if (row.chain) return row.chain;
-      const recent = async (r, ms) =>
-        ((await tx.get(r)).data()?.times || []).filter((t) => t > now() - ms);
-      const a = await recent(mine, 30 * DAY),
-        b = await recent(all, DAY);
-      if (a.length >= CHAIN_PERSON) no(429, "CHAIN_LIMIT");
-      if (b.length >= CHAIN_DAY) no(429, "CHAIN_BUSY");
-      // 署名した証明と、公開しない乱数から作る。証明を消すと、この鍵から元はたどれない
-      const key = "0x" + hash(JSON.stringify(["poe-v1", row.receipt, row.salt]));
-      tx.set(mine, { times: [...a, now()], expiresAt: now() + 30 * DAY });
-      tx.set(all, { times: [...b, now()], expiresAt: now() + DAY });
-      tx.set(ref("chain", key), {
-        state: "ok",
-        source: p.source,
-        code: p.code,
-        at: p.receivedAt,
-      });
-      tx.set(doc, { ...row, chain: { key } });
-      return { key };
-    });
-    if (got.tokenId) return { tokenId: got.tokenId, tx: got.tx };
-    let r;
+      check(permitted(p.source, p.kind, p.code), 503); // 発行を止めているときは、チェーンにも出さない
+      return p;
+    };
+    const look = async () => (await doc.get()).data();
+    const out = (c) => {
+      if (c.wrong) no(409, "CHAIN_CHECK");
+      if (!c.tokenId) no(503, "CHAIN_RETRY");
+      return { tokenId: c.tokenId, tx: c.tx };
+    };
+    // 送って、結果を読む。途中で切れても、記録した取引番号で続きから
+    const finish = async (row) => {
+      try {
+        await chain.push(row.chain.sent);
+      } catch (e) {
+        say(e);
+      }
+      return settle(id, row);
+    };
+    const first = await look();
+    if (!fit(first)) return out(first.chain);
+    await walletOf(spid);
     try {
-      r = await chain.mint(wallet, got.key, META + got.key);
+      return await line(async (held) => {
+        let row = await look();
+        if (!fit(row)) return out(row.chain);
+        if (row.chain?.sent) {
+          const c = await finish(row);
+          if (c.tokenId || c.wrong || c.sent) return out(c);
+          row = await look();
+          fit(row);
+        }
+        const wallet = await walletOf(spid),
+          key = "0x" + hash(JSON.stringify(["poe-v1", row.receipt, row.salt])); // 証明を消すと、この鍵から元はたどれない
+        // 前に送った分が、あとから届いていたとき
+        const had = await chain.find(key);
+        if (had) {
+          const next = owned(key, had, row.chain?.last || { to: wallet, tx: "" });
+          await db.runTransaction(async (tx) => {
+            const r = (await tx.get(doc)).data();
+            if (r && !r.chain?.tokenId) tx.set(doc, { ...r, chain: next });
+          });
+          return out(next);
+        }
+        const { balance, ...made } = await chain.prepare(wallet, key, META + key),
+          month = Number(env.POE_CHAIN_POL_MONTH) || POL_MONTH;
+        if (made.cost > POL_ONE) no(429, "CHAIN_FEE");
+        if (balance - made.cost < POL_KEEP) {
+          say({ code: "MINTER_LOW_BALANCE" });
+          no(429, "CHAIN_BUDGET");
+        }
+        const both = uses(spid);
+        const ready = await db.runTransaction(async (tx) => {
+          const now1 = (await tx.get(doc)).data(),
+            p = fit(now1);
+          if (!p || now1.chain?.sent) no(503, "CHAIN_RETRY");
+          await held(tx);
+          if (linkedWallet((await tx.get(person(spid))).data()) !== wallet)
+            no(409, "WALLET_REQUIRED");
+          const a = recent(await tx.get(both[0])),
+            b = recent(await tx.get(both[1])),
+            day = b.filter((x) => x.at > now() - DAY),
+            sum = (l) => l.reduce((n, x) => n + x.cost, made.cost);
+          if (a.length >= CHAIN_PERSON) no(429, "CHAIN_LIMIT");
+          if (day.length >= CHAIN_DAY || sum(day) > POL_DAY) no(429, "CHAIN_BUSY");
+          if (sum(b) > month) no(429, "CHAIN_BUDGET");
+          const n = random(),
+            at = now();
+          keepUses(tx, both[0], [...a, { n, at }]);
+          keepUses(tx, both[1], [...b, { n, at, cost: made.cost }]);
+          tx.set(ref("chain", key), {
+            state: "ok",
+            source: p.source,
+            code: p.code,
+            at: p.receivedAt,
+          });
+          const next = { ...now1, chain: { key, sent: { ...made, n } }, flight: at };
+          tx.set(doc, next);
+          return next;
+        });
+        return out(await finish(ready));
+      });
     } catch (e) {
-      console.error("effort chain:", e.code || String(e.message).slice(0, 60));
+      if (e.http) throw e;
+      say(e);
       no(503, "CHAIN_RETRY");
     }
-    await db.runTransaction(async (tx) => {
-      const row = (await tx.get(doc)).data();
-      if (row) tx.set(doc, { ...row, chain: { key: got.key, ...r } });
-    });
-    return { tokenId: r.tokenId, tx: r.tx };
   }
   router.post("/records/:id/chain", requireFirebaseUser, route(toChain));
   // NFTの中身。だれでも読める。人の情報は入れない
@@ -522,6 +625,8 @@ function createEffortRouter({
         : [{ trait_type: "Status", value: row.state }],
     });
   });
+  // チェーンへ送っている途中。この間は消せない（消したあとに発行されるのを防ぐ）。1日たっても分からなければ、消せる
+  const flying = (row) => row.flight > now() - DAY;
   async function change(req, op) {
     const { id } = req.params;
     check(/^[a-f0-9]{64}$/.test(id));
@@ -530,7 +635,7 @@ function createEffortRouter({
     const open = op === "share" && req.body?.chain === "1";
     exact(req.body, open ? ["chain"] : []);
     const doc = ref("records", id);
-    return db.runTransaction(async (tx) => {
+    const run = () => db.runTransaction(async (tx) => {
       const row = (await tx.get(doc)).data();
       // 「消す」が、発行より先に着くことがある。まだない番号にも消した印を残し、あとから入らないようにする。
       // 印は発行元ごとに分ける（ほかの発行元の番号を止められないように）。
@@ -549,6 +654,7 @@ function createEffortRouter({
       else check(row.spid === owner(req), 404);
       if (source || op === "delete") {
         const { source: from, retainUntil } = JSON.parse(row.receipt);
+        if (flying(row)) no(409, "CHAIN_SENDING");
         await erase(tx, doc, row, op === "revoke" ? "revoked" : "erased");
         mark(from, retainUntil);
         return {};
@@ -582,6 +688,15 @@ function createEffortRouter({
       });
       return key ? { token: key, shareUntil } : {};
     });
+    try {
+      return await run();
+    } catch (e) {
+      if (e.say !== "CHAIN_SENDING" || !chain) throw e;
+      // もう終わっているかもしれない。チェーンを読んでから、もう一度だけ
+      const row = (await doc.get()).data();
+      if (row?.chain?.sent) await settle(id, row).catch(say);
+      return run();
+    }
   }
   for (const op of ["share", "stop", "accept", "delete"])
     router.post(
@@ -597,6 +712,18 @@ function createEffortRouter({
   // Run bounded cleanup after startup and periodically, checking expiry again inside the transaction.
   router.sweep = async () => {
     if (!db) return;
+    // チェーンへ送りかけたまま止まった分を、続きから終わらせる
+    if (chain) {
+      const rows = await col("records").where("flight", "<=", now() - 120000).limit(20).get();
+      for (const item of rows.docs)
+        try {
+          const row = item.data();
+          if (chain.on && flying(row)) await chain.push(row.chain.sent, 0);
+          await settle(item.id, row);
+        } catch (e) {
+          say(e);
+        }
+    }
     for (const name of ["records", "shares", "grants", "revocations", "chainuse"]) {
       const rows = await col(name)
         .where("expiresAt", "<=", now())
@@ -607,7 +734,9 @@ function createEffortRouter({
         await db.runTransaction(async (tx) => {
           const row = (await tx.get(doc)).data();
           if (!row || row.expiresAt > now()) return;
-          if (name === "records") await erase(tx, doc, row);
+          if (name === "records") {
+            if (!flying(row)) await erase(tx, doc, row);
+          }
           else tx.delete(doc);
         });
       }

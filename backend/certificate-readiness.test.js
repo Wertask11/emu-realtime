@@ -118,7 +118,13 @@ function doc(path) {
     set: async v => records.set(path, { ...(records.get(path) || {}), ...v }) };
 }
 function collection(path) { return { doc: id => doc(path + "/" + id) }; }
-const db = { collection };
+/* 発行の順番待ち（mint-line.js）が使う。書き込みは、最後にまとめて入れる */
+const db = { collection, runTransaction: async fn => {
+  const writes = [];
+  const out = await fn({ get: ref => ref.get(), set: (ref, v) => writes.push([ref, v]) });
+  for (const [ref, v] of writes) await ref.set(v);
+  return out;
+} };
 
 function build(env) {
   routes.length = 0;
@@ -466,7 +472,7 @@ test("周回の数が壊れていても、20枚を超えて作らない", async 
   const { claim } = build({ SP_QUEST_STAR_CONTRACT: CONTRACT,
     SP_QUEST_STAR_MINTER_PRIVATE_KEY: KEY });
   await claimOnce(claim);
-  const made = [...records.keys()].filter(k => k.startsWith("sp_quest_certificates/")).length;
+  const made = [...records.keys()].filter(k => /^sp_quest_certificates\/[^/]+$/.test(k)).length;
   assert.equal(made, 20, "上限（ROUND_SCAN_MAX）で止めること");
 });
 
@@ -513,12 +519,12 @@ test("すでに発行されていたら、失敗にせず記録を合わせる",
     SP_QUEST_STAR_MINTER_PRIVATE_KEY: KEY });
   seedFallbackApproval(1);
   /* 鎖の上にはもう在る、という状態にする。
-     mint は断るが、読み直せば番号が返る。 */
+     mint は断るが、読み直せば番号が返る。（1回目は受付、2回目は順番が来たとき、3回目は断られたあと） */
   let reads = 0;
   const origTokenId = chain.tokenId;
   Object.defineProperty(chain, "tokenId", {
     configurable: true,
-    get() { reads += 1; return reads > 1 ? 7n : origTokenId; },
+    get() { reads += 1; return reads > 2 ? 7n : origTokenId; },
     set() {}
   });
   const out = await claimOnce(claim);
@@ -669,4 +675,20 @@ test("1回ぶんを十分に上回っていれば、発行できると答える"
   const body = await callConfig(build({ SP_QUEST_STAR_CONTRACT: CONTRACT,
     SP_QUEST_STAR_MINTER_PRIVATE_KEY: KEY }).config);
   assert.equal(body.ready, true);
+});
+
+test("順番を待っている間に、もう発行されていたら、送らない", async () => {
+  resetChain({ mintThrows: new Error("送ってはいけない") });
+  const { claim } = build({ SP_QUEST_STAR_CONTRACT: CONTRACT,
+    SP_QUEST_STAR_MINTER_PRIVATE_KEY: KEY });
+  seedFallbackApproval(1);
+  let reads = 0;
+  Object.defineProperty(chain, "tokenId", {
+    configurable: true, get() { reads += 1; return reads > 1 ? 7n : 0n; }, set() {}
+  });
+  const out = await claimOnce(claim);
+  delete chain.tokenId; chain.tokenId = 0n;
+  assert.equal(out.status, 200, JSON.stringify(out.body));
+  assert.equal(chain.lastOverrides, null, "mint を呼んでいないこと");
+  assert.equal(out.body.tokenId, "7");
 });

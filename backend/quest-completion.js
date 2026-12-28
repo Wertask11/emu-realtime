@@ -6,6 +6,7 @@ const express = require("express");
 const ethers = require("ethers");
 const policy = require("./emuer-v2/policy");
 const { enabled: emuerV2EnabledByEnv } = require("./emuer-v2/flags");
+const { createMintLine, settled } = require("./mint-line");
 
 /* ギルドの色。frontend/public/schoolpark/guild-store.js と同じ値。
    証明書の絵と、星空の星の色をそろえるために使う。 */
@@ -76,6 +77,7 @@ function usableQuest(questId, quest) {
 
 function createQuestCompletionRouter({ db, requireOwner, requireFirebaseUser, env = process.env, emuerEnabled = () => emuerV2EnabledByEnv(env) }) {
   const router = express.Router();
+  const mintLine = createMintLine(db);
   const certContract = String(env.SP_QUEST_STAR_CONTRACT || "");
   const certKey = String(env.SP_QUEST_STAR_MINTER_PRIVATE_KEY || "");
   /* 証明書・限定星のNFTを、いま本当に発行できるのか。
@@ -853,9 +855,15 @@ function createQuestCompletionRouter({ db, requireOwner, requireFirebaseUser, en
       if (tokenId.isZero()) {
         const uri = "https://emu-realtime.onrender.com/api/schoolpark/quest-completions/certificates/" + key + "/metadata";
         try {
-          const tx = await contract.mint(wallet, key, uri, await polygonFees(provider));
-          txHash = tx.hash;
-          await tx.wait();
+          /* 発行係は1人なので、完走の証明（effort.js）とも同じ列に並ぶ。並んでいる間に出ていたら送らない */
+          const tx = await mintLine(async () => {
+            if (!(await contract.tokenForCompletion(key)).isZero()) return null;
+            const sent = await contract.mint(wallet, key, uri, await polygonFees(provider));
+            txHash = sent.hash;
+            await settled(sent);
+            return sent;
+          });
+          if (tx) await tx.wait();
         } catch (e) {
           /* 同じ完走鍵で2枚目は作れない（AlreadyIssued）。すれ違いで
              先に発行されていたときにこうなる。鎖の上に在るなら失敗では
@@ -1007,9 +1015,15 @@ function createQuestCompletionRouter({ db, requireOwner, requireFirebaseUser, en
       if (tokenId.isZero()) {
         const uri = "https://emu-realtime.onrender.com/api/schoolpark/quest-completions/stars/" + key + "/metadata";
         try {
-          const tx = await contract.mint(wallet, key, uri, await polygonFees(provider));
-          txHash = tx.hash;
-          await tx.wait();
+          /* 発行係は1人なので、完走の証明（effort.js）とも同じ列に並ぶ。並んでいる間に出ていたら送らない */
+          const tx = await mintLine(async () => {
+            if (!(await contract.tokenForCompletion(key)).isZero()) return null;
+            const sent = await contract.mint(wallet, key, uri, await polygonFees(provider));
+            txHash = sent.hash;
+            await settled(sent);
+            return sent;
+          });
+          if (tx) await tx.wait();
         } catch (e) {
           /* 証明書と同じ。鎖に在るなら失敗ではない。 */
           if (mintErrorOf(e) !== "CERTIFICATE_ALREADY_ISSUED") throw e;

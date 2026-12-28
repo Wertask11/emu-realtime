@@ -75,6 +75,14 @@
       "先に、パスポートへウォレットをつないでください。つないだウォレットに証明が届きます。",
     CHAIN_LIMIT: "ブロックチェーンに残せるのは、30日で5件までです。",
     CHAIN_BUSY: "今日の受付は終わりました。明日もう一度押してください。",
+    CHAIN_FEE:
+      "いまは混んでいて、手数料が高くなっています。時間をおいて、もう一度押してください。",
+    CHAIN_BUDGET:
+      "いまは受付を止めています。日をあらためて、もう一度押してください。",
+    CHAIN_CHECK:
+      "確認が必要です。もう一度押さずに、運営にお問い合わせください。",
+    CHAIN_SENDING:
+      "ブロックチェーンに残している途中なので、いまは消せません。5分ほど待って、もう一度押してください。",
   };
   const view = document.querySelector("#effort-check");
   if (view) {
@@ -144,9 +152,14 @@
       b.disabled = true;
       try {
         await fn();
-      } catch {
+      } catch (e) {
         if (b.isConnected)
-          add(p, "p", "処理を確認できません。閉じてもう一度開いてください。");
+          add(
+            p,
+            "p",
+            chainErrors[e.code] ||
+              "処理を確認できません。閉じてもう一度開いてください。",
+          );
       } finally {
         b.disabled = false;
       }
@@ -352,7 +365,9 @@
         render(p.shared);
         if (p.chain?.tokenId)
           add(row, "p", "ブロックチェーンに残っています（番号 " + p.chain.tokenId + "）");
-        else if (chain && p.kind === "completion")
+        else if (chain && p.kind === "completion") {
+          if (p.sending)
+            add(row, "p", "ブロックチェーンに残している途中です。5分たっても変わらないときは、もう一度押してください。");
           button(row, "ブロックチェーンに残す", async () => {
             if (
               !confirm(
@@ -370,6 +385,7 @@
                 "まだ確認できません。少し待って、もう一度押してください。2つはできません。";
             }
           });
+        }
       }
       if (certificates.length)
         add(

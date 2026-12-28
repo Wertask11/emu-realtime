@@ -3,20 +3,35 @@
 const test = require("node:test"), assert = require("node:assert/strict"), crypto = require("node:crypto"), express = require("express"), ethers = require("ethers");
 const { makeFirestore } = require("./fake-firestore"), { createEffortRouter } = require("./effort"), { openChain } = require("./effort-chain");
 const W = "0x" + "a1".repeat(20), W2 = "0x" + "b2".repeat(20), BT = "b".repeat(48), BN = ethers.BigNumber.from;
+// にせのチェーン。署名ずみの取引を受け取り、番号（nonce）ごとに1件だけ通す
 function fakeChain() {
-  const f = { owner: { [W]: "SP-alice", [W2]: "SP-bob" }, minted: [], byKey: new Map(), cut: 0, slow: 0, active: 0, most: 0 };
-  f.contract = { tokenForCompletion: async (k) => BN(f.byKey.get(k) || 0), ownerOf: async (id) => f.minted[id - 1][0], mint: async (...a) => { f.most = Math.max(f.most, ++f.active); await new Promise((r) => setTimeout(r, 5)); f.active--; assert.ok(a[3].maxPriorityFeePerGas.gte(ethers.utils.parseUnits("25", "gwei"))); if (f.byKey.has(a[1])) throw new Error("AlreadyIssued"); f.minted.push(a); f.byKey.set(a[1], f.minted.length); return { hash: "0x" + String(f.minted.length).repeat(64).slice(0, 64) }; } };
-  f.provider = { getFeeData: async () => ({}), waitForTransaction: async () => { if (f.cut) { f.cut--; throw new Error("cut"); } } }; return f;
+  const f = { owner: { [W]: "SP-alice", [W2]: "SP-bob" }, minted: [], byKey: new Map(), done: new Map(), nonce: 0, gas: 250000, base: "50", balance: "4", cut: 0, lost: 0, hold: null, sends: 0, active: 0, most: 0, wrong: null, block: null };
+  const C = "0x" + "c3".repeat(20), I = new ethers.utils.Interface(["function tokenForCompletion(bytes32) view returns (uint256)", "function ownerOf(uint256) view returns (address)", "function mint(address,bytes32,string) returns (uint256)"]), gwei = (n) => ethers.utils.parseUnits(n, "gwei");
+  f.mine = (raw) => { const x = ethers.utils.parseTransaction(raw); if (x.nonce !== f.nonce) return false; assert.equal(x.chainId, 137); assert.equal(x.to.toLowerCase(), C); f.nonce++; const a = I.decodeFunctionData("mint", x.data), dup = f.byKey.has(a[1]); if (!dup) { f.minted.push([a[0].toLowerCase(), a[1], a[2]]); f.byKey.set(a[1], f.minted.length); } f.done.set(x.hash, dup ? 0 : 1); return true; };
+  f.provider = new (class extends ethers.providers.BaseProvider {
+    constructor() { super({ chainId: 137, name: "matic" }); }
+    async detectNetwork() { return { chainId: 137, name: "matic" }; }
+    async perform(m, q) {
+      if (m === "call") { const [n, a] = [q.transaction.data.slice(0, 10), q.transaction.data]; if (n === I.getSighash("tokenForCompletion")) return I.encodeFunctionResult("tokenForCompletion", [f.byKey.get(I.decodeFunctionData("tokenForCompletion", a)[0]) || 0]); return I.encodeFunctionResult("ownerOf", [f.wrong || f.minted[I.decodeFunctionData("ownerOf", a)[0].toNumber() - 1][0]]); }
+      if (m === "getBalance") return ethers.utils.parseEther(f.balance); if (m === "estimateGas") return BN(f.gas); if (m === "getBlockNumber") return 100; throw new Error(m);
+    }
+    async getTransactionCount() { return f.nonce; }
+    async getFeeData() { return { lastBaseFeePerGas: gwei(f.base), maxPriorityFeePerGas: gwei("1") }; }
+    async sendTransaction(raw) { f.sends++; const x = ethers.utils.parseTransaction(raw); assert.ok(x.maxPriorityFeePerGas.gte(gwei("25"))); f.most = Math.max(f.most, ++f.active); if (f.block) await f.block(); await new Promise((r) => setTimeout(r, 5)); f.active--; if (f.lost) { f.lost--; throw new Error("network"); } if (f.hold) { f.hold.push(raw); return; } if (!f.done.has(x.hash) && !f.mine(raw)) throw new Error("nonce too low"); }
+    async waitForTransaction(h) { if (f.cut) { f.cut--; f.dark = 1; throw new Error("cut"); } if (!f.done.has(h)) throw new Error("timeout"); }
+    async getTransactionReceipt(h) { if (f.dark) { f.dark = 0; throw new Error("cut"); } return f.done.has(h) ? { status: f.done.get(h), confirmations: 3, gasUsed: BN(200000), effectiveGasPrice: gwei("80") } : null; }
+  })(); return f;
 }
 async function open(t, extra = {}) {
   const f = fakeChain(), clock = { t: Date.parse("2027-01-02T00:00:00Z") }, env = { POE_CHAIN_ENABLED: "1", SP_QUEST_STAR_CONTRACT: "0x" + "c3".repeat(20), SP_QUEST_STAR_MINTER_PRIVATE_KEY: "0x" + "11".repeat(32), POE_BRIDGE_TOKEN: BT, POE_PRIVATE_KEY: crypto.generateKeyPairSync("ed25519").privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"), POE_ALLOWED_CODES: '{"bridge":["participated","partner_responded","program_completed"],"emu":["quest_completed"]}', ...extra };
   const db = makeFirestore({ sp_identities: { "SP-alice": { status: "active", links: [{ kind: "firebase", subject: "x" }, { kind: "wallet", subject: W }] }, "SP-bob": { status: "active", links: [{ kind: "wallet", subject: W2 }] }, "SP-carol": { status: "active", links: [] } } });
   const user = (q, r, n) => { const u = (q.get("authorization") || "").slice(7); if (!u) return r.sendStatus(401); q.identity = { uid: u, account: { spid: "SP-" + u, walletAddress: "0x" + "ee".repeat(20) } }; n(); };
-  const router = createEffortRouter({ db, identity: { findByAddress: async (a) => f.owner[a] || null }, requireFirebaseUser: user, env, now: () => clock.t, chain: openChain(env, () => f) }), app = express(); app.use(router); const srv = app.listen(0, "127.0.0.1"); await require("node:events").once(srv, "listening"); t.after(() => { srv.close(); srv.closeAllConnections(); });
+  const router = createEffortRouter({ db, identity: { findByAddress: async (a) => f.owner[a] || null }, requireFirebaseUser: user, env, now: () => clock.t, chain: openChain(env, () => f.provider) }), app = express(); app.use(router); const srv = app.listen(0, "127.0.0.1"); await require("node:events").once(srv, "listening"); t.after(() => { srv.close(); srv.closeAllConnections(); });
   const call = async (p, body, who) => { const r = await fetch("http://127.0.0.1:" + srv.address().port + p, { method: body ? "POST" : "GET", headers: { ...(who ? { authorization: "Bearer " + who } : {}), "content-type": "application/json" }, body: body && JSON.stringify(body) }); return { s: r.status, b: await r.json().catch(() => ({})) }; };
   let n = 0; const issue = async (who, kind, code) => { const { grant } = (await call("/grants", { source: "bridge", kind }, who)).b; return call("/issuers/bridge/events", { grant, eventId: "event-" + String(++n).padStart(16, "0"), kind, code, digest: "a".repeat(64), retainUntil: String(clock.t + 729 * 864e5) }, BT); };
   const done = async (who = "alice") => { const { b } = await issue(who, "completion", "program_completed"); assert.equal((await call(`/records/${b.id}/accept`, {}, who)).s, 200); return b.id; }, mine = async (who = "alice") => (await call("/mine", null, who)).b.records, chain = (id, who = "alice", body = { sure: "1" }) => call(`/records/${id}/chain`, body, who);
-  return { f, db, env, clock, router, call, issue, done, mine, chain };
+  const used = () => db._dump("sp_quest_certificates/_effort_v1/chainuse"), row = (id) => db._dump("sp_quest_certificates/_effort_v1/records")[id];
+  return { f, db, env, clock, router, call, issue, done, mine, chain, used, row };
 }
 test("Bridgeの完走は、参加とは別の受取コードがいる。プログラム以外の完走は出せない", async (t) => {
   const { call, issue, mine } = await open(t); assert.equal((await issue("alice", "completion", "quest_completed")).s, 400);
@@ -36,7 +51,7 @@ test("ブロックチェーン：本人の完走だけ。同意、受け取り�
 });
 test("ブロックチェーン：続けて押しても、途中で切れても1つだけ。別の人とは順番に送る", async (t) => {
   const { f, done, chain } = await open(t), id = await done(), other = await done("bob"); const r = await Promise.all([chain(id), chain(id), chain(id), chain(other, "bob")]); assert.ok(r.every((x) => x.s === 200)); assert.equal(f.minted.length, 2); assert.equal(f.most, 1, "同時に送らない");
-  const x = await done(); f.cut = 1; const cut = await chain(x); assert.deepEqual([cut.s, cut.b.error], [503, "CHAIN_RETRY"]); assert.equal(f.minted.length, 3); assert.equal((await chain(x)).b.tokenId, "3"); assert.equal(f.minted.length, 3);
+  const x = await done(); f.cut = 1; const cut = await chain(x); assert.deepEqual([cut.s, cut.b.error], [503, "CHAIN_RETRY"]); assert.equal(f.minted.length, 3); const again = await chain(x); assert.equal(again.b.tokenId, "3"); assert.match(again.b.tx, /^0x[a-f0-9]{64}$/, "監査08：途中で切れても、取引番号は残る"); assert.ok(f.done.has(again.b.tx)); assert.equal(f.minted.length, 3);
 });
 test("ブロックチェーン：消す・取り消すと中身が変わる。期限では変わらない。番号を見せるのは選んだときだけ", async (t) => {
   const { f, db, call, done, chain, clock, router } = await open(t), key = (i) => f.minted[i][1], meta = async (i) => (await call("/chain/" + key(i))).b, ids = [await done(), await done(), await done()]; for (const i of ids) await chain(i);
@@ -46,7 +61,7 @@ test("ブロックチェーン：消す・取り消すと中身が変わる。�
 });
 test("ブロックチェーン：上限と旗。1人は30日で5件、全員で1日30件", async (t) => {
   const { done, chain, clock, db } = await open(t); for (let i = 0; i < 5; i++) assert.equal((await chain(await done())).s, 200); const six = await done(); assert.equal((await chain(six)).b.error, "CHAIN_LIMIT"); assert.equal((await chain(await done("bob"), "bob")).s, 200); clock.t += 31 * 864e5; assert.equal((await chain(six)).s, 200);
-  await db.collection("sp_quest_certificates").doc("_effort_v1").collection("chainuse").doc("all").set({ times: Array(30).fill(clock.t - 1), expiresAt: clock.t + 1e6 }); assert.equal((await chain(await done("bob"), "bob")).b.error, "CHAIN_BUSY");
+  const all = (sends) => db.collection("sp_quest_certificates").doc("_effort_v1").collection("chainuse").doc("all").set({ sends, expiresAt: clock.t + 1e6 }), bob = async () => (await chain(await done("bob"), "bob")).b; await all(Array(30).fill({ n: "x", at: clock.t - 1, cost: 0.001 })); assert.equal((await bob()).error, "CHAIN_BUSY");
   for (const x of [{ POE_CHAIN_ENABLED: "" }, { SP_QUEST_STAR_CONTRACT: "" }, { SP_QUEST_STAR_MINTER_PRIVATE_KEY: "" }]) { const o = await open(t, x); assert.equal((await o.call("/sources")).b.chain, false); assert.equal((await o.chain(await o.done())).s, 503); }
 });
 test("取り消せないので、送り先のウォレットは持ち主の台帳とも合わせる。食い違い・確認中・停止中のパスポートからは出さない", async (t) => {
@@ -54,4 +69,39 @@ test("取り消せないので、送り先のウォレットは持ち主の台�
   for (const x of [{ ...was, status: "disabled" }, { ...was, duplicateReview: true }]) { await person.set(x); assert.equal((await chain(id)).s, 409); }
   await person.set(was); f.owner[W] = "SP-bob"; assert.equal((await chain(id)).s, 409, "台帳ではほかの人のもの"); delete f.owner[W]; assert.equal((await chain(id)).s, 409, "台帳に無い"); assert.equal(f.minted.length, 0);
   f.owner[W] = "SP-alice"; assert.equal((await chain(id)).s, 200); assert.equal(f.minted[0][0].toLowerCase(), W);
+});
+test("監査01：送る前に消したら、発行しない。送ったあとは、終わるまで消せない。終わったら消せて、中身も変わる", async (t) => {
+  const { f, call, done, chain, mine, router, clock } = await open(t), del = (id) => call(`/records/${id}/delete`, {}, "alice"), pay = f.provider.getBalance; const a = await done(); let gone; f.provider.getBalance = async (...x) => { gone = await del(a); return pay.apply(f.provider, x); }; assert.equal((await chain(a)).s, 404); assert.equal(gone.s, 200); assert.equal(f.minted.length, 0); assert.equal(f.sends, 0); f.provider.getBalance = pay;
+  const b = await done(); let mid; f.block = async () => { f.block = null; mid = [await del(b), await call(`/issuers/bridge/${b}/revoke`, {}, BT), await call(`/issuers/bridge/${b}/erase`, {}, BT)]; }; assert.equal((await chain(b)).s, 200); assert.deepEqual(mid.map((x) => [x.s, x.b.error]), Array(3).fill([409, "CHAIN_SENDING"])); assert.equal((await del(b)).s, 200); assert.equal((await call("/chain/" + f.minted[0][1])).b.attributes[0].value, "erased");
+  const c = await done(); f.hold = []; assert.equal((await chain(c)).b.error, "CHAIN_RETRY"); assert.equal((await mine())[0].sending, true); assert.equal((await del(c)).s, 409, "まだ分からない間は消せない"); f.mine(f.hold[0]); assert.equal((await del(c)).s, 200, "届いたと分かれば、すぐ消せる"); assert.equal((await call("/chain/" + f.minted[1][1])).b.attributes[0].value, "erased");
+  const d = await done(); f.hold = []; await chain(d); clock.t += 25 * 36e5; const sends = f.sends; await router.sweep(); assert.equal(f.sends, sends, "1日たったら、もう送り直さない"); assert.equal((await del(d)).s, 200, "1日たっても分からなければ、消せる"); f.hold = null; assert.equal(f.minted.length, 2);
+});
+test("監査01：送る直前に落ちても、続きから終わる。別の取引と入れかわったら、もう一度送れる", async (t) => {
+  const { f, done, chain, mine, clock, router, row } = await open(t), a = await done(); f.lost = 1; assert.equal((await chain(a)).b.error, "CHAIN_RETRY"); assert.equal(f.minted.length, 0); clock.t += 3 * 6e4; await router.sweep(); assert.equal(f.minted.length, 1); assert.equal((await mine())[0].chain.tokenId, "1"); assert.equal(row(a).flight, undefined);
+  const b = await done(); f.lost = 1; await chain(b); f.nonce++; const r = await chain(b); assert.equal(r.b.tokenId, "2", "ほかの発行が番号を使った"); assert.equal(f.minted.length, 2);
+  const c = await done(); f.hold = []; await chain(c); const [raw] = f.hold; f.hold = null; f.nonce++; f.provider.getBalance = async () => { throw new Error("down"); }; assert.equal((await chain(c)).s, 503); assert.ok(row(c).chain.last); f.nonce--; f.mine(raw); const late = await chain(c); assert.equal(late.b.tokenId, "3", "あとから届いていた分は、そのまま使う"); assert.equal(late.b.tx, ethers.utils.keccak256(raw)); assert.equal(f.minted.length, 3);
+});
+test("監査02：上限は、実際に送った数で数える。予約だけの分は数えない。手数料にも上限がある", async (t) => {
+  const o = await open(t), { f, done, chain, clock, used, db } = o, ids = []; for (let i = 0; i < 6; i++) ids.push(await done()); f.provider.estimateGas = async () => { throw new Error("down"); }; for (const i of ids.slice(0, 5)) assert.equal((await chain(i)).s, 503); assert.equal(used().all, undefined, "送っていない分は数えない"); delete f.provider.estimateGas; clock.t += 31 * 864e5;
+  const r = []; for (const i of ids) r.push((await chain(i)).s); assert.deepEqual(r, [200, 200, 200, 200, 200, 429]); assert.equal(f.minted.length, 5); const s = used().all.sends; assert.equal(s.length, 5); assert.ok(s.every((x) => Math.abs(x.cost - 0.016) < 1e-9), "実際の手数料に直す"); assert.ok(!JSON.stringify(used()).includes("alice")); assert.ok(!JSON.stringify(used()).includes(f.minted[0][1]), "人と証明を結びつけない");
+  const bob = async () => (await chain(await done("bob"), "bob")).b.error, all = (sends) => db.collection("sp_quest_certificates").doc("_effort_v1").collection("chainuse").doc("all").set({ sends, expiresAt: clock.t + 1e6 }); f.base = "600"; assert.equal(await bob(), "CHAIN_FEE"); f.base = "50"; f.balance = "1.02"; assert.equal(await bob(), "CHAIN_BUDGET"); f.balance = "4";
+  await all([{ n: "x", at: clock.t - 1, cost: 0.99 }]); assert.equal(await bob(), "CHAIN_BUSY"); await all([{ n: "x", at: clock.t - 2 * 864e5, cost: 2.99 }]); assert.equal(await bob(), "CHAIN_BUDGET"); await all([{ n: "x", at: clock.t - 31 * 864e5, cost: 2.99 }]); assert.equal(await bob(), undefined); assert.equal(f.minted.length, 6);
+});
+test("監査02：同時に6件押しても、30日で5件まで", async (t) => {
+  const { f, done, chain } = await open(t), ids = []; for (let i = 0; i < 6; i++) ids.push(await done()); const r = await Promise.all(ids.map((i) => chain(i))); assert.equal(r.filter((x) => x.s === 200).length, 5); assert.equal(f.minted.length, 5); assert.equal(f.most, 1);
+});
+test("監査03：発行後の持ち主がちがえば、成功にしない。もう一度押しても発行しない", async (t) => {
+  const { f, call, done, chain, mine } = await open(t), id = await done(); f.wrong = W2; for (let i = 0; i < 2; i++) { const r = await chain(id); assert.deepEqual([r.s, r.b.error], [409, "CHAIN_CHECK"]); } assert.equal(f.minted.length, 1); assert.equal((await mine())[0].chain, null); assert.equal((await call(`/records/${id}/delete`, {}, "alice")).s, 200);
+});
+test("監査03：並んでいる間にウォレットをつなぎかえたら、送らない", async (t) => {
+  const { f, db, done, chain } = await open(t), id = await done(), p = db.collection("sp_identities").doc("SP-alice"), was = f.provider.getBalance; f.provider.getBalance = async (...a) => { await p.set({ status: "active", links: [{ kind: "wallet", subject: W2 }] }); return was.apply(f.provider, a); }; assert.equal((await chain(id)).b.error, "WALLET_REQUIRED"); assert.equal(f.sends, 0);
+});
+test("監査05：クエストの証明書と同じ列に並ぶ。別のサーバーが札を持っている間は、送らない", async (t) => {
+  const { f, db, done, chain } = await open(t), { createMintLine } = require("./mint-line"), other = createMintLine(db), id = await done(), log = []; let go; const first = other(() => new Promise((r) => { go = () => { log.push("quest"); r(); }; })); const mine = chain(id).then((x) => { log.push("poe"); return x; }); await new Promise((r) => setTimeout(r, 40)); assert.equal(f.sends, 0); go(); await first; assert.equal((await mine).s, 200); assert.deepEqual(log, ["quest", "poe"]);
+  const line = db.collection("sp_quest_certificates").doc("_effort_v1").collection("chainuse").doc("line"), quick = createMintLine(db, { wait: 30, step: 10 }); await line.set({ by: "server-b", until: Date.now() + 6e4 }); await assert.rejects(quick(async () => 1), { code: "MINT_LINE_BUSY" }); await line.set({ by: "server-b", until: Date.now() - 1 }); assert.equal(await quick(async () => 1), 1, "落ちたサーバーの札は、期限で外れる");
+  const x = await done(), get = f.provider.getBalance; f.provider.getBalance = async (...a) => { await line.set({ by: "server-b", until: Date.now() + 6e4 }); return get.apply(f.provider, a); }; const n = f.sends; assert.equal((await chain(x)).s, 503, "札をなくしていたら送らない"); assert.equal(f.sends, n); await line.set({ by: "", until: 0 });
+});
+test("監査06：発行を止めると、ブロックチェーンにも出ない。消すことと、送りかけの確かめは続く", async (t) => {
+  const { f, env, call, done, chain, clock, router, row } = await open(t), a = await done(), b = await done(); f.hold = []; await chain(b); env.POE_ALLOWED_CODES = "{}"; assert.equal((await chain(a)).s, 503); assert.equal(f.minted.length, 0); f.mine(f.hold[0]); clock.t += 3 * 6e4; await router.sweep(); assert.equal(row(b).chain.tokenId, "1"); assert.equal((await call(`/records/${a}/delete`, {}, "alice")).s, 200);
+  const o = await open(t, { POE_CHAIN_ENABLED: "" }); assert.equal((await o.call("/sources")).b.chain, false);
 });
