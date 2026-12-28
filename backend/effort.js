@@ -3,8 +3,15 @@
 const express = require("express");
 const crypto = require("node:crypto");
 const { LINKS, subjectOk } = require("./inquiry-link");
+const { openChain, isAddress } = require("./effort-chain");
+// ブロックチェーンに残せる数。手数料は発行係が払うので、上限を置く
+const CHAIN_PERSON = 5; // 1人、30日で
+const CHAIN_DAY = 30; // 全員で、1日に
+const DAY = 86400000;
+const META =
+  "https://emu-realtime.onrender.com/api/schoolpark/effort/v1/chain/";
 const TYPES = {
-  bridge: ["action", "assessment"],
+  bridge: ["action", "assessment", "completion"],
   emu: ["action", "completion"],
   inquiry: ["action", "inquiry", "assessment", "completion"],
 };
@@ -34,6 +41,7 @@ function createEffortRouter({
   requireFirebaseUser,
   env = process.env,
   now = Date.now,
+  chain = openChain(env),
 }) {
   const router = express.Router();
   // Subcollections inherit the existing recursive exclusion from generic client access.
@@ -95,8 +103,9 @@ function createEffortRouter({
   // 本人がボタンで送るので「受け取る」も要らない。保存は、本人が消すまで（expiresAt を持たない）
   const linked = (source) =>
     source === "inquiry" && env.INQUIRY_LINK_ENABLED === "1";
-  // 自分で送れるのは、行動と探究だけ。確認と完走は、確かめる人がいるときだけ
-  const SELF = ["action", "inquiry"];
+  // 自分で送れるのは、行動、探究、完走。完走は、問いからまとめまでの6つがそろったことをInquiry OSのサーバーが確かめる。
+  // 第三者の確認は、確かめる人がいるときだけ
+  const SELF = ["action", "inquiry", "completion"];
   const alive = (row) => row.expiresAt === undefined || row.expiresAt > now();
   const available = (s) =>
     TYPES[s].filter((k) => CODES[k].some((c) => permitted(s, k, c)));
@@ -128,6 +137,7 @@ function createEffortRouter({
       res.status(code).json({
         ok: false,
         error:
+          e.say ||
           {
             400: "INVALID",
             401: "AUTH",
@@ -171,6 +181,7 @@ function createEffortRouter({
             linked(s) && enabled(s) && available(s).some((k) => SELF.includes(k)),
         ),
         types: Object.fromEntries(sources.map((s) => [s, available(s)])),
+        chain: !!chain,
       };
     }),
   );
@@ -233,6 +244,11 @@ function createEffortRouter({
             retainUntil > now() &&
             retainUntil <= now() + 730 * 86400000,
         );
+      return write({ source, bySubject, key, eventId, kind, code, digest, retainUntil });
+    }),
+  );
+  // 1件を残す。spid があるのは、Emuのサーバーの中から呼ぶとき（completeQuest）だけ
+  async function write({ source, bySubject, key, spid: own, eventId, kind, code, digest, retainUntil }) {
       check(permitted(source, kind, code));
       const id = hash(JSON.stringify([source, eventId])),
         g = hash(key),
@@ -240,7 +256,11 @@ function createEffortRouter({
           JSON.stringify([g, kind, code, digest, retainUntil]),
         );
       const record = ref("records", id),
-        ticket = bySubject ? db.collection(LINKS).doc(key) : ref("grants", g),
+        ticket = own
+          ? null
+          : bySubject
+            ? db.collection(LINKS).doc(key)
+            : ref("grants", g),
         { sk, kid } = signer();
       return db.runTransaction(async (tx) => {
         const old = (await tx.get(record)).data();
@@ -252,7 +272,7 @@ function createEffortRouter({
           check(old.fingerprint === fingerprint && !old.revoked, 409);
           return { id, replay: true };
         }
-        const consent = (await tx.get(ticket)).data();
+        const consent = own ? { spid: own } : (await tx.get(ticket)).data();
         if (bySubject) check(consent?.spid, 403);
         else {
           check(consent && consent.expiresAt > now(), 410);
@@ -297,8 +317,24 @@ function createEffortRouter({
         if (!bySubject) tx.delete(ticket);
         return { id, replay: false };
       });
-    }),
-  );
+  }
+  /* Emuのサーバーの中から、クエストの完走を残す。画面からは呼べない。
+     最後までやったかどうかを、サーバーの記録で確かめてから呼ぶ。同じ人の同じクエストは、何度呼んでも1件。
+     questKey … クエストの番号（周回があるときは、何周目かも入れる）。evidence … 確かめた記録（ハッシュだけが残る） */
+  router.completeQuest = async ({ spid, questKey, evidence }) => {
+    check(typeof spid === "string" && spid && typeof questKey === "string" && questKey && evidence !== undefined);
+    try {
+      return await write({
+        source: "emu", bySubject: true, key: spid, spid,
+        eventId: "quest-" + hash(JSON.stringify([spid, questKey])),
+        kind: "completion", code: "quest_completed",
+        digest: hash(JSON.stringify([questKey, evidence])),
+      });
+    } catch (e) {
+      if (e.http === 409) return { kept: true }; // 前に残した分がある。または、本人が消した。書きかえない
+      throw e;
+    }
+  };
   function validate(row, id) {
     const p = JSON.parse(row.receipt),
       jwk = keys().get(p.kid);
@@ -346,6 +382,9 @@ function createEffortRouter({
           pending: row.pending,
           retainUntil: p.retainUntil || null,
           shared: !!row.share && row.shareUntil > now(),
+          chain: row.chain
+            ? { tokenId: row.chain.tokenId || "", tx: row.chain.tx || "" }
+            : null,
         });
       });
       legacy.forEach((doc) => {
@@ -366,18 +405,125 @@ function createEffortRouter({
       };
     }),
   );
-  async function erase(tx, doc, row) {
+  // state … 本人や発行元が消したとき、取り消したとき。期限で消えるときは、本人が選んで残した分なので変えない
+  async function erase(tx, doc, row, state) {
     const head = ref("heads", hash(row.spid));
     const last = (await tx.get(head)).data();
     if (last?.hash === hash(row.receipt)) tx.delete(head);
     if (row.share) tx.delete(ref("shares", row.share));
+    if (row.chain && state) tx.set(ref("chain", row.chain.key), { state });
     tx.delete(doc);
   }
+  const no = (http, say) => {
+    throw Object.assign(new Error(say), { http, say });
+  };
+  // ウォレットは、本人が署名して連携したものだけ。アプリの名義のアドレスには出さない（本人が鍵を持っていないため）
+  async function walletOf(spid) {
+    const s = await db.collection("sp_identities").doc(spid).get();
+    const w = ((s.data() || {}).links || []).find(
+      (x) => x && x.kind === "wallet" && isAddress(x.subject),
+    );
+    return w ? w.subject.toLowerCase() : no(409, "WALLET_REQUIRED");
+  }
+  // 完走だけを、本人が選んだときに、ブロックチェーンへ残す。途中で切れても、もう一度押せば続きから。2つはできない
+  async function toChain(req) {
+    const { id } = req.params;
+    check(/^[a-f0-9]{64}$/.test(id));
+    exact(req.body, ["sure"]);
+    check(req.body.sure === "1");
+    check(chain, 503);
+    const spid = owner(req),
+      doc = ref("records", id),
+      mine = ref("chainuse", hash(spid)),
+      all = ref("chainuse", "all");
+    const seen = (await doc.get()).data();
+    check(seen && seen.spid === spid, 404);
+    const wallet = await walletOf(spid);
+    const got = await db.runTransaction(async (tx) => {
+      const row = (await tx.get(doc)).data();
+      check(row && row.spid === spid, 404);
+      check(alive(row), 410);
+      check(!row.pending, 403);
+      const p = validate(row, id);
+      check(p.kind === "completion", 403);
+      if (row.chain) return row.chain;
+      const recent = async (r, ms) =>
+        ((await tx.get(r)).data()?.times || []).filter((t) => t > now() - ms);
+      const a = await recent(mine, 30 * DAY),
+        b = await recent(all, DAY);
+      if (a.length >= CHAIN_PERSON) no(429, "CHAIN_LIMIT");
+      if (b.length >= CHAIN_DAY) no(429, "CHAIN_BUSY");
+      // 署名した証明と、公開しない乱数から作る。証明を消すと、この鍵から元はたどれない
+      const key = "0x" + hash(JSON.stringify(["poe-v1", row.receipt, row.salt]));
+      tx.set(mine, { times: [...a, now()], expiresAt: now() + 30 * DAY });
+      tx.set(all, { times: [...b, now()], expiresAt: now() + DAY });
+      tx.set(ref("chain", key), {
+        state: "ok",
+        source: p.source,
+        code: p.code,
+        at: p.receivedAt,
+      });
+      tx.set(doc, { ...row, chain: { key } });
+      return { key };
+    });
+    if (got.tokenId) return { tokenId: got.tokenId, tx: got.tx };
+    let r;
+    try {
+      r = await chain.mint(wallet, got.key, META + got.key);
+    } catch (e) {
+      console.error("effort chain:", e.code || String(e.message).slice(0, 60));
+      no(503, "CHAIN_RETRY");
+    }
+    await db.runTransaction(async (tx) => {
+      const row = (await tx.get(doc)).data();
+      if (row) tx.set(doc, { ...row, chain: { key: got.key, ...r } });
+    });
+    return { tokenId: r.tokenId, tx: r.tx };
+  }
+  router.post("/records/:id/chain", requireFirebaseUser, route(toChain));
+  // NFTの中身。だれでも読める。人の情報は入れない
+  router.get("/chain/:key", async (req, res) => {
+    const { key } = req.params;
+    const row = /^0x[a-f0-9]{64}$/.test(key)
+      ? (await ref("chain", key).get()).data()
+      : null;
+    if (!row) return res.status(404).json({ error: "NOT_FOUND" });
+    const by = {
+        emu: ["クエスト完走", "Emu forS", "Emu forSのサーバーが、最後までの記録を確かめました"],
+        inquiry: ["探究の完走", "Emu Inquiry OS", "問いからまとめまでの手順がそろったことを、システムが確かめました"],
+        bridge: ["探究・WILの完走", "SchoolPark Bridge", "最後まで行ったことを、担当者が1人ずつ確かめました"],
+      }[row.source],
+      title = by ? by[0] : row.state === "revoked" ? "取り消された証明" : "消された証明";
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600"><rect width="600" height="600" fill="#14202A"/><circle cx="300" cy="250" r="' +
+      (by ? '60" fill="#D4A843' : '58" fill="none" stroke="#77838a" stroke-width="4') +
+      '"/><text x="300" y="410" text-anchor="middle" fill="#F4F1EA" font-size="34" font-family="sans-serif">' +
+      title +
+      '</text><text x="300" y="460" text-anchor="middle" fill="#F4F1EA" fill-opacity=".6" font-size="20" font-family="sans-serif">SchoolPark Proof of Effort</text></svg>';
+    res.json({
+      name: "SchoolPark " + title,
+      description: by
+        ? by[2] + "。譲渡できない証明です。能力や合格を示すものではありません。"
+        : "この証明は、いまは有効ではありません。",
+      image: "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64"),
+      attributes: by
+        ? [
+            { trait_type: "Source", value: by[1] },
+            {
+              trait_type: "Date",
+              value: new Date(row.at + 9 * 3600000).toISOString().slice(0, 10),
+            },
+          ]
+        : [{ trait_type: "Status", value: row.state }],
+    });
+  });
   async function change(req, op) {
     const { id } = req.params;
     check(/^[a-f0-9]{64}$/.test(id));
     const source = ["revoke", "erase"].includes(op) ? issuer(req) : null;
-    exact(req.body, []);
+    // 共有のとき、ブロックチェーンの番号も見せるかは、本人が選ぶ（ウォレットのアドレスが分かるため）
+    const open = op === "share" && req.body?.chain === "1";
+    exact(req.body, open ? ["chain"] : []);
     const doc = ref("records", id);
     return db.runTransaction(async (tx) => {
       const row = (await tx.get(doc)).data();
@@ -398,7 +544,7 @@ function createEffortRouter({
       else check(row.spid === owner(req), 404);
       if (source || op === "delete") {
         const { source: from, retainUntil } = JSON.parse(row.receipt);
-        await erase(tx, doc, row);
+        await erase(tx, doc, row, op === "revoke" ? "revoked" : "erased");
         mark(from, retainUntil);
         return {};
       }
@@ -423,7 +569,12 @@ function createEffortRouter({
         : 0;
       if (key)
         tx.create(ref("shares", hash(key)), { id, expiresAt: shareUntil });
-      tx.set(doc, { ...row, share: key ? hash(key) : null, shareUntil });
+      tx.set(doc, {
+        ...row,
+        share: key ? hash(key) : null,
+        shareUntil,
+        shareChain: open && !!row.chain?.tokenId,
+      });
       return key ? { token: key, shareUntil } : {};
     });
   }
@@ -441,7 +592,7 @@ function createEffortRouter({
   // Run bounded cleanup after startup and periodically, checking expiry again inside the transaction.
   router.sweep = async () => {
     if (!db) return;
-    for (const name of ["records", "shares", "grants", "revocations"]) {
+    for (const name of ["records", "shares", "grants", "revocations", "chainuse"]) {
       const rows = await col(name)
         .where("expiresAt", "<=", now())
         .limit(100)
@@ -476,7 +627,13 @@ function createEffortRouter({
           404,
         );
         validate(row, link.id);
-        return { receipt: row.receipt, signature: row.signature };
+        return {
+          receipt: row.receipt,
+          signature: row.signature,
+          ...(row.shareChain && chain
+            ? { chain: { tokenId: row.chain.tokenId, contract: chain.contract } }
+            : {}),
+        };
       });
     }),
   );

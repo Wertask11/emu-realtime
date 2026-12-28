@@ -17,7 +17,19 @@
     POE_ALLOWED_CODES={"inquiry":["question","observed","revised","reflected","tested","retried"]}
     INQUIRY_LINK_ENABLED=1
 
-Bridgeとつなぐ検査が通ったら、`"bridge":["participated"]` を足し（1月1日は「参加した」だけ。`partner_responded` はまだ入れない）、`POE_BRIDGE_TOKEN` を入れる。通らなければ足さない。ほかの機能には影響しない。
+Bridgeとつなぐ検査が通ったら、`"bridge":["participated","program_completed","partner_responded"]` を足し、`POE_BRIDGE_TOKEN` を入れる。通らなければ足さない。ほかの機能には影響しない。
+
+### 完走（12/28、浅加さんの決定）
+| 発行元 | 種類 | 何を確かめたか |
+|---|---|---|
+| Emu forS | `quest_completed` | クエストを最後まで。運営が認めたもの（前からある証明）と、サーバーの記録で確かめたNPCクエストなど（`completeQuest`） |
+| Inquiry OS（個人） | `program_completed` | 問い、予想、計画、記録、結論、まとめの6つがそろった。文のよしあしは見ない |
+| Bridge | `program_completed` | 探究やWILを最後まで行ったことを、担当者が1人ずつ確かめた。ヒアリングだけの案件では出ない |
+
+`"inquiry"` に `"program_completed"` を、`"emu":["quest_completed"]` を足すと動く。`completeQuest` はサーバーの中からだけ呼べる。`POE_EMU_TOKEN` は要らない。
+
+### ブロックチェーンに残す（`backend/effort-chain.js`）
+`POE_CHAIN_ENABLED=1` で動く。コントラクトと発行係は、クエストの証明書と同じもの（`SP_QUEST_STAR_CONTRACT`、`SP_QUEST_STAR_MINTER_PRIVATE_KEY`）。新しいコントラクトは作らない。本人が押したときだけ、連携したウォレットへ、譲渡できない証明を1つ出す。手数料は発行係が払うので、1人30日で5件、全員で1日30件までにしてある。止めるときは旗を外す（出した証明の中身のページは、`POE_ENABLED=1` のあいだ見える）。
 
 `teacher_checked` は入れない。クラスの記録はパスポートに送らない、とプライバシーポリシーに書いてあるため。`INQUIRY_LINK_TOKEN` と `INQUIRY_SUBJECT_KEY` は `openssl rand -hex 32` を別々に実行して作る。`INQUIRY_SUBJECT_KEY` はあとから変えない（変えると全員が別の人になる）。
 

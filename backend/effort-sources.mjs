@@ -89,9 +89,18 @@ export function bridgeEvent(ctx, attendance) {
       attendance.confirmedBy &&
       attendance.confirmedBy !== attendance.subject &&
       attendance.individual === true &&
-      attendance.status === "attended" &&
+      ["attended", "completed"].includes(attendance.status) &&
       attendance.proofId,
   );
+  // 完走は、話を聞いただけ・参加しただけでは出さない。最後まで行ったことを確かめたときだけ
+  if (attendance.status === "completed")
+    return prepare(
+      ctx,
+      "completion",
+      "program_completed",
+      attendance.proofId,
+      attendance.retainUntil,
+    );
   if (attendance.responseId)
     return prepare(
       ctx,

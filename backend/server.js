@@ -370,6 +370,9 @@ if (process.env.POE_ENABLED === "1" && process.env.POE_ALLOWED_CODES) {
   const effort = require("./effort").createEffortRouter({ db, requireFirebaseUser });
   app.use("/api/schoolpark/effort/v1", rateLimit({ windowMs: 60000, max: 90, key: "effort" }), effort);
   poeSweeps.push(effort.sweep);
+  /* NPCクエストなどの完走を、サーバーの中から残す口（City用）。旗が無いときは undefined なので、呼ぶ側は
+     await req.app.locals.completeQuest?.({ spid, questKey, evidence }) とする */
+  app.locals.completeQuest = effort.completeQuest;
 }
 /* Emu Inquiry OS に、パスポートで入る（backend/inquiry-link.js）。旗が1のときだけ */
 if (process.env.INQUIRY_LINK_ENABLED === "1") {
