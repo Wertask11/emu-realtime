@@ -1,6 +1,7 @@
 "use strict";
 /* 発行係（SP_QUEST_STAR_MINTER_PRIVATE_KEY）は1人なので、NFTの発行は1件ずつ順番にする。
    クエストの証明書、限定星、完走の証明（effort.js）が、同じ列に並ぶ。
+   送る番号（nonce）は1回しか使えないので、もし札がすれちがっても、2つ発行されることはない。札は、失敗とむだを減らすためのもの。
    同じサーバーの中は queue で、サーバーが入れ替わるとき（2台が重なる間）は Firestore の札で順番を守る。 */
 const crypto = require("node:crypto");
 const LEASE = 5 * 60_000; // 札の期限。途中で落ちても、これを過ぎれば次へ進む
@@ -25,14 +26,27 @@ function createMintLine(db, { lease = LEASE, wait = WAIT, step = 1000 } = {}) {
       if (Date.now() >= end) throw busy();
       await nap(step);
     }
-    // 送ると決める取引の中で呼ぶ。札をもう持っていなければ、送らない
+    // 札をまだ持っているか。「送る」と決める取引の中と、送る直前の両方で呼ぶ。持っていなければ、送らない
     const held = async (tx) => {
-      const now = (await tx.get(ref())).data();
+      const now = (await (tx ? tx.get(ref()) : ref().get())).data();
       if (now?.by !== me || now.until < Date.now() + lease / 5) throw busy();
     };
+    // 動いている間は、札の期限をのばす。期限で外れるのは、サーバーが落ちたときだけ
+    const beat = setInterval(
+      () =>
+        db
+          .runTransaction(async (tx) => {
+            if ((await tx.get(ref())).data()?.by === me)
+              tx.set(ref(), { by: me, until: Date.now() + lease });
+          })
+          .catch((e) => console.error("mint line:", e.code || e.name)),
+      lease / 5,
+    );
+    beat.unref();
     try {
       return await fn(held);
     } finally {
+      clearInterval(beat);
       await db
         .runTransaction(async (tx) => {
           if ((await tx.get(ref())).data()?.by === me) tx.set(ref(), { by: "", until: 0 });

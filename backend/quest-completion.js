@@ -856,9 +856,11 @@ function createQuestCompletionRouter({ db, requireOwner, requireFirebaseUser, en
         const uri = "https://emu-realtime.onrender.com/api/schoolpark/quest-completions/certificates/" + key + "/metadata";
         try {
           /* 発行係は1人なので、完走の証明（effort.js）とも同じ列に並ぶ。並んでいる間に出ていたら送らない */
-          const tx = await mintLine(async () => {
+          const tx = await mintLine(async held => {
             if (!(await contract.tokenForCompletion(key)).isZero()) return null;
-            const sent = await contract.mint(wallet, key, uri, await polygonFees(provider));
+            const fee = await polygonFees(provider);
+            await held();   /* 送る直前に、まだ自分の番かを見る */
+            const sent = await contract.mint(wallet, key, uri, fee);
             txHash = sent.hash;
             await settled(sent);
             return sent;
@@ -1016,9 +1018,11 @@ function createQuestCompletionRouter({ db, requireOwner, requireFirebaseUser, en
         const uri = "https://emu-realtime.onrender.com/api/schoolpark/quest-completions/stars/" + key + "/metadata";
         try {
           /* 発行係は1人なので、完走の証明（effort.js）とも同じ列に並ぶ。並んでいる間に出ていたら送らない */
-          const tx = await mintLine(async () => {
+          const tx = await mintLine(async held => {
             if (!(await contract.tokenForCompletion(key)).isZero()) return null;
-            const sent = await contract.mint(wallet, key, uri, await polygonFees(provider));
+            const fee = await polygonFees(provider);
+            await held();   /* 送る直前に、まだ自分の番かを見る */
+            const sent = await contract.mint(wallet, key, uri, fee);
             txHash = sent.hash;
             await settled(sent);
             return sent;

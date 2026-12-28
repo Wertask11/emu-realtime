@@ -29,7 +29,7 @@ async function fees(provider) {
     maxFeePerGas: base ? base.mul(2).add(tip) : tip.mul(2),
   };
 }
-function openChain(env, make) {
+function openChain(env, make, { wait = 90_000, step = 3000 } = {}) {
   const address = String(env.SP_QUEST_STAR_CONTRACT || ""),
     key = env.SP_QUEST_STAR_MINTER_PRIVATE_KEY || "";
   if (!utils.isAddress(address) || !key) return null;
@@ -51,6 +51,19 @@ function openChain(env, make) {
         contract: new ethers.Contract(address, ABI, provider),
       };
     })());
+  // ethers の待つ関数は、時間の上限なしで待つことがあるので、直接読む
+  const rpc = (method, params) => open().provider.send(method, params);
+  const head = async () => Number(await rpc("eth_blockNumber", []));
+  async function receipt(tx) {
+    const r = await rpc("eth_getTransactionReceipt", [tx]);
+    if (!r?.blockNumber) return null;
+    return {
+      ok: Number(r.status) === 1,
+      depth: (await head()) - Number(r.blockNumber) + 1,
+      gasUsed: ethers.BigNumber.from(r.gasUsed),
+      price: ethers.BigNumber.from(r.effectiveGasPrice),
+    };
+  }
   return {
     on: env.POE_CHAIN_ENABLED === "1",
     contract: address,
@@ -82,29 +95,37 @@ function openChain(env, make) {
         cost: pol(gasLimit.mul(fee.maxFeePerGas)), balance: pol(balance),
       };
     },
-    // 送る。同じ署名を何度送っても、1件にしかならない
-    async push(sent, wait = 90_000) {
-      const { provider } = open();
-      try {
-        if (!(await provider.getTransactionReceipt(sent.tx)))
-          await provider.sendTransaction(sent.raw);
-      } catch (e) {
-        console.error("effort chain push:", e.code || String(e.message).slice(0, 60)); // もう届いている、も含む。結果は look で読む
+    // 送る。同じ署名を何度送っても、1件にしかならない。guard … 送る直前の、最後の確かめ
+    async push(sent, guard = async () => {}) {
+      const seen = await receipt(sent.tx);
+      if (!seen) {
+        await guard();
+        try {
+          await rpc("eth_sendRawTransaction", [sent.raw]);
+        } catch (e) {
+          console.error("effort chain push:", e.code || String(e.message).slice(0, 60)); // もう届いている、も含む。結果は look で読む
+        }
       }
-      if (wait) await provider.waitForTransaction(sent.tx, 2, wait);
+      // 2つ先のブロックまで待つ。長くても wait まで
+      for (const end = Date.now() + wait; Date.now() < end; await new Promise((r) => setTimeout(r, step)))
+        if ((await receipt(sent.tx).catch(() => null))?.depth >= 2) return;
     },
-    /* minted … 発行ずみ／gone … この取引では発行されない／open … まだ分からない */
+    /* 読むだけ。送らない。
+       minted … 発行ずみ／failed … 断られて終わった／gone … 同じ番号を、別の取引が使った（まだ1回目。決めるのは effort.js）／open … まだ分からない */
     async look(sent, id) {
-      const { provider, signer, contract } = open();
-      const latest = await provider.getTransactionCount(signer.address, "latest"),
-        r = await provider.getTransactionReceipt(sent.tx),
+      const { contract } = open(),
+        r = await receipt(sent.tx),
         token = await contract.tokenForCompletion(id),
-        cost = r ? pol(r.gasUsed.mul(r.effectiveGasPrice)) : undefined;
-      if (r && r.confirmations < 2) return { state: "open" };
+        cost = r ? pol(r.gasUsed.mul(r.price)) : undefined;
+      if (r && r.depth < 2) return { state: "open" };
       if (!token.isZero())
         return { state: "minted", tokenId: token.toString(), wallet: (await contract.ownerOf(token)).toLowerCase(), cost };
-      if (r) return r.status === 0 ? { state: "gone", cost } : { state: "open" };
-      return { state: latest > sent.nonce ? "gone" : "open" }; // 同じ番号を、別の取引が使った
+      if (r) return r.ok ? { state: "open" } : { state: "failed", cost };
+      if (await rpc("eth_getTransactionByHash", [sent.tx])) return { state: "open" };
+      // 入れかわりは、もう戻らない深さ（32ブロック前）の番号だけで見る
+      const deep = Math.max(0, (await head()) - 32),
+        used = Number(await rpc("eth_getTransactionCount", [open().signer.address, utils.hexValue(deep)]));
+      return { state: used > sent.nonce ? "gone" : "open" };
     },
   };
 }
