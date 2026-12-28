@@ -371,13 +371,14 @@
             }
           });
       }
-      add(
-        dialog,
-        "p",
-        "Emu forSの完走 " +
-          certificates.length +
-          "件は、Passportの完走欄から個別に共有できます。",
-      );
+      if (certificates.length)
+        add(
+          dialog,
+          "p",
+          "ほかに、運営が承認したクエストの完走が " +
+            certificates.length +
+            "件あります。Passportの完走欄から個別に共有できます。",
+        );
     } catch {
       msg.textContent =
         "取得できません。ログインと接続を確認して再度お試しください。";
