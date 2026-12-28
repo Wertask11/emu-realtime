@@ -38,6 +38,7 @@ function exact(b, keys) {
 }
 function createEffortRouter({
   db,
+  identity,
   requireFirebaseUser,
   env = process.env,
   now = Date.now,
@@ -417,13 +418,17 @@ function createEffortRouter({
   const no = (http, say) => {
     throw Object.assign(new Error(say), { http, say });
   };
-  // ウォレットは、本人が署名して連携したものだけ。アプリの名義のアドレスには出さない（本人が鍵を持っていないため）
+  // ウォレットは、本人が署名して連携したものだけ。アプリの名義のアドレスには出さない（本人が鍵を持っていないため）。
+  // 書いたら取り消せないので、持ち主の台帳（sp_auth_links）でも同じ人のものと分かったときだけ使う
   async function walletOf(spid) {
-    const s = await db.collection("sp_identities").doc(spid).get();
-    const w = ((s.data() || {}).links || []).find(
-      (x) => x && x.kind === "wallet" && isAddress(x.subject),
-    );
-    return w ? w.subject.toLowerCase() : no(409, "WALLET_REQUIRED");
+    const p = (await db.collection("sp_identities").doc(spid).get()).data();
+    if (p?.status !== "active" || p.duplicateReview) no(409, "PASSPORT_INACTIVE");
+    const w = (p.links || [])
+      .find((x) => x && x.kind === "wallet" && isAddress(x.subject))
+      ?.subject.toLowerCase();
+    if (!w || (await identity?.findByAddress(w)) !== spid)
+      no(409, "WALLET_REQUIRED");
+    return w;
   }
   // 完走だけを、本人が選んだときに、ブロックチェーンへ残す。途中で切れても、もう一度押せば続きから。2つはできない
   async function toChain(req) {

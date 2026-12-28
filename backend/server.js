@@ -367,7 +367,7 @@ app.use("/api/emu/onboarding", rateLimit({ windowMs: 60_000, max: 60, key: "onbo
 /* 期限の切れた受取コード・記録・共有リンク・入場券を、起動時と15分ごとに消す */
 const poeSweeps = [];
 if (process.env.POE_ENABLED === "1" && process.env.POE_ALLOWED_CODES) {
-  const effort = require("./effort").createEffortRouter({ db, requireFirebaseUser });
+  const effort = require("./effort").createEffortRouter({ db, identity, requireFirebaseUser });
   app.use("/api/schoolpark/effort/v1", rateLimit({ windowMs: 60000, max: 90, key: "effort" }), effort);
   poeSweeps.push(effort.sweep);
   /* NPCクエストなどの完走を、サーバーの中から残す口（City用）。旗が無いときは undefined なので、呼ぶ側は

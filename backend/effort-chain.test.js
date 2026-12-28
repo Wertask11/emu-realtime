@@ -4,15 +4,15 @@ const test = require("node:test"), assert = require("node:assert/strict"), crypt
 const { makeFirestore } = require("./fake-firestore"), { createEffortRouter } = require("./effort"), { openChain } = require("./effort-chain");
 const W = "0x" + "a1".repeat(20), W2 = "0x" + "b2".repeat(20), BT = "b".repeat(48), BN = ethers.BigNumber.from;
 function fakeChain() {
-  const f = { minted: [], byKey: new Map(), cut: 0, slow: 0, active: 0, most: 0 };
+  const f = { owner: { [W]: "SP-alice", [W2]: "SP-bob" }, minted: [], byKey: new Map(), cut: 0, slow: 0, active: 0, most: 0 };
   f.contract = { tokenForCompletion: async (k) => BN(f.byKey.get(k) || 0), ownerOf: async (id) => f.minted[id - 1][0], mint: async (...a) => { f.most = Math.max(f.most, ++f.active); await new Promise((r) => setTimeout(r, 5)); f.active--; assert.ok(a[3].maxPriorityFeePerGas.gte(ethers.utils.parseUnits("25", "gwei"))); if (f.byKey.has(a[1])) throw new Error("AlreadyIssued"); f.minted.push(a); f.byKey.set(a[1], f.minted.length); return { hash: "0x" + String(f.minted.length).repeat(64).slice(0, 64) }; } };
   f.provider = { getFeeData: async () => ({}), waitForTransaction: async () => { if (f.cut) { f.cut--; throw new Error("cut"); } } }; return f;
 }
 async function open(t, extra = {}) {
   const f = fakeChain(), clock = { t: Date.parse("2027-01-02T00:00:00Z") }, env = { POE_CHAIN_ENABLED: "1", SP_QUEST_STAR_CONTRACT: "0x" + "c3".repeat(20), SP_QUEST_STAR_MINTER_PRIVATE_KEY: "0x" + "11".repeat(32), POE_BRIDGE_TOKEN: BT, POE_PRIVATE_KEY: crypto.generateKeyPairSync("ed25519").privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"), POE_ALLOWED_CODES: '{"bridge":["participated","partner_responded","program_completed"],"emu":["quest_completed"]}', ...extra };
-  const db = makeFirestore({ sp_identities: { "SP-alice": { links: [{ kind: "firebase", subject: "x" }, { kind: "wallet", subject: W }] }, "SP-bob": { links: [{ kind: "wallet", subject: W2 }] }, "SP-carol": { links: [] } } });
+  const db = makeFirestore({ sp_identities: { "SP-alice": { status: "active", links: [{ kind: "firebase", subject: "x" }, { kind: "wallet", subject: W }] }, "SP-bob": { status: "active", links: [{ kind: "wallet", subject: W2 }] }, "SP-carol": { status: "active", links: [] } } });
   const user = (q, r, n) => { const u = (q.get("authorization") || "").slice(7); if (!u) return r.sendStatus(401); q.identity = { uid: u, account: { spid: "SP-" + u, walletAddress: "0x" + "ee".repeat(20) } }; n(); };
-  const router = createEffortRouter({ db, requireFirebaseUser: user, env, now: () => clock.t, chain: openChain(env, () => f) }), app = express(); app.use(router); const srv = app.listen(0, "127.0.0.1"); await require("node:events").once(srv, "listening"); t.after(() => { srv.close(); srv.closeAllConnections(); });
+  const router = createEffortRouter({ db, identity: { findByAddress: async (a) => f.owner[a] || null }, requireFirebaseUser: user, env, now: () => clock.t, chain: openChain(env, () => f) }), app = express(); app.use(router); const srv = app.listen(0, "127.0.0.1"); await require("node:events").once(srv, "listening"); t.after(() => { srv.close(); srv.closeAllConnections(); });
   const call = async (p, body, who) => { const r = await fetch("http://127.0.0.1:" + srv.address().port + p, { method: body ? "POST" : "GET", headers: { ...(who ? { authorization: "Bearer " + who } : {}), "content-type": "application/json" }, body: body && JSON.stringify(body) }); return { s: r.status, b: await r.json().catch(() => ({})) }; };
   let n = 0; const issue = async (who, kind, code) => { const { grant } = (await call("/grants", { source: "bridge", kind }, who)).b; return call("/issuers/bridge/events", { grant, eventId: "event-" + String(++n).padStart(16, "0"), kind, code, digest: "a".repeat(64), retainUntil: String(clock.t + 729 * 864e5) }, BT); };
   const done = async (who = "alice") => { const { b } = await issue(who, "completion", "program_completed"); assert.equal((await call(`/records/${b.id}/accept`, {}, who)).s, 200); return b.id; }, mine = async (who = "alice") => (await call("/mine", null, who)).b.records, chain = (id, who = "alice", body = { sure: "1" }) => call(`/records/${id}/chain`, body, who);
@@ -48,4 +48,10 @@ test("ブロックチェーン：上限と旗。1人は30日で5件、全員で1
   const { done, chain, clock, db } = await open(t); for (let i = 0; i < 5; i++) assert.equal((await chain(await done())).s, 200); const six = await done(); assert.equal((await chain(six)).b.error, "CHAIN_LIMIT"); assert.equal((await chain(await done("bob"), "bob")).s, 200); clock.t += 31 * 864e5; assert.equal((await chain(six)).s, 200);
   await db.collection("sp_quest_certificates").doc("_effort_v1").collection("chainuse").doc("all").set({ times: Array(30).fill(clock.t - 1), expiresAt: clock.t + 1e6 }); assert.equal((await chain(await done("bob"), "bob")).b.error, "CHAIN_BUSY");
   for (const x of [{ POE_CHAIN_ENABLED: "" }, { SP_QUEST_STAR_CONTRACT: "" }, { SP_QUEST_STAR_MINTER_PRIVATE_KEY: "" }]) { const o = await open(t, x); assert.equal((await o.call("/sources")).b.chain, false); assert.equal((await o.chain(await o.done())).s, 503); }
+});
+test("取り消せないので、送り先のウォレットは持ち主の台帳とも合わせる。食い違い・確認中・停止中のパスポートからは出さない", async (t) => {
+  const { f, db, done, chain } = await open(t), id = await done(), person = db.collection("sp_identities").doc("SP-alice"), was = (await person.get()).data();
+  for (const x of [{ ...was, status: "disabled" }, { ...was, duplicateReview: true }]) { await person.set(x); assert.equal((await chain(id)).s, 409); }
+  await person.set(was); f.owner[W] = "SP-bob"; assert.equal((await chain(id)).s, 409, "台帳ではほかの人のもの"); delete f.owner[W]; assert.equal((await chain(id)).s, 409, "台帳に無い"); assert.equal(f.minted.length, 0);
+  f.owner[W] = "SP-alice"; assert.equal((await chain(id)).s, 200); assert.equal(f.minted[0][0].toLowerCase(), W);
 });

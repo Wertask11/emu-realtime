@@ -69,6 +69,8 @@
   const scan = (c) =>
     "https://polygonscan.com/nft/" + c.contract + "/" + c.tokenId;
   const chainErrors = {
+    PASSPORT_INACTIVE:
+      "このパスポートは、いま確認中です。運営にお問い合わせください。",
     WALLET_REQUIRED:
       "先に、パスポートへウォレットをつないでください。つないだウォレットに証明が届きます。",
     CHAIN_LIMIT: "ブロックチェーンに残せるのは、30日で5件までです。",
