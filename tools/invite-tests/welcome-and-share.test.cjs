@@ -204,7 +204,7 @@ function stageShare(opts) {
 test('招待リンクは、招待用のページを指す', () => {
   const s = stageShare();
   const url = s.ctx.window.SpShareInvite.linkFor('ABCDEFGHJK');
-  assert.equal(url, 'https://schoolpark-emu.vercel.app/invite.html?ref=ABCDEFGHJK');
+  assert.equal(url, 'https://emu-for-schoolpark.vercel.app/invite.html?ref=ABCDEFGHJK');
 });
 
 test('配る文面は、投資の言い方をしない', () => {

@@ -245,7 +245,7 @@ export function createBridge(parent, app) {
         text: 'SchoolPark CityのDEMOを体験しました。\n'
           + spotNames.map(name => String(name).slice(0, 80)).join(' / ')
           + '\n現実も、仮想も、学びのフィールドになる。',
-        url: 'https://schoolpark-emu.vercel.app/' };
+        url: 'https://emu-for-schoolpark.vercel.app/' };
     }
   };
   return apiBridge;

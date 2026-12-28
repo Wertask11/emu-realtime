@@ -1,0 +1,266 @@
+{
+  "chainId": 137,
+  "coversAllCustody": false,
+  "assets": [
+    {
+      "id": "second-1",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "1",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/1",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(1)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-2",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "2",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』宇宙飛行士な冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/2",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(2)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-3",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "3",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』キング冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/3",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(3)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-4",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "4",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』スーパー冷蔵庫マン",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/4",
+        "basis": "Existing Emu seller collection links this exact item; Polygon supportsInterface(0xd9b67a26) returned true. Only this confirmed token is enabled."
+      }
+    },
+    {
+      "id": "second-5",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "5",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』リッチ冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/5",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(5)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-6",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "6",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』キャプテン・レイゾウコくん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/6",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(6)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-7",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "7",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』寒がりな冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/7",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(7)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-8",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "8",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』デビル冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/8",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(8)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-9",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "9",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』妖精王・フェアリー冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/9",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(9)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-10",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "10",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』ゲーマー冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/10",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(10)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-11",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "11",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』極楽冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/11",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(11)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-12",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "12",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』忍者冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/12",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(12)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-13",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "13",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』ヴァンパイア冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/13",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(13)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-14",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "14",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』ガイコツ冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/14",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(14)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-15",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "15",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』あまがえる冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/15",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(15)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-16",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "16",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』シェフ冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/16",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(16)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-17",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "17",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』カウボーイ冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/17",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(17)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-18",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "18",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』４番バッター冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/18",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(18)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-19",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "19",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』ラビット冷蔵庫くん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/19",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(19)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    },
+    {
+      "id": "second-20",
+      "kind": "erc1155",
+      "contract": "0x20a32466e6d9c43d73c569b8a934e6622d89c2db",
+      "tokenId": "20",
+      "officialPass": true,
+      "name": "SchoolPark『Emu』ゴールデン・レイゾウコくん",
+      "evidence": {
+        "collection": "https://opensea.io/collection/school-parkemuoffisialnft",
+        "item": "https://opensea.io/item/polygon/0x20a32466e6d9c43d73c569b8a934e6622d89c2db/20",
+        "basis": "2026-12-27 Polygon block 99753064: totalSupply(20)=1, held by the collection owner. The founder sells it as an official pass (decision A, 2026-12-27)."
+      }
+    }
+  ]
+}

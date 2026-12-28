@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>SchoolPark City</title>
+<style>
+  :root { color-scheme: light; --ink: #1c140f; --accent: #A8441F; --paper: #f6f1e8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b1a2e; color: var(--paper); font-family: "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  #city-frame { width: 100%; height: 100%; border: 0; background: #0b1a2e; }
+  #gate { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  #gate[hidden], #panel[hidden] { display: none; }
+  .card { max-width: 36rem; background: var(--paper); color: var(--ink); border-radius: 16px; padding: 24px; line-height: 1.7; }
+  .card a, button { color: var(--accent); }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 999px; padding: 10px 16px; font: inherit; cursor: pointer; }
+  .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+  #panel { position: fixed; top: 0; right: 0; bottom: 0; width: 56%; background: var(--paper); color: var(--ink); z-index: 2; display: flex; flex-direction: column; box-shadow: -8px 0 24px rgba(0,0,0,.25); }
+  #panel header { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 16px; border-bottom: 1px solid #e4d8c8; }
+  #panel .tabs { display: flex; gap: 8px; padding: 12px 16px; }
+  #panel .tabs button[aria-pressed="true"] { outline: 2px solid var(--ink); }
+  #panel article { padding: 8px 16px 24px; overflow: auto; }
+  @media (max-width: 800px) { #panel { width: 100%; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="gate">
+  <div class="card">
+    <p id="gate-text">入場資格を確認しています。</p>
+    <div class="links">
+      <a href="/">SchoolPark の画面へ</a>
+      <a href="/phase02">参加の案内</a>
+      <a href="/phase02/outside">City の外で資産を扱う</a>
+      <button type="button" id="retry">もう一度確認する</button>
+    </div>
+  </div>
+</div>
+<div id="panel" hidden>
+  <header>
+    <strong id="panel-title">SchoolPark</strong>
+    <button type="button" id="panel-close">閉じる</button>
+  </header>
+  <div class="tabs" role="tablist">
+    <button type="button" data-target="passport" aria-pressed="false">Passport</button>
+    <button type="button" data-target="wallet" aria-pressed="false">Wallet</button>
+    <button type="button" data-target="pay" aria-pressed="false">Pay</button>
+  </div>
+  <article id="panel-body"></article>
+</div>
+<script src="/phase02/bridge-protocol.js"></script>
+<script>
+(function () {
+  var BUILD = "p02-embed-20261215-1908";
+  var gate = document.getElementById("gate");
+  var gateText = document.getElementById("gate-text");
+  var panel = document.getElementById("panel");
+  var panelBody = document.getElementById("panel-body");
+  var mounted = false;
+  var texts = {
+    checking: "本人確認・入場資格を確認しています。",
+    expired: "ログインの有効期限が切れました。SchoolPark の画面で、もう一度ログインしてください。",
+    revoked: "City に入る資格を確認できませんでした。詳しくは SchoolPark の画面で確認できます。公式パスの買い直しは、ここでは案内しません。",
+    error: "照会できませんでした（一時的な問題）。非保有とは区別しています。"
+  };
+  var panelCopy = {
+    passport: "Passport は本人の記録を見る場所です。このパネルは入場中だけ開き、鍵や残高は City に渡しません。",
+    wallet: "Wallet は本人の資産を扱う場所です。運営は鍵を預かりません。City に入れない場合も、外の資産画面は使えます。",
+    pay: "Pay の実行は、決済手段の承認が済むまで止めています。同じ注文を二度確定しないための照合だけを残しています。"
+  };
+
+  function showGate(state) {
+    gate.hidden = false;
+    gateText.textContent = texts[state] || texts.error;
+  }
+
+  async function authHeaders() {
+    var headers = { "Accept": "application/json" };
+    try {
+      var config = await fetch("/__/firebase/init.json", { cache: "no-store" });
+      if (!config.ok) return headers;
+      var appMod = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js");
+      var authMod = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js");
+      var existing = appMod.getApps().find(function (app) { return app.name === "[DEFAULT]"; });
+      var app = existing || appMod.initializeApp(await config.json());
+      var auth = authMod.getAuth(app);
+      await auth.authStateReady();
+      if (auth.currentUser) headers.Authorization = "Bearer " + await auth.currentUser.getIdToken();
+    } catch (e) {}
+    return headers;
+  }
+
+  async function fetchSession() {
+    try {
+      var headers = await authHeaders();
+      var response = await fetch("/api/phase02/city/session", { cache: "no-store", credentials: "same-origin", headers: headers });
+      if (!response.ok) return { state: response.status === 401 ? "expired" : "error", roles: [] };
+      return await response.json();
+    } catch (e) {
+      return { state: "error", roles: [] };
+    }
+  }
+
+  var bridge = SchoolParkPhase02.createParentBridge({
+    buildId: BUILD,
+    stationIds: [],
+    createRequestId: function () { return crypto.randomUUID(); },
+    fetchSession: fetchSession,
+    send: function (message) {
+      var frame = document.getElementById("city-frame");
+      if (!frame || !frame.contentWindow) return;
+      frame.contentWindow.postMessage(message, location.origin);
+    },
+    record: function (reason, op) {
+      console.info("phase02 bridge record", reason, op || "");
+    },
+    showGate: showGate,
+    showPanel: function (target) {
+      panel.hidden = false;
+      panelBody.textContent = panelCopy[target] || "";
+      document.querySelectorAll("#panel .tabs button").forEach(function (button) {
+        button.setAttribute("aria-pressed", button.getAttribute("data-target") === target ? "true" : "false");
+      });
+      document.getElementById("panel-title").textContent = target;
+      if (location.hash !== "#" + target) history.replaceState(null, "", "/city#" + target);
+      document.getElementById("panel-close").focus();
+    },
+    hidePanel: function () {
+      panel.hidden = true;
+      if (location.hash) history.replaceState(null, "", "/city");
+    },
+    mountFrame: function () {
+      if (mounted) return;
+      mounted = true;
+      gate.hidden = true;
+      var frame = document.createElement("iframe");
+      frame.id = "city-frame";
+      frame.title = "SchoolParkCity";
+      frame.allow = "fullscreen";
+      frame.src = "/city-app/index.html";
+      document.getElementById("stage").appendChild(frame);
+    },
+    unmountFrame: function () {
+      mounted = false;
+      var frame = document.getElementById("city-frame");
+      if (frame) frame.remove();
+      panel.hidden = true;
+    },
+    frameMounted: function () { return mounted; },
+    saveTutorial: async function (message) {
+      try {
+        var headers = await authHeaders();
+        headers["Content-Type"] = "application/json";
+        var response = await fetch("/api/phase02/city/tutorial", {
+          method: "POST",
+          cache: "no-store",
+          credentials: "same-origin",
+          headers: headers,
+          body: JSON.stringify({ requestId: message.requestId, action: message.action, step: message.step })
+        });
+        if (!response.ok) return { saved: false };
+        return await response.json();
+      } catch (e) {
+        return { saved: false };
+      }
+    }
+  });
+
+  window.addEventListener("message", function (event) {
+    var frame = document.getElementById("city-frame");
+    if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
+    bridge.onUnityMessage(event.data);
+  });
+
+  document.getElementById("panel-close").addEventListener("click", function () { bridge.closePanel(); });
+  document.querySelectorAll("#panel .tabs button").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var target = button.getAttribute("data-target");
+      var current = document.querySelector('#panel .tabs button[aria-pressed="true"]');
+      if (current && current.getAttribute("data-target") === target) {
+        bridge.closePanel();
+        return;
+      }
+      panelBody.textContent = panelCopy[target] || "";
+      document.querySelectorAll("#panel .tabs button").forEach(function (item) {
+        item.setAttribute("aria-pressed", item === button ? "true" : "false");
+      });
+      document.getElementById("panel-title").textContent = target;
+      history.replaceState(null, "", "/city#" + target);
+    });
+  });
+  document.getElementById("retry").addEventListener("click", async function () {
+    var view = await fetchSession();
+    bridge.mountIfAdmitted(view);
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !panel.hidden) bridge.closePanel();
+  });
+
+  fetchSession().then(function (view) { bridge.mountIfAdmitted(view); });
+})();
+</script>
+</body>
+</html>

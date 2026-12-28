@@ -43,9 +43,10 @@ app.use((req, res, next) => {
 });
 // Stripe Webhook は署名検証に生のボディが必要なため、JSON パーサーを通さない。
 const STRIPE_WEBHOOK_PATH = "/api/billing/webhook";
+const STABLE_WEBHOOK_PATH = "/api/phase02/stable-webhook"; // すてぶるペイのお知らせ。受けるのは tools/phase02/live.cjs
 const jsonParser = express.json({ limit: '10mb' });
 app.use((req, res, next) => {
-  if (req.path === STRIPE_WEBHOOK_PATH) return next();
+  if (req.path === STRIPE_WEBHOOK_PATH || req.path === STABLE_WEBHOOK_PATH) return next();
   return jsonParser(req, res, next);
 });
 app.use(
@@ -1303,11 +1304,17 @@ app.post("/api/contact", publicFormRateLimit, async (req, res) => {
   const extraLines = Object.keys(extras).map(k => `${CONTACT_EXTRA_LABELS[k]}: ${extras[k]}`);
   const messageForNotion = (extraLines.length ? extraLines.join("\n") + "\n---\n" : "") + message;
 
+  /* 2026-12-28 第1回監査 A1-008: どこにも残せなかったのに「送信しました」と答えていた。
+     どちらか1つに残せたときだけ成功にする。片方に残せていれば、もう片方の失敗では「失敗」と答えない（送り直しで二重になるため） */
+  let saved = false;
   try {
     // 1. Firestoreに保存
     if (db) {
-      await db.collection("contact_submissions").add(payload);
-      console.log("✅ Firestore: contact saved");
+      try {
+        await db.collection("contact_submissions").add(payload);
+        saved = true;
+        console.log("✅ Firestore: contact saved");
+      } catch (e) { console.error("Firestore contact error:", e.code || e.name); }
     }
 
     // 2. Notionに保存
@@ -1318,8 +1325,10 @@ app.post("/api/contact", publicFormRateLimit, async (req, res) => {
       const typeMap = CONTACT_TYPES;
       const sourceMap = { "emu-widget": "Emuウィジェット", "hp-form": "HPフォーム" };
 
+      try {
       const notionRes = await fetch("https://api.notion.com/v1/pages", {
         method: "POST",
+        signal: AbortSignal.timeout(10000),
         headers: {
           "Authorization": `Bearer ${NOTION_TOKEN}`,
           "Content-Type": "application/json",
@@ -1342,13 +1351,16 @@ app.post("/api/contact", publicFormRateLimit, async (req, res) => {
       });
 
       if (!notionRes.ok) {
-        const err = await notionRes.json();
+        const err = await notionRes.json().catch(() => ({}));
         console.error("Notion API error:", err);
       } else {
+        saved = true;
         console.log("✅ Notion: contact saved");
       }
+      } catch (e) { console.error("Notion contact error:", e.name); }
     }
 
+    if (!saved) return res.status(503).json({ error: "いま受け付けられませんでした。時間をおいて、もう一度送ってください" });
     res.json({ success: true });
   } catch (err) {
     console.error("Contact API error:", err);
@@ -2059,13 +2071,43 @@ app.post("/api/auth/wallet", async (req, res) => {
    ここで mount しているのは、ウォレットの nonce（上で定義）を
    連携の署名確認でも使い回すため。定義より前に置くと参照できない。
    ════════════════════════════════════════ */
+const phase02AuthState = db ? require("./phase02/auth-state").authState(db) : null;
 const identityApi = require("./identity-router").createIdentityRouter({
   db, identity, requireFirebaseUser, requireOwner, rateLimit,
   ethers, walletNonces, verifyWalletSignature,
   purgeWalletNonces: _purgeWalletNonces,
-  walletNonceTtlMs: WALLET_NONCE_TTL_MS
+  walletNonceTtlMs: WALLET_NONCE_TTL_MS,
+  authState: phase02AuthState
 });
 app.use("/api/identity", identityApi.router);
+
+/* 新しい SchoolPark の入口（ログイン・パスポート発行・City・パスポートの本）。tools/phase02/live.cjs。
+   環境変数 SCHOOLPARK_ENTRY_ORIGIN を入れるまで動かない。消せば元に戻る。始められなくても、Emu は止めない。 */
+let cityBuildReader = () => null;
+if (db && firebaseAdmin && process.env.SCHOOLPARK_ENTRY_ORIGIN) {
+  try {
+    const live = require("../tools/phase02/live.cjs").createLive({
+      db, firebaseAdmin, identity, ethers, env: process.env, ownerAddresses: SP_OWNER_ADDRESSES, rateLimit,
+      integrationBuild: () => cityBuildReader(),
+      // Pay は今のみてみる（mitemiru）と同じ台帳・同じ決まり。本人の確かめ方だけがパスポートの入口になる
+      shop: requireUser => {
+        const express = require("express"), router = express.Router();
+        router.use(require("./economy/shop-guard").serviceOrderGuard(db, requireUser), require("./mitemiru").createMitemiruRouter({
+          db, identity, requireFirebaseUser: requireUser, requireOwner: (_req, res) => res.sendStatus(403), entitlement, rateLimit, env: process.env,
+          bindOrderToPassport: true, entryShop: true, entryOrigin: String(process.env.SCHOOLPARK_ENTRY_ORIGIN || "").trim().replace(/\/$/, ""), emuerEnabled: () => emuerV2.isEnabled(), isOwner: () => false
+        }).router);
+        return router;
+      }
+    });
+    if (live) { app.use(live); console.log("新しい SchoolPark の入口: 有効"); }
+  } catch (e) { console.error("新しい SchoolPark の入口を始められません（Emu はそのまま動きます）:", e.message); }
+}
+
+const phase02Auth = require("./phase02/auth").createPhase02AuthRouter({
+  db, firebaseAdmin, identity, ensureVerifiedAccount, verifyWalletSignature,
+  ethers, rateLimit, env: process.env
+});
+app.use("/api/phase02", phase02Auth.router);
 
 const camelliaAuthApi = require("./camellia-auth").createCamelliaAuthRouter({
   db, firebaseAdmin, identity, requireFirebaseUser, rateLimit
@@ -2074,6 +2116,100 @@ app.use("/api/camellia-auth", camelliaAuthApi.router);
 
 // The retired feature has no write/read/delete endpoints; existing Firestore records remain intact.
 app.use("/api/ichinichi", require("./retired-features").ichinichiRetired);
+
+/* 第二工程：City の入場。City に何かあっても、Emu のほかの機能は止めない。
+   City 一式は最初に City が開かれたときに読む。読めなければ City だけ「準備中」（503）。 */
+{
+  const { cityRoute } = require("../tools/phase02/city-shell.cjs");
+  const { createAccess } = require("./phase02/access");
+  const { ownerWallets } = require("./phase02/owner-wallets");
+  let cityBuild, cityBuildFailedAt = 0;
+  function currentCityBuild() {
+    if (cityBuild) return cityBuild;
+    if (Date.now() - cityBuildFailedAt < 60 * 1000) return null;
+    try {
+      // 創業者が確認している今の City（preview-embed.json の版）。公開する版は 12/30 の承認で決める。
+      cityBuild = require("../tools/phase02/official-embed.cjs").loadPreviewEmbed();
+      return cityBuild;
+    } catch (e) {
+      cityBuildFailedAt = Date.now();
+      console.error("City の組込を読めません（City だけ止めます）:", e.message);
+      return null;
+    }
+  }
+  cityBuildReader = currentCityBuild;
+  // 公式パス（第一弾〜第三弾）の持ち主は、今の Emu と同じく paid_users で判定する（2026-12-21 創業者指示）。
+  // 当たらなかったときだけ、確認済みの契約一覧（confirmed-pass-registry.json）を鎖の上で読む。
+  // 鎖は、本人の署名で確かめたウォレットだけ。読めなければ「不明」で入れない。
+  let passReader = null;
+  function currentPassReader() {
+    if (!passReader) {
+      const provider = new ethers.providers.StaticJsonRpcProvider(
+        { url: process.env.POLYGON_RPC_URL || "https://polygon-bor-rpc.publicnode.com", timeout: 12000 },
+        { name: "matic", chainId: 137 });
+      passReader = require("./phase02/chain-reader").chainReader(ethers, provider, require("./phase02/confirmed-pass-registry.json"));
+    }
+    return passReader;
+  }
+  async function cityPass(passportId, uid) {
+    const checkedAt = Date.now();
+    // 番号とログインが同じ人のものか確かめてから、今の City（city.js）と同じ判定を使う。
+    if (await identity.findByUid(uid) !== passportId) return null;
+    if (await entitlement.holdsOfficialPass(uid, null, { live: true })) return { passportId, status: "verified", checkedAt, expiresAt: checkedAt + 60 * 1000 };
+    const { addresses } = await ownerWallets(identity, passportId);
+    return currentPassReader().ownership(passportId, addresses);
+  }
+  const authorize = createAccess({
+    currentSession: async (req) => {
+      if (!firebaseAdmin || !db) return null;
+      try { return await phase02Auth.readSession(req); } catch (_error) { return null; }
+    },
+    currentPass: cityPass,
+    // 2026-12-15 決裁: 公開時の City 入場に独自 KYC は使わない。窓口は残す。
+    currentKyc: async () => null
+  });
+  /* City の中の機能（ログ・大階段・依頼・本と知恵）。City に入れる人だけ。中身は確認用の 3443 と同じ。
+     公式パスの確認は 1 分だけ覚える（ログや大階段は何秒かおきに読むため。入場の期限も同じ 1 分）。 */
+  const cityPasses = new Map();
+  const cityAuthorize = createAccess({
+    currentSession: async (req) => {
+      if (!firebaseAdmin || !db) return null;
+      try { return await phase02Auth.readSession(req); } catch (_error) { return null; }
+    },
+    currentPass: async (passportId, uid) => {
+      const key = uid + "|" + passportId, kept = cityPasses.get(key);
+      if (kept && kept.expiresAt > Date.now()) return kept;
+      const pass = await cityPass(passportId, uid);
+      if (cityPasses.size > 5000) cityPasses.clear();
+      if (pass && pass.status === "verified") cityPasses.set(key, { ...pass, expiresAt: Math.min(pass.expiresAt, Date.now() + 60 * 1000) });
+      return pass;
+    },
+    currentKyc: async () => null
+  });
+  app.use("/api/phase02", require("./phase02/city-api").createCityApi({
+    db, authorize: cityAuthorize, rateLimit,
+    // 本人のウォレットと、今の Emu と同じ会員記録の名義（投稿の持ち主・運営の判定に使う）。名前は今の Emu のヘッダーと同じ user_profiles
+    person: async (uid, passportId) => {
+      const { addresses: linked } = await ownerWallets(identity, passportId);
+      const account = (await db.collection("ches_accounts").doc(uid).get()).data() || {};
+      const own = [account.walletAddress, account.chesAddress].map(a => String(a || "").toLowerCase()).filter(a => /^0x[0-9a-f]{40}$/.test(a));
+      let name = null;
+      for (const id of new Set([...own, ...linked])) {
+        name = String(((await db.collection("user_profiles").doc(id).get()).data() || {}).displayName || "").trim().slice(0, 30) || null;
+        if (name) break;
+      }
+      return { addresses: [...new Set([...own, ...linked])], name, owner: own.some(a => SP_OWNER_ADDRESSES.includes(a)) };
+    }
+  }));
+  app.use((req, res, next) => {
+    if (req.path !== "/city" && req.path !== "/api/phase02/city/session" && !req.path.startsWith("/city-app/")) return next();
+    const previous = req.url;
+    req.url = req.path;
+    Promise.resolve(cityRoute(req, res, authorize, { integrationBuild: currentCityBuild() })).catch(() => {
+      if (!res.headersSent) res.status(503).end();
+    }).finally(() => { req.url = previous; });
+  });
+}
 
 // =====================
 // Start server

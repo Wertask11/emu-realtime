@@ -119,7 +119,9 @@ function makeFirestore(seed) {
       /* 件数だけ数える。本物は索引から数えるので、
          何件あっても読み取りはごくわずかで済む。 */
       count: () => ({ async get() { maybeFail(); return { data: () => ({ count: run(0).size }) }; } }),
-      async get() { maybeFail(); return run(0); }
+      async get() { maybeFail(); return run(0); },
+      /* 取引の中で読んだ絞り込みは、書き込むまでに中身が変わっていたらやり直す（本物と同じ） */
+      _sig: () => JSON.stringify(run(0).docs.map((d) => [d.id, d.data()]))
     };
   }
 
@@ -148,9 +150,11 @@ function makeFirestore(seed) {
   async function runTransaction(fn) {
     for (let attempt = 0; attempt < 6; attempt += 1) {
       const reads = new Map();
+      const queries = [];
       const writes = [];
       const tx = {
         async get(ref) {
+          if (ref._sig) { const seen = ref._sig(); queries.push([ref, seen]); return ref.get(); }
           const snap = await ref.get();
           reads.set(ref._key, snap._version);
           return snap;
@@ -168,6 +172,7 @@ function makeFirestore(seed) {
         const cur = rawGet(k);
         if ((cur ? cur.version : 0) !== version) { conflict = true; break; }
       }
+      if (queries.some(([q, seen]) => q._sig() !== seen)) conflict = true;
       if (!conflict) {
         for (const w of writes) {
           if (w.create && rawGet(w.key)) { conflict = true; break; }

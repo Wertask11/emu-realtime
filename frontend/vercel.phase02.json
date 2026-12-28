@@ -1,0 +1,362 @@
+{
+  "redirects": [
+    {
+      "source": "/entry",
+      "has": [
+        {
+          "type": "host",
+          "value": "schoolpark-emu.vercel.app"
+        }
+      ],
+      "destination": "https://emu-for-schoolpark.vercel.app/entry/",
+      "permanent": false
+    },
+    {
+      "source": "/entry/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "schoolpark-emu.vercel.app"
+        }
+      ],
+      "destination": "https://emu-for-schoolpark.vercel.app/entry/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/city",
+      "has": [
+        {
+          "type": "host",
+          "value": "schoolpark-emu.vercel.app"
+        }
+      ],
+      "destination": "https://emu-for-schoolpark.vercel.app/city",
+      "permanent": false
+    },
+    {
+      "source": "/login",
+      "has": [
+        {
+          "type": "host",
+          "value": "schoolpark-emu.vercel.app"
+        }
+      ],
+      "destination": "https://emu-for-schoolpark.vercel.app/login",
+      "permanent": false
+    },
+    {
+      "source": "/login/",
+      "has": [
+        {
+          "type": "host",
+          "value": "schoolpark-emu.vercel.app"
+        }
+      ],
+      "destination": "https://emu-for-schoolpark.vercel.app/login/",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/p/:id",
+      "destination": "/api/emu-post?id=:id"
+    },
+    {
+      "source": "/api/economy/:path*",
+      "destination": "https://emu-realtime.onrender.com/api/economy/:path*"
+    },
+    {
+      "source": "/api/billing/features",
+      "destination": "https://emu-realtime.onrender.com/api/billing/features"
+    },
+    {
+      "source": "/api/knowledge-lab/:path*",
+      "destination": "https://emu-realtime.onrender.com/api/knowledge-lab/:path*"
+    },
+    {
+      "source": "/__/auth/:path*",
+      "destination": "https://emusch-2a111.firebaseapp.com/__/auth/:path*"
+    },
+    {
+      "source": "/api/schoolpark/entry-status",
+      "destination": "https://emu-realtime.onrender.com/api/schoolpark/entry-status"
+    },
+    {
+      "source": "/entry",
+      "destination": "https://emu-realtime.onrender.com/entry/"
+    },
+    {
+      "source": "/entry/:path*",
+      "destination": "https://emu-realtime.onrender.com/entry/:path*"
+    },
+    {
+      "source": "/staging/:path*",
+      "destination": "https://emu-realtime.onrender.com/staging/:path*"
+    },
+    {
+      "source": "/city",
+      "destination": "https://emu-realtime.onrender.com/city"
+    },
+    {
+      "source": "/city-app/:path*",
+      "destination": "https://emu-realtime.onrender.com/city-app/:path*"
+    },
+    {
+      "source": "/city-emu/:path*",
+      "destination": "https://emu-realtime.onrender.com/city-emu/:path*"
+    },
+    {
+      "source": "/hud/:path*",
+      "destination": "https://emu-realtime.onrender.com/hud/:path*"
+    },
+    {
+      "source": "/login",
+      "destination": "https://emu-realtime.onrender.com/login"
+    },
+    {
+      "source": "/login/",
+      "destination": "https://emu-realtime.onrender.com/login/"
+    },
+    {
+      "source": "/passport",
+      "destination": "https://emu-realtime.onrender.com/passport"
+    },
+    {
+      "source": "/wallet",
+      "destination": "https://emu-realtime.onrender.com/wallet"
+    },
+    {
+      "source": "/pay",
+      "destination": "https://emu-realtime.onrender.com/pay"
+    },
+    {
+      "source": "/pass-orders",
+      "destination": "https://emu-realtime.onrender.com/pass-orders"
+    },
+    {
+      "source": "/pass-orders.js",
+      "destination": "https://emu-realtime.onrender.com/pass-orders.js"
+    },
+    {
+      "source": "/webauthn.js",
+      "destination": "https://emu-realtime.onrender.com/webauthn.js"
+    },
+    {
+      "source": "/preview-client.js",
+      "destination": "https://emu-realtime.onrender.com/preview-client.js"
+    },
+    {
+      "source": "/app.css",
+      "destination": "https://emu-realtime.onrender.com/app.css"
+    },
+    {
+      "source": "/city-shell.css",
+      "destination": "https://emu-realtime.onrender.com/city-shell.css"
+    },
+    {
+      "source": "/fonts.css",
+      "destination": "https://emu-realtime.onrender.com/fonts.css"
+    },
+    {
+      "source": "/js/city-shell.js",
+      "destination": "https://emu-realtime.onrender.com/js/city-shell.js"
+    },
+    {
+      "source": "/js/wallet-balances.js",
+      "destination": "https://emu-realtime.onrender.com/js/wallet-balances.js"
+    },
+    {
+      "source": "/fonts/:path*",
+      "destination": "https://emu-realtime.onrender.com/fonts/:path*"
+    },
+    {
+      "source": "/assets/brand/:path*",
+      "destination": "https://emu-realtime.onrender.com/assets/brand/:path*"
+    },
+    {
+      "source": "/assets/ehon/:path*",
+      "destination": "https://emu-realtime.onrender.com/assets/ehon/:path*"
+    },
+    {
+      "source": "/api/contact",
+      "destination": "https://emu-realtime.onrender.com/api/contact"
+    },
+    {
+      "source": "/api/phase02/:path*",
+      "destination": "https://emu-realtime.onrender.com/api/phase02/:path*"
+    },
+    {
+      "source": "/api/setup/me",
+      "destination": "https://emu-realtime.onrender.com/api/setup/me"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/((?!api/|p/).*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "object-src 'none'; base-uri 'self'"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.(webp|png|jpg|jpeg|gif|svg|ico|woff2|woff|ttf|mp3|mp4)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.(js|css)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/(entry|city|login|passport|wallet|pay|pass-orders)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
+      "source": "/(entry|login)/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
+      "source": "/(entry/legal|staging|city-emu|api/phase02|api/setup|api/contact)(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
+      "source": "/city-app/index.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/(entry|hud|fonts)/(.*)\\.(webp|png|jpg|svg|woff2|ttf)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=31536000"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(brand|ehon)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=31536000"
+        }
+      ]
+    },
+    {
+      "source": "/hud/city-(bgm|se)\\.([0-9a-f]+)\\.(m4a|bin)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/city-app/Build/web_city_embed.loader.js",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/javascript"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/city-app/Build/web_city_embed.framework.js.unityweb",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/javascript"
+        },
+        {
+          "key": "Content-Encoding",
+          "value": "br"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/city-app/Build/web_city_embed.wasm.unityweb",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/wasm"
+        },
+        {
+          "key": "Content-Encoding",
+          "value": "br"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/city-app/Build/web_city_embed.data.unityweb",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        },
+        {
+          "key": "Content-Encoding",
+          "value": "br"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }
+  ]
+}

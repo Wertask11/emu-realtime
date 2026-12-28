@@ -45,6 +45,7 @@ const AUDIT_COL   = "sp_identity_audit";    // 発行・連携・拒否の記録
 const INVITE_COL  = "sp_invite_codes";      // 招待リンクの合言葉 → 招待した人
 const ACCOUNT_COL = "ches_accounts";
 const PASS_COL    = "paid_users";
+const { passHolders } = require("./phase02/pass-holders");
 
 /* 番号の形。SP-XXXX-XXXX-XXXX-XXXX
 
@@ -61,6 +62,7 @@ const ID_RE = /^SP-[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}$/;
 
 const TICKET_TTL_MS = 10 * 60 * 1000;   // 引換券の有効時間（10分）
 const PASS_CACHE_MS = 60 * 1000;        // 公式パス判定の覚え置き
+const MAX_LOGIN_LINKS = 8;              // 1つのパスポートに連携できるログイン上限
 
 function newSchoolParkId() {
   /* 乱数から作る。連番にすると「隣の番号」を試せてしまう。 */
@@ -142,12 +144,15 @@ function millisOf(v) {
 /* ログイン方法の呼び名。表示と記録にだけ使う（権限には使わない）。 */
 function providerOf(uid, account, signInProvider) {
   const u = String(uid || "");
+  if (u.indexOf("writer:") === 0) return "writer";
   if (u.indexOf("line:") === 0) return "line";
   if (u.indexOf("wallet:") === 0) return "wallet";
   const s = String(signInProvider || "").toLowerCase();
+  if (s === "anonymous") return "anonymous";
   if (s.indexOf("google") >= 0) return "google";
   if (s === "password" || s.indexOf("email") >= 0) return "email";
   const p = String((account && account.provider) || "").toLowerCase();
+  if (p.indexOf("writer") >= 0) return "writer";
   if (p.indexOf("line") >= 0) return "line";
   if (p.indexOf("google") >= 0) return "google";
   if (p === "password" || p.indexOf("email") >= 0) return "email";
@@ -157,7 +162,7 @@ function providerOf(uid, account, signInProvider) {
 
 const PROVIDER_LABEL = {
   line: "LINE", google: "Google", email: "メール",
-  wallet: "ウォレット", unknown: "不明",
+  wallet: "ウォレット", writer: "書き手", unknown: "不明",
   /* 12/1 はじめての冒険：まだどこにもつないでいないゲストのパスポート（Firebase の匿名ログイン） */
   anonymous: "ゲスト"
 };
@@ -192,6 +197,26 @@ function createIdentity(deps) {
     if (!db || !isSchoolParkId(spid)) return null;
     const snap = await db.collection(ID_COL).doc(spid).get();
     return snap.exists ? (snap.data() || null) : null;
+  }
+
+  /* 資格判定・Asset表示用のウォレットアドレスのみ返す（chesAddress は絶対に含めない）。
+     外部 Wallet は逆引き sp_auth_links の一致を確認済みのものだけ返す。 */
+  async function addressesForSpid(spid) {
+    if (!isSchoolParkId(spid)) return [];
+    const rec = await readIdentity(spid);
+    if (!rec || rec.spid !== spid || rec.status === "disabled" || rec.duplicateReview) return [];
+    const out = [];
+    for (const l of (Array.isArray(rec.links) ? rec.links : [])) {
+      if (!l || !isAddress(l.subject)) continue;
+      const addr = lower(l.subject);
+      if (l.kind === "wallet") {
+        const owner = await findByAddress(addr);
+        if (owner === spid && out.indexOf(addr) < 0) out.push(addr);
+      } else if (l.kind === "embedded_wallet" && l.verified !== false) {
+        if (out.indexOf(addr) < 0) out.push(addr);
+      }
+    }
+    return out;
   }
 
   /* uid から SchoolPark ID を引く。作らない（読むだけ）。
@@ -397,19 +422,30 @@ function createIdentity(deps) {
     const existing = await linkRef.get();
     if (existing.exists) {
       const spid = String((existing.data() || {}).spid || "");
-      if (isSchoolParkId(spid)) {
-        const identity = await readIdentity(spid);
-        if (identity) {
-          await upgradeGuestLink(spid, identity, existing.data() || {}, o.signInProvider).catch(() => {});
-          return { spid, identity, isNew: false };
-        }
-        // 番号の本体が無い（途中で落ちた）。下の取引で直す。
+      if (!isSchoolParkId(spid)) throw new Error("CORRUPT_AUTH_LINK");
+      const accFast = await safeAccount(u);
+      if (accFast && isSchoolParkId(accFast.spid) && accFast.spid !== spid) {
+        await flagDuplicate({
+          spid, otherSpid: accFast.spid, reason: "uid-account-spid-mismatch",
+          detail: "ches_accounts と sp_auth_links の SchoolPark ID が一致しません。"
+        });
+        throw new Error("IDENTITY_REVIEW_REQUIRED");
       }
+      const identity = await readIdentity(spid);
+      if (identity) {
+        await upgradeGuestLink(spid, identity, existing.data() || {}, o.signInProvider).catch(() => {});
+        if (o.strict === true && (identity.status === "disabled" || identity.duplicateReview)) {
+          throw new Error("IDENTITY_REVIEW_REQUIRED");
+        }
+        return { spid, identity, isNew: false };
+      }
+      // 番号の本体が無い（途中で落ちた）。下の取引で直す。
     }
     if (o.create === false) return null;
 
     let out = null;
     let lastError = null;
+    let mismatchConflict = null;
     for (let attempt = 0; attempt < 3 && !out; attempt += 1) {
       try {
         out = await db.runTransaction(async (tx) => {
@@ -420,15 +456,27 @@ function createIdentity(deps) {
           const wSnap = walletLinkRef ? await tx.get(walletLinkRef) : null;
           const account = aSnap.exists ? (aSnap.data() || {}) : null;
 
-          let spid = lSnap.exists ? String((lSnap.data() || {}).spid || "") : "";
+          if (lSnap.exists && !isSchoolParkId((lSnap.data() || {}).spid)) {
+            throw new Error("CORRUPT_AUTH_LINK");
+          }
+          const linkSpid = lSnap.exists ? String((lSnap.data() || {}).spid || "") : "";
+          const accSpid = (account && isSchoolParkId(account.spid)) ? String(account.spid) : "";
+          const walletSpid = (wSnap && wSnap.exists && isSchoolParkId((wSnap.data() || {}).spid)) ? String((wSnap.data() || {}).spid) : "";
+          if (linkSpid && accSpid && linkSpid !== accSpid) {
+            mismatchConflict = { spid: linkSpid, otherSpid: accSpid, reason: "uid-account-spid-mismatch" };
+            return { conflict: true };
+          }
+          if (walletSpid && accSpid && walletSpid !== accSpid) {
+            mismatchConflict = { spid: walletSpid, otherSpid: accSpid, reason: "wallet-account-spid-mismatch" };
+            return { conflict: true };
+          }
+
+          let spid = linkSpid;
           /* 途中まで進んで落ちた分を拾う（ches_accounts には書けたが
              逆引きを作れなかった、など）。作り直すと番号が増えてしまう。 */
-          if (!spid && account && isSchoolParkId(account.spid)) spid = String(account.spid);
+          if (!spid && accSpid) spid = accSpid;
           /* 署名で確かめたウォレットが、すでにどこかの番号のものなら、そこへ合流する。 */
-          if (!spid && wSnap && wSnap.exists) {
-            const owner = String((wSnap.data() || {}).spid || "");
-            if (isSchoolParkId(owner)) spid = owner;
-          }
+          if (!spid && walletSpid) spid = walletSpid;
           const minted = !spid;
           if (minted) spid = newSchoolParkId();
 
@@ -486,6 +534,7 @@ function createIdentity(deps) {
         });
       } catch (e) {
         lastError = e;
+        if (String(e && e.message) === "CORRUPT_AUTH_LINK") throw e;
         if (String(e && e.message) === "ID_COLLISION") continue;   // 番号を引き直す
         /* 同時に作られた（create が負けた）ときは、読み直して合流する。
            読み直しにも失敗したときは、番号を作らずに失敗として返す。
@@ -499,6 +548,13 @@ function createIdentity(deps) {
         } catch (readError) { /* 下の throw で失敗として返す */ }
         if (attempt >= 2) throw e;
       }
+    }
+    if (out && out.conflict && mismatchConflict) {
+      await flagDuplicate({
+        ...mismatchConflict,
+        detail: "既存台帳の SchoolPark ID に不整合が見つかったため発行を停止しました。"
+      });
+      throw new Error("IDENTITY_REVIEW_REQUIRED");
     }
     if (!out) throw (lastError || new Error("RESOLVE_FAILED"));
 
@@ -520,6 +576,9 @@ function createIdentity(deps) {
         await registerWalletLink(out.spid, real, { source: "wallet-login" });
         identity = await readIdentity(out.spid);
       } catch (e) { /* 重複候補は registerWalletLink が記録済み */ }
+    }
+    if (o.strict === true && (!identity || identity.status === "disabled" || identity.duplicateReview)) {
+      throw new Error("IDENTITY_REVIEW_REQUIRED");
     }
     return { spid: out.spid, identity, isNew: !!out.isNew };
   }
@@ -623,9 +682,16 @@ function createIdentity(deps) {
     identity.links = links;
   }
 
-  async function issueLinkTicket(spid, uid) {
+  async function issueLinkTicket(spid, uid, opts) {
     if (!db) throw new Error("NO_DB");
     if (!isSchoolParkId(spid)) throw new Error("BAD_SPID");
+    const rec = await readIdentity(spid);
+    if (!rec) throw new Error("IDENTITY_NOT_FOUND");
+    if (rec.status === "disabled" || rec.duplicateReview) throw new Error("IDENTITY_REVIEW_REQUIRED");
+    if (opts && opts.enforceLimit === true) {
+      const fbCount = (Array.isArray(rec.links) ? rec.links : []).filter((l) => l && l.kind === "fb").length;
+      if (fbCount >= MAX_LOGIN_LINKS) throw new Error("LINK_LIMIT_REACHED");
+    }
     const ticket = crypto.randomBytes(24).toString("hex");
     const now = Date.now();
     await db.collection(TICKET_COL).doc(ticket).set({
@@ -672,6 +738,8 @@ function createIdentity(deps) {
       const aSnap = await tx.get(accRef);
       const verifiedSnap = await tx.get(db.collection('ches_verified_accounts').doc(u));
       if (!iSnap.exists) throw new Error("IDENTITY_NOT_FOUND");
+      const cur = iSnap.data() || {};
+      if (cur.status === "disabled" || cur.duplicateReview) throw new Error("IDENTITY_REVIEW_REQUIRED");
 
       if (lSnap.exists) {
         const owner = String((lSnap.data() || {}).spid || "");
@@ -680,13 +748,15 @@ function createIdentity(deps) {
         return { ok: true, spid, already: true };
       }
 
+      const fbCount = (Array.isArray(cur.links) ? cur.links : []).filter((l) => l && l.kind === "fb").length;
+      if (fbCount >= MAX_LOGIN_LINKS) throw new Error("LINK_LIMIT_REACHED");
+
       const account = aSnap.exists ? (aSnap.data() || {}) : null;
       if (verifiedSnap.exists) for (const address of addressesFromAccount(verifiedSnap.data())) {
         tx.set(db.collection('ches_wallets').doc(address), {uid:u,address,spid,passportBindingVersion:1}, {merge:true});
       }
       const now = Date.now();
       const provider = providerOf(u, account, o.signInProvider);
-      const cur = iSnap.data() || {};
       const links = Array.isArray(cur.links) ? cur.links.slice() : [];
       links.push({
         linkId, kind: "fb", provider,
@@ -747,10 +817,10 @@ function createIdentity(deps) {
    * chesAddress）を全部見る。いまウォレットを繋いでいなくても、
    * 一度でも正式に連携していれば当たる。
    */
-  async function holdsOfficialPass(spid) {
+  async function holdsOfficialPass(spid, options = {}) {
     if (!db || !isSchoolParkId(spid)) return false;
     const hit = passCache.get(spid);
-    if (hit && hit.expiresAt > Date.now()) return hit.value;
+    if (!options.live && hit && hit.expiresAt > Date.now()) return hit.value;
 
     let value = false;
     try {
@@ -763,25 +833,27 @@ function createIdentity(deps) {
           if (!form || seen[form]) continue;
           seen[form] = true;
           const p = await db.collection(PASS_COL).doc(form).get();
-          if (p.exists) { value = true; break outer; }
+          /* City の入場（live）だけは、第二弾をいまも持っているかを確かめてから */
+          if (p.exists && (!options.live || !passHolders.isPass2(p) || await passHolders(db, { identity: { readIdentity } }).holds(form))) { value = true; break outer; }
         }
       }
     } catch (e) {
       console.warn("SchoolPark ID: 公式パスを読めませんでした:", e.message);
       return false;   // 読めないときは「持っている」とはしない（旧判定が別に走る）
     }
-    passCache.set(spid, { value, expiresAt: Date.now() + PASS_CACHE_MS });
+    if (!options.live) passCache.set(spid, { value, expiresAt: Date.now() + PASS_CACHE_MS });
     return value;
   }
 
   /* uid から。入場判定はこれを旧判定と OR で使う（旧判定は消さない）。 */
-  async function holdsOfficialPassForUid(uid) {
+  async function holdsOfficialPassForUid(uid, options) {
     const spid = await findByUid(uid);
     if (!spid) return false;
-    return holdsOfficialPass(spid);
+    return holdsOfficialPass(spid, options);
   }
 
   function forget(spid) { if (spid) passCache.delete(spid); }
+  if (db) passHolders.onChange(db, forget);   // 一覧が変わったら、覚え置きを消す
 
   /* ───────────────────── 運営が見るもの ───────────────────── */
 
@@ -1076,7 +1148,7 @@ function createIdentity(deps) {
     // 番号そのもの
     newSchoolParkId, isSchoolParkId, linkIdFor,
     // 解決・発行
-    resolveForUid, findByUid, linkedUidsForUid, findByAddress, spidForAddress, readIdentity, publicView,
+    resolveForUid, findByUid, linkedUidsForUid, findByAddress, spidForAddress, addressesForSpid, readIdentity, publicView,
     knowledgeParticipant, knowledgeParticipants,
     // 連携
     issueLinkTicket, completeLinkWithTicket, registerWalletLink,
