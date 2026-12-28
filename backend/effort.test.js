@@ -301,7 +301,8 @@ test("issuer erase, replay prevention, 3 server adapters and scoped receipts", a
     await client.erase(id);
     await client.erase(id);
     await call("/verify", { token: link.token }, null, 404);
-    await assert.rejects(client.issue(data), { status: 410 });
+    // 消した印が残るので、受取コードの期限（410）より先に、番号で断る
+    await assert.rejects(client.issue(data), { status: 409 });
   }
 });
 test("transient failure after commit retries exact body only; bad request is not retried", async (t) => {

@@ -244,7 +244,10 @@ function createEffortRouter({
         { sk, kid } = signer();
       return db.runTransaction(async (tx) => {
         const old = (await tx.get(record)).data();
-        check(!(await tx.get(ref("revocations", id))).exists, 409);
+        check(
+          !(await tx.get(ref("revocations", source + "." + id))).exists,
+          409,
+        );
         if (old) {
           check(old.fingerprint === fingerprint && !old.revoked, 409);
           return { id, replay: true };
@@ -378,22 +381,25 @@ function createEffortRouter({
     const doc = ref("records", id);
     return db.runTransaction(async (tx) => {
       const row = (await tx.get(doc)).data();
-      // 「消す」が、発行より先に着くことがある。つないだ発行元は、まだない番号にも消した印を残す
-      const mark = { erasedAt: now() };
+      // 「消す」が、発行より先に着くことがある。まだない番号にも消した印を残し、あとから入らないようにする。
+      // 印は発行元ごとに分ける（ほかの発行元の番号を止められないように）。
+      // 受取コードで出した分の印は、記録の期限（最長730日）で消える。subject で出した分は残る
+      const mark = (from, until) =>
+        tx.set(ref("revocations", from + "." + id), {
+          erasedAt: now(),
+          ...(until ? { expiresAt: until } : {}),
+        });
       if (!row && source) {
-        if (linked(source)) tx.set(ref("revocations", id), mark);
+        mark(source, linked(source) ? 0 : now() + 730 * 86400000);
         return {};
       }
       check(row, 404);
       if (source) check(JSON.parse(row.receipt).source === source, 404);
       else check(row.spid === owner(req), 404);
       if (source || op === "delete") {
-        const { retainUntil } = JSON.parse(row.receipt);
+        const { source: from, retainUntil } = JSON.parse(row.receipt);
         await erase(tx, doc, row);
-        // 受取コードの分は、同じコードで二度出せないので、印は取消のときだけ
-        if (retainUntil === undefined) tx.set(ref("revocations", id), mark);
-        else if (op === "revoke")
-          tx.set(ref("revocations", id), { expiresAt: retainUntil });
+        mark(from, retainUntil);
         return {};
       }
       check(alive(row), 410);
