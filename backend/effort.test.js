@@ -18,6 +18,7 @@ async function fixture(t) {
     POE_PRIVATE_KEY: privateKey
       .export({ format: "der", type: "pkcs8" })
       .toString("base64"),
+    POE_EMU_TOKEN: "z".repeat(43),
     POE_BRIDGE_TOKEN: "b".repeat(43),
     POE_INQUIRY_TOKEN: "i".repeat(43),
   };
@@ -29,9 +30,13 @@ async function fixture(t) {
     req.identity = { account: { spid } };
     next();
   };
-  app.use(
-    createEffortRouter({ db, env, requireFirebaseUser, now: () => clock }),
-  );
+  const router = createEffortRouter({
+    db,
+    env,
+    requireFirebaseUser,
+    now: () => clock,
+  });
+  app.use(router);
   const server = app.listen(0, "127.0.0.1");
   await require("events").once(server, "listening");
   t.after(() => server.close());
@@ -55,6 +60,7 @@ async function fixture(t) {
     eventId: crypto.randomUUID(),
     kind: "inquiry",
     code: "revised",
+    retainUntil: "9000000000",
     digest: "a".repeat(64),
   });
   return {
@@ -63,6 +69,8 @@ async function fixture(t) {
     call,
     event,
     grant,
+    sweep: router.sweep,
+    tick: (n) => (clock += n),
     expire: () => (clock += 600000),
     i: env.POE_INQUIRY_TOKEN,
     b: env.POE_BRIDGE_TOKEN,
@@ -78,7 +86,7 @@ test("authorization, scope, expiry, no free text or supplied SPID", async (t) =>
   await call(issue, { ...e, spid: "bob" }, i, 400);
   await call(
     "/issuers/bridge/events",
-    { ...e, kind: "action", code: "tested" },
+    { ...e, kind: "action", code: "participated" },
     b,
     403,
   );
@@ -112,6 +120,8 @@ test("owner only, signature, private fields, rotation, stop and permanent issuer
   const prefix = "/records/" + id,
     share = () => call(prefix + "/share", {}, "alice");
   await call(prefix + "/share", {}, "bob", 404);
+  await call(prefix + "/share", {}, "alice", 403);
+  await call(prefix + "/accept", {}, "alice");
   const link = await share(),
     v = await call("/verify", { token: link.token }),
     key = await call("/key");
@@ -145,6 +155,7 @@ test("chain and evidence integrity", async (t) => {
     rows[b.id].prev,
     crypto.createHash("sha256").update(rows[a.id].receipt).digest("hex"),
   );
+  await call("/records/" + b.id + "/accept", {}, "alice");
   const link = await call("/records/" + b.id + "/share", {}, "alice");
   await db
     .collection(path)
@@ -172,9 +183,168 @@ test("server client issues all four kinds and revokes across two sources", async
       grant: await grant(source, kind),
       kind,
       code,
+      retainUntil: 9000000000,
       evidenceBytes: new TextEncoder().encode("fixture"),
     });
     assert.equal((await call("/mine", null, "alice")).records[0].id, id);
     await client.revoke(id);
   }
+});
+test("old key rollover, deletion, unknown key fail closed", async (t) => {
+  const { call, env, event, i, db } = await fixture(t),
+    { id } = await call(issue, await event(), i);
+  const prefix = "/records/" + id;
+  await call(prefix + "/accept", {}, "bob", 404);
+  await call(prefix + "/accept", {}, "alice");
+  const { token } = await call(prefix + "/share", {}, "alice");
+  const old = await call("/key");
+  env.POE_PRIVATE_KEY = crypto
+    .generateKeyPairSync("ed25519")
+    .privateKey.export({ type: "pkcs8", format: "der" })
+    .toString("base64");
+  await call("/verify", { token }, null, 503);
+  env.POE_PREVIOUS_KEYS = JSON.stringify([old.jwk]);
+  assert.equal((await call("/keys")).keys.length, 2);
+  await call("/verify", { token });
+  await call(prefix + "/delete", {}, "bob", 404);
+  await call(prefix + "/delete", {}, "alice");
+  await call("/verify", { token }, null, 404);
+  assert.equal(db._count(path), 0);
+});
+test("pending timeout, retention, share expiry and bounded sweep", async (t) => {
+  const { call, event, i, db, tick, sweep } = await fixture(t);
+  await call(issue, await event(), i);
+  const { id } = await call(issue, await event(), i),
+    prefix = "/records/" + id;
+  await call(prefix + "/accept", {}, "alice");
+  const { token } = await call(prefix + "/share", {}, "alice");
+  tick(86400000);
+  await sweep();
+  assert.equal(db._count(path), 1);
+  tick(29 * 86400000);
+  await call("/verify", { token }, null, 404);
+  const second = await call(prefix + "/share", {}, "alice");
+  tick(9000000000);
+  await call("/verify", { token: second.token }, null, 404);
+  await sweep();
+  assert.equal(db._count(path), 0);
+});
+test("issuer erase, replay prevention, 3 server adapters and scoped receipts", async (t) => {
+  const { call, grant, baseURL, i, b, env } = await fixture(t);
+  const { effortClient } = await import("./effort-client.mjs");
+  const { inquiryEvent, bridgeEvent, emuCompletion } =
+    await import("./effort-sources.mjs");
+  const ctx = {
+    subject: "one",
+    seatId: "one",
+    spid: "alice",
+    consent: true,
+    nonce: crypto.randomUUID(),
+    retainUntil: 9000000000,
+  };
+  const e = {
+    k: "先生の確認",
+    x: "根拠の記録を自分の言葉で説明できた（確認した人：先生番号 T1）",
+    at: "2026-12-27",
+  };
+  e.h = crypto
+    .createHash("sha256")
+    .update(JSON.stringify(["", e.k, e.x, e.at, "salt"]))
+    .digest("hex");
+  const p = {
+      seatId: "one",
+      classId: "C",
+      salt: "salt",
+      staffId: "T1",
+      data: '{"done":true}',
+      log: JSON.stringify([e]),
+    },
+    c = { id: "C", staffId: "T1", endsMs: 3000000, gone: false };
+  await assert.rejects(inquiryEvent({ ...ctx, seatId: "two" }, p, c, 0));
+  await assert.rejects(inquiryEvent(ctx, { ...p, data: {} }, c, 0));
+  assert.throws(() => bridgeEvent(ctx, { status: "attended" }));
+  assert.throws(() => emuCompletion(ctx, { spid: "bob" }));
+  for (const [source, kind, token] of [
+    ["bridge", "action", b],
+    ["inquiry", "assessment", i],
+    ["emu", "completion", env.POE_EMU_TOKEN],
+  ]) {
+    const client = effortClient({ source, token, baseURL });
+    const input = {
+      ...ctx,
+      eventId: crypto.randomUUID(),
+      grant: await grant(source, kind),
+    };
+    const data =
+      source === "bridge"
+        ? bridgeEvent(input, {
+            individual: true,
+            subject: "one",
+            status: "attended",
+            confirmedBy: "teacher",
+            proofId: "ref",
+            retainUntil: ctx.retainUntil,
+          })
+        : source === "emu"
+          ? emuCompletion(input, {
+              spid: "alice",
+              id: "0x" + "a".repeat(64),
+              completedAt: 1,
+            })
+          : await inquiryEvent(input, p, c, 0);
+    const { id } = await client.issue(data);
+    assert.equal((await client.issue(data)).replay, true);
+    await call("/records/" + id + "/accept", {}, "alice");
+    const link = await call("/records/" + id + "/share", {}, "alice");
+    const result = await call("/verify", { token: link.token });
+    assert.equal(JSON.parse(result.receipt).source, source);
+    await client.erase(id);
+    await client.erase(id);
+    await call("/verify", { token: link.token }, null, 404);
+    await assert.rejects(client.issue(data), { status: 410 });
+  }
+});
+test("transient failure after commit retries exact body only; bad request is not retried", async (t) => {
+  const { effortClient } = await import("./effort-client.mjs");
+  const { i, grant, baseURL, call } = await fixture(t);
+  let n = 0;
+  const old = global.fetch;
+  const data = {
+    grant: await grant(),
+    kind: "inquiry",
+    code: "question",
+    eventId: crypto.randomUUID(),
+    retainUntil: 8000000,
+    evidenceBytes: new Uint8Array([7]),
+  };
+  const client = effortClient({
+    source: "inquiry",
+    token: i,
+    baseURL,
+    retryDelays: [1, 2],
+  });
+  t.mock.method(global, "fetch", async (...args) => {
+    const r = await old(...args);
+    n++;
+    if (n === 1) {
+      await r.text();
+      throw Error("lost response");
+    }
+    return r;
+  });
+  const result = await client.issue(data);
+  assert.equal(result.replay, true);
+  assert.equal(n, 2);
+  await assert.rejects(client.issue({ ...data, code: "bad" }), { status: 400 });
+  assert.equal(n, 3);
+  assert.equal((await call("/mine", null, "alice")).records.length, 1);
+});
+test("teacher-only pilot blocks other kinds and issuers", async (t) => {
+  const { env, call, event, i } = await fixture(t);
+  const e = await event();
+  env.POE_ALLOWED_CODES = JSON.stringify({ inquiry: ["teacher_checked"] });
+  const sources = await call("/sources");
+  assert.deepEqual(sources.types, { inquiry: ["assessment"] });
+  await call("/grants", { source: "bridge", kind: "action" }, "alice", 400);
+  await call(issue, e, i, 400);
 });

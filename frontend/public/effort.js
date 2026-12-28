@@ -1,6 +1,10 @@
 (() => {
   const base = "https://emu-realtime.onrender.com/api/schoolpark/effort/v1";
-  const names = { bridge: "SchoolPark Bridge", inquiry: "Emu Inquiry OS" };
+  const names = {
+    emu: "Emu forS",
+    bridge: "SchoolPark Bridge",
+    inquiry: "Emu Inquiry OS",
+  };
   const types = {
     action: "行動記録",
     inquiry: "探究記録",
@@ -8,6 +12,7 @@
     completion: "完走記録",
   };
   const codes = {
+    quest_completed: "クエスト完走",
     participated: "活動に参加",
     tested: "試した",
     retried: "再挑戦",
@@ -123,18 +128,23 @@
     add(dialog, "h2", "探究・活動の記録");
     const msg = add(dialog, "p", "読み込み中…");
     try {
-      const { sources, linked = [] } = await api("/sources", null, false);
+      const { sources, types: allowed, linked = [] } = await api("/sources", null, false);
       const { records, certificates } = await api("/mine");
       if (id !== epoch) return;
       msg.textContent =
-        "登録時は非公開です。共有すると、リンクを知る人がその1件を閲覧できます。氏名は表示されません。";
+        "登録時は非公開です。共有すると、リンクを知る人がその1件を閲覧できます。表示は発行元・記録の種類・内容ラベル・受信時刻です。原文や氏名は含みません。共有期限は最長30日です。";
       if (linked.includes("inquiry")) {
         const a = add(dialog, "a", "Emu Inquiry OSを開く");
         a.href = "https://emu-inquiry-os.onrender.com/";
         a.target = "_blank";
         a.rel = "noopener noreferrer";
-        a.style.cssText = "display:inline-block;min-height:44px;line-height:44px;color:#076554";
-        add(dialog, "p", "Inquiry OSの記録は、そちらの「記録と証明」で、送るものを自分で選びます。");
+        a.style.cssText =
+          "display:inline-block;min-height:44px;line-height:44px;color:#076554";
+        add(
+          dialog,
+          "p",
+          "Inquiry OSの記録は、そちらの「記録と証明」で、送るものを自分で選びます。",
+        );
       }
       if (sources.length) {
         add(dialog, "h3", "記録を受け取る");
@@ -151,10 +161,8 @@
           out.replaceChildren();
           kind = choices(
             slot,
-            Object.entries(types).filter(
-              ([k]) =>
-                source.value !== "bridge" ||
-                ["action", "assessment"].includes(k),
+            Object.entries(types).filter(([k]) =>
+              allowed[source.value].includes(k),
             ),
             "記録の種類",
           );
@@ -179,11 +187,44 @@
         });
       }
       button(dialog, "一覧を更新", open);
+      if (records.some((p) => p.pending))
+        add(
+          dialog,
+          "p",
+          "受取待ちは最長24時間です。自分の記録だけを受け取ってください。",
+        );
       add(dialog, "h3", "受け取った記録（" + records.length + "件）");
       for (const p of records) {
         const row = add(dialog, "section");
         add(row, "hr");
         add(row, "p", describe(p));
+        add(
+          row,
+          "small",
+          p.retainUntil
+            ? "保存期限（日本時間） " +
+                new Date(p.retainUntil).toLocaleString("ja-JP", {
+                  timeZone: "Asia/Tokyo",
+                })
+            : "自分で消すまで残ります",
+        );
+        button(row, p.pending ? "受け取らず削除" : "記録を削除", async () => {
+          if (
+            !confirm(
+              "この1件をPassportから削除します。共有も停止します。元のサービスには記録が残ります。",
+            )
+          )
+            return;
+          await api("/records/" + p.id + "/delete", {});
+          if (id === epoch) await open();
+        });
+        if (p.pending) {
+          button(row, "自分の記録として受け取る", async () => {
+            await api("/records/" + p.id + "/accept", {});
+            if (id === epoch) await open();
+          });
+          continue;
+        }
         const actions = add(row, "div"),
           result = add(row, "div");
         function render(shared) {
@@ -199,7 +240,11 @@
               add(
                 result,
                 "p",
-                "共有URLをコピーして保管してください。再発行すると以前のURLは無効になります。",
+                "有効期限（日本時間）" +
+                  new Date(r.shareUntil).toLocaleString("ja-JP", {
+                    timeZone: "Asia/Tokyo",
+                  }) +
+                  "。再発行すると旧URLは無効になります。",
               );
               field(result, location.origin + "/effort.html#" + r.token);
             }
@@ -210,16 +255,6 @@
             () => change("share"),
           );
           if (shared) button(actions, "共有停止", () => change("stop"));
-          let sure = false;
-          button(actions, "この証明を消す", async () => {
-            if (!sure) {
-              sure = true;
-              add(result, "p", "消すと元に戻せません。共有したリンクも開けなくなります。消すときは、もう一度押してください。");
-              return;
-            }
-            await api("/records/" + p.id + "/erase", {});
-            row.remove();
-          });
         }
         render(p.shared);
       }

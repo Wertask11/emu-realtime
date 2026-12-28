@@ -65,6 +65,12 @@ function createInquiryLinkRouter({ db, identity, entitlement, requireFirebaseUse
     const s = await db.collection(LINKS).doc(req.body.subject).get(); if (!s.exists) return { active: false, plan: "guest", pass: false };
     const { spid, uid } = s.data(); return planOf(spid, uid);
   }));
+  /* 使われなかった券を消す（使った券は、引き換えたときに消えている） */
+  router.sweep = async () => {
+    if (!db) return;
+    const old = await db.collection(TICKETS).where("expiresAt", "<=", now()).limit(100).get();
+    for (const d of old.docs) await db.collection(TICKETS).doc(d.id).delete();
+  };
   return router;
 }
 module.exports = { createInquiryLinkRouter, LINKS, subjectOk };

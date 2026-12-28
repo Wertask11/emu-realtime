@@ -5,10 +5,11 @@ const crypto = require("node:crypto");
 const { LINKS, subjectOk } = require("./inquiry-link");
 const TYPES = {
   bridge: ["action", "assessment"],
+  emu: ["action", "completion"],
   inquiry: ["action", "inquiry", "assessment", "completion"],
 };
 const CODES = {
-  completion: ["program_completed"],
+  completion: ["program_completed", "quest_completed"],
   action: ["participated", "tested", "retried"],
   inquiry: ["question", "observed", "revised", "reflected"],
   assessment: ["teacher_checked", "partner_responded"],
@@ -52,39 +53,58 @@ function createEffortRouter({
       jwk = pk.export({ format: "jwk" });
     return { sk, pk, jwk, kid: hash(jwk.x) };
   }
-  // 鍵を替えたあとも、古い記録を確かめられるように、前の公開鍵を残しておく（POE_PUBLIC_KEYS：JWKの配列）
-  function publicKeys() {
-    const { pk, jwk, kid } = signer(),
-      all = new Map([[kid, { pk, jwk }]]);
-    for (const old of JSON.parse(env.POE_PUBLIC_KEYS || "[]")) {
-      check(old.kty === "OKP" && old.crv === "Ed25519" && !old.d, 503);
-      const clean = { crv: old.crv, x: old.x, kty: old.kty };
-      if (!all.has(hash(old.x)))
-        all.set(hash(old.x), {
-          pk: crypto.createPublicKey({ key: clean, format: "jwk" }),
-          jwk: clean,
-        });
+  function keys() {
+    const active = signer(),
+      all = new Map([[active.kid, active.jwk]]);
+    for (const j of JSON.parse(env.POE_PREVIOUS_KEYS || "[]")) {
+      check(j.kty === "OKP" && j.crv === "Ed25519" && token(j.x) && !j.d, 503);
+      all.set(hash(j.x), { kty: j.kty, crv: j.crv, x: j.x });
     }
-    return { all, jwk, kid };
+    return all;
   }
-  // パスポートで入る発行元は、だれの記録かが決まっているので、受取コードを使わない（コードを人に渡せてしまうため）
-  const linked = (source) =>
-    source === "inquiry" && env.INQUIRY_LINK_ENABLED === "1";
   function enabled(source) {
     const t = env["POE_" + source.toUpperCase() + "_TOKEN"];
-    return t?.length >= 40 && env.POE_INQUIRY_TOKEN !== env.POE_BRIDGE_TOKEN;
+    return (
+      t?.length >= 40 &&
+      Object.keys(TYPES).filter(
+        (k) => env["POE_" + k.toUpperCase() + "_TOKEN"] === t,
+      ).length === 1
+    );
   }
+  function permitted(source, kind, code) {
+    if (!TYPES[source].includes(kind) || !CODES[kind].includes(code))
+      return false;
+    if (
+      kind === "completion" &&
+      code !== (source === "emu" ? "quest_completed" : "program_completed")
+    )
+      return false;
+    if (
+      kind === "assessment" &&
+      code !== (source === "bridge" ? "partner_responded" : "teacher_checked")
+    )
+      return false;
+    if (source === "inquiry" && code === "participated") return false;
+    if (source === "bridge" && kind === "action" && code !== "participated")
+      return false;
+    if (env.POE_ALLOWED_CODES === undefined) return true;
+    const list = JSON.parse(env.POE_ALLOWED_CODES);
+    return Array.isArray(list[source]) && list[source].includes(code);
+  }
+  // パスポートで入る発行元は、だれの記録かが決まっている。受取コードを使わず（人に渡せてしまうため）、
+  // 本人がボタンで送るので「受け取る」も要らない。保存は、本人が消すまで（expiresAt を持たない）
+  const linked = (source) =>
+    source === "inquiry" && env.INQUIRY_LINK_ENABLED === "1";
+  // 自分で送れるのは、行動と探究だけ。確認と完走は、確かめる人がいるときだけ
+  const SELF = ["action", "inquiry"];
+  const alive = (row) => row.expiresAt === undefined || row.expiresAt > now();
+  const available = (s) =>
+    TYPES[s].filter((k) => CODES[k].some((c) => permitted(s, k, c)));
   function issuer(req) {
     const source = req.params.source;
     check(Object.hasOwn(TYPES, source), 404);
     const secret = env["POE_" + source.toUpperCase() + "_TOKEN"];
-    check(
-      secret &&
-        secret.length >= 40 &&
-        secret !==
-          env[source === "bridge" ? "POE_INQUIRY_TOKEN" : "POE_BRIDGE_TOKEN"],
-      503,
-    );
+    check(enabled(source), 503);
     const auth = req.get("authorization") || "";
     check(
       crypto.timingSafeEqual(
@@ -105,20 +125,18 @@ function createEffortRouter({
       res.json({ ok: true, ...(await fn(req)) });
     } catch (e) {
       const code = e.http || 503;
-      res
-        .status(code)
-        .json({
-          ok: false,
-          error:
-            {
-              400: "INVALID",
-              401: "AUTH",
-              403: "DENIED",
-              404: "NOT_FOUND",
-              409: "CONFLICT",
-              410: "EXPIRED",
-            }[code] || "UNAVAILABLE",
-        });
+      res.status(code).json({
+        ok: false,
+        error:
+          {
+            400: "INVALID",
+            401: "AUTH",
+            403: "DENIED",
+            404: "NOT_FOUND",
+            409: "CONFLICT",
+            410: "EXPIRED",
+          }[code] || "UNAVAILABLE",
+      });
     }
   };
   router.use(
@@ -142,20 +160,30 @@ function createEffortRouter({
   router.get(
     "/sources",
     route(() => {
-      signer();
-      const on = Object.keys(TYPES).filter(enabled);
+      keys();
+      const sources = Object.keys(TYPES).filter(
+        (s) => enabled(s) && !linked(s) && available(s).length,
+      );
       return {
-        sources: on.filter((s) => !linked(s)),
-        linked: on.filter(linked),
+        sources,
+        linked: Object.keys(TYPES).filter(
+          (s) =>
+            linked(s) && enabled(s) && available(s).some((k) => SELF.includes(k)),
+        ),
+        types: Object.fromEntries(sources.map((s) => [s, available(s)])),
       };
     }),
   );
   router.get(
     "/key",
     route(() => {
-      const { all, kid, jwk } = publicKeys();
-      return { kid, jwk, keys: [...all.values()].map((k) => k.jwk) };
+      const { kid, jwk } = signer();
+      return { kid, jwk };
     }),
+  );
+  router.get(
+    "/keys",
+    route(() => ({ keys: Array.from(keys(), ([kid, jwk]) => ({ kid, jwk })) })),
   );
   router.post(
     "/grants",
@@ -163,7 +191,7 @@ function createEffortRouter({
     route(async (req) => {
       exact(req.body, ["source", "kind"]);
       const { source, kind } = req.body;
-      check(Object.hasOwn(TYPES, source) && TYPES[source].includes(kind));
+      check(Object.hasOwn(TYPES, source) && available(source).includes(kind));
       signer();
       check(enabled(source), 503);
       check(!linked(source), 403);
@@ -183,41 +211,42 @@ function createEffortRouter({
     "/issuers/:source/events",
     route(async (req) => {
       const source = issuer(req);
-      const bySubject = !!req.body && Object.hasOwn(req.body, "subject"),
-        who = bySubject ? "subject" : "grant";
-      exact(req.body, [who, "eventId", "kind", "code", "digest"]);
+      const bySubject = !!req.body && Object.hasOwn(req.body, "subject");
+      exact(
+        req.body,
+        bySubject
+          ? ["subject", "eventId", "kind", "code", "digest"]
+          : ["grant", "eventId", "kind", "code", "digest", "retainUntil"],
+      );
       const { eventId, kind, code, digest } = req.body,
-        key = req.body[who];
+        key = bySubject ? req.body.subject : req.body.grant,
+        retainUntil = bySubject ? undefined : Number(req.body.retainUntil);
       check(
         (bySubject ? subjectOk(key) : token(key)) &&
-          /^[a-zA-Z0-9_-]{16,100}$/.test(eventId) &&
-          TYPES[source].includes(kind) &&
-          CODES[kind].includes(code) &&
+          /^[\w-]{16,100}$/.test(eventId) &&
           /^[a-f0-9]{64}$/.test(digest),
       );
-      if (kind === "assessment")
+      if (bySubject) check(linked(source) && SELF.includes(kind), 403);
+      else
         check(
-          code ===
-            (source === "bridge" ? "partner_responded" : "teacher_checked"),
+          /^\d{1,13}$/.test(req.body.retainUntil) &&
+            retainUntil > now() &&
+            retainUntil <= now() + 730 * 86400000,
         );
-      // 個人が自分で送れるのは、行動と探究だけ。確認と完走は、確かめる人がいるときだけ
-      if (bySubject)
-        check(linked(source) && ["action", "inquiry"].includes(kind), 403);
+      check(permitted(source, kind, code));
       const id = hash(JSON.stringify([source, eventId])),
         g = hash(key),
-        fingerprint = hash(JSON.stringify([g, kind, code, digest]));
+        fingerprint = hash(
+          JSON.stringify([g, kind, code, digest, retainUntil]),
+        );
       const record = ref("records", id),
-        ticket = bySubject
-          ? db.collection(LINKS).doc(key)
-          : ref("grants", g),
+        ticket = bySubject ? db.collection(LINKS).doc(key) : ref("grants", g),
         { sk, kid } = signer();
       return db.runTransaction(async (tx) => {
         const old = (await tx.get(record)).data();
+        check(!(await tx.get(ref("revocations", id))).exists, 409);
         if (old) {
-          check(
-            !old.erased && old.fingerprint === fingerprint && !old.revoked,
-            409,
-          );
+          check(old.fingerprint === fingerprint && !old.revoked, 409);
           return { id, replay: true };
         }
         const consent = (await tx.get(ticket)).data();
@@ -230,7 +259,8 @@ function createEffortRouter({
           head = ref("heads", hash(spid)),
           prev = (await tx.get(head)).data()?.hash || "0".repeat(64);
         const payload = {
-          version: 1,
+          version: 2,
+          ...(bySubject ? {} : { retainUntil }),
           id,
           source,
           kind,
@@ -253,6 +283,10 @@ function createEffortRouter({
           digest,
           prev,
           fingerprint,
+          pending: !bySubject,
+          ...(bySubject
+            ? {}
+            : { expiresAt: Math.min(retainUntil, now() + 86400000) }),
           revoked: false,
           share: null,
         });
@@ -264,10 +298,15 @@ function createEffortRouter({
   );
   function validate(row, id) {
     const p = JSON.parse(row.receipt),
-      pk = publicKeys().all.get(p.kid)?.pk;
+      jwk = keys().get(p.kid);
+    check(jwk, 503);
+    const pk = crypto.createPublicKey({ key: jwk, format: "jwk" });
     check(
       p.id === id &&
-        pk &&
+        p.version === 2 &&
+        (p.retainUntil === undefined
+          ? row.expiresAt === undefined
+          : row.expiresAt <= p.retainUntil) &&
         p.commitment ===
           hash(JSON.stringify([row.salt, row.spid, row.digest, row.prev])) &&
         crypto.verify(
@@ -293,7 +332,7 @@ function createEffortRouter({
       ]);
       external.forEach((doc) => {
         const row = doc.data();
-        if (row.revoked) return;
+        if (row.revoked || !alive(row)) return;
         const p = validate(row, doc.id);
         records.push({
           id: doc.id,
@@ -301,7 +340,9 @@ function createEffortRouter({
           kind: p.kind,
           code: p.code,
           receivedAt: p.receivedAt,
-          shared: !!row.share,
+          pending: row.pending,
+          retainUntil: p.retainUntil || null,
+          shared: !!row.share && row.shareUntil > now(),
         });
       });
       legacy.forEach((doc) => {
@@ -322,69 +363,94 @@ function createEffortRouter({
       };
     }),
   );
+  async function erase(tx, doc, row) {
+    const head = ref("heads", hash(row.spid));
+    const last = (await tx.get(head)).data();
+    if (last?.hash === hash(row.receipt)) tx.delete(head);
+    if (row.share) tx.delete(ref("shares", row.share));
+    tx.delete(doc);
+  }
   async function change(req, op) {
     const { id } = req.params;
     check(/^[a-f0-9]{64}$/.test(id));
-    const source = op === "revoke" ? issuer(req) : null;
+    const source = ["revoke", "erase"].includes(op) ? issuer(req) : null;
     exact(req.body, []);
     const doc = ref("records", id);
     return db.runTransaction(async (tx) => {
       const row = (await tx.get(doc)).data();
-      check(row && !row.erased, 404);
-      if (source) check(JSON.parse(row.receipt).source === source, 404);
-      else check(row.spid === owner(req), 404);
-      if (row.revoked) {
-        check(op === "revoke", 404);
+      // 「消す」が、発行より先に着くことがある。つないだ発行元は、まだない番号にも消した印を残す
+      const mark = { erasedAt: now() };
+      if (!row && source) {
+        if (linked(source)) tx.set(ref("revocations", id), mark);
         return {};
       }
+      check(row, 404);
+      if (source) check(JSON.parse(row.receipt).source === source, 404);
+      else check(row.spid === owner(req), 404);
+      if (source || op === "delete") {
+        const { retainUntil } = JSON.parse(row.receipt);
+        await erase(tx, doc, row);
+        // 受取コードの分は、同じコードで二度出せないので、印は取消のときだけ
+        if (retainUntil === undefined) tx.set(ref("revocations", id), mark);
+        else if (op === "revoke")
+          tx.set(ref("revocations", id), { expiresAt: retainUntil });
+        return {};
+      }
+      check(alive(row), 410);
+      if (op === "accept") {
+        const p = validate(row, id);
+        if (row.pending)
+          tx.set(doc, {
+            ...row,
+            pending: false,
+            acceptedAt: now(),
+            expiresAt: p.retainUntil,
+          });
+        return {};
+      }
+      check(!row.pending, 403);
       if (op === "share") validate(row, id);
       if (row.share) tx.delete(ref("shares", row.share));
       const key = op === "share" ? random() : null;
-      if (key) tx.create(ref("shares", hash(key)), { id });
-      tx.set(doc, {
-        ...row,
-        share: key ? hash(key) : null,
-        ...(source ? { revoked: true, revokedAt: now() } : {}),
-      });
-      return key ? { token: key } : {};
+      const shareUntil = key
+        ? Math.min(now() + 30 * 86400000, row.expiresAt ?? Infinity)
+        : 0;
+      if (key)
+        tx.create(ref("shares", hash(key)), { id, expiresAt: shareUntil });
+      tx.set(doc, { ...row, share: key ? hash(key) : null, shareUntil });
+      return key ? { token: key, shareUntil } : {};
     });
   }
-  // 消す。中身と共有リンクを保存先からなくし、「消した」印だけを残す。
-  // 発行元からの「消す」は、発行より先に着くことがあるので、まだない番号にも印を残す
-  async function erase(req, source) {
-    const { id } = req.params;
-    check(/^[a-f0-9]{64}$/.test(id));
-    exact(req.body, []);
-    const doc = ref("records", id);
-    return db.runTransaction(async (tx) => {
-      const row = (await tx.get(doc)).data();
-      if (row?.erased) return {};
-      if (source) check(!row || JSON.parse(row.receipt).source === source, 404);
-      else check(row && row.spid === owner(req), 404);
-      if (row?.share) tx.delete(ref("shares", row.share));
-      tx.set(doc, { erased: true, erasedAt: now() });
-      return {};
-    });
-  }
-  router.post(
-    "/records/:id/erase",
-    requireFirebaseUser,
-    route((req) => erase(req)),
-  );
-  router.post(
-    "/issuers/:source/:id/erase",
-    route((req) => erase(req, issuer(req))),
-  );
-  for (const op of ["share", "stop"])
+  for (const op of ["share", "stop", "accept", "delete"])
     router.post(
       "/records/:id/" + op,
       requireFirebaseUser,
       route((req) => change(req, op)),
     );
-  router.post(
-    "/issuers/:source/:id/revoke",
-    route((req) => change(req, "revoke")),
-  );
+  for (const op of ["revoke", "erase"])
+    router.post(
+      "/issuers/:source/:id/" + op,
+      route((req) => change(req, op)),
+    );
+  // Run bounded cleanup after startup and periodically, checking expiry again inside the transaction.
+  router.sweep = async () => {
+    if (!db) return;
+    for (const name of ["records", "shares", "grants", "revocations"]) {
+      const rows = await col(name)
+        .where("expiresAt", "<=", now())
+        .limit(100)
+        .get();
+      for (const item of rows.docs) {
+        const doc = ref(name, item.id);
+        await db.runTransaction(async (tx) => {
+          const row = (await tx.get(doc)).data();
+          if (!row || row.expiresAt > now()) return;
+          if (name === "records") await erase(tx, doc, row);
+          else tx.delete(doc);
+        });
+      }
+    }
+  };
   router.post(
     "/verify",
     route(async (req) => {
@@ -395,7 +461,14 @@ function createEffortRouter({
         const link = (await tx.get(ref("shares", key))).data();
         check(link, 404);
         const row = (await tx.get(ref("records", link.id))).data();
-        check(row && !row.erased && !row.revoked && row.share === key, 404);
+        check(
+          row &&
+            !row.pending &&
+            alive(row) &&
+            row.shareUntil > now() &&
+            row.share === key,
+          404,
+        );
         validate(row, link.id);
         return { receipt: row.receipt, signature: row.signature };
       });

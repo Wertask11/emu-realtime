@@ -1,74 +1,68 @@
-# SchoolPark Proof of Effort v1 ｜ 接続・受入手順
+# SchoolPark Proof of Effort v1.1 ｜ emu-realtime への組み込み
 
-2026-12-27 ｜ 対象 Wertask11/emu-realtime main 573b1e811473fb697c3586463b5725b46a383417
-既存のPassportが本人と共有範囲を管理する。BridgeとInquiry OSは独立運用を続ける。アカウントの強制統合、全件同期、点数化、EMUER付与は行わない。
+2026-12-28。受け取った「v1.1 接続前テスト版」を土台に、Emu Inquiry OS にパスポートで入る接続を足したもの。ZIP の effort.patch はもう当てない（中身は入っている）。
 
-## 導入
+## 受け取ったv1.1と違うところ
 
-1. ZIPをリポジトリの外に展開する。対象のクリーンな作業ツリーで下記を実行。競合時は強制適用しない。既存Firestoreルールの sp_quest_certificates 以下で直接クライアント読み書きが禁止されていることを実環境で確認する。
-2. バックエンドと frontend/public を同じ版でプレビュー配備する。frontend/public/effort.js の接続先は Emu 本番URL。ステージング時はテスト用URLに変更し、そちらでCORSとブラウザの接続許可を確認。テスト用Firebaseを使う。
-3. 下記の鍵を秘密管理画面で設定してから POE_ENABLED=1 で有効化する。未指定時は新ルートを登録しない。1/1公開と切り離せる。個別発行元のトークンを外すとその新規発行・取消は停止する。全体停止は共有確認も一時停止するが、データは消えず再有効化時に同じリンクが復帰する。
-4. ステージング受入後に本番へ適用。別環境の秘密は流用しない。実在する個人の記録は権限、保存・削除、説明と同意の運用を決めてから。
+- **書式の確かめを戻した。** 受け取った版は、発行の `eventId` と `digest` の形を確かめておらず、文を入れられた。`eventId` は英数字と `-` `_` の16〜100文字、`digest` は64桁の16進だけにした。
+- **Inquiry OS は `subject` で発行する**（`INQUIRY_LINK_ENABLED=1` のとき）。形は `{subject, eventId, kind, code, digest}`。`retainUntil` は送らず、本人が消すまで残る。本人がボタンで送るので、「受け取る」の操作も要らない。送れるのは `action` と `inquiry` だけ。Inquiry OS 用の受取コードは出さない。対応表は `sp_inquiry_links/{subject}`（サーバー専用）。
+- **消したものが戻らないようにした。** つないだ発行元の記録を消すと、番号と時刻だけの印を `revocations` に残す。「消す」が発行より先に着いても、あとから入らない。
+- 画面は、ほかの機能と同じく Render の API を直接呼ぶ。`vercel.json` の転送は足していない。
+- 期限の掃除に、使われなかった入場券（`sp_inquiry_tickets`）を足した。
 
-```sh
-git switch -c feature/effort-v1
-git apply --check /path/to/effort.patch
-git apply /path/to/effort.patch
-cd backend
-npm ci
-node --test effort.test.js public-proof.test.js
-```
+## 1月1日の設定
 
-追加の実行依存は不要。テストはNode 24で実施。既存Firebase認証はウォレットとSPIDのあるアカウントが前提。未接続の生徒もInquiry OS自体は従来どおり使えるようにする。
+    POE_ENABLED=1
+    POE_ALLOWED_CODES={"inquiry":["question","observed","revised","reflected","tested","retried"]}
+    INQUIRY_LINK_ENABLED=1
 
-## 秘密と保存
+`teacher_checked` は入れない。クラスの記録はパスポートに送らない、とプライバシーポリシーに書いてあるため。`INQUIRY_LINK_TOKEN` と `INQUIRY_SUBJECT_KEY` は `openssl rand -hex 32` を別々に実行して作る。`INQUIRY_SUBJECT_KEY` はあとから変えない（変えると全員が別の人になる）。
 
-- POE_PRIVATE_KEY はAPIだけに置く。Ed25519 秘密鍵の PKCS8 DER を標準base64化。安全なローカル端末で openssl genpkey -algorithm ED25519 -outform DER | openssl base64 -A を実行。記録の継続検証に必要。現版は単一鍵のため鍵交換前に旧公開鍵の保持機能を追加する。紛失・上書きで旧記録の検証ができなくなる。
-- POE_BRIDGE_TOKEN と POE_INQUIRY_TOKEN は openssl rand -hex 32 を別々に実行。該当発行元サーバーとAPIにだけ設定。片方のみで開始可。画面、Git、チャット、ログに出さない。失効時は該当トークンのみ交換。
-- 保存先は sp_quest_certificates/_effort_v1 配下の grants、records、heads、shares。受取コードはハッシュで照合し10分で期限切れ。運営側でgrantsのpurgeAtに対する期限切れ削除を設定する場合は同名コレクショングループへの影響を先に確認。原本・照合用乱数・証拠の削除手順は発行元で管理。公開停止や取消は物理削除ではない。本文、認証ヘッダー、共有URLはログから除外。
-- 署名対象は受信時刻、発行元、種類、コード、ID、鍵ID、個別のコミットメントを含むreceiptのUTF-8。本人ID・証拠ダイジェスト・直前receiptのハッシュをランダム値とともに結び付ける。照会時は当該1件の署名と結び付きを検証。全件の欠落検出や外部時刻証明は未実装。既存完走は従来の証明を維持し、新署名を付与しない。実際の行動、本人性、独立した評価者の存在を署名だけでは保証しない。
+以下は、受け取ったv1.1の説明。
 
-## Claude・Bridge担当者への接続依頼
+## 機能スイッチと鍵
 
-backend/effort-client.mjs をサーバー側に取り込んでください。本人が個別の記録で「Passportへ送る」を選び、Passportの「探究・活動の記録を開く」で発行元・種類を指定して取得した受取コードを入力する方式です。別アカウントにコードを渡すと転送できるため、厳格な同一人物確認が必要な場合はアカウント連携を別途実施してください。コード単独で本人確認済みとしないでください。
+API側だけに POE_PRIVATE_KEY（Ed25519 PKCS8 DERを標準base64にした秘密鍵）。信頼する端末で openssl genpkey -algorithm ED25519 -outform DER | openssl base64 -A で作成。POE_INQUIRY_TOKEN、POE_BRIDGE_TOKEN、POE_EMU_TOKEN はそれぞれ openssl rand -hex 32 で生成し、APIとその発行元サーバーだけに設定。使用しない発行元は未設定。環境ごとに分離。実値をGit、チャット、ブラウザ、ログに出さない。
 
-サーバーでログイン、記録所有者、所属、公開可能性、承認者と本人の分離、承認状態を確認する。対象レコードをDBから読み出し、種類・コード・eventIdをサーバー側で確定。ブラウザが指定した評価や本文をそのまま署名しない。Bridgeでは団体の成立・訪問予約・受入人数から個人実績を作らない。個人参加や協力者の応答が確認できない間は送信を無効にする。Inquiry OSの下書き、仮説の入力だけで完走や第三者評価を発行しない。
+まず POE_ENABLED=1 と POE_ALLOWED_CODES={"inquiry":["teacher_checked"]} をステージングに設定。両方揃うまでルートは登録されない。発行元ごとの実装完了後のみ下記へ拡張する。
 
-```js
-import {effortClient} from './effort-client.mjs';
-const issuer=effortClient({source:'inquiry',token:process.env.POE_INQUIRY_TOKEN});
-// approved は本人・権限・承認を検査済みのサーバー側レコード
-const {id,replay}=await issuer.issue({
-  eventId: approved.persistentRandomUUID, grant: oneTimeCode,
-  kind:'inquiry',code:'revised',evidenceBytes: approved.frozenBytes
-});
-// 発行元に id を保存。承認取消時は await issuer.revoke(id)
-```
+    {"inquiry":["teacher_checked","question","observed"],"bridge":["participated","partner_responded"],"emu":["quest_completed"]}
 
-frozenBytesは同一の証拠版ごとに固定した乱数を含む原本バイト列(Uint8Array)。SDKがSHA-256のみ送信。Bridgeはsourceをbridge、秘密をPOE_BRIDGE_TOKENへ変更。タイムアウト時は同一内容を再送。eventIdを作り直さない。異なるコードで409になれば発行状況を照合。取り消した記録を再利用しない。
+新規発行だけを止めるなら POE_ALLOWED_CODES={} とし、取消・削除・期限処理は維持する。全停止では失効処理も止まり、再開時に期限前の共有が再び有効になる。移行時は送信側を先に停止。旧署名は /key の jwk を保存し、POE_PREVIOUS_KEYS に旧公開JWKだけのJSON配列を設定して新鍵と同時に配備。/keys と旧共有URLで確認。旧鍵を外すと対象記録の検証に失敗し、その本人の一覧もエラーになる。鍵漏えい時の復旧判断は別途必要。
 
-## HTTP契約
+## 発行元に渡すもの
 
-基点 https://emu-realtime.onrender.com/api/schoolpark/effort/v1 。POSTはJSON 4KB以内。時刻はUnixミリ秒。
+backend/effort-client.mjs と backend/effort-sources.mjs を発行元のサーバーに置く。送信先 baseURL は明示指定。証拠内容、対象者、承認、期限の決定権をブラウザに渡さない。以下は接続例。ctxとproject等はサーバーで取得する。
 
-| 呼出元 | メソッドとパス | 入出力 |
+    import {effortClient} from './effort-client.mjs';
+    import {inquiryEvent} from './effort-sources.mjs';
+    const api=effortClient({source:'inquiry',token:process.env.POE_INQUIRY_TOKEN,baseURL:process.env.POE_URL});
+    const payload=await inquiryEvent(ctx,project,room,logIndex,90);
+    const {id,replay}=await api.issue(payload);
+    // 原本の識別子と返ったidをサーバーで関連付ける
+    // 原本削除時 await api.erase(id)
+    // 発行誤りの取消時 await api.revoke(id)
+
+- ctx は本人が入力した grant、本人のセッションから得た seatId または subject または spid、連携に必要な同意確認済みの consent:true、元の1記録につき固定のランダムUUID eventId とランダム nonce（32文字以上）。同じ記録に別のeventIdを作らない。原本と版、nonce、期限を固定して再送する。12秒タイムアウト、通信失敗・一部5xx・429等で最大4回再試行。受取コードはログに出さず成功・期限切れ時に破棄する。
+- Inquiry OS は server/app.js の先生確認後、本人が送る記録を選ぶ時に projects と classes を取得。先生の確認は提出済み・先生番号・クラス・本人・履歴を確認。期限はクラス終了日＋設定日数。問い、見たことも対応。先生確認は完走や合格に読み替えない。個人用オフラインノートは送信対象外。原本の削除・クラス削除・終了日変更をPoEにも伝える処理が接続時に必要。
+- Bridge は bridgeEvent(ctx,attendance)。団体の案件に紐づく個別出席の確認データが必要。subject、individual:true、別人のconfirmedBy、status:'attended'、proofId、retainUntil、協力先の応答があればresponseId。参加者全員への自動付与は禁止。現行の団体案件だけでは発行しない。個人確認画面と権限処理はBridge側に未接続。
+- Emu forS は emuCompletion(ctx,cert)。既存承認済み証明だけを読み込み、cert.id、spid、completedAt を確認。ctx.retainUntil は運営が決めた保存期限。旧証明の取消と新しい記録の取消を対応させる。追加発行は任意。
+- 各サービスに連携の説明・個別同意・受取コード入力・送信結果・未完了時の再送と削除待ち管理を組み込む。削除通知は失敗時に発行元で永続的に再試行。発行中の削除は発行結果を確定してから同じidで削除する。元アプリの削除だけで共通APIが自動検知する仕組みはない。
+
+## 共通API
+
+基点 /api/schoolpark/effort/v1 。POSTはJSON 4KB以内。時刻はUnixミリ秒。本人ルートにFirebase Bearer、発行元ルートに発行元別Bearerを送る。
+
+| 呼出元 | 操作 | 入出力 |
 |---|---|---|
-| 公開 | GET /sources、GET /key | 有効な発行元、公開鍵JWKとkid |
-| Passport Firebase Bearer | POST /grants | source,kind → grant,expiresAt |
-| 発行元 Bearer | POST /issuers/:source/events | grant,eventId(16〜100英数または _ -),kind,code,digest(64桁小文字hex) → id,replay |
-| Passport | GET /mine | records と既存完走 certificates |
-| Passport | POST /records/:id/share または /stop | {} → shareのみtokenを返す。再発行で旧URL失効 |
-| 発行元 | POST /issuers/:source/:id/revoke | {} → 取消。再送可 |
-| 公開 | POST /verify | token → receipt文字列,signature(base64url)。再シリアライズせず検証 |
+| 公開 | GET /sources、/key、/keys | 有効な発行元・種類、現公開鍵、旧鍵を含む一覧 |
+| 本人 | POST /grants | source,kind → grant（10分、1回） |
+| 発行元 | POST /issuers/:source/events | grant,eventId,kind,code,digest,retainUntil（文字列、未来730日以内）→ id,replay |
+| 本人 | GET /mine | records、従来のcertificates |
+| 本人 | POST /records/:id/accept、share、stop、delete | {}。共有時のみtokenとshareUntil |
+| 発行元 | POST /issuers/:source/:id/revoke、erase | {}。取消は再発行拒否用の識別子を期限まで保持。消去は当該記録とリンクを削除 |
+| 公開 | POST /verify | token → receipt（文字列）、signature（base64url） |
 
-- action は両者で participated / tested / retried。inquiry はInquiry OSのみ question / observed / revised / reflected。completion はInquiry OSのみ program_completed。assessment はBridgeがpartner_responded、Inquiry OSがteacher_checked。Emu forSの既存完走は従来の /api/schoolpark/proofs を使用。
-- 400形式、401認証、403範囲、404無効・未所有、409衝突、410受取期限または消費済み、429制限、503設定または整合性・DB。共有URLは /effort.html#トークン。リンクを知る人が見られる。名寄せや閲覧者制限は提供しない。停止前の複製は回収できない。
-- 本番判定には別人2アカウント、実際の権限、Firestoreルール、別ブラウザの共有停止・取消、旧完走共有、ログの秘匿、鍵復旧、実サービス両方での発行を確認する。個人ごとの履歴は全件取得のため大量利用前にページングを追加する。
+受取待ち最長24時間。本人の受取後も非公開。共有は1件ずつ最長30日、保存期限を優先。URLは /effort.html#トークン。転送先も見られる。再発行で旧URL失効。停止前に第三者が複製した内容は回収不能。公開されるのは出所・分類・定型ラベル・受信時刻および技術的識別子・署名等。問い本文、氏名、SPID、証拠原本は含まない。署名はUTF-8のreceipt文字列を再整形せず検証する。サーバーの記録と署名を検証し、本人同一性、現場での行為の真偽、学力、履歴全体の無欠落は保証しない。受取コードの譲渡は技術的に防ぎきれない。
 
-## 2026-12-27 の追加（Emu Inquiry OS との接続）
-
-- `INQUIRY_LINK_ENABLED=1` のとき、Inquiry OS は受取コードの代わりに `subject` で発行する。対応表は `sp_inquiry_links/{subject}`（サーバー専用）。`INQUIRY_LINK_TOKEN` と `INQUIRY_SUBJECT_KEY` は `openssl rand -hex 32` を別々に実行して作る。`INQUIRY_SUBJECT_KEY` はあとから変えない（変えると全員が別の人になる）。
-- `subject` で送れるのは `action` と `inquiry` だけ。`inquiry` の受取コードは出さない。
-- 本人の `POST /records/:id/erase` と、発行元の `POST /issuers/:source/:id/erase` は、中身と共有リンクを保存先から消し、消した印だけを残す。まだ届いていない番号にも印を残すので、あとから同じ `eventId` で発行すると 409。
-- 鍵を替えるときは、前の公開鍵（`GET /key` の `jwk`）を JWK の配列にして `POE_PUBLIC_KEYS` に入れてから `POE_PRIVATE_KEY` を替える。
-- `POST /api/schoolpark/inquiry/ticket`（本人）、`/exchange` と `/status`（Inquiry OS のサーバー）は `backend/inquiry-link.js`。
+保存先は sp_quest_certificates/_effort_v1 以下。期限到達後は即時非表示、物理削除は起動時および稼働中15分ごと各100件。停止時間と滞留件数により遅れる。削除したレコードのハッシュが後続の記録に残り得る。Passportでの削除は原本やバックアップを削除しない。削除再試行、保管期間、連携同意、受取コードの管理、旧公開鍵復旧、異なる実アカウント2名での権限検証を接続後に確認する。実在の生徒の利用開始判断は別途行う。
