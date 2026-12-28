@@ -392,6 +392,13 @@ test("publicView は他人に渡せない値を含めない", async () => {
   assert.equal(view.links[0].provider, "line");
 });
 
+test("パスキーで作った人のログイン方法は「パスキー」と残る", async () => {
+  const { identity } = setup();
+  const { spid } = await identity.resolveForUid("passkey:abc", { signInProvider: "passkey" });
+  const view = identity.publicView(await identity.readIdentity(spid));
+  assert.deepEqual([view.links[0].provider, view.links[0].label], ["passkey", "パスキー"]);
+});
+
 /* ───────── 11〜12, 18. 既存データを壊さない ───────── */
 
 test("11. 既存の名義（walletAddress / chesAddress）を書き換えない", async () => {

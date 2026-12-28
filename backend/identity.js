@@ -152,6 +152,7 @@ function providerOf(uid, account, signInProvider) {
   if (p.indexOf("google") >= 0) return "google";
   if (p === "password" || p.indexOf("email") >= 0) return "email";
   if (p.indexOf("wallet") >= 0) return "wallet";
+  if (u.indexOf("passkey:") === 0) return "passkey"; // 新しいSchoolParkの入口で、端末のパスキーから作った人
   return p || "unknown";
 }
 
@@ -159,7 +160,8 @@ const PROVIDER_LABEL = {
   line: "LINE", google: "Google", email: "メール",
   wallet: "ウォレット", unknown: "不明",
   /* 12/1 はじめての冒険：まだどこにもつないでいないゲストのパスポート（Firebase の匿名ログイン） */
-  anonymous: "ゲスト"
+  anonymous: "ゲスト",
+  passkey: "パスキー"
 };
 
 /* そのアカウントが名乗っている名義をぜんぶ集める。

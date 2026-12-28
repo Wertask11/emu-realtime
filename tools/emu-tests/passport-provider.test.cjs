@@ -20,6 +20,12 @@ test('ほかの入り方はこれまでどおり', () => {
   assert.equal(label('', 'abc'), '不明');
 });
 
+test('パスキーで作った人は、記録が custom でも空でもパスキーと出す。あとから Google で入れば Google', () => {
+  assert.equal(label('custom', 'passkey:abc'), 'パスキー');
+  assert.equal(label('', 'passkey:abc'), 'パスキー');
+  assert.equal(label('google.com', 'passkey:abc'), 'Google');
+});
+
 
 test('Google/email added to a LINE or wallet UID show their actual sign-in provider',()=>{
  assert.equal(label('google.com','line:original'),'Google');

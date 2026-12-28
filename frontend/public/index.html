@@ -17302,6 +17302,8 @@ function _sppProviderLabel(provider, uid) {
   if (p.indexOf('wallet') >= 0) return 'ウォレット';
   /* 12/1 はじめての冒険：まだどこにもつないでいないパスポート（Firebase の匿名ログイン） */
   if (p === 'anonymous' || p === 'guest') return 'ゲスト（まだつないでいません）';
+  /* 端末のパスキーでパスポートを作った人（uid は passkey:…） */
+  if (String(uid || '').indexOf('passkey:') === 0) return 'パスキー';
   return '不明';
 }
 function _sppCurrentLinks(links, uid) {
