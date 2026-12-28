@@ -88,3 +88,9 @@ test("発行だけを止める（POE_ALLOWED_CODES={}）と、新しい証明は
   env.POE_ALLOWED_CODES = "{}"; assert.notEqual((await send(a, { eventId: "event-0000000000010" })).s, 200); assert.notEqual((await call("/effort/issuers/bridge/events", { ...ev, eventId: "event-0000000000011" }, env.POE_BRIDGE_TOKEN)).s, 200);
   assert.equal((await call(`/effort/issuers/bridge/${br.b.id}/revoke`, {}, env.POE_BRIDGE_TOKEN)).s, 200); assert.equal((await call(`/effort/issuers/inquiry/${iq.b.id}/erase`, {}, POE)).s, 200); assert.equal((await call("/effort/mine", null, "alice")).b.records.length, 0);
 });
+test("1月1日の設定：Bridgeは「参加した」だけ。画面にも「協力先の返答」は出ず、送られても入らない", async (t) => {
+  const { call, enter, env } = await open(t); await enter("alice"); const s = (await call("/effort/sources")).b; assert.deepEqual(s.types.bridge, ["action"]);
+  const r = await call("/effort/grants", { source: "bridge", kind: "assessment" }, "alice"); assert.notEqual(r.s, 200); assert.ok(!r.b.grant); const g = (await call("/effort/grants", { source: "bridge", kind: "action" }, "alice")).b.grant; assert.ok(g);
+  const ev = { grant: g, eventId: "event-0000000000012", digest: "d".repeat(64), retainUntil: String(Date.parse("2027-02-01")) }, post = (x) => call("/effort/issuers/bridge/events", { ...ev, ...x }, env.POE_BRIDGE_TOKEN), n = async () => (await call("/effort/mine", null, "alice")).b.records.length;
+  assert.notEqual((await post({ kind: "assessment", code: "partner_responded" })).s, 200); assert.equal(await n(), 0); assert.equal((await post({ kind: "action", code: "participated" })).s, 200); assert.equal(await n(), 1);
+});
