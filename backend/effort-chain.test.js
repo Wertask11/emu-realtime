@@ -17,8 +17,8 @@ function fakeChain() {
     }
     async getTransactionCount() { return f.nonce; }
     async getFeeData() { return { lastBaseFeePerGas: gwei(f.base), maxPriorityFeePerGas: gwei("1") }; }
-    async send(m, [q]) {
-      const hex = (v) => ethers.utils.hexValue(v); if (f.down) throw new Error("down"); if (m === "eth_blockNumber") return hex(100); if (m === "eth_getTransactionCount") return hex(f.deep ?? f.nonce);
+    async send(m, [q, at]) {
+      const hex = (v) => ethers.utils.hexValue(v); if (f.down) throw new Error("down"); if (m === "eth_blockNumber") return hex(100); if (m === "eth_getTransactionCount") return hex(Number(at) <= 68 ? (f.deep ?? f.nonce) : f.nonce);
       if (m === "eth_getTransactionByHash") return f.pool.has(q) ? { hash: q } : null;
       if (m === "eth_getTransactionReceipt") { if (f.cut && f.done.has(q)) { f.cut--; throw new Error("cut"); } return f.done.has(q) && !f.blind ? { status: hex(f.done.get(q)), blockNumber: hex(90), gasUsed: hex(200000), effectiveGasPrice: gwei("80").toHexString() } : null; }
       assert.equal(m, "eth_sendRawTransaction"); f.sends++; const x = ethers.utils.parseTransaction(q); assert.ok(x.maxPriorityFeePerGas.gte(gwei("25"))); f.most = Math.max(f.most, ++f.active); if (f.block) await f.block(); await new Promise((r) => setTimeout(r, 5)); f.active--; if (f.lost) { f.lost--; throw new Error("network"); } if (f.hold) { f.hold.push(q); f.pool.add(x.hash); return; } if (!f.done.has(x.hash) && !f.mine(q)) throw new Error("nonce too low");
