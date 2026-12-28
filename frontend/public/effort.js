@@ -1,5 +1,8 @@
 (() => {
   const base = "https://emu-realtime.onrender.com/api/schoolpark/effort/v1";
+  // 会場でBridgeの担当者が読むQR。コードは # の後ろに置き、サーバーの記録に残らないようにする
+  const BRIDGE =
+    "https://schoolpark-bridge-fukuoka.hellrdfin.chatgpt.site/confirm";
   const names = {
     emu: "Emu forS",
     bridge: "SchoolPark Bridge",
@@ -120,6 +123,37 @@
       }
     };
   }
+  let qrLib;
+  function loadQr() {
+    if (window.qrcode) return Promise.resolve();
+    return (qrLib ||= new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "/vendor/qrcode/qrcode-generator-1.4.4.js";
+      s.onload = resolve;
+      s.onerror = () => {
+        qrLib = null;
+        reject(Error());
+      };
+      document.head.append(s);
+    }));
+  }
+  async function drawQr(parent, text) {
+    const box = add(parent, "div");
+    box.style.cssText = "width:min(72vw,280px);margin:12px auto;background:#fff";
+    try {
+      await loadQr();
+      const q = window.qrcode(0, "M");
+      q.addData(text);
+      q.make();
+      box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 4, scalable: true });
+      box.firstChild.style.cssText = "width:100%;height:auto;display:block";
+      box.setAttribute("role", "img");
+      box.setAttribute("aria-label", "受取コードのQR");
+    } catch {
+      box.remove();
+      add(parent, "p", "QRを作れませんでした。下のコードを使ってください。");
+    }
+  }
   async function open() {
     const id = ++epoch;
     dialog.replaceChildren();
@@ -181,8 +215,21 @@
             names[data.source] +
               "・" +
               types[data.kind] +
-              " 用。10分間、1回限り。自分の記録の受取欄にだけ入力してください。",
+              " 用。10分間、1回限り。" +
+              (data.source === "bridge"
+                ? ""
+                : "自分の記録の受取欄にだけ入力してください。"),
           );
+          if (data.source === "bridge") {
+            add(
+              out,
+              "p",
+              "会場の担当者にこのQRを見せてください。担当者が確かめたら、「一覧を更新」を押して、記録を受け取ります。",
+            );
+            const qr = add(out, "div");
+            await drawQr(qr, BRIDGE + "#" + data.kind + "." + r.grant);
+            if (id !== epoch) return;
+          }
           field(out, r.grant);
         });
       }

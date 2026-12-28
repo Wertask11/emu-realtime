@@ -16,6 +16,8 @@
     POE_ALLOWED_CODES={"inquiry":["question","observed","revised","reflected","tested","retried"]}
     INQUIRY_LINK_ENABLED=1
 
+Bridgeとつなぐ検査が通ったら、`"bridge":["participated","partner_responded"]` を足し、`POE_BRIDGE_TOKEN` を入れる。通らなければ足さない。ほかの機能には影響しない。
+
 `teacher_checked` は入れない。クラスの記録はパスポートに送らない、とプライバシーポリシーに書いてあるため。`INQUIRY_LINK_TOKEN` と `INQUIRY_SUBJECT_KEY` は `openssl rand -hex 32` を別々に実行して作る。`INQUIRY_SUBJECT_KEY` はあとから変えない（変えると全員が別の人になる）。
 
 以下は、受け取ったv1.1の説明。
