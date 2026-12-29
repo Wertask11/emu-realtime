@@ -148,6 +148,7 @@ function createSources({
       const p = d.data();
       // Only the existing official catalog; a draft/nonexistent partner is not a real merchant.
       if (
+        p.entryOnly !== true && // 入口だけで売る品（公式パス第二弾）は出さない
         p.shopId === "schoolpark-official" &&
         publicRow(p) &&
         (!p.orderDeadlineMs || p.orderDeadlineMs > now()) &&

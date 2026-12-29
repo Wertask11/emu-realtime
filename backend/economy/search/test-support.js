@@ -172,6 +172,17 @@ async function crossFixture(options = {}) {
         prices: { EMUER: 1 },
         orderDeadlineMs: f.now() - 1,
       },
+      "pass2-no-1": {
+        name: "公式パス 第二弾 No.1 Web3体験",
+        description: "入口だけで売る品。Web3 の体験。",
+        status: "live",
+        shopId: "schoolpark-official",
+        entryOnly: true,
+        prices: { JPY: 2000, EMUER: 1 },
+        stock: 1,
+        sold: 0,
+        reserved: 0,
+      },
       privateproduct: {
         name: "非公開商品",
         description: "DO-NOT-LEAVE",

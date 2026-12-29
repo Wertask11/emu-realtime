@@ -57,7 +57,7 @@ test("public visibility, author AI refusal, private documents, and expired produ
       "美容師の経験とWeb3商品を比較したい",
       profile(f.env),
     );
-  for (const id of ["refused", "private", "draft", "expired", "privateproduct"])
+  for (const id of ["refused", "private", "draft", "expired", "privateproduct", "pass2-no-1"])
     assert.ok(!b.sources.some((s) => s.id === id));
   assert.ok(
     f.reads
@@ -71,6 +71,45 @@ test("public visibility, author AI refusal, private documents, and expired produ
       ),
   );
   assert.equal(f.db._count("knowledge_lab_metrics"), 0);
+});
+test("goods sold only at the entry (second official pass) never appear in the search, even when reviewed", async () => {
+  const f = await crossFixture(),
+    city = f.registry.adapters.city;
+  assert.ok((await city.list(f.a)).some((s) => s.id === "ticket"));
+  assert.ok(!(await city.list(f.a)).some((s) => s.id === "pass2-no-1"));
+  assert.equal(await city.get("pass2-no-1", f.a), null);
+  // the older search (sources.js)
+  const { createSources } = require("./sources"),
+    current = require("./continuous-authorization"),
+    keep = current.sourceCurrent;
+  current.sourceCurrent = () => true;
+  try {
+    for (const id of ["ticket", "pass2-no-1"]) {
+      const p = (await f.db.collection("mitemiru_products").doc(id).get()).data();
+      await f.db
+        .collection("emuer_v2_agent_source_approvals")
+        .doc(hash("city_product:" + id))
+        .set({
+          piiReviewed: true,
+          aiUseApproved: true,
+          purpose: require("./config").SERVICE?.termsVersion,
+          contentHash: hash([p.name, p.description]),
+        });
+    }
+    const found = await createSources({
+      db: f.db,
+      knowledge: { catalog: async () => [], readerPlan: async () => ({ guest: false }), rawPost: async () => null },
+      payments: {},
+      env: f.env,
+      now: f.now,
+    }).candidates(f.a, "Web3 体験");
+    assert.deepEqual(
+      found.filter((s) => s.kind === "city_product").map((s) => s.id),
+      ["ticket"],
+    );
+  } finally {
+    current.sourceCurrent = keep;
+  }
 });
 test("operator review is separate from public/author consent, expires, and binds the exact current text", async () => {
   const f = await crossFixture(),

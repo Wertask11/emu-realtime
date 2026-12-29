@@ -141,3 +141,4 @@ html.in-city:has(body.sp-passport-open),html.in-city body.sp-passport-open,html.
 .rl-door-frame p{max-width:min(88vw,420px);text-align:center;margin:0}
 .bk-effort{display:block;width:100%;min-height:44px;margin:0 0 10px;font-size:14px}
 .rl-door-frame [hidden]{display:none}
+.bk-over .bk-effort{margin-top:10px;color:#2b2420;border-color:#2b2420;opacity:1}   /* 価値プロフィールなどの「もう一度」 */

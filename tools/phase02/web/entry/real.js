@@ -419,15 +419,20 @@
   function balances(p, more) {   // チェーンの読み取りは遅いことがあるので、本を先に見せて後から入れる
     p.then(function (v) { var b = v.balances; more({ balances: { EMUER: sum(b, function (x) { return x.name === 'EMUER'; }), JPYC: sum(b, function (x) { return x.name === 'JPYC'; }), pass: sum(b, function (x) { return x.name !== 'EMUER' && x.name !== 'JPYC'; }) }, passes: b.filter(function (x) { return x.name !== 'EMUER' && x.name !== 'JPYC' && Number(x.amount) > 0; }).map(function (x) { return { name: x.name, amount: x.amount }; }), testNet: !!v.testNetwork }); }, function () { more({ balances: null }); });
   }
+  /* 記録。読めなかったとき・20 秒かかったときは理由を渡す（あとから届けば、そのまま出る）。別の人の記録（ほかのタブで入り直したなど）は出さない */
+  function records(id, more) {
+    var slow = setTimeout(function () { more({ rec: null, recWhy: 'slow' }); }, 20000);
+    api(OLD, 'records').then(function (v) { clearTimeout(slow); more(v && v.passportId === id ? { rec: v, recWhy: '' } : { rec: null, recWhy: v && v.passportId ? 'other' : '' }); }, function (e) { clearTimeout(slow); more({ rec: null, recWhy: e.status === 401 ? 'login' : e.message === 'offline' ? 'offline' : '' }); });
+  }
   var need = function (pw) { if (!pw) throw Error('NEED_PASSPHRASE'); return pw; };
   B.src = {
     load: async function (more) {
       if (!R.who) { if (!await session()) { R.who = 'member'; try { await who(); } catch (e) { R.who = ''; throw e; } } } else await who();
       var m = R.me, f = function (t) { var d = new Date(t && t._seconds ? t._seconds * 1000 : t); return isNaN(d) ? '' : d.toLocaleDateString('ja-JP'); };
       if (R.who === 'member') {
-        balances(api(OLD, 'wallet/balances'), more); api(OLD, 'records').then(function (v) { more({ rec: v }); }, function () { more({ rec: null }); }); var pr = await api(OLD, 'profile').catch(function () { return null; }) || {}; try { pr = JSON.parse(localStorage.getItem('sp_city_me_' + pr.key)) || pr; } catch (e) { }
+        balances(api(OLD, 'wallet/balances'), more); records(R.id, more); var pr = await api(OLD, 'profile').catch(function () { return null; }) || {}; try { pr = JSON.parse(localStorage.getItem('sp_city_me_' + pr.key)) || pr; } catch (e) { }
         var h = await api(OLD, 'pay/history').catch(function () { return null; });
-        return { id: R.id, name: esc(pr.name || ''), plain: pr.name || '', avatar: /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/.test(pr.avatar || '') ? pr.avatar : '', rec: undefined, joined: '', ways: m.providers || [], pass: m.admission, member: true, inner: null, noInner: '既存の会員の内蔵ウォレットは準備中です。いまは、つないだウォレットの資産を表示します。', others: m.walletAddresses || [], balances: undefined, trial: null, goods: [], orders: h && h.orders.map(function (o) { return { name: o.product, status: o.status, method: o.method }; }), where: LIVE ? 'Emu forS の記録を表示しています。' : '既存の会員の記録を、読み取りだけで表示しています。' };
+        return { id: m.passportId, name: esc(pr.name || ''), plain: pr.name || '', avatar: /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/.test(pr.avatar || '') ? pr.avatar : '', rec: undefined, joined: '', ways: m.providers || [], pass: m.admission, member: true, inner: null, noInner: '既存の会員の内蔵ウォレットは準備中です。いまは、つないだウォレットの資産を表示します。', others: m.walletAddresses || [], balances: undefined, trial: null, goods: [], orders: h && h.orders.map(function (o) { return { name: o.product, status: o.status, method: o.method }; }), where: LIVE ? 'Emu forS の記録を表示しています。' : '既存の会員の記録を、読み取りだけで表示しています。' };
       }
       var rec = await I.record(R.id), v = await Promise.all([api(NEW.replace('setup/', 'phase02/shop/'), 'products').catch(function () { return null; }), api(NEW.replace('setup/', 'phase02/shop/'), 'orders').catch(function () { return null; })]);
       if (rec && rec.kind === 'pw') B.src.needPw = true;

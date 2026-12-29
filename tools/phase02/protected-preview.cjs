@@ -479,7 +479,7 @@ function createProtectedHandler(deps) {
       try {
         const records = await deps.readRecords(session.uid, session.passportId);
         if (sessionFrom(req) !== session) return json(res, 401, { error: 'session_changed' });
-        return json(res, 200, records);
+        return json(res, 200, { ...records, passportId: session.passportId });   // だれの記録かを画面で確かめる
       } catch { return json(res, 503, { error: 'RECORDS_UNAVAILABLE' }); }
     }
     if (url === '/api/setup/me' && req.method === 'GET') {

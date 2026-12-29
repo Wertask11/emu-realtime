@@ -10,13 +10,14 @@
   var R = SP.records = {};
 
   /* 1 ページ目: 証明写真・入った日・入り方・区分・Camellia ID・内部アドレス */
+  var AGAIN = '<button type="button" class="spp-star-claim bk-effort" data-bk="again">もう一度</button>', why = function (d) { return { slow: '記録を読むのに時間がかかっています。このまま待つか、もう一度お試しください。', offline: '通信が切れていて、記録を読めませんでした。', login: 'ログインの時間が切れたので、記録を読めませんでした。もう一度押しても出ないときは、ログインし直してください。', other: 'ログインしている人が変わりました。もう一度押すと、いまの人のパスポートを開きます。' }[d.recWhy] || '記録を読み込めませんでした。少し待ってから、もう一度お試しください。'; };
   R.photo = function (d) { return d.avatar ? '<img src="' + esc(d.avatar) + '" alt="">' : ''; };
   R.joined = function (d) { return d.joined ? esc(d.joined) : d.rec && d.rec.joined ? day(d.rec.joined) : ''; };
   R.holder = function (d) { var r = d.rec; if (!r) return ''; return row('区分', r.tier ? esc(r.tier) + (d.pass === 'verified' ? '（公式パスあり）' : '') : UNREAD) + (r.camelliaId ? row('Camellia ID', esc(r.camelliaId)) : '') + (r.internal ? row('内部アドレス', esc(r.internal)) : ''); };
 
   /* 2 ページ目: SchoolPark の記録 */
   R.list = function (d) {
-    var r = d.rec; if (r === undefined) return row('記録', '読み込んでいます…'); if (r === null) return row('記録', UNREAD);
+    var r = d.rec; if (r === undefined) return row('記録', '読み込んでいます…'); if (r === null) return note(why(d)) + AGAIN;
     if (!r) return note('まだ記録はありません。City で学んだこと、つくったことが、ここに増えていきます。');
     var q = r.quests, g = r.guilds, h = row('投票した議題', r.votes == null ? UNREAD : r.votes + '件');
     if (!q) h += row('完走したクエスト', UNREAD);
@@ -33,10 +34,10 @@
   R.paint = function (root) { root.querySelectorAll('.bk-guild').forEach(function (e) { e.style.backgroundColor = e.dataset.c; }); };
 
   /* 重ねて開く画面。閉じると、もとのページへ戻る */
-  function close() { if (!over) return; over.remove(); over = null; removeEventListener('message', starMail); if (back && back.isConnected) back.focus(); }
+  function close() { if (!over) return; over.remove(); over = null; shown = ''; removeEventListener('message', starMail); if (back && back.isConnected) back.focus(); }
   function open(cls, label, html) { close(); back = document.activeElement; over = document.createElement('section'); over.className = 'bk-over ' + cls; over.setAttribute('role', 'dialog'); over.setAttribute('aria-modal', 'true'); over.setAttribute('aria-label', label); over.innerHTML = html; document.body.appendChild(over); over.querySelector('[data-rec=close]').focus(); }
   R.close = close; R.opened = function () { return !!over; };
-  var CL = '<button type="button" class="emu-value-back" data-rec="close" aria-label="パスポートに戻る">✕ パスポートに戻る</button>', wait = function (d) { return d.rec === undefined ? '読み込んでいます…' : d.rec === null ? '読み込めませんでした。時間をおいて、もう一度開いてください。' : ''; };
+  var CL = '<button type="button" class="emu-value-back" data-rec="close" aria-label="パスポートに戻る">✕ パスポートに戻る</button>', wait = function (d) { return d.rec === undefined ? '読み込んでいます…' : d.rec === null ? why(d) + '<br>' + AGAIN : ''; }, shown = '', shownRec;
 
   /* 価値プロフィール */
   function event(t, s) { return '<div class="eth-event"><span class="eth-event-dot" aria-hidden="true"></span><div><strong>' + esc(t) + '</strong>' + (s ? '<p>' + esc(s) + '</p>' : '') + '</div></div>'; }
@@ -48,12 +49,12 @@
       m('役に立った人', v.people, '人') + m('役に立った回数', v.helpful, '回') + m('採用したChange', v.adopted, '件') + m('改善に参加', v.given, '回') + m('採用された改善', v.accepted, '件') + m('受け取った学び', v.learned, '件') + m('募集へ届けた知識', v.delivered, '件') + m('学びへ昇華', v.elevated, '件') + '</div></aside><div class="eth-profile-main">' +
       '<div class="eth-card"><div class="eth-section-head"><div><h3>届いた声</h3><p>あなたの知識に「役に立った」を押した人が、選んだ理由と、書いてくれた言葉です。</p></div></div>' + (w || r && !voices ? '<p class="eth-loading">' + (w || '届いた声を読めませんでした。少し待ってから開き直してください。') + '</p>' : !order.length ? '<p class="eth-loading">まだ届いていません。あなたの知識が誰かの役に立ったとき、その理由と言葉がここに並びます。</p>' :
         order.map(function (t) { return '<div class="bk-voice"><b>' + esc(t) + '</b> <small>' + by[t].length + '人から</small><ul>' + by[t].map(function (x) { return '<li><b>' + esc(x.who) + '</b> <small>' + day(x.at) + '</small>' + (x.reasons.length ? '<div class="bk-chips">' + x.reasons.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>' : '') + (x.note ? '<p>' + esc(x.note) + '</p>' : '') + '</li>'; }).join('') + '</ul></div>'; }).join('')) + '</div>' +
-      '<div class="eth-card"><div class="eth-section-head"><div><h3>残った価値</h3><p>投稿数ではなく、他者への影響を表示します。</p></div></div><div class="eth-timeline">' + (w ? '<div class="eth-loading">' + w + '</div>' : v.events.length ? v.events.map(function (e) { return event(e[0], e[1]); }).join('') : r && !v.read ? event('価値を読み込めませんでした', '時間をおいて、もう一度開いてください。') : event('最初の価値を届けよう', '投稿がGoodまたはChangeを受けると、ここに追加されます。')) + '</div></div></div></div>' + (d.where ? '<p class="bk-where">' + d.where + '</p>' : ''));
+      '<div class="eth-card"><div class="eth-section-head"><div><h3>残った価値</h3><p>投稿数ではなく、他者への影響を表示します。</p></div></div><div class="eth-timeline">' + (w ? '<div class="eth-loading">' + w + '</div>' : v.events.length ? v.events.map(function (e) { return event(e[0], e[1]); }).join('') : r && !v.read ? event('価値を読み込めませんでした', '時間をおいて、もう一度開いてください。') : event('最初の価値を届けよう', '投稿がGoodまたはChangeを受けると、ここに追加されます。')) + '</div></div></div></div>' + (d.where ? '<p class="bk-where">' + d.where + '</p>' : '')); shown = 'value'; shownRec = r;
   };
   /* マイライブラリー（自分が届けた知識。下書きと書き直しは Emu 側の機能） */
   R.library = function (d) {
     var r = d.rec, w = wait(d), l = r ? r.library : [];
-    open('bk-value', 'マイライブラリー', CL + '<div class="bk-lib"><div class="eth-card"><div class="eth-section-head"><div><h3>マイライブラリー</h3><p>あなたが届けた知識です。</p></div></div>' + (w || !l ? '<p class="eth-loading">' + (w || '読み込めませんでした。') + '</p>' : !l.length ? '<p class="eth-loading">まだ記録がありません。知識を投稿し、誰かに届くとここに残ります。</p>' : l.map(function (x) { return '<div class="bk-voice"><b>' + esc(x.title) + '</b> <small>' + day(x.at) + '</small>' + (x.body ? '<p>' + esc(x.body) + '</p>' : '') + '<small>Good ' + x.good + '・Change ' + x.change + '</small></div>'; }).join('')) + '</div></div>' + (d.where ? '<p class="bk-where">' + d.where + '</p>' : ''));
+    open('bk-value', 'マイライブラリー', CL + '<div class="bk-lib"><div class="eth-card"><div class="eth-section-head"><div><h3>マイライブラリー</h3><p>あなたが届けた知識です。</p></div></div>' + (w || !l ? '<p class="eth-loading">' + (w || '読み込めませんでした。') + '</p>' : !l.length ? '<p class="eth-loading">まだ記録がありません。知識を投稿し、誰かに届くとここに残ります。</p>' : l.map(function (x) { return '<div class="bk-voice"><b>' + esc(x.title) + '</b> <small>' + day(x.at) + '</small>' + (x.body ? '<p>' + esc(x.body) + '</p>' : '') + '<small>Good ' + x.good + '・Change ' + x.change + '</small></div>'; }).join('')) + '</div></div>' + (d.where ? '<p class="bk-where">' + d.where + '</p>' : '')); shown = 'library'; shownRec = r;
   };
   /* 星空。数は親が数えて渡し、並べ替えはこの端末だけに残す */
   var star = null;
@@ -66,7 +67,7 @@
     star = { frame: f, d: d, key: 'sp_star_layout_' + n.toString(36) }; try { if (d.name) localStorage.setItem('ches_name', d.plain || d.name); } catch (e) { }
     addEventListener('message', starMail); f.onload = function () { post({ type: 'EMU_OPEN_STAR' }); counts(); layout(); }; f.src = '/Emu_room2/index.html?star=1';
   };
-  R.late = function (d) { if (star && over && over.classList.contains('bk-sky')) { star.d = d; counts(); } };   // 記録が後から届いたとき
+  R.late = function (d) { if (star && over && over.classList.contains('bk-sky')) { star.d = d; counts(); } else if (over && shown && d.rec !== shownRec) R[shown](d); };   // 記録が後から届いたとき
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-rec]'); if (!b) return; var a = b.dataset.rec; e.preventDefault();
     if (a === 'close') close(); else if (a === 'more') { all = true; SP.book.paint(); } else if (SP.book.d) R[a](SP.book.d);

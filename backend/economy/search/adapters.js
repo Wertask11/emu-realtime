@@ -88,6 +88,7 @@ const FIELDS = {
     "hidden",
     "deleted",
     "withdrawn",
+    "entryOnly",
     "stock",
     "sold",
     "reserved",
@@ -235,6 +236,7 @@ function createAdapters({ db, knowledge, now = Date.now }) {
       !publicRow(p) ||
       p.aiUseConsent?.allowed === false ||
       p.status !== "live" ||
+      p.entryOnly === true || // 入口だけで売る品（公式パス第二弾）は、冷蔵庫くんの検索に出さない
       p.shopId !== "schoolpark-official" ||
       (p.orderDeadlineMs && p.orderDeadlineMs <= now()) ||
       (p.stock != null &&

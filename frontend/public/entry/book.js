@@ -76,7 +76,7 @@
     var body = document.getElementById('sppBody'); if (!body) return; var d = B.d, top = $('.spp-page:not([hidden])'), y = top ? top.scrollTop : 0;
     $('.spp-card').classList.toggle('spp-lite', !d && !!B.note);   // 読み込み中も本の大きさのまま（開いた後に大きさが変わって、ずれて見えていた）
    
-    if (!d) { body.innerHTML = '<p class="spp-note">' + (B.note ? esc(B.note.t) : '読み込んでいます…') + '</p>' + (B.note ? '<button type="button" class="spp-cta" data-bk="close">戻る</button>' : ''); return; }
+    if (!d) { body.innerHTML = '<p class="spp-note">' + (B.note ? esc(B.note.t) : '読み込んでいます…') + '</p>' + (B.note ? '<button type="button" class="spp-cta" data-bk="again">もう一度</button> <button type="button" class="spp-cta" data-bk="close">戻る</button>' : ''); return; }
     var P = [p1, p2, p3, p4, p5];
     body.innerHTML = '<div class="spp-tabs" role="tablist" aria-label="パスポートのページ">' + PAGES.map(function (p, i) { return '<button type="button" class="spp-tab" role="tab" id="sppTab' + (i + 1) + '" aria-controls="sppPage' + (i + 1) + '" data-bk="go:' + (i + 1) + '"><b>' + (i + 1) + '</b><span>' + p[0] + '</span></button>'; }).join('') + '</div>' +
       '<div class="bk-msg" role="status">' + (B.busy ? '<p class="bk-busy">' + esc(B.busy) + '</p>' : B.note ? '<p class="' + (B.note.ok ? 'bk-ok' : 'bk-ng') + '">' + esc(B.note.t) + '</p>' : '') + '</div>' +
@@ -108,7 +108,9 @@
   /* City のパネルの中で開いているとき（?panel）は、閉じるのは City 側 */
   function leave() { if (B.out) B.out(); else SP.goto(B.from || '01'); }
   B.paint = paint;
-  async function reload() { var id = ++B.seq; try { var d = await B.src.load(function (later) { if (id === B.seq && B.d) { Object.assign(B.d, later); paint(); G.late(B.d); } }); if (id === B.seq) { B.d = d; var h = hud(); if (h) h.id(d.id); paint(); if (B.then) { var t = B.then; B.then = ''; G[t](d); } } } catch (e) { if (id === B.seq) { B.d = null; B.note = { t: B.say ? B.say(e) : '読み込めませんでした。' }; paint(); } } }
+  /* あとから届くもの（記録・残高）は、本人の情報より先に届くこともある。先に届いた分は early に置き、本人の情報がそろったら合わせる（2026-12-29: 先に届いた記録を捨てていて、「読み込んでいます…」のままだった）。
+     読み直し・ほかの画面へ移ったあとに届いたもの（前の人の分など）は、seq が違うので入れない */
+  async function reload() { var id = ++B.seq, early = {}, here = null, slow = setTimeout(function () { if (id === B.seq && !B.d) { B.note = { t: '時間がかかっています。このまま待つか、もう一度お試しください。', slow: 1 }; paint(); } }, 20000); try { var d = await B.src.load(function (later) { if (id !== B.seq) return; if (!here) { Object.assign(early, later); return; } Object.assign(here, later); paint(); G.late(here); }); if (id === B.seq) { clearTimeout(slow); if (B.note && B.note.slow) B.note = null; B.d = here = Object.assign(d, early); G.late(here); var h = hud(); if (h) h.id(d.id); paint(); if (B.then) { var t = B.then; B.then = ''; G[t](d); } } } catch (e) { clearTimeout(slow); if (id === B.seq) { B.d = null; B.note = { t: B.say ? B.say(e) : '読み込めませんでした。' }; paint(); } } }
   function run(msg, fn, done) {
     if (B.busy) return; B.busy = msg; B.note = null; paint();
     Promise.resolve().then(fn).then(function () { B.note = done ? { ok: 1, t: done } : null; }, function (e) { B.note = { t: B.say ? B.say(e) : e.message }; }).then(function () { B.busy = ''; return document.getElementById('sppBody') ? reload() : null; });
@@ -127,6 +129,7 @@
     else if (a === 'close') leave();
     else if (a === 'me') { var H = hud(); if (H) H.editMe(v, function () { window.focus(); reload(); }); }
     else if (a === 'effort') { var E2 = hud(); if (E2 && E2.effort) E2.openEmu('effort', g); else if (B.effort) B.effort(g); }
+    else if (a === 'again') { if (B.d && B.d.recWhy === 'other') { B.d = null; G.close(); } if (B.d) { B.d.rec = undefined; G.late(B.d); } B.note = null; paint(); reload(); }   // 記録や本人の情報を読めなかったとき
     else if (a === 'to') SP.goto(v);
     else if (a === 'copy') navigator.clipboard.writeText(v).then(function () { g.textContent = 'コピーしました'; }, function () { g.textContent = 'コピーできませんでした'; });
     else if (B.busy) return;
