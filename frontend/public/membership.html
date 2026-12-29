@@ -319,7 +319,7 @@ async function loadBilling() {
   window._emuGuaranteed = !!s.guaranteed;
   const rank = { guest: 0, light: 1, plus: 2, pro: 3 };
   const entitled = rank[s.entitlement] || 0;
-  $("#entitlementNotice").textContent = "現在使える範囲：" + (s.entitlement === "guest" ? "無料・見学" : s.entitlement || "無料・見学")
+  $("#entitlementNotice").textContent = "現在使える範囲：" + (s.entitlement === "guest" ? "月額契約なし" : s.entitlement || "月額契約なし")
     + (s.entitlementSource === "official-pass" ? "（公式パス。plus相当の追加月額料金は不要です）" : s.entitlementSource && s.entitlementSource !== "stripe" && s.entitlementSource !== "none" ? "（運営からの付与等を含みます）" : "")
     + "。すでに使える段階の重複購入は表示しません。";
   show($("#subscribeBtn"), !active);
@@ -346,7 +346,7 @@ async function loadBilling() {
       : "月額 " + Number(s.planAmount).toLocaleString("ja-JP") + "円（税込）";
   } else {
     renderPlans((s.plans || []).filter(p => (rank[p.key] || 0) > entitled), null);
-    $("#planPrice").textContent = entitled ? "利用資格あり（月額契約なし）" : "無料・見学（0円）";
+    $("#planPrice").textContent = entitled ? "利用資格あり（月額契約なし）" : "月額契約なし（0円）";
     if (!planCatalog.length) show($("#subscribeBtn"), false);
   }
   window._emuActivePlan = active ? s.plan : null;

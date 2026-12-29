@@ -25,21 +25,21 @@
 
   <!-- SchoolPark全体の入口としてブランドを統一。EmuはSchoolPark内の知識共有機能。 -->
   <title>Emu forS｜知識を読み、経験を試し、知恵を残す場所</title>
-  <meta name="description" content="Emu forSは、知識を読み・探し、実際に試し、知恵を残す場所です。無料で見学できます。" />
+  <meta name="description" content="Emu forSは、知識を読み・探し、実際に試し、知恵を残す場所です。SchoolPark公式パスをお持ちの方が使えます。" />
   <link rel="canonical" href="https://emu-for-schoolpark.vercel.app/" />
 
   <!-- SNSに貼ったときに出るカード -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Emu forS" />
   <meta property="og:title" content="Emu forS｜知識を読み、経験を試し、知恵を残す場所" />
-  <meta property="og:description" content="知識を読み・探し、ギルドやクエストで試して、知恵を残す場所。無料で見学できます。" />
+  <meta property="og:description" content="知識を読み・探し、ギルドやクエストで試して、知恵を残す場所。SchoolPark公式パスをお持ちの方が使えます。" />
   <meta property="og:url" content="https://emu-for-schoolpark.vercel.app/" />
   <meta property="og:image" content="https://emu-for-schoolpark.vercel.app/logo.jpg" />
   <meta property="og:image:alt" content="SchoolPark ロゴ" />
   <meta property="og:locale" content="ja_JP" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Emu forS｜知識を読み、経験を試し、知恵を残す場所" />
-  <meta name="twitter:description" content="知識を読み・探し、ギルドやクエストで試して、知恵を残す場所。無料で見学できます。" />
+  <meta name="twitter:description" content="知識を読み・探し、ギルドやクエストで試して、知恵を残す場所。SchoolPark公式パスをお持ちの方が使えます。" />
   <meta name="twitter:image" content="https://emu-for-schoolpark.vercel.app/logo.jpg" />
   <meta name="twitter:image:alt" content="SchoolPark ロゴ" />
 
@@ -5126,8 +5126,7 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
   </ul>
   <h2>料金</h2>
   <p>
-    無料で見学できます。決済情報は要りません。
-    続けて使う場合は Emu forS light（月額500円）、Emu forS plus（月額3,000円）、Emu forS pro（月額10,000円）があります。
+    2027年1月1日14時12分から、SchoolPark公式パスをお持ちの方が使えます。月額プランの新しい申し込みは受け付けていません。
     Emu forS pro には「語り合える一人」保証があり、30日間で最低4回の対話機会をお届けします。
   </p>
   <p>日本語・英語・中国語・韓国語に対応しています。</p>
@@ -5634,7 +5633,7 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
           <small id="emuAccountAddr"></small>
         </div>
         <button type="button" role="menuitem" onclick="accountGo('passport')">SchoolParkパスポート</button>
-        <button type="button" role="menuitem" onclick="accountGo('plan')">サブスクリプション</button>
+        <button type="button" role="menuitem" onclick="accountGo('plan')">契約・お支払い</button>
         <button type="button" role="menuitem" onclick="closeAccountMenu(); window.spCalendarOpen && window.spCalendarOpen()">カレンダー</button>
         <button type="button" role="menuitem" onclick="closeAccountMenu(); window.EmuMissions && window.EmuMissions.open()">ミッション</button>
         <button type="button" role="menuitem" data-tour="emu-library" onclick="accountGo('library')">履歴</button>
@@ -5724,7 +5723,7 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
                プラン選択・プロフィール・対話の予定・解約はすべて会員ページの中にある。 -->
           <a class="emu-membership-cta" id="emuMemberPageCta" href="/membership.html#plan"
              onclick="accountGo('plan');return false;" hidden>
-            <span class="emu-membership-cta-main">サブスクリプションを確認する</span>
+            <span class="emu-membership-cta-main">契約・お支払いを確認する</span>
           </a>
         </div>
 
@@ -7496,7 +7495,7 @@ async function emuWhyDenied(kind, postId) {
 
   // ルール: canWriteAs(1)。見学（無料）では送れない
   if (typeof emuHasPlan === 'function' && !emuHasPlan('light')) {
-    return { message: label + 'を送るのは、Emu forS light（月額500円）以上です。' };
+    return { message: label + 'を送れるのは、SchoolPark公式パスをお持ちの方です。' };
   }
 
   const user = window.auth && window.auth.currentUser;
@@ -7544,7 +7543,7 @@ async function emuReactionAllowed(postId, kind) {
   const what = kind === 'change' ? '改善案（Change）を届けること' : '「役に立った」を送ること';
   emuNeedPlan('light', what);
   window.dispatchEvent(new CustomEvent('emu-reaction-result', { detail:{ postId, action:kind, ok:false,
-    error: what + 'は、Emu forS light 以上でご利用いただけます。' } }));
+    error: what + 'は、SchoolPark公式パスをお持ちの方がご利用いただけます。' } }));
   return false;
 }
 
@@ -14445,7 +14444,7 @@ function updateConvertButton() {
   }
 
   // それ以外（プランも公式パスも無い人）
-  lockButton(convertBtn, "Emu forS light 以上で使えます");
+  lockButton(convertBtn, "公式パスをお持ちの方が使えます");
 }
 
 
@@ -17785,7 +17784,7 @@ async function spPassportLoad(force) {
     /* 公式パスの持ち主は有料。「見学（無料）で公式パスあり」はあり得ない。
        サーバー側も公式パス＝plus 相当として配っている（entitlement.js）。 */
     if (hasPass && (tier === 'free' || tier === 'guest' || !tier)) tier = 'plus';
-    const tierLabel = { free: '見学（無料）', light: 'Emu forS light', plus: 'Emu forS plus', pro: 'Emu forS pro' }[tier] || tier;
+    const tierLabel = { free: '公式パスなし', light: 'Emu forS light', plus: 'Emu forS plus', pro: 'Emu forS pro' }[tier] || tier;
 
 
     if (generation !== _spPassportGeneration || window.auth?.currentUser?.uid !== uid) return null;
@@ -26183,7 +26182,7 @@ window.spOpenPlay = function (play) {
       const room = await _emuTryGuestPlay();
       if (!room.ok) {
         alert('見学中に遊べる回数の上限に達しました。\n\n'
-          + 'Emu forS light（月額500円）以上で、制限なく遊べます。');
+          + 'SchoolPark公式パスをお持ちの方は、制限なく遊べます。');
         return;
       }
       openRingoGame();
@@ -27944,8 +27943,8 @@ function _emuPostErrorText(error) {
     const plan = (window.emuEntitlement || 'guest');
     if (plan === 'guest') {
       return '投稿できませんでした。\n\n'
-        + '9月1日から、知識を届けるには Emu forS light 以上が必要になりました。\n'
-        + '右上のアカウントメニュー →「サブスクリプション」からご確認ください。';
+        + '知識を届けられるのは、SchoolPark公式パスをお持ちの方です。\n'
+        + '右上のアカウントメニュー →「契約・お支払い」からご確認ください。';
     }
     const cap = (plan === 'pro') ? '制限なし' : (plan === 'plus' ? '月30件' : '月5件');
     return '投稿できませんでした。\n\n'
@@ -28091,10 +28090,9 @@ async function _emuTryGuestPlay() {
 
 /* 使えないときの案内。断るだけでなく、どうすれば使えるかを必ず伝える。 */
 function emuNeedPlan(min, what) {
-  var label = { light: 'Emu forS light（月額500円）', plus: 'Emu forS plus（月額3,000円）', pro: 'Emu forS pro（月額10,000円）' }[min] || 'Emu forS light';
-  var msg = (what ? what + 'は、' : '') + label + '以上でご利用いただけます。\n\n'
-    + '9月1日から、無料のままでは読むことが中心の「見学」になりました。\n'
-    + 'プランのご案内を開きますか？';
+  var msg = (what ? what + 'は、' : '') + (min === 'pro' ? 'Emu forS pro を契約中の方' : 'SchoolPark公式パスをお持ちの方') + 'がご利用いただけます。\n\n'
+    + '月額プランの新しい申し込みは、2027年1月1日14時12分から受け付けていません。\n'
+    + '公式パスでできることの案内を開きますか？';
   if (confirm(msg)) {
     try { if (typeof accountGo === 'function') accountGo('plan'); } catch (e) {}
   }
@@ -28905,7 +28903,7 @@ const FORMS = {
         id:'place', label:'どの画面で起きましたか', type:'select',
         options:['','Emu（知識・議論など）','Knowledge Text（学習教材・旧Room1）',
                  'SchoolPark（クエスト・ギルド・知恵ライブラリなど）',
-                 'SchoolPark パスポート','サブスクリプション',
+                 'SchoolPark パスポート','契約・お支払い',
                  'ログイン・入場画面','その他・わからない']
       },
       { id:'device', label:'ご利用の端末とブラウザ', type:'text',
@@ -30199,7 +30197,7 @@ async function sendEmuFeedback() {
     tokusho:  { src: '/tokushoho.html',  title: '特定商取引法に基づく表記' },
     guarantee:{ src: '/guarantee.html',  title: '「語り合える一人」保証' },
     // 会員ページ。プロフィール・興味テーマ・対話の予定・解約はここで行う
-    membership:{ src: '/membership.html', title: 'サブスクリプション' }
+    membership:{ src: '/membership.html', title: '契約・お支払い' }
   };
   window.openLegal = function (kind, section, selectedPlan) {
     var modal = document.getElementById('chesLegalModal');
@@ -32762,7 +32760,7 @@ async function sendEmuFeedback() {
     <div id="spAccessEyebrow" style="font-size:11px;letter-spacing:.18em;color:#b85f00;margin-bottom:10px">SCHOOLPARK EARLY ACCESS</div>
     <h2 id="spAccessTitle" style="font-size:clamp(21px,5vw,28px);margin:0 0 16px">公式パス保有者向け先行公開</h2>
     <p id="spAccessLead" style="font-size:14px;line-height:1.9;margin:0 0 10px">SchoolParkは現在、公式パス保有者向けに先行公開中です。</p>
-    <p style="font-size:14px;line-height:1.9;margin:0 0 24px">Emu forSは一般公開中です。<br>LINE・Google・メールから無料で見学できます。</p>
+    <p style="font-size:14px;line-height:1.9;margin:0 0 24px">2027年1月1日14時12分から、Emu forSはSchoolPark公式パスをお持ちの方が使えます。</p>
     <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center">
       <button type="button" id="spAccessRetry" onclick="spAccessRetryNow()" style="display:none;border:1px solid #f08300;border-radius:8px;background:#fff;color:#b85f00;padding:12px 22px;font:700 14px inherit;cursor:pointer;min-height:44px">もう一度つなぐ</button>
       <button type="button" onclick="spCloseAccessScreen()" style="border:0;border-radius:8px;background:#f08300;color:#fff;padding:12px 22px;font:700 14px inherit;cursor:pointer;min-height:44px">Emuを利用する</button>
