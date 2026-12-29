@@ -5126,7 +5126,7 @@ html.ches-resuming #spLoadingOverlay { display: flex; }
   </ul>
   <h2>料金</h2>
   <p>
-    2027年1月12日0時から、SchoolPark公式パスをお持ちの方が使えます。月額プランの新しい申し込みは、2027年1月1日14時12分から受け付けていません。
+    2027年1月12日0時から、SchoolPark公式パスをお持ちの方が使えます。月額プランの新しい申し込みは、2027年1月1日14時12分から受け付けません。
     Emu forS pro には「語り合える一人」保証があり、30日間で最低4回の対話機会をお届けします。
   </p>
   <p>日本語・英語・中国語・韓国語に対応しています。</p>
@@ -7495,7 +7495,7 @@ async function emuWhyDenied(kind, postId) {
 
   // ルール: canWriteAs(1)。見学（無料）では送れない
   if (typeof emuHasPlan === 'function' && !emuHasPlan('light')) {
-    return { message: label + 'を送れるのは、SchoolPark公式パスをお持ちの方です。' };
+    return { message: label + 'を送れるのは、SchoolPark公式パスか、契約中の月額プランをお持ちの方です。' };
   }
 
   const user = window.auth && window.auth.currentUser;
@@ -7543,7 +7543,7 @@ async function emuReactionAllowed(postId, kind) {
   const what = kind === 'change' ? '改善案（Change）を届けること' : '「役に立った」を送ること';
   emuNeedPlan('light', what);
   window.dispatchEvent(new CustomEvent('emu-reaction-result', { detail:{ postId, action:kind, ok:false,
-    error: what + 'は、SchoolPark公式パスをお持ちの方がご利用いただけます。' } }));
+    error: what + 'は、SchoolPark公式パスか、契約中の月額プランをお持ちの方がご利用いただけます。' } }));
   return false;
 }
 
@@ -14444,7 +14444,7 @@ function updateConvertButton() {
   }
 
   // それ以外（プランも公式パスも無い人）
-  lockButton(convertBtn, "公式パスをお持ちの方が使えます");
+  lockButton(convertBtn, "公式パスか月額プランの方が使えます");
 }
 
 
@@ -27943,7 +27943,7 @@ function _emuPostErrorText(error) {
     const plan = (window.emuEntitlement || 'guest');
     if (plan === 'guest') {
       return '投稿できませんでした。\n\n'
-        + '知識を届けられるのは、SchoolPark公式パスをお持ちの方です。\n'
+        + '知識を届けられるのは、SchoolPark公式パスか、契約中の月額プランをお持ちの方です。\n'
         + '右上のアカウントメニュー →「契約・お支払い」からご確認ください。';
     }
     const cap = (plan === 'pro') ? '制限なし' : (plan === 'plus' ? '月30件' : '月5件');
@@ -28090,8 +28090,8 @@ async function _emuTryGuestPlay() {
 
 /* 使えないときの案内。断るだけでなく、どうすれば使えるかを必ず伝える。 */
 function emuNeedPlan(min, what) {
-  var msg = (what ? what + 'は、' : '') + (min === 'pro' ? 'Emu forS pro を契約中の方' : 'SchoolPark公式パスをお持ちの方') + 'がご利用いただけます。\n\n'
-    + '月額プランの新しい申し込みは、2027年1月1日14時12分から受け付けていません。\n'
+  var msg = (what ? what + 'は、' : '') + (min === 'pro' ? 'Emu forS pro を契約中の方' : 'SchoolPark公式パスか、契約中の月額プランをお持ちの方') + 'がご利用いただけます。\n\n'
+    + '月額プランの新しい申し込みは、2027年1月1日14時12分から受け付けません。\n'
     + '公式パスでできることの案内を開きますか？';
   if (confirm(msg)) {
     try { if (typeof accountGo === 'function') accountGo('plan'); } catch (e) {}
