@@ -325,6 +325,13 @@ async function loadBilling() {
   show($("#subscribeBtn"), !active);
   show($("#portalBtn"), active);
 
+  /* 2026-12-29: 新しい申し込みとプラン変更を止めている間（サーバーの設定 SCHOOLPARK_SUBSCRIPTIONS）。解約・支払い方法・返金はそのまま使える */
+  if (s.subscriptionsPaused) {
+    s.plans = [];
+    document.querySelectorAll(".purchase-steps, .lead").forEach(e => show(e, false));
+    $("#adultRow").style.display = "none"; show($("#adultDone"), false); window._emuPlansPaused = true;
+    msg($("#subErr"), "月額プランの新しい申し込みと変更は、いま受け付けていません。" + (active ? "解約とお支払い方法の変更は、上のボタンからできます。" : ""));
+  }
   if (active) {
     /* 契約中でも上の段へは移れる。以前は「一度解約して入り直す」しかなく、
        商品階段の設計と噛み合っていなかった。

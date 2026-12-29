@@ -50,6 +50,18 @@ app.use((req, res, next) => {
   if (req.path === STRIPE_WEBHOOK_PATH || req.path === STABLE_WEBHOOK_PATH) return next();
   return jsonParser(req, res, next);
 });
+/* 新しい入口に切り替わっている間だけ、/ を開いた人を入口へ進め、公式パスの無い人の受け口を閉める。
+   入口（下の live）が本当に始まるまでは動かない。決まりは frontend/entry-rules.cjs と entry-gate.js */
+let entryOn = false, entryGate = null;
+app.use((req, res, next) => {
+  if (!entryGate || !entryGate.opened() || (req.method !== "GET" && req.method !== "HEAD")) return next();
+  const rules = require("../frontend/entry-rules.cjs"), at = req.originalUrl.indexOf("?");
+  const go = rules.decide({ origin: String(process.env.SCHOOLPARK_ENTRY_ORIGIN).trim().replace(/\/$/, ""), path: req.path, search: at < 0 ? "" : req.originalUrl.slice(at),
+    dest: req.headers["sec-fetch-dest"], site: req.headers["sec-fetch-site"], referer: req.headers.referer, cookie: req.headers.cookie });
+  if (go.to) { res.set("Cache-Control", "private, no-store"); return res.redirect(307, go.to); }
+  if (go.mark) res.append("Set-Cookie", rules.MARK);
+  next();
+});
 app.use(
   express.static(
     path.join(__dirname, "..", "frontend", "public")
@@ -131,6 +143,7 @@ async function requireFirebaseUser(req, res, next) {
   }
 }
 
+app.use((req, res, next) => entryGate ? entryGate.middleware(req, res, next) : next());   // 公式パスの無い人を断る門。どの受け口よりも前
 app.use("/api/auth", accountRouter({ db, firebaseAdmin, onVerified: uid => identityAccountCache.delete(uid) }));
 /* 運営の書き手アカウント（11/18 オーナー）。作る・止めるは運営だけ。書き手は「書き手キー」でログインする */
 /* 書き手の段を付け替えたら、利用資格の覚えを捨てる（entitlement は下で作るので、呼ばれたときに引く） */
@@ -226,6 +239,10 @@ const identity = require("./identity").createIdentity({ db, ethers });
    行えるようにするため。旧判定はそのまま残してあり、足すだけ。 */
 const entitlement = require("./entitlement").createEntitlement({ db, identity });
 const requirePlan = entitlement.requirePlan;
+let passOnChain = null;   // 下の City の入場のところで入る
+if (process.env.SCHOOLPARK_ENTRY_ORIGIN) entryGate = require("./entry-gate").createEntryGate({
+  on: () => entryOn, db, firebaseAdmin, entitlement, ownerAddresses: SP_OWNER_ADDRESSES, passOnChain: uid => passOnChain ? passOnChain(uid) : null
+});
 
 /* SchoolPark 公開日。判定はブラウザ時計ではなく、このサーバーの時刻で行う。
    2026-09-21 00:00 JST = 2026-09-20 15:00 UTC
@@ -277,7 +294,8 @@ async function schoolParkEntryStatus(req, res) {
       isOwner,
       hasOfficialPass,
       passPreviewStartsAt: new Date(SCHOOLPARK_PASS_PREVIEW_AT).toISOString(),
-      publicStartsAt: new Date(SCHOOLPARK_PUBLIC_AT).toISOString()
+      publicStartsAt: new Date(SCHOOLPARK_PUBLIC_AT).toISOString(),
+      ...(entryGate && entryGate.opened() ? { entry: true, usable: user ? (await entryGate.usable(user.uid)).usable : false } : {})
     });
   } catch (error) {
     // Firestore の1日の上限に達したとき：「先行公開」ではなく「メンテナンス中」を出してもらう（verified-platform.js）
@@ -297,7 +315,7 @@ app.get("/api/schoolpark/entry-status", schoolParkEntryStatus);
 app.get("/api/schoolpark/access", schoolParkEntryStatus);
 
 const membershipDeps = { db, firebaseAdmin, requireFirebaseUser, requireOwner, rateLimit, entitlement, requirePlan, identity };
-const billing = require("./billing").createBillingRouter({ ...membershipDeps, webhookPath: STRIPE_WEBHOOK_PATH });
+const billing = require("./billing").createBillingRouter({ ...membershipDeps, webhookPath: STRIPE_WEBHOOK_PATH, subscriptionsPaused: () => !!entryGate && entryGate.subscriptionsPaused() });
 const kyc = require("./kyc").createKycRouter(membershipDeps);
 const dialogue = require("./dialogue").createDialogueRouter(membershipDeps);
 const feedback = require("./feedback").createFeedbackRouter(membershipDeps);
@@ -1869,7 +1887,7 @@ app.get('/api/ranking', async (req, res) => {
 // =====================
 // Private booking chat shares the existing Firebase identity and owner policy.
 require("./dialogue-socket").attachDialogueSocket(io, {
-  db, requireFirebaseUser, ownerAddresses: SP_OWNER_ADDRESSES
+  db, requireFirebaseUser, ownerAddresses: SP_OWNER_ADDRESSES, usable: uid => entryGate ? entryGate.usable(uid) : { usable: true }
 });
 
 // =====================
@@ -2117,7 +2135,7 @@ let cityBuildReader = () => null;
 if (db && firebaseAdmin && process.env.SCHOOLPARK_ENTRY_ORIGIN) {
   try {
     const live = require("../tools/phase02/live.cjs").createLive({
-      db, firebaseAdmin, identity, ethers, env: process.env, ownerAddresses: SP_OWNER_ADDRESSES, rateLimit,
+      db, firebaseAdmin, identity, ethers, env: process.env, ownerAddresses: SP_OWNER_ADDRESSES, rateLimit, access: uid => entryGate.usable(uid),
       integrationBuild: () => cityBuildReader(),
       // Pay は今のみてみる（mitemiru）と同じ台帳・同じ決まり。本人の確かめ方だけがパスポートの入口になる
       shop: requireUser => {
@@ -2129,7 +2147,7 @@ if (db && firebaseAdmin && process.env.SCHOOLPARK_ENTRY_ORIGIN) {
         return router;
       }
     });
-    if (live) { app.use(live); console.log("新しい SchoolPark の入口: 有効"); }
+    if (live) { app.use(live); entryOn = true; console.log("新しい SchoolPark の入口: 有効"); }
   } catch (e) { console.error("新しい SchoolPark の入口を始められません（Emu はそのまま動きます）:", e.message); }
 }
 
@@ -2181,6 +2199,14 @@ app.use("/api/ichinichi", require("./retired-features").ichinichiRetired);
     }
     return passReader;
   }
+  // 門（entry-gate.js）が使う。true ＝ Polygon で見つかった ／ false ＝ 無い・ウォレットがつながっていない ／ null ＝ 読めなかった
+  passOnChain = async uid => {
+    const spid = await identity.findByUid(uid); if (!spid) return false;
+    const { addresses } = await ownerWallets(identity, spid); if (!addresses.length) return false;
+    const passes = new Set(require("./phase02/confirmed-pass-registry.json").assets.filter(a => a.officialPass === true).map(a => a.id));
+    const rows = (await currentPassReader().snapshot(addresses).catch(() => ({ balances: [{ asset: [...passes][0], amount: null }] }))).balances.filter(b => passes.has(b.asset));
+    return rows.some(b => b.amount !== null && BigInt(b.amount) > 0n) ? true : rows.some(b => b.amount === null) ? null : false;
+  };
   async function cityPass(passportId, uid) {
     const checkedAt = Date.now();
     // 番号とログインが同じ人のものか確かめてから、今の City（city.js）と同じ判定を使う。

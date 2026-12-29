@@ -41,6 +41,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 function createBillingRouter(deps) {
   const { db, requireFirebaseUser, requireOwner, rateLimit, webhookPath, entitlement } = deps;
+  /* 月額プランの新しい申し込みとプラン変更を止めているか（2026-12-29 創業者。設定は SCHOOLPARK_SUBSCRIPTIONS、中身は entry-gate.js）。
+     解約・返金・支払いの管理・Stripe からの通知は止めない。 */
+  const paused = deps.subscriptionsPaused || (() => false);
+  const requireOpen = (req, res, next) => paused()
+    ? res.status(403).json({ error: "SUBSCRIPTIONS_PAUSED", message: "月額プランの申し込みと変更は、いま受け付けていません。" }) : next();
 
   const secretKey = process.env.STRIPE_SECRET_KEY || "";
 
@@ -127,7 +132,7 @@ function createBillingRouter(deps) {
     return active[0] || rows.find(s => s._ownerUid === uid) || null;
   }
 
-  router.get("/features", (req, res) => res.set("Cache-Control", "no-store").json(membershipPolicy.catalog()));
+  router.get("/features", (req, res) => res.set("Cache-Control", "no-store").json(paused() ? { ...membershipPolicy.catalog(), subscriptionsPaused: true } : membershipPolicy.catalog()));
 
   /* 投稿の書き手のプラン名（Emu forS light / plus / pro）。ログインは要らない。
      投稿に「公式パス」「Emu forS plus」などを出すため（2026-10-24 オーナー決定：プラン名は
@@ -161,7 +166,7 @@ function createBillingRouter(deps) {
   }
 
   // ───────── 決済の開始 ─────────
-  router.post("/checkout", requireStripe, requireFirebaseUser, checkoutRateLimit, async (req, res) => {
+  router.post("/checkout", requireOpen, requireStripe, requireFirebaseUser, checkoutRateLimit, async (req, res) => {
     try {
       const { uid, walletAddress, account } = req.identity;
 
@@ -223,6 +228,7 @@ function createBillingRouter(deps) {
   router.get("/status", requireFirebaseUser, async (req, res) => {
     try {
       if (!db) return res.status(503).json({ error: "BILLING_UNAVAILABLE" });
+      if (paused()) { const json = res.json.bind(res); res.json = body => json(body && body.ok ? { ...body, subscriptionsPaused: true } : body); }
       const sub = await readSubscription(req.identity.uid);
       const plans = availablePlans().map(function (k) {
         return { key: k, amount: PLANS[k].amount, label: PLANS[k].label,
@@ -530,7 +536,7 @@ function createBillingRouter(deps) {
 
      pro へ初めて上がったときの保証の起点は、Webhook 側（upsertSubscription）で
      guaranteeStartsAt に記録される。ここでは触らない。 */
-  router.post("/change-plan", requireStripe, requireFirebaseUser, checkoutRateLimit, async (req, res) => {
+  router.post("/change-plan", requireOpen, requireStripe, requireFirebaseUser, checkoutRateLimit, async (req, res) => {
     try {
       const uid = req.identity.uid;
       const next = String((req.body || {}).plan || "");
@@ -719,26 +725,8 @@ function createBillingRouter(deps) {
   /* 施行のときの最初の付与。公式パス保有者に plus、オーナーに pro を渡す。
      既定は空打ち（dryRun）で、何人に配ることになるのかを先に見られる。
      実際に配るときだけ { dryRun: false } を送る。 */
-  router.post("/admin/founding/grant", requireOwner, async (req, res) => {
-    try {
-      if (!entitlement || typeof entitlement.grantInitial !== "function") {
-        return res.status(503).json({ error: "ENTITLEMENT_UNAVAILABLE" });
-      }
-      const body = req.body || {};
-      const result = await entitlement.grantInitial({
-        months: body.months,
-        grantedBy: body.grantedBy,
-        /* 「いつまでに登録した人か」の基準。渡さなければ制限が始まる日（9/1）になる。
-           実行した時刻を基準にすると、いつ押したかで対象が変わってしまう。 */
-        cutoff: body.cutoff,
-        dryRun: body.dryRun !== false
-      });
-      return res.json({ ok: true, ...result });
-    } catch (e) {
-      console.error("founding grant error:", e.message);
-      return res.status(400).json({ error: e.message || "GRANT_FAILED" });
-    }
-  });
+  /* 2026-12-29 創業者: 前からの会員への 6 か月の特典は廃止。新しく付ける操作は受けない。過去の記録（entitlements）は残す */
+  router.post("/admin/founding/grant", requireOwner, (_req, res) => res.status(410).json({ error: "FOUNDING_GRANT_ENDED" }));
 
   /* ───────── 1人ずつ渡す・取り消す ─────────
 

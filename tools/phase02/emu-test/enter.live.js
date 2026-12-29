@@ -10,9 +10,11 @@ async function open() {
   if (auth.currentUser?.uid !== d.uid) { await signInWithCustomToken(auth, d.token); localStorage.setItem(MARK, d.uid); }
   localStorage.setItem('ches_uid', d.uid);   // 今の Emu の自動ログインが見る 2 つ
   localStorage.setItem('emu_auth', JSON.stringify({ type: 'chesFree', provider: d.provider, chesUid: d.uid }));
+  if (d.go) return location.replace(d.go);   // 契約の管理
+  document.cookie = window === parent ? 'sp_emu=1; Path=/; Max-Age=43200; SameSite=Lax; Secure' : 'sp_emu_f=1; Path=/; SameSite=Lax; Secure';   // / を開いても入口へ進めない印（frontend/entry-rules.cjs）
   sessionStorage.setItem('cityOpen', d.open); location.replace('/');
 }
-const failed = e => { console.error('CITY_EMU_ENTER', e && e.code); m.textContent = '開けませんでした。City に戻って、もう一度お試しください。'; };
+const failed = e => { console.error('CITY_EMU_ENTER', e && e.code); m.textContent = '開けませんでした。' + (parent !== window && parent.location.pathname === '/city' ? 'City' : '前の画面') + 'に戻って、もう一度お試しください。'; };
 try {
   await auth.authStateReady();
   if (d.leave) {

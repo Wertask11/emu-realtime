@@ -20,6 +20,8 @@
     .then(async (r) => {
       if (!r.ok) throw new Error("UNAVAILABLE");
       const data = await r.json();
+      // 月額プランの受付を止めている間は、申し込みへのボタンを出さない（2026-12-29）
+      if (data.subscriptionsPaused) document.querySelectorAll('.actions a[href^="/membership.html?plan="]').forEach((a) => a.remove());
       const rows = [
         ["役割", (p) => p.role],
         [

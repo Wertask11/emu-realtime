@@ -22,7 +22,7 @@ function saleFor({ ethers, provider, assets }) {
   return require('./hand-sale.cjs').handSale({ ethers, provider, contract: assets[0].contract, holder: TREASURY, ids: assets.map(a => Number(a.tokenId)).filter(id => id !== 4), held: assets.map(a => Number(a.tokenId)) });   // No.4 は販売済み
 }
 
-function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ownerAddresses, rateLimit, integrationBuild, shop }) {
+function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ownerAddresses, rateLimit, integrationBuild, shop, access = async () => ({ usable: null }) }) {
   const origin = liveOrigin(env); if (!origin) return null;
   const auth = firebaseAdmin.auth(), emulator = Boolean(env.FIRESTORE_EMULATOR_HOST);
   const { createProtectedHandler, readFirebaseWebConfig, OWNER_ADDRESSES } = require('./protected-preview.cjs');
@@ -55,6 +55,14 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
   async function staging(req, res) {
     const full = req.url, tail = full.slice('/staging'.length), p = tail.split('?')[0];
     if (/^\/api\/setup\/[a-z-]+$/.test(p)) { req.url = p; try { return await setup.http(req, res); } finally { req.url = full; } }
+    if (p === '/api/phase02/emu/access' && req.method === 'GET' || p === '/api/phase02/emu/open' && req.method === 'POST') {   // 新しく発行した人の分。前からの会員の分は protected-preview.cjs
+      try {
+        if (req.method === 'POST' && req.headers.origin !== origin) return send(res, 403, { error: 'wrong_origin' });
+        const who = await setup.session(req);
+        if (req.method === 'GET') return send(res, 200, { usable: await emu.access(who.uid) });
+        return send(res, 200, { url: await emu.open(personOfUid(who.uid, who.spid), String(req.body?.screen || '')) });
+      } catch (e) { return send(res, e.message === 'BAD_SCREEN' ? 400 : e.status || 503, { error: e.status ? e.message : 'check_failed' }); }
+    }
     const s = /^\/api\/phase02\/shop(\/(?:orders|products|orders\/[a-f0-9]{40}\/(?:confirm|cancel)))$/.exec(p);
     if (s) {
       if (!shopRouter) return send(res, 503, { error: 'shop_unavailable' });
@@ -74,6 +82,13 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
     }
   });
 
+  /* 今の Emu を開けるのは、公式パスのある人だけ（閉める日時の前は、ログインした人みんな）。証明（passport）と契約の管理（billing）は、パスポートのある人みんな */
+  const FREE_SCREENS = new Set(['passport', 'billing']), personOfUid = (uid, spid) => { const provider = /^(wallet|line|passkey):/.exec(uid)?.[1] || 'google'; return { uid, spid, provider, address: provider === 'wallet' ? uid.slice(7) : undefined }; };
+  async function mayOpen(uid, screen) {
+    if (FREE_SCREENS.has(screen)) return;
+    const { usable } = await access(uid); if (usable === true) return;
+    throw usable === null ? Object.assign(Error('check_failed'), { status: 503 }) : Object.assign(Error('pass_required'), { status: 403 });
+  }
   // 今の Emu を City の中で、同じ人のまま開く。券は 1 回だけ・60 秒
   const custom = p => auth.createCustomToken(p.uid, p.provider === 'wallet' ? { provider: 'wallet', address: p.address } : { provider: p.provider });
   const tokens = new Map();
@@ -85,10 +100,12 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
     if (tokens.size > 2000) tokens.clear(); tokens.set(p.uid, { token: j.idToken, exp: Date.now() + 45 * 60000 }); return j.idToken;
   }
   const emu = {
+    access: async uid => (await access(uid)).usable,
     async open(person, screen) {
-      if (!SCREENS.has(screen)) throw Error('BAD_SCREEN');
+      if (!SCREENS.has(screen) && !FREE_SCREENS.has(screen)) throw Error('BAD_SCREEN');
+      await mayOpen(person.uid, screen);
       const code = crypto.randomBytes(32).toString('base64url');
-      await store.create('entry-emu', code, { uid: person.uid, provider: person.provider, address: person.address || '', expires: Date.now() + 60000 });
+      await store.create('entry-emu', code, { uid: person.uid, provider: person.provider, address: person.address || '', screen, expires: Date.now() + 60000 });
       return `${origin}/city-emu/enter?t=${code}&open=${screen}`;
     },
     // 冷蔵庫くんの会話と「頼む」: このサーバーの今の受け口（/api/reizo・/api/economy）を、本人として呼ぶ。決めるのは今の Emu のサーバー
@@ -111,7 +128,7 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
     if (url.pathname === '/city-emu/leave') return page(200, { leave: true, config }, 'ログアウトしています…');
     if (url.pathname !== '/city-emu/enter') return send(res, 404, { error: 'unknown_route' });
     const p = await store.consume('entry-emu', url.searchParams.get('t')); if (!p) return page(403, null, 'この入口は期限切れです。City に戻って、もう一度開いてください。');
-    return page(200, { token: await custom(p), uid: p.uid, provider: p.provider, open: SCREENS.has(url.searchParams.get('open')) ? url.searchParams.get('open') : 'home', config }, '開いています…');
+    return page(200, { token: await custom(p), uid: p.uid, provider: p.provider, open: p.screen, ...(p.screen === 'billing' ? { go: '/membership.html#plan' } : {}), config }, '開いています…');
   }
 
   const tutorial = require('../../backend/phase02/tutorial').tutorialStore(db);
@@ -137,6 +154,7 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
     const run = () => {
       const url = new URL(req.originalUrl, origin); req.url = url.pathname + url.search;
       if (req.path === '/entry') return res.redirect(302, '/entry/');
+      if (req.path === '/entry/' && !/^(?:iframe|frame|empty)$/.test(req.headers['sec-fetch-dest'] || '') && !url.searchParams.has('panel')) res.setHeader('Set-Cookie', require('../../frontend/entry-rules.cjs').CLEAR);   // 入口に来たら「Emuを開く」のしるしを消す
       Promise.resolve(url.pathname.startsWith('/city-emu/') ? emuPage(req, res, url) : handler(req, res)).catch(error => { console.error('入口:', url.pathname, error.message); if (!res.headersSent) send(res, 503, { error: 'ENTRY_UNAVAILABLE' }); else res.end(); });
     };
     if (req.method === 'GET' || req.method === 'HEAD') return run();

@@ -26,7 +26,7 @@ const status=async(u,o)=>(await fetch(origin+u,{redirect:'manual',...o})).status
     await start(false);assert.equal(await status('/entry/'),404);assert.equal(await status('/staging/api/setup/me'),404);assert.equal(await status('/city-emu/enter'),404);
     const plain=await (await fetch(origin+'/')).text();assert.match(plain,/logoScreen/);await stop();ok('switched off: no entry, the existing Emu as it is');
     // --- 入れたとき
-    await start(true);assert.equal(await (await fetch(origin+'/')).text(),plain);ok('switched on: the existing Emu page is byte for byte the same');
+    await start(true);assert.equal(await (await fetch(origin+'/',{headers:{'sec-fetch-dest':'iframe'}})).text(),plain);{const r=await fetch(origin+'/',{redirect:'manual',headers:{'sec-fetch-dest':'document','sec-fetch-site':'none'}});assert.equal(r.status,307);assert.equal(r.headers.get('location'),origin+'/entry/');}ok('switched on: the address opens the new entry; inside the City frame the existing Emu page is byte for byte the same');
     const e=await fetch(origin+'/entry/'),h=await e.text();assert.equal(e.status,200,err.slice(-400));assert.match(h,/data-live="1"/);assert.ok(!e.headers.get('www-authenticate'));ok('entry page is served, no demo password');
     for(const d of ['terms','privacy','tokushoho'])assert.equal(await status('/entry/legal/'+d+'.html'),200);assert.equal(await status('/entry/legal/index.html'),404);ok('terms come from the published pages');
     // 監査 A1-006・008: 本番の Vercel の設定どおりの行き先で、お問い合わせが保存先に 1 件だけ残る

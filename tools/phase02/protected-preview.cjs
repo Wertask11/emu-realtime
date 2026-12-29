@@ -86,7 +86,10 @@ function createLiveReaders(fetchImpl = fetch) {
 const loginError = (error, fallback) => ['EXISTING_PASSPORT_REQUIRED','IDENTITY_REVIEW_REQUIRED'].includes(error.message) ? error.message : fallback;
 
 // server.js の運営ウォレットと同じ（大階段で催しを始められる人。確認用の画面だけで使う）
-const OWNER_ADDRESSES = ['0x66a676fdb1d45914472d3e0b53c75c8d0cfd2a98', '0x8ab838ebb2e3bf160bc61b7182d348a8500b35f7'];
+/* 運営のウォレット。今の Emu の運営の一覧（backend/server.js の SP_OWNER_ADDRESSES）と同じ 4 つ。
+   2026-12-29 創業者の確認 P3: PC の運営ウォレットが抜けていて「送る公式パス」が出なかった */
+const OWNER_ADDRESSES = ['0x66a676fdb1d45914472d3e0b53c75c8d0cfd2a98', '0x8ab838ebb2e3bf160bc61b7182d348a8500b35f7',
+  '0xdcc687c05f130e57597a8525771299a4efb6edf7', '0x195f4478ee3865ee1dd360b79e121c638bdd42ac'];
 function createProtectedHandler(deps) {
   const sourceFiles = ['protected-preview.cjs', 'existing-auth.cjs', 'web/preview-client.js', '../../backend/phase02/confirmed-pass-registry.json', '../../backend/phase02/chain-reader.js'];
   const sourceDigest = crypto.createHash('sha256');
@@ -612,7 +615,12 @@ function createProtectedHandler(deps) {
         let who = {};   // 確認用の写しにだけ使う名前と写真。読めなければ付けない
         if (deps.emuTest.port) try { const p = session.staging ? await deps.staging.city('profile', { spid: session.passportId, uid: uidOf(session) }) : await deps.readProfile?.(session.uid, session.passportId); who = { name: String(p?.name || '').slice(0, 40), avatar: String(p?.avatar || '').slice(0, 500) }; } catch { }
         return json(res, 200, { url: await deps.emuTest.open({ ...personOf(session), ...who }, screen) });
-      } catch (error) { note('emu/open', error); return json(res, error.message === 'BAD_SCREEN' ? 400 : 503, { error: 'EMU_TEST_UNAVAILABLE' }); }
+      } catch (error) { if (/^(?:pass_required|check_failed)$/.test(error.message)) return json(res, error.status, { error: error.message }); note('emu/open', error); return json(res, error.message === 'BAD_SCREEN' ? 400 : 503, { error: 'EMU_TEST_UNAVAILABLE' }); }
+    }
+    // 入口の「Emuを開く」を出すかどうか（本番だけ）。null ＝ 確かめられなかった
+    if (url === '/api/phase02/emu/access' && req.method === 'GET' && deps.emuTest?.access) {
+      const session = sessionFrom(req); if (!session) return json(res, 401, { error: 'login_required' });
+      return json(res, 200, { usable: await deps.emuTest.access(uidOf(session)).catch(() => null) });
     }
     if (url === '/api/phase02/pass/approve' && req.method === 'POST') {
       return json(res, 403, { error: 'EXISTING_QUALIFICATIONS_READONLY' });

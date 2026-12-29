@@ -9,7 +9,14 @@ function front({ root, port, backend }) {
   const rewrites = conf.rewrites.map(r => ({ re: rx(r.source), to: r.destination })), heads = conf.headers.map(h => ({ re: rx(h.source), h: h.headers })), etags = new Map(), log = [];
   const extra = p => Object.assign({}, ...heads.filter(x => x.re.test(p)).map(x => Object.fromEntries(x.h.map(k => [k.key.toLowerCase(), k.value]))));
   const count = (res, from, p) => { const s = res.socket, a = s.bytesWritten; res.on('close', () => log.push({ from, path: p, status: res.statusCode, bytes: s.bytesWritten - a, at: Date.now() })); };
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
+    // 本番と同じく、frontend/middleware.js を先に通す（/ と .html だけ）
+    if (/^\/(?:[^?]*\.html)?(?:\?|$)/.test(req.url)) {
+      const { default: middleware } = await import(require('node:url').pathToFileURL(path.join(root, 'frontend/middleware.js')));
+      const r = middleware(new Request('http://' + req.headers.host + req.url, { headers: Object.entries(req.headers).filter(([, v]) => typeof v === 'string') }));
+      if (r && !r.headers.get('x-middleware-next')) { res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(); }
+      if (r) res.setHeader('Set-Cookie', r.headers.get('set-cookie'));
+    }
     const p = decodeURIComponent(req.url.split('?')[0]), file = path.join(pub, p.endsWith('/') ? p + 'index.html' : p);
     if (/^(GET|HEAD)$/.test(req.method) && file.startsWith(pub) && fs.existsSync(file) && fs.statSync(file).isFile()) {
       count(res, 'vercel', p); let body = fs.readFileSync(file); const tag = etags.get(file) || '"' + createHash('md5').update(body).digest('hex') + '"'; etags.set(file, tag);

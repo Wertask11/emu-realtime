@@ -107,7 +107,7 @@ function createEntitlement(deps) {
       try {
         const s = await db.collection("ches_accounts").doc(uid).get();
         acc = s.exists ? (s.data() || {}) : null;
-      } catch (e) { return false; }
+      } catch (e) { if (options.trouble) options.trouble(); return false; }
     }
     if (!acc) return false;
 
@@ -127,8 +127,8 @@ function createEntitlement(deps) {
           const p = await db.collection("paid_users").doc(f).get();
           /* ふだんは一覧にあるかだけを見る（Firestore ルールと答えをそろえるため。手放した人は見回りが一覧から外す）。
              City の入場（live）だけは、第二弾をいまも持っているかを確かめる（backend/phase02/pass-holders.js） */
-          if (p.exists && (!options.live || !passHolders.isPass2(p) || await passHolders(db, { identity }).holds(f))) return true;
-        } catch (e) { /* 読めないときは「持っていない」とはせず、次を試す */ }
+          if (p.exists && (!options.live || !passHolders.isPass2(p) || await passHolders(db, { identity }).holds(f, options.trouble))) return true;
+        } catch (e) { if (options.trouble) options.trouble(); /* 読めないときは「持っていない」とはせず、次を試す */ }
       }
     }
 
@@ -142,7 +142,7 @@ function createEntitlement(deps) {
     if (identity && typeof identity.holdsOfficialPassForUid === "function") {
       try {
         if (await identity.holdsOfficialPassForUid(uid, options)) return true;
-      } catch (e) { /* 読めないときは、これまでどおりの答えを返す */ }
+      } catch (e) { if (options.trouble) options.trouble(); /* 読めないときは、これまでどおりの答えを返す */ }
     }
     return false;
   }

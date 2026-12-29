@@ -21,10 +21,10 @@
   /* 32 パスポート発行 */
   SP.def('32', 'SchoolParkパスポート発行', '入場前', [{ k: 'form', l: '発行する' }, { k: 'carry', l: 'Emu を使ったことがある方' }, { k: 'making', l: '発行中' }, { k: 'issued', l: '発行できた' }, { k: 'failed', l: '発行できなかった' }], function (st) {
     var h = '';
-    if (st === 'form') h = '<div class="stack-sm center"><h1 class="h1">パスポートを発行します</h1><p class="lead">名前を入れて、ボタンを押してください。写真は、あとからでも変えられます。</p></div>' +
-      '<div class="pp-book"><div class="pp-book-t">SCHOOLPARK PASSPORT</div><div class="pp-book-b"><img id="ppPic" class="' + (P.avatar ? 'is-own' : '') + '" src="' + (P.avatar || A + 'reizo-wave.webp') + '" alt=""><dl><dt>名前</dt><dd id="ppShow">' + (esc(P.name) || '　') + '</dd><dt>SchoolPark ID</dt><dd class="pp-wait">発行すると番号が入ります</dd></dl></div><ul><li>身分証</li><li>ウォレット</li><li>Pay</li></ul></div>' +
+    if (st === 'form') h = '<div class="stack-sm center"><h1 class="h1">パスポートを発行します</h1><p class="lead">名前を入れて、ボタンを押してください。写真は、絵を押すと選べます。あとからでも変えられます。</p></div>' +
+      '<div class="pp-book"><div class="pp-book-t">SCHOOLPARK PASSPORT</div><div class="pp-book-b"><label class="pp-pic"><input type="file" id="ppFile" accept="image/*" aria-label="写真を選ぶ"><img id="ppPic" class="' + (P.avatar ? 'is-own' : '') + '" src="' + (P.avatar || A + 'reizo-wave.webp') + '" alt=""></label><dl><dt>名前</dt><dd id="ppShow">' + (esc(P.name) || '　') + '</dd><dt>SchoolPark ID</dt><dd class="pp-wait">発行すると番号が入ります</dd></dl></div><ul><li>身分証</li><li>ウォレット</li><li>Pay</li></ul></div>' +
       '<label class="field pp-name"><span>名前（ニックネームで大丈夫です）</span><input type="text" id="ppName" maxlength="20" autocomplete="off" placeholder="例：はなこ" value="' + esc(P.name) + '" aria-describedby="ppErr"><span class="hint" id="ppErr" role="status"></span></label>' +
-      '<div class="pp-photo"><label class="btn"><input type="file" id="ppFile" accept="image/*">写真を選ぶ</label><button type="button" class="btn ghost" id="ppClear"' + (P.avatar ? '' : ' hidden') + '>冷蔵庫くんに戻す</button><span class="hint" id="ppPicErr" role="status"></span></div>' +
+      '<div class="pp-photo"><button type="button" class="btn ghost" id="ppClear"' + (P.avatar ? '' : ' hidden') + '>冷蔵庫くんに戻す</button><span class="hint" id="ppPicErr" role="status"></span></div>' +
       '<button type="button" id="ppGo" class="btn primary block pp-big" data-go="32/making">パスポートを発行する</button>' +
       '<p class="tiny center">発行すると、' + SP.link('利用規約', '30/legal') + 'と' + SP.link('プライバシーポリシー', '30/legal') + 'に同意したことになります。</p>' +
       '<hr class="divider"><p class="center small">Emu forS を使ったことがある方　' + SP.link('これまでの記録を引き継ぐ', '32/carry') + '</p>';

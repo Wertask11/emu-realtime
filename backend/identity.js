@@ -836,11 +836,12 @@ function createIdentity(deps) {
           seen[form] = true;
           const p = await db.collection(PASS_COL).doc(form).get();
           /* City の入場（live）だけは、第二弾をいまも持っているかを確かめてから */
-          if (p.exists && (!options.live || !passHolders.isPass2(p) || await passHolders(db, { identity: { readIdentity } }).holds(form))) { value = true; break outer; }
+          if (p.exists && (!options.live || !passHolders.isPass2(p) || await passHolders(db, { identity: { readIdentity } }).holds(form, options.trouble))) { value = true; break outer; }
         }
       }
     } catch (e) {
       console.warn("SchoolPark ID: 公式パスを読めませんでした:", e.message);
+      if (options.trouble) options.trouble();
       return false;   // 読めないときは「持っている」とはしない（旧判定が別に走る）
     }
     if (!options.live) passCache.set(spid, { value, expiresAt: Date.now() + PASS_CACHE_MS });

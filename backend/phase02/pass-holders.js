@@ -66,11 +66,12 @@ function passHolders(db, { identity, now = Date.now } = {}) {
     await drop(rec.wallet); tell(rec.spid); return false;
   }
   // 印のある記録が、いまも有効か
-  async function holds(key) {
+  async function holds(key, trouble) {   // trouble: 読めなかったことを知らせる（「持っていない」と分けるため）
     for (const d of (await book.where('keys', 'array-contains', low(key)).get()).docs) {
       const r = d.data(); if (!r.active) continue;
       // 読む口の無い試験用の Emu（3444）だけは、見回りの結果をそのまま使う
-      if (now() - r.checkedAtMs < FRESH_MS || (!readers.has(db) && process.env.FIRESTORE_EMULATOR_HOST) || await recheck(r)) return true;
+      if (now() - r.checkedAtMs < FRESH_MS || (!readers.has(db) && process.env.FIRESTORE_EMULATOR_HOST)) return true;
+      const still = await recheck(r); if (still) return true; if (still === null && trouble) trouble();
     }
     return false;
   }
