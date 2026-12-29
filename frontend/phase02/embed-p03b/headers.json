@@ -1,0 +1,35 @@
+{
+ "note": "Brotli 圧縮済み（.unityweb）。Content-Encoding: br を付けて配信するのが推奨。付けない場合もローダーが JavaScript で解凍する（decompressionFallback=true、ただし遅い）。キャッシュは会員判定と同じ保護の内側で no-cache（P02_03 §4）",
+ "headers": {
+  "city-app/index.html": {
+   "Content-Type": "text/html; charset=utf-8",
+   "Cache-Control": "no-cache",
+   "X-Content-Type-Options": "nosniff",
+   "Referrer-Policy": "same-origin",
+   "X-Robots-Tag": "noindex, nofollow"
+  },
+  "city-app/Build/web_city_embed.loader.js": {
+   "Content-Type": "application/javascript",
+   "Cache-Control": "no-cache",
+   "X-Content-Type-Options": "nosniff"
+  },
+  "city-app/Build/web_city_embed.framework.js.unityweb": {
+   "Content-Type": "application/javascript",
+   "Cache-Control": "no-cache",
+   "X-Content-Type-Options": "nosniff",
+   "Content-Encoding": "br"
+  },
+  "city-app/Build/web_city_embed.wasm.unityweb": {
+   "Content-Type": "application/wasm",
+   "Cache-Control": "no-cache",
+   "X-Content-Type-Options": "nosniff",
+   "Content-Encoding": "br"
+  },
+  "city-app/Build/web_city_embed.data.unityweb": {
+   "Content-Type": "application/octet-stream",
+   "Cache-Control": "no-cache",
+   "X-Content-Type-Options": "nosniff",
+   "Content-Encoding": "br"
+  }
+ }
+}

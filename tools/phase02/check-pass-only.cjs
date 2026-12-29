@@ -1,10 +1,10 @@
 'use strict';
 /* 公式パスをいま持っている人だけが Emu forS を使えること（2026-12-29 創業者の決まり）を、本物の backend/server.js と本物の画面で確かめる。
    公式パス・無料・ゲストの 3 通り。つなぐのはこの PC の試験用データベースと、Polygon の代役だけ。
-   node tools/phase02/check-pass-only.cjs pc|mobile [写真の置き場所]     PART=server|free|pass（別々に、同時に流せる。無ければ全部）
+   node tools/phase02/check-pass-only.cjs pc|mobile [写真の置き場所]     PART=server|free|pass|mid（mid＝入口は開いたが、まだ閉めていない期間。別々に、同時に流せる。無ければ全部）
       FRONT=1: 前に Vercel の代わり（本物の middleware.js）を置く */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),{fork}=require('node:child_process'),{randomBytes}=require('node:crypto');
-const mobile=process.argv[2]==='mobile',out=process.argv[3],root=path.resolve(__dirname,'../..'),PART=process.env.PART||'',port=(mobile?3530:3520)+({free:2,pass:4}[PART]||0),origin='http://localhost:'+port,backend=process.env.FRONT?port+100:port,PROJECT='demo-schoolpark-phase02';
+const mobile=process.argv[2]==='mobile',out=process.argv[3],root=path.resolve(__dirname,'../..'),PART=process.env.PART||'',port=(mobile?3530:3520)+({free:2,pass:4,mid:6}[PART]||0),origin='http://localhost:'+port,backend=process.env.FRONT?port+100:port,PROJECT='demo-schoolpark-phase02';
 process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8171';process.env.FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099';
 const {chromium}=require('playwright-core'),{initializeApp}=require('firebase-admin/app'),{getFirestore,Timestamp}=require('firebase-admin/firestore'),{getAuth}=require('firebase-admin/auth'),ethers=require('ethers');
 const app=initializeApp({projectId:PROJECT},'pass-only'),db=getFirestore(app),auth=getAuth(app);
@@ -55,8 +55,10 @@ const mounts=[...fs.readFileSync(path.join(root,'backend/server.js'),'utf8').mat
     await stop();
     // --- 2. 日時の設定
     await start({...ON,SCHOOLPARK_ENTRY_FROM:iso(3600000),SCHOOLPARK_PASS_ONLY_FROM:iso(-3600000)});r=await nav('/');assert.equal(r.status,200);assert.notEqual((await call('GET','/api/ranking',free)).error,'PASS_REQUIRED');assert.notEqual((await call('POST','/api/billing/checkout',free,{plan:'light'})).error,'SUBSCRIPTIONS_PAUSED');assert.equal((await nav('/entry/')).status,200);await stop();ok('before the opening time: nothing moves yet, nobody is closed out');
-    await start({...ON,SCHOOLPARK_PASS_ONLY_FROM:iso(12000)});r=await nav('/');assert.equal(r.status,307);assert.equal(r.to,origin+'/entry/');assert.notEqual((await call('GET','/api/ranking',free)).error,'PASS_REQUIRED');assert.equal((await call('GET','/api/schoolpark/entry-status',free)).usable,true);
-    await wait(12500);assert.equal((await call('GET','/api/ranking',free)).error,'PASS_REQUIRED');assert.equal((await call('GET','/api/schoolpark/entry-status',free)).usable,false);await stop();ok('the closing time is separate from the opening time, and works by itself');
+    await start({...ON,SCHOOLPARK_PASS_ONLY_FROM:iso(20000)});r=await nav('/');assert.equal(r.status,307);assert.equal(r.to,origin+'/entry/');assert.notEqual((await call('GET','/api/ranking',free)).error,'PASS_REQUIRED');assert.equal((await call('GET','/api/schoolpark/entry-status',free)).usable,true);
+    // 入口は開いたが、まだ閉めていない間（2027-01-01 14:12 〜 01-13 0:00）: 無料の人も入口から今の Emu を開ける。月額の新しい申し込みはもう止まっている。画面は PART=mid
+    assert.equal((await call('POST','/api/billing/checkout',free,{plan:'light'})).error,'SUBSCRIPTIONS_PAUSED');ok('between opening and closing: no pass is needed yet; the plan sale is already stopped');
+    await wait(20500);assert.equal((await call('GET','/api/ranking',free)).error,'PASS_REQUIRED');assert.equal((await call('GET','/api/schoolpark/entry-status',free)).usable,false);await stop();ok('the closing time is separate from the opening time, and works by itself');
     await start({...ON,SCHOOLPARK_ENTRY_FROM:'1月1日 14:12',SCHOOLPARK_PASS_ONLY_FROM:'2027-01-01 14:12'});assert.equal((await nav('/')).status,200);assert.notEqual((await call('GET','/api/ranking',free)).error,'PASS_REQUIRED');assert.match(err,/SCHOOLPARK_ENTRY_FROM を読めません/);assert.match(err,/SCHOOLPARK_PASS_ONLY_FROM を読めません/);await stop();ok('a time without a time zone is not guessed; the log says so');
     // --- 3. 閉めたあと: サーバー
     await start({...CLOSED,SCHOOLPARK_SUBSCRIPTIONS:'on'});assert.notEqual((await call('POST','/api/billing/checkout',free,{plan:'light'})).error,'SUBSCRIPTIONS_PAUSED');await stop();ok('one setting brings the plan sale back');
@@ -111,7 +113,14 @@ const mounts=[...fs.readFileSync(path.join(root,'backend/server.js'),'utf8').mat
     const body=()=>page.evaluate(()=>document.body.innerText),screen=async s=>{await page.waitForFunction(s=>(document.body.getAttribute('data-screen')||'').startsWith(s),s,{timeout:40000}).catch(async()=>{await shot('NG');throw Error('screen '+s+' but '+page.url()+' '+(await body()).slice(0,300));});await wait(500);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow '+s);await shot(s.replace('/','_'));};
     const open=async h=>{await page.goto('about:blank');await page.goto(origin+'/entry/?bare=1#/'+h);},signIn=async who=>{now=who;await open('08/more');await screen('08/more');await page.locator('.auth-btn',{hasText:'MetaMask'}).click();await screen('09/found');};
     const post=(p,b)=>page.evaluate(async([p,b])=>{const r=await fetch(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})});return {status:r.status,...await r.json().catch(()=>({}))};},[p,b]);
-    if(PART!=='pass'){
+    if(!PART||PART==='mid'){
+      await stop();await start({...ON,SCHOOLPARK_PASS_ONLY_FROM:iso(3600000)});
+      await signIn(free);await page.evaluate(()=>SP.goto('30/default'));await page.locator('[data-door=home]').waitFor({timeout:40000});await page.locator('.rl-door').scrollIntoViewIfNeeded();await shot('mid_door');
+      await page.locator('[data-door=home]').click();await page.waitForURL(u=>['/','/city-emu/enter'].includes(u.pathname),{timeout:60000});const other=page.locator('#yes');await Promise.race([page.waitForURL(origin+'/',{timeout:60000}),other.waitFor({timeout:60000}).then(()=>other.click())]);await page.waitForURL(u=>u.pathname==='/',{timeout:60000});
+      await page.waitForFunction(u=>window.auth?.currentUser?.uid===u&&window._chesEntered,free.uid,{timeout:90000}).catch(async()=>{await shot('NG_mid');throw Error('mid '+page.url()+' '+(await body()).slice(0,200));});await wait(3000);assert.equal(new URL(page.url()).pathname,'/');assert.equal(await page.locator('#spEntryGuard').count(),0);await shot('mid_emu');
+      ok('between opening and closing: a free person opens today\'s Emu from the entry');await stop();await start(CLOSED);
+    }
+    if(PART!=='pass'&&PART!=='mid'){
     // ゲスト
     await page.goto(origin+'/');assert.equal(new URL(page.url()).pathname,'/entry/');await shot('guest_top');await page.goto(origin+'/knowledge-lab.html');assert.equal(new URL(page.url()).pathname,'/entry/');assert.equal(await page.locator('[data-door]').count(),0);
     for(const p of ['terms','tokushoho','privacy']){await page.goto(origin+'/'+p+'.html');assert.equal(new URL(page.url()).pathname,'/'+p+'.html');}
@@ -138,7 +147,7 @@ const mounts=[...fs.readFileSync(path.join(root,'backend/server.js'),'utf8').mat
     // あとで公式パスを買った
     await db.collection('paid_users').doc(free.address).set({address:free.address,test:true});made.push(['paid_users',free.address]);await wait(16000);await signIn(free);await page.evaluate(()=>SP.goto('30/default'));await page.locator('[data-door=home]').waitFor({timeout:40000});assert.equal(await keep(),before);ok('free person who then gets a pass: same person, same records, and "Emuを開く" appears');
     }
-    if(PART!=='free'){
+    if(PART!=='free'&&PART!=='mid'){
     // 公式パス
     await signIn(pass);await page.evaluate(()=>SP.goto('30/default'));await page.locator('[data-door=home]').waitFor({timeout:40000});await page.locator('.rl-door').scrollIntoViewIfNeeded();await shot('pass_door');
     if(process.env.SLOW_LOGIN!=='1'){await page.locator('[data-door=home]').click();await page.waitForURL(u=>['/','/city-emu/enter'].includes(u.pathname),{timeout:60000});const other=page.locator('#yes');await Promise.race([page.waitForURL(origin+'/',{timeout:60000}),other.waitFor({timeout:60000}).then(()=>other.click())]);await page.waitForURL(u=>u.pathname==='/',{timeout:60000});}

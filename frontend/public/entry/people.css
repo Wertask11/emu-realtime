@@ -1,0 +1,73 @@
+/* 住民とクエスト。画像の地は paper・paper-warm（people/tokens.json）。色の変更・反転はしない */
+.pe{--paper:#fefdfc;--paper-warm:#fde7c8;--pe:var(--sp-line);color:#39281c}
+.pe .small,.pe .tiny,.pe small{color:#6c5c4d}.pe [hidden]{display:none!important}
+.pe-tabs{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--sp-ink);border-radius:var(--sp-r-sm);overflow:hidden;background:var(--paper)}
+.pe-tabs button{min-height:48px;border:0;border-left:2px solid var(--sp-ink);background:none;color:inherit;font:500 .95rem/1.3 var(--sp-head);cursor:pointer}.pe-tabs button:first-child{border-left:0}.pe-tabs [aria-current]{background:var(--sp-ink);color:#fffdf7}
+.pe-pills{display:flex;flex-wrap:wrap;gap:8px}.pe-pills button{min-height:44px;padding:4px 16px;border:2px solid var(--sp-ink);border-radius:var(--sp-r-pill);background:var(--paper);color:inherit;font:inherit;font-size:.9rem;cursor:pointer}.pe-pills [aria-pressed=true]{background:var(--sp-ink);color:#fffdf7}
+.pe button:focus-visible{outline:3px solid #2b5fb3;outline-offset:2px}.pe-tabs button:focus-visible{outline-offset:-5px}
+.pe-group{display:grid;gap:14px}.pe-group h2 small{margin-left:12px;font-size:.82rem;font-weight:400}
+.pe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px}
+.pe-card{display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;border:2px solid var(--sp-ink);border-bottom:8px solid var(--pe);border-radius:var(--sp-r-sm);background:var(--paper);color:inherit;font:inherit;cursor:pointer}
+.pe-tx{display:grid;gap:2px;padding:10px 14px 12px;border-top:1.5px solid var(--sp-line)}.pe-tx b{font:500 1.1rem/1.4 var(--sp-head)}.pe-tx span{font-size:.86rem;line-height:1.5}
+.pe-pic{width:100%;aspect-ratio:4/5;background:var(--paper);overflow:hidden;display:grid;place-items:center}.pe-pic img{display:block;width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
+/* 双子は1枚の絵に2人いるので、それぞれの側だけを見せる（切り抜きのみ） */
+.pe-left img,.pe-right img{width:auto;aspect-ratio:290/672;object-fit:cover;object-position:left}.pe-right img{object-position:right}.pe-left img,.pe-right img{clip-path:inset(4% 0 0)}
+.pe-none{background:var(--paper-warm);align-content:center;gap:6px;padding:8px;text-align:center}.pe-none b{font:500 1.2rem/1.4 var(--sp-head);overflow-wrap:anywhere}.pe-none small{font-size:.76rem}
+.pe-one{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:32px;align-items:start}.pe-one>div>.pe-pic{aspect-ratio:3/5;max-height:min(680px,84vh);border:2px solid var(--sp-ink);border-bottom:8px solid var(--pe);border-radius:var(--sp-r-sm)}.pe-alt{margin-top:12px;justify-content:center}
+.pe-quests{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pe-quest{display:grid;grid-template-columns:auto minmax(0,1fr);border:2px solid var(--sp-ink);border-left:8px solid var(--pe);border-radius:var(--sp-r-sm);background:var(--paper);overflow:hidden}.pe-quest[data-st=on]{background:#fff6e2}
+.pe-who{width:112px;padding:0;border:0;border-right:1.5px solid var(--sp-line);background:var(--paper);color:inherit;font:inherit;cursor:pointer}.pe-who .pe-pic{height:100%;aspect-ratio:auto;min-height:150px}.pe-who .pe-pic img{position:relative;max-height:210px}.pe-who .pe-none b{font-size:.86rem}
+.pe-one .pe-quest{grid-template-columns:minmax(0,1fr)}
+.pe-body{display:grid;gap:6px;padding:14px 16px;align-content:start}.pe-body h3{margin:0;font:500 1.1rem/1.5 var(--sp-head);text-wrap:balance}.pe-body p{margin:0;line-height:1.7}.pe-meta{display:flex;gap:10px;align-items:center}.pe-star{font-weight:700;color:#a8441f;letter-spacing:.04em}.pe-reward{font-size:.92rem}
+.pe-do{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.pe-do .btn{min-height:44px}.pe .btn.primary{background:#a8441f}.pe-msg:empty{display:none}
+.pe-two{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;align-items:start}
+.pe-puzzle{display:grid;grid-template-columns:1fr 1fr;gap:6px;aspect-ratio:502/470;padding:6px;border:2px solid var(--sp-ink);border-radius:var(--sp-r-sm);background:var(--paper)}
+.pe-piece{display:flex;align-items:flex-end;justify-content:center;padding:8px;background:var(--paper-warm);border:1.5px dashed #b89b6c;min-width:0}.pe-piece span{padding:2px 8px;border-radius:6px;background:rgba(254,253,252,.92);font-size:.8rem;line-height:1.5;text-align:center}
+.pe-piece.on{border:1.5px solid #f4c578;background:var(--paper) url("people/images/world/world-tree-library.webp") 0 0/200% 200%}.pe-piece.p1.on{background-position:100% 0}.pe-piece.p2.on{background-position:0 100%}.pe-piece.p3.on{background-position:100% 100%}
+.pe-uses{list-style:none;margin:0;padding:0;border:2px solid var(--sp-ink);border-radius:var(--sp-r-sm);background:var(--paper)}.pe-uses li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-top:1.5px solid var(--sp-line)}.pe-uses li:first-child{border-top:0}
+.pe-link{margin-top:12px}
+@media (max-width:860px){.pe-quests,.pe-two,.pe-one{grid-template-columns:minmax(0,1fr)}.pe-one>div>.pe-pic{aspect-ratio:4/5;max-height:56vh}}
+@media (max-width:600px){.pe-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pe-who{width:92px}.pe-tabs button{font-size:.84rem;padding:0 4px}.pe-do .btn{flex:1 1 auto}}
+
+/* City の中の小窓（?talk=1） */
+.pe-talk{min-height:100%;background:var(--paper,#fbf5e8)}.pe-talk .page{padding:16px 16px 72px;max-width:none}.pe-talk .pe-one{grid-template-columns:minmax(0,1fr);gap:14px}
+.pe-talk .pe-one>div>.pe-pic{aspect-ratio:auto;height:min(240px,30vh);max-height:none}.pe-talk .h1{font-size:1.5rem}.pe-talk .pe-tabs button{min-height:40px}
+.pe-talk .pe-close{position:sticky;bottom:12px;margin-left:auto;display:block}
+
+/* City で話しかけたとき: 下に出る吹き出し（左に顔、まん中に吹き出し、右に選ぶもの）。2026-12-21 創業者「モンハンを意識して」 */
+.pe-talk-mh,body.w-talk .pe-talk-mh{position:static;inset:auto;min-height:0;height:auto;background:transparent;overflow:visible}.pe-talk-mh .page{padding:0;max-width:none}
+.pe-mh{--pe:var(--sp-line);display:grid;grid-template-columns:150px minmax(0,1fr) minmax(200px,250px);gap:0;align-items:end;color:#2f2418}
+.pe-face{align-self:end;height:210px;overflow:hidden;margin-right:-12px;position:relative;z-index:1}.pe-face .pe-pic{height:100%;aspect-ratio:auto;background:transparent}.pe-face .pe-pic img{object-fit:cover;object-position:50% 0}.pe-face .pe-none{border:2px solid #2f2418;border-radius:12px}
+.pe-bub{position:relative;min-height:150px;padding:28px 22px 16px 28px;border:3px solid #2f2418;border-bottom-width:6px;border-radius:18px;background:#fbf5e8;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:pe-in .22s ease-out}
+.pe-name{position:absolute;top:-16px;left:20px;margin:0;padding:3px 16px;border:2px solid #2f2418;border-radius:999px;background:var(--pe);color:#fff;font:700 1rem/1.4 var(--sp-head);text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.pe-say{margin:0;font:500 1.3rem/1.6 var(--sp-head);text-wrap:balance}.pe-hello{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}.pe-hello span{font-size:1.05rem}
+.pe-card2{display:grid;gap:4px;margin-top:10px;padding:10px 14px;border:1.5px dashed #b89b6c;border-radius:10px;background:#fffdf7}.pe-card2 p{margin:0;line-height:1.6}.pe-card2 .pe-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pe-chs{list-style:none;margin:0 0 0 12px;padding:8px;display:grid;gap:6px;align-self:end;border:3px solid #2f2418;border-radius:14px;background:rgba(47,36,24,.92);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.pe-ch{position:relative;width:100%;min-height:46px;padding:8px 12px 8px 30px;border:0;border-radius:8px;background:transparent;color:#fbf5e8;font:600 1rem/1.35 var(--sp-head);text-align:left;cursor:pointer}
+.pe-ch::before{content:'';position:absolute;left:10px;top:50%;border:6px solid transparent;border-left:9px solid #f4c578;transform:translateY(-50%);opacity:0}
+.pe-ch:hover,.pe-ch:focus-visible{background:#fbf5e8;color:#2f2418;outline:none}.pe-ch:hover::before,.pe-ch:focus-visible::before{opacity:1;border-left-color:#a8441f}
+.pe-ch:focus-visible{box-shadow:0 0 0 3px #f4c578}.pe-ch.pe-go:not([disabled]){background:#a8441f;color:#fff}.pe-ch.pe-go:not([disabled]):hover,.pe-ch.pe-go:focus-visible{background:#c4582c;color:#fff}
+.pe-ch[disabled]{opacity:.55;cursor:default}.pe-chs .small{color:#fbf5e8;padding:8px 12px}
+.pe-talk-mh .pe-foot{margin:6px 0 0;text-align:right;color:#fbf5e8;text-shadow:0 1px 3px #000}
+.pe-stamp{position:absolute;right:18px;bottom:16px;padding:4px 14px;border:4px double #a8441f;border-radius:10px;color:#a8441f;font:800 1.7rem/1.2 var(--sp-head);letter-spacing:.2em;transform:rotate(-12deg);background:rgba(251,245,232,.85);pointer-events:none;animation:pe-stamp .5s cubic-bezier(.2,1.6,.4,1) both}
+.pe-stamp.ok{border-color:#1f6b45;color:#1f6b45}
+@keyframes pe-stamp{0%{transform:rotate(-12deg) scale(2.4);opacity:0}60%{opacity:1}100%{transform:rotate(-12deg) scale(1);opacity:1}}
+@keyframes pe-in{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pe-bub,.pe-stamp{animation:none}}
+@media (max-width:700px){.pe-mh{grid-template-columns:84px minmax(0,1fr)}.pe-face{height:120px}.pe-chs{grid-column:1/-1;margin:8px 0 0;grid-template-columns:1fr 1fr}.pe-chs li:last-child:nth-child(odd){grid-column:1/-1}.pe-say{font-size:1.1rem}.pe-bub{min-height:110px;padding:24px 14px 12px 18px}.pe-stamp{font-size:1.3rem;bottom:10px;right:8px}}
+
+.pe-how{margin:4px 0 0;padding:6px 10px;border-radius:8px;background:#f3ead6;font-size:.92rem;line-height:1.6}
+.pe-hint{background:#e3efe9}
+.pe-prog{margin:6px 0 0;font-weight:700}
+.pe-prog[data-ok]{color:#1f6f5c}
+/* 2026-12-25 創業者「吹き出し大きすぎる」: 一回り小さくし、City を隠さない */
+.pe-role{margin:0;font-size:.86rem;color:#6b5a45}
+@media (min-width:701px){.pe-mh{grid-template-columns:104px minmax(0,1fr) minmax(170px,200px)}.pe-face{height:146px}.pe-bub{min-height:0;padding:18px 18px 10px 22px;border-width:2px;border-bottom-width:4px;border-radius:14px}.pe-name{font-size:.9rem;padding:2px 13px}.pe-talk-mh .pe-say{font-size:1.06rem;line-height:1.45}.pe-talk-mh .pe-card2{margin-top:6px;padding:7px 11px;gap:2px;font-size:.92rem}.pe-talk-mh .pe-card2 p{line-height:1.5}.pe-talk-mh .pe-how{font-size:.88rem;padding:4px 9px}.pe-chs{padding:6px;gap:3px;border-width:2px}.pe-ch{min-height:44px;padding:6px 8px 6px 26px;font-size:.92rem}}
+@media (max-width:700px){.pe-talk-mh .pe-face{height:84px}.pe-mh{grid-template-columns:62px minmax(0,1fr)}.pe-talk-mh .pe-say{font-size:1rem;line-height:1.4}.pe-bub{min-height:0;padding:18px 12px 8px 16px;border-width:2px;border-bottom-width:4px}.pe-talk-mh .pe-card2{margin-top:5px;padding:6px 9px;gap:2px;font-size:.88rem}.pe-talk-mh .pe-card2 p{line-height:1.45}.pe-chs{padding:5px;gap:3px;border-width:2px}.pe-ch{min-height:44px;padding:5px 6px 5px 24px;font-size:.88rem}}
+.pe-line{margin:2px 0 6px;font:500 1.12rem/1.55 var(--sp-head)}
+@media (max-width:700px){.pe-line{font-size:1rem;line-height:1.45;margin-bottom:4px}}
+.pe-talk-mh .pe-line+.pe-say{font-size:.98rem;font-weight:700;color:#6b3a1f}
+.pe-talk-mh .pe-bub{position:relative}.pe-talk-mh .pe-role{position:absolute;top:3px;right:16px;font-size:.8rem}
+@media (min-width:701px){.pe-talk-mh .pe-line{font-size:1rem;line-height:1.5;margin:4px 0}}
+/* 2026-12-25: 白い地の絵を、切り抜きのように見せず、縁のある札として置く（絵は変えない） */
+.pe-talk-mh .pe-face .pe-pic{box-sizing:border-box;background:#fff;border:2px solid #2f2418;border-radius:12px}

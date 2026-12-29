@@ -12,6 +12,17 @@
       "permanent": false
     },
     {
+      "source": "/entry/",
+      "has": [
+        {
+          "type": "host",
+          "value": "schoolpark-emu.vercel.app"
+        }
+      ],
+      "destination": "https://emu-for-schoolpark.vercel.app/entry/",
+      "permanent": false
+    },
+    {
       "source": "/entry/:path*",
       "has": [
         {
@@ -86,8 +97,16 @@
       "destination": "https://emu-realtime.onrender.com/entry/"
     },
     {
+      "source": "/entry/",
+      "destination": "https://emu-realtime.onrender.com/entry/"
+    },
+    {
       "source": "/entry/:path*",
       "destination": "https://emu-realtime.onrender.com/entry/:path*"
+    },
+    {
+      "source": "/staging/",
+      "destination": "https://emu-realtime.onrender.com/staging/"
     },
     {
       "source": "/staging/:path*",
@@ -98,8 +117,16 @@
       "destination": "https://emu-realtime.onrender.com/city"
     },
     {
+      "source": "/city-app/",
+      "destination": "https://emu-realtime.onrender.com/city-app/"
+    },
+    {
       "source": "/city-app/:path*",
       "destination": "https://emu-realtime.onrender.com/city-app/:path*"
+    },
+    {
+      "source": "/city-emu/",
+      "destination": "https://emu-realtime.onrender.com/city-emu/"
     },
     {
       "source": "/city-emu/:path*",

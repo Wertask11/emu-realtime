@@ -8,7 +8,7 @@ process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8171';process.env.FIREBASE_AUTH_E
 const {chromium}=require('playwright-core'),{initializeApp}=require('firebase-admin/app'),{getFirestore,Timestamp}=require('firebase-admin/firestore'),{getAuth}=require('firebase-admin/auth'),ethers=require('ethers');
 const app=initializeApp({projectId:PROJECT},'live-entry'),db=getFirestore(app);
 let outsideAll=()=>[],last=()=>'',n=0,shots=0,server,err='';const ok=x=>{n++;console.log('OK '+x);},made=[],wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function start(on){
+async function start(on){process.env.SCHOOLPARK_ENTRY_ORIGIN=on?origin:'';
   err='';server=fork(path.join(root,'tools/phase02/emu-test/backend.cjs'),[],{cwd:path.join(root,'backend'),env:{PATH:process.env.PATH,HOME:'/nonexistent',NODE_ENV:'test',APP_ENV:'staging',FIREBASE_PROJECT_ID:PROJECT,GCLOUD_PROJECT:PROJECT,PORT:String(backend),...(on?{SCHOOLPARK_ENTRY_ORIGIN:origin}:{}),
     FIRESTORE_EMULATOR_HOST:'127.0.0.1:8171',FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:9099'},stdio:['ignore','ignore','pipe','ipc']});
   server.stderr.on('data',d=>{err+=d;});for(let i=0;i<120;i++){try{await fetch('http://127.0.0.1:'+backend+'/healthz-none');return;}catch{await wait(250);}}throw Error('server did not start '+err.slice(-500));
@@ -54,7 +54,7 @@ const status=async(u,o)=>(await fetch(origin+u,{redirect:'manual',...o})).status
     await ctx.routeWebSocket(u=>!/^(localhost|127\.0\.0\.1)$/.test(u.hostname),w=>{outside.push('WS '+w.url().split('?')[0]);w.close();});
     await ctx.exposeFunction('fixtureSign',hex=>wallet.signMessage(ethers.utils.arrayify(hex)));await ctx.exposeFunction('fixtureAddress',()=>wallet.address);
     await ctx.addInitScript(()=>{if(window===top)window.ethereum={isMetaMask:true,request:async({method,params})=>method==='personal_sign'?window.fixtureSign(params[0]):method==='eth_chainId'?'0x89':[await window.fixtureAddress()]};});
-    page=await ctx.newPage();page.setDefaultTimeout(25000);const errors=[];page.on('pageerror',x=>errors.push(x.message));const api=[];page.on('response',r=>{if(r.status()>=400&&r.url().includes('/api/'))r.text().then(t=>api.push(r.status()+' '+r.url().slice(origin.length)+' '+t.slice(0,160)),()=>{});});last=()=>api.slice(-4).join('\n');page.on('response',r=>{if(r.status()===404&&r.url().startsWith(origin))errors.push('404 '+r.url());});
+    page=await ctx.newPage();page.setDefaultTimeout(25000);const errors=[];page.on('pageerror',x=>{errors.push(x.message);if(process.env.WHERE)console.log('PAGEERROR '+page.url()+' '+String(x.stack).slice(0,400));});const api=[];page.on('response',r=>{if(r.status()>=400&&r.url().includes('/api/'))r.text().then(t=>api.push(r.status()+' '+r.url().slice(origin.length)+' '+t.slice(0,160)),()=>{});});last=()=>api.slice(-4).join('\n');page.on('response',r=>{if(r.status()===404&&r.url().startsWith(origin))errors.push('404 '+r.url());});
     const cdp=await ctx.newCDPSession(page);await cdp.send('WebAuthn.enable');await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true,hasPrf:true}});
     const shot=async x=>{if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,String(++shots).padStart(2,'0')+'_'+x+'.jpg'),type:'jpeg',quality:80});}};
     const TEST=/確認用|見本|テスト用|テスト決済|試験用|3443/;

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script>/* JSPI off (P02_03 §1) */try{if(window.WebAssembly&&WebAssembly.promising){WebAssembly.promising=undefined;WebAssembly.Suspending=undefined;if(WebAssembly.promising){delete WebAssembly.promising;delete WebAssembly.Suspending;}window.HUB_JSPI_OFF=!WebAssembly.promising;}}catch(e){}</script>
+<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<title>SchoolParkCity</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1a2e;color:#f4efe6;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+#unity-canvas{width:100%;height:100%;display:block;background:#0b1a2e;outline:none;touch-action:none}
+#hub-msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;line-height:1.8;font-size:16px}
+#hub-msg[hidden]{display:none}
+#hub-msg a{color:#f2cf91}
+#hub-load{position:fixed;left:50%;top:58%;width:220px;height:6px;margin-left:-110px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden}
+#hub-load i{display:block;height:100%;width:0;background:#f2cf91}
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="hub-msg" hidden></div>
+<div id="hub-load" hidden><i></i></div>
+<script>
+(function () {
+  // 親（/city）が同じ Origin の iframe の中でだけ起動する。直接開いた・別 Origin から埋め込まれた場合は、WebGL ローダーを読み込む前に止めて入口へ案内する
+  var ok = false;
+  try { ok = window.top !== window.self && window.parent !== window && window.parent.location.origin === window.location.origin; } catch (e) { ok = false; }
+  var msg = document.getElementById('hub-msg');
+  function show(html) { msg.innerHTML = html; msg.hidden = false; }
+  if (!ok) { show('SchoolParkCity は SchoolPark の入口から開いてください。<br><a href="/city" target="_top">SchoolPark の入口へ</a>'); return; }
+  var build = 'Build', file = 'web_city_embed';
+  var canvas = document.getElementById('unity-canvas'), load = document.getElementById('hub-load'), bar = load.firstChild;
+  var config = {
+    arguments: [],
+    dataUrl: build + '/' + file + '.data.unityweb',
+    frameworkUrl: build + '/' + file + '.framework.js.unityweb',
+    codeUrl: build + '/' + file + '.wasm.unityweb',
+    streamingAssetsUrl: 'StreamingAssets',
+    companyName: 'SchoolPark',
+    productName: 'SchoolParkCity',
+    productVersion: 'p02-embed-20261229-0926',
+    showBanner: function (m, type) { if (type === 'error') console.error('HUB_UNITY_BANNER error'); }
+  };
+  // 2026-12-26 創業者のスマホ: 回線が一瞬切れると City が開かなかった。Unity の読み込み役はやり直さないので、ここで読み直す。
+  // 受け取り済みの所までは読み飛ばして続きを渡す。連続 8 回だめなら、あきらめて知らせる
+  var net = window.fetch.bind(window), pause = function (ms) { return new Promise(function (ok) { var t = setTimeout(ok, ms); window.addEventListener('online', function () { clearTimeout(t); setTimeout(ok, 300); }, { once: true }); }); };
+  window.fetch = function (url, opt) {
+    var name = String(url && url.url || url); if (!/\.unityweb(\?|$)/.test(name)) return net(url, opt);
+    var fails = 0;
+    // 2026-12-28 創業者のスマホ「2 回目の読み込みなのに遅い」: 大きいファイルはブラウザの控えに残らないことがあるので、この端末に自分で控える。
+    // 使う前に必ずサーバーへ聞き（会員の確認もサーバーがする）、「同じもの（304）」と返ったときだけ控えを使う
+    var box = null, kept = null, first1 = true;
+    function look() { return !window.caches ? Promise.resolve() : Promise.race([caches.open('sp-city').then(function (c) { box = c; return c.match(name); }).then(function (r) { kept = r && r.headers.get('ETag') ? r : null; }), new Promise(function (ok) { setTimeout(ok, 3000); })]).catch(function () { box = kept = null; }); }
+    function ask() { if (!first1 || !kept) return net(url, opt); var h = new Headers(opt && opt.headers || {}); h.set('If-None-Match', kept.headers.get('ETag')); return net(url, Object.assign({}, opt, { headers: h })).then(function (r) { return r.status === 304 ? kept : r; }); }
+    function open() { return ask().then(function (r) { if (r.status >= 500) throw Error('HTTP_' + r.status); return r; }).catch(function (e) { if (++fails > 8) throw e; window.hubRetry = (window.hubRetry || 0) + 1; return pause(Math.min(8000, 500 * Math.pow(2, fails))).then(open); }); }
+    return look().then(open).then(function (first) {
+      first1 = false; if (first === kept) { window.hubKept = (window.hubKept || 0) + 1; return first; }
+      if (first.status !== 200 || !first.body) return first;
+      var keep = null, tg = first.headers.get('ETag');
+      if (box && tg) try { var ts = new TransformStream(), hd = new Headers({ ETag: tg }); ['Content-Type', 'Content-Length', 'Content-Encoding'].forEach(function (k) { var v = first.headers.get(k); if (v) hd.set(k, v); }); keep = ts.writable.getWriter(); keep.closed.catch(function () { }); box.put(name, new Response(ts.readable, { headers: hd })).catch(function () { keep = null; }); } catch (e) { keep = null; }
+      // 控えの書き込みが遅い・いっぱいのときは、控えをあきらめて読み込みを優先する
+      function save(b) { if (!keep) return; var w = keep; return Promise.race([w.write(b), new Promise(function (ok, no) { setTimeout(no, 4000); })]).catch(function () { if (keep === w) { keep = null; try { w.abort().catch(function () { }); } catch (e) { } } }); }
+      var rd = first.body.getReader(), sent = 0, skip = 0, tag = first.headers.get('ETag');
+      function pull(c) {
+        return rd.read().then(function (v) {
+          if (v.done) { if (skip > 0) throw Error('SHORT'); c.close(); if (keep) keep.close().catch(function () { }); return; }
+          var b = v.value; if (skip >= b.length) { skip -= b.length; return pull(c); } if (skip) { b = b.subarray(skip); skip = 0; }
+          sent += b.length; fails = 0; c.enqueue(b); return save(b);
+        }).catch(function () {
+          if (++fails > 8) { if (keep) keep.abort().catch(function () { }); throw Error('DOWNLOAD_STOPPED'); } window.hubRetry = (window.hubRetry || 0) + 1;
+          return pause(Math.min(8000, 500 * Math.pow(2, fails))).then(open).then(function (r) { if (r.status !== 200 || r.headers.get('ETag') !== tag) { fails = 99; throw Error('CHANGED'); } rd = r.body.getReader(); skip = sent; return pull(c); });
+        });
+      }
+      return new Response(new ReadableStream({ pull: pull, cancel: function () { rd.cancel(); } }), { status: 200, headers: first.headers });
+    });
+  };
+  var s = document.createElement('script');
+  s.src = build + '/' + file + '.loader.js';
+  s.onload = function () {
+    load.hidden = false;
+    createUnityInstance(canvas, config, function (p) { bar.style.width = (100 * p) + '%'; })
+      .then(function () { load.hidden = true; })
+      .catch(function () { load.hidden = true; show('City を読み込めませんでした。ページを再読み込みしてください。'); });
+  };
+  s.onerror = function () { show('City を読み込めませんでした。ページを再読み込みしてください。'); };
+  document.body.appendChild(s);
+})();
+</script>
+</body>
+</html>

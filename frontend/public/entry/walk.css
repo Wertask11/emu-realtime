@@ -1,0 +1,140 @@
+/* 通し確認用のつなぎ（Claude Design の画面は変更せず、上から重ねる） */
+#cityFrame{position:fixed;inset:0;width:100%;height:100%;border:0;visibility:hidden;background:#0b1a2e;z-index:0}
+#app{position:relative;z-index:1}
+body.w-live #cityFrame{visibility:visible}
+/* 本物の City の上: 参照画像・見本の HUD・説明札を消す。パネルが開いている間だけ City への操作を受け止める */
+body.w-live .city{background:none;pointer-events:none}
+body.w-live .city>*{pointer-events:auto}
+body.w-live .city.has-panel{pointer-events:auto}
+body.w-live .city.paused::after,body.w-live .hud-top,body.w-live .city-label,body.w-live .paused-note{display:none}
+body.w-live .city:not(.has-panel) .dock,body.w-live .city:not(.has-panel) .sample-ribbon{display:none}
+/* 入場前の署名（21）では City の部品を出さない */
+body.w-pre .hud-top,body.w-pre .dock,body.w-pre .sheet-tabs,body.w-pre .city-label,body.w-pre .paused-note{display:none!important}
+/* 確認用の画面一覧（製品の画面ではない） */
+#wBtn{position:fixed;left:0;top:50%;z-index:2000;transform:translateY(-50%);writing-mode:vertical-rl;min-height:88px;width:20px;padding:6px 0;border:0;border-radius:0 8px 8px 0;background:rgba(58,42,32,.6);color:#fbf3df;font:500 11px/20px sans-serif;letter-spacing:.06em;cursor:pointer}
+@media (max-width:760px) and (orientation:portrait){#wBtn{left:auto;right:0;border-radius:8px 0 0 8px}}
+#wList{position:fixed;inset:0;z-index:2001;display:none;background:rgba(30,24,20,.55)}
+#wList.on{display:block}
+#wList .in{position:absolute;left:0;top:0;bottom:0;width:min(380px,92vw);overflow:auto;background:#3a2a20;color:#fbf3df;padding:14px;font:14px/1.5 sans-serif}
+#wList h2{font-size:15px;margin:0 0 4px}#wList p{font-size:12px;opacity:.85;margin:0 0 10px}#wList h3{font-size:12px;opacity:.75;margin:14px 0 4px}
+#wList button{font:inherit;color:inherit;cursor:pointer}
+#wList .s{display:block;width:100%;min-height:40px;text-align:left;background:none;border:0;border-radius:6px;padding:4px 8px}
+#wList .s:hover,#wList .st:hover{background:rgba(251,243,223,.14)}
+#wList .st{background:none;border:1px solid rgba(251,243,223,.4);border-radius:14px;padding:4px 10px;margin:0 4px 6px 0;min-height:32px;font-size:12px}
+#wList .cur{background:#a8441f!important}
+#wList .x{float:right;background:#fbf3df;color:#3a2a20;border:0;border-radius:6px;min-height:40px;padding:0 14px}
+/* 実際の City の画像に差し替えたので「差し替え」の札は出さない */
+.render figcaption{display:none}
+/* しおりと説明文の重なりを避ける */
+#spStartSelect .ss-page--cont .ss-who{padding-right:84px}
+#cityFrame:focus{outline:none}
+/* 第二弾（冷蔵庫くん）の購入画面 */
+.p2-sum{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.p2-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s4)}
+@media (max-width:1000px){.p2-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){.p2-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.p2-grid .body{padding:0 10px 12px}.p2-grid .btn{padding-left:6px;padding-right:6px}}
+.p2-grid .pass-card .art{aspect-ratio:1;background:#fff}
+.p2-mini{display:flex;gap:16px;align-items:center}.p2-mini img{width:104px;height:104px;object-fit:contain;background:#fff;border:2px solid var(--sp-ink);border-radius:var(--sp-r-sm);flex:none}
+.p2-hero img{display:block;margin:0 auto;width:min(260px,64vw);aspect-ratio:1;object-fit:contain;background:#fff;border:2.5px solid var(--sp-ink);border-radius:var(--sp-r)}
+.pass-card .art .nft-img[src^="pass2/"]{background:#fff}
+/* パスポート発行・ログイン方法 */
+.pp-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.pp-three .card{display:flex;flex-direction:column;gap:6px;padding:14px}.pp-three img{width:44px;height:44px;object-fit:contain}
+@media (max-width:600px){.pp-three{grid-template-columns:minmax(0,1fr)}.pp-three .card{display:grid;grid-template-columns:44px 1fr;column-gap:12px;align-items:center}.pp-three img{grid-row:1/3}}
+.pp-card{display:flex;gap:18px;align-items:center;padding:20px;border:2.5px solid var(--sp-ink);border-radius:var(--sp-r);background:var(--sp-navy);color:#fbf3df}.pp-card *{color:inherit}.pp-card img{width:92px;height:92px;object-fit:contain;background:#fbf3df;border-radius:12px;flex:none}.pp-card .mono{font-size:.82rem;overflow-wrap:anywhere}
+.pp-way{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:10px 16px;text-align:left;border:2px solid var(--sp-ink);border-radius:var(--sp-r-sm);background:var(--sp-paper-white);color:var(--sp-ink);font:inherit;cursor:pointer}
+.pp-way .logo{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;color:#fff;font:700 1rem/1 sans-serif}.pp-way .tx{flex:1;min-width:0}.pp-way b,.pp-way small{display:block}.pp-way small{color:var(--sp-muted);line-height:1.5}.pp-way .st{flex:none;font-size:.86rem;font-weight:600}
+.pp-way.is-on{background:#e6f2dc;cursor:default}
+.pp-next{position:sticky;bottom:0;z-index:30;display:flex;gap:10px 18px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px 16px;background:var(--sp-paper-white);border-top:2.5px solid var(--sp-ink);color:var(--sp-ink);font-weight:600}
+@media (max-width:600px){.pp-next .btn{width:100%}}
+.pp-bal{display:flex;flex-direction:column;gap:4px;align-items:center;padding:18px;border:2.5px solid var(--sp-ink);border-radius:var(--sp-r);background:var(--sp-paper-white)}.pp-bal b{font-size:2rem;line-height:1.2}.pp-bal small{font-size:1rem}
+[data-screen-root]:has(.pp-next) .sample-ribbon{display:none}
+/* パスポート発行（1 画面 1 操作） */
+.pp-book{border:2.5px solid var(--sp-ink);border-radius:16px;background:var(--sp-navy);color:#fbf3df;padding:14px 18px;box-shadow:var(--sp-shadow)}
+.pp-book-t{font:600 .78rem/1.4 var(--sp-head);letter-spacing:.2em;text-align:center;color:#f6c98a}
+.pp-book-b{display:flex;gap:16px;align-items:center;margin:10px 0}.pp-book-b img{flex:none;width:88px;height:88px;object-fit:contain;background:#fbf3df;border-radius:12px}
+.pp-book-b img.is-own,.pp-card img.is-own{object-fit:cover}
+.pp-photo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:-4px}.pp-pic{position:relative;display:block;flex-shrink:0;align-self:flex-start;cursor:pointer;border-radius:12px;line-height:0}.pp-pic input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}.pp-pic::after{content:'✎';position:absolute;right:-4px;bottom:-4px;width:28px;height:28px;border-radius:50%;background:#fffaf0;color:#9b4b00;border:2px solid #3b2a20;font:16px/24px sans-serif;text-align:center;box-sizing:border-box;pointer-events:none}.pp-pic:focus-within{outline:3px solid #f0c674;outline-offset:3px}.pp-photo .hint{flex-basis:100%}.pp-photo .hint:empty,.pp-photo [hidden]{display:none}
+.pp-book dl{margin:0;min-width:0}.pp-book dt{font-size:.74rem;opacity:.8}.pp-book dd{margin:0 0 6px;font:600 1.15rem/1.4 var(--sp-head);overflow-wrap:anywhere}.pp-book dd.pp-wait{font-size:.86rem;font-weight:400;opacity:.85}
+.pp-book ul{display:flex;gap:8px;justify-content:center;margin:0;padding:0;list-style:none}.pp-book li{font-size:.8rem;border:1px solid rgba(251,243,223,.5);border-radius:99px;padding:2px 12px}
+.pp-name>span:first-child{font-size:1rem;font-weight:600}.pp-name input{font-size:1.15rem;min-height:54px}.pp-name .hint{color:#a8441f;font-weight:600;min-height:1.4em}
+.pp-big{min-height:60px;font-size:1.12rem}
+.pp-card{position:relative}.pp-stamp{position:absolute;right:12px;bottom:10px;border:2px solid #f6c98a;color:#f6c98a!important;border-radius:6px;padding:1px 10px;font-weight:700;transform:rotate(-6deg)}
+.pp-way[disabled]{background:#efe7d6;border-style:dashed;cursor:not-allowed;color:var(--sp-muted)}.pp-way[disabled] .logo{filter:grayscale(.8);opacity:.6}
+.sample-ribbon.rl-sample{font-size:.86rem;font-weight:700;padding:6px 14px;background:#a8441f;color:#fff;border-style:solid;opacity:1}
+.rl-live{border:2.5px solid var(--sp-vermilion,#c4532a)}.rl-live .row{flex-wrap:wrap}#rlWc textarea{width:100%;font-size:.74rem}
+.sp-real #wBtn{display:none}
+@media (max-width:600px){.pp-card{padding-bottom:58px}}
+
+/* 本の最後（2026-12-19 創業者指摘）: 選ぶ画面を、演出と同じ机・同じ紺の本・同じ紙にそろえる */
+#spStartSelect[data-sky],#spStartSelect,html[data-sp-time] #spStartSelect{--ss-sky:#f3e6c8;--ss-sky-ink:#3a2a20;--ss-cover:#3b58a3;--ss-gutter:rgba(58,42,32,.35);background:radial-gradient(60% 55% at 50% 52%,rgba(255,236,190,.55),rgba(120,80,40,.35) 70%,rgba(58,42,32,.55)),#f3e6c8 url("emu/ehon/common/paper-grain.webp")}
+#spStartSelect .ss-deco{display:none}
+#spStartSelect .ss-book{box-shadow:0 26px 44px -10px rgba(58,42,32,.55)}
+#spStartSelect .ss-page{background:#fbf3df url("emu/ehon/text/page-paper.webp") 0 0/300px!important}
+#spStartSelect .ss-gutter{width:2px;margin-left:-1px}
+@media (max-width:760px) and (orientation:portrait){#spStartSelect .ss-gutter{width:auto;margin-left:0;height:2px}}
+.w-light{position:fixed;inset:0;z-index:100001;background:#fffdf6;pointer-events:none;animation:wLight 1.5s ease-out .1s both}
+@keyframes wLight{to{opacity:0}}
+/* 35 パスポート（既存 Emu の本＋ウォレット・Pay） */
+.bk-desk{min-height:100vh;min-height:100dvh;background:#f3e6c8 url("emu/ehon/common/paper-grain.webp")}
+#spPassport .spp-photo{background-image:url("emu/ehon/common/reizo-happy.webp")}
+#spPassport .spp-tab{flex:1 1 auto;font-size:.82rem!important}
+#spPassport .spp-cta{width:auto;padding:8px 22px;margin:14px 0 0;cursor:pointer}#spPassport .spp-cta:disabled,#spPassport .spp-copy:disabled{opacity:.5;cursor:default}
+#spPassport #sppBody .spp-page .spp-cta{margin:14px 0 0}
+.bk-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}#spPassport .bk-acts .spp-cta{margin:0!important}#spPassport .bk-acts .spp-copy{min-height:44px;padding:8px 18px}
+.bk-msg{flex:none}.bk-msg p{margin:0;padding:10px 24px;font:500 .92rem/1.6 var(--pp-body);border-bottom:2px solid var(--pp-ink)}.bk-busy{background:#fff3cf}.bk-ok{background:#e6f0d6}.bk-ng{background:#fbe0d6;color:#8a2f12}
+.bk-doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 4px}
+.bk-doors button{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;align-items:center;text-align:left;padding:12px 14px;min-height:72px;background:#fffaf0;color:#3a2a20;border:2px solid #3a2a20;border-radius:10px 13px 9px 12px/12px 9px 13px 10px;box-shadow:3px 4px 0 rgba(58,42,32,.16);cursor:pointer;font:inherit}
+.bk-doors button:hover{background:#fbe7d2}.bk-doors img{grid-row:1/3;width:44px;height:44px;object-fit:contain}.bk-doors b{font:500 1.02rem/1.3 'Kiwi Maru',sans-serif;align-self:end}.bk-doors small{font-size:.8rem;color:#6f5a46;align-self:start}
+.pp-open{position:absolute;right:12px;top:12px;border:1.5px solid #f6c98a;background:transparent;color:#f6c98a;border-radius:99px;min-height:36px;padding:4px 14px;font:500 .82rem/1.3 'Kiwi Maru',sans-serif;cursor:pointer}.pp-open:hover{background:rgba(246,201,138,.18)}
+@media (max-width:600px){.pp-open{position:absolute;right:auto;left:20px;top:auto;bottom:8px}}
+#spPassport .bk-wallet{grid-template-columns:64px minmax(0,1fr)!important}#spPassport .bk-wallet img{width:64px;height:64px;object-fit:contain}#spPassport .bk-wallet .spp-num-main{padding-right:0}
+.bk-amt{font:500 1.3rem/1.2 var(--pp-head)}.bk-unk{color:var(--pp-muted);font-size:.88rem}.bk-gap{height:20px}
+.bk-in{display:block;margin:10px 0;font-size:.88rem;color:var(--pp-ink2)}.bk-in input,.bk-in textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;font:1rem/1.5 var(--pp-mono);background:#fff;color:var(--pp-ink);border:2px solid var(--pp-ink);border-radius:8px}
+.bk-words{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none;counter-reset:w}.bk-words li{counter-increment:w;padding:8px 10px;background:#fff;border:1.5px solid var(--pp-ink);border-radius:8px;font:600 .9rem/1.3 var(--pp-mono)}.bk-words li::before{content:counter(w) ' ';color:var(--pp-muted);font-size:.74rem}
+@media (max-width:760px){.bk-words{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bk-pay{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;margin-bottom:10px;background:var(--pp-navy);color:#fbf3df;border:2px solid var(--pp-ink);border-radius:var(--pp-r-sm)}.bk-pay b{font:500 1.7rem/1 var(--pp-head)}
+.bk-good{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:52px;padding:6px 2px;border-bottom:1.5px dashed var(--pp-line)}.bk-good>span{font-size:1.3rem}.bk-good b{font:500 .9rem/1.45 var(--pp-head)}
+.bk-where{margin:6px 0 0;font-size:.76rem;line-height:1.6;color:var(--pp-muted)}.bk-reizo{text-align:center;margin-top:16px}.bk-reizo img{width:min(180px,50%)}
+body.sp-passport-open{overflow:hidden}
+#spPassport :is(.spp-pages,.spp-page){touch-action:pan-y}html:has(body.sp-passport-open){overscroll-behavior-x:none}   /* 横に払ったとき、ブラウザの「前のページへ」にしない */
+@media (max-width:760px){#spPassport.spp-ehon .spp-title{font-size:clamp(.95rem,4.6vw,1.18rem);letter-spacing:0;white-space:nowrap}#spPassport.spp-ehon .spp-kicker{white-space:nowrap;letter-spacing:.14em}#spPassport.spp-ehon .spp-head{align-items:center;gap:12px}#spPassport.spp-ehon .spp-card.spp-lite{overflow:hidden}}   /* 題が「ト」だけ次の行に落ちていた（2026-12-28 スマホ） */
+
+.pp-dep{display:flex;gap:20px;align-items:center;background:#fff;border:2px solid var(--sp-ink);border-radius:14px;padding:16px}.pp-dep>div{min-width:0}.pp-qr{width:168px;height:168px;flex:none}.pp-adr{overflow-wrap:anywhere;margin:4px 0 10px;font-size:.92rem}
+@media (max-width:600px){.pp-dep{flex-direction:column;text-align:center}.pp-qr{width:200px;height:200px}}
+/* City の上のボタンは、City が見えていてパネルが閉じている間だけ（表示の有無は Unity の知らせに従う） */
+body:not(.w-live) #spCityHud{display:none}
+
+/* 住民に話しかけたとき: City を見せたまま、右（スマホは下）の小窓（3443 と同じ形） */
+body.w-talk #app{position:fixed;inset:16px 16px 16px auto;width:min(440px,calc(100% - 32px));overflow:auto;border:2px solid #2f2418;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);background:#fbf5e8;z-index:5;overscroll-behavior:contain}
+/* 吹き出しのときは、下の帯に出す（City は上に見えたまま。押せない所は City に通す） */
+html:has(body.w-talk.w-mh),body.w-talk.w-mh{background:transparent!important;background-image:none!important}
+body.w-talk.w-mh #app{inset:auto 0 0 0;width:min(780px,100%);margin:0 auto;max-height:100vh;padding:20px 16px 12px;border:0;border-radius:0;background:transparent;box-shadow:none}
+@media (max-width:700px){body.w-talk.w-mh #app{height:auto;max-height:100vh;padding:16px 8px 8px}}
+@media (max-height:520px) and (orientation:landscape){body.w-talk.w-mh #app{inset:auto 0 0 0;width:100%;height:auto;max-height:86vh;border:0}}
+@media (max-width:700px){body.w-talk #app{inset:auto 0 0 0;width:100%;height:min(64vh,560px);border-radius:16px 16px 0 0;border-width:2px 0 0}}
+@media (max-height:520px) and (orientation:landscape){body.w-talk #app{inset:8px 8px 8px auto;width:min(380px,50%);height:auto;border-radius:12px;border-width:2px}}
+/* ログインの丸い絵が、PC の低い画面で上に切れないように（2026-12-24 Muse の指摘） */
+@media (min-width:601px){.auth-card{margin-top:calc(72px + env(safe-area-inset-top))}}
+/* メールで登録していた方への案内（2026-12-26） */
+.mail-old{border:1.5px dashed #b98d5b;border-radius:14px;padding:0 14px}
+.mail-old summary{min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:700;font-size:14px;list-style:none}
+.mail-old summary::-webkit-details-marker{display:none}
+.mail-old summary::after{content:'＋';margin-left:6px}.mail-old[open] summary::after{content:'−'}
+.mail-old .btn{margin:10px 0 14px}
+
+/* 2026-12-26 創業者のスマホで見つかったずれ */
+.pass-card .art:has(.nft-img) .ph{visibility:hidden}   /* 絵の後ろに「読み込めませんでした」の札が見えていた。絵が読めないときは img が消えて札が出る */
+.pass-card h1,.pass-card h2,.detail-grid .h1,.detail-grid h1,.pp-way b{word-break:auto-phrase}
+@media (max-width:430px){.tabs{flex-wrap:nowrap;gap:4px}.tab{flex:1 1 auto;padding:8px 4px;font-size:.8rem;letter-spacing:0;white-space:nowrap}.pp-way b{font-size:.95rem;letter-spacing:0}}
+/* ♪ 効果音 */
+.snd-note{position:relative;flex:none;width:44px;height:44px;padding:0;border:2px solid var(--sp-ink);border-radius:50%;background:var(--sp-card);color:var(--sp-ink);font:700 20px/1 system-ui,sans-serif;cursor:pointer}
+.snd-note[aria-pressed=false]{color:#8b7f72}.snd-note[aria-pressed=false]::after{content:"";position:absolute;left:8px;right:8px;top:50%;height:2.5px;margin-top:-1px;border-radius:2px;background:#a8441f;transform:rotate(-45deg)}
+.snd-note.is-fixed{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:100002}.snd-note[hidden]{display:none}
+.snd-note:focus-visible{outline:3px solid #d9a441;outline-offset:2px}
+
+/* 2026-12-27 創業者「パスポートもこんな感じね」: City の中では、City を後ろに見せたまま本だけを出す（ぼかしと暗さは City の側） */
+html.in-city:has(body.sp-passport-open),html.in-city body.sp-passport-open,html.in-city body.sp-passport-open :is(#app,.bk-desk){background:transparent!important}html.in-city body.sp-passport-open::before,html.in-city body.sp-passport-open::after{display:none!important}html.in-city #spPassport.spp-ehon .spp-veil{background:transparent}
+/* 証明の画面（今の Emu のパスポート）を入口の上に重ねる */
+.rl-door-frame{position:fixed;inset:0;z-index:2000;background:rgba(251,245,233,.94);display:grid;place-content:center;justify-items:center;gap:14px}
+.rl-door-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;visibility:hidden}
+.rl-door-frame.is-open iframe{visibility:visible}

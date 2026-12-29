@@ -273,6 +273,6 @@ test('知恵ライブラリなどで開けなかったとき：上限のせい�
   assert.equal(n.els.spAccessScreen.style.display, 'flex');
   assert.equal(n.els.spAccessTitle.textContent, 'Emu forSを開けませんでした');
   assert.equal(n.els.spAccessEyebrow.textContent, 'EMU FORS');
-  assert.ok(INDEX.indexOf('Emu forSは一般公開中です。') > 0);
+  assert.ok(INDEX.indexOf('Emu forSはSchoolPark公式パスをお持ちの方が使えます。') > 0);
   assert.ok(INDEX.indexOf('>SchoolParkは一般公開中です。') < 0);
 });

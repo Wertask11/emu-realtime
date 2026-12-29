@@ -1,0 +1,123 @@
+/* 起動画面。既存の Emu（2026-12-08 の main、index.html の宇宙ロゴ画面）の写し。時間で変わる空もそのまま */
+/* ── 宇宙ロゴ画面 ── */
+#logoScreen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  /* スマホは 100vh がアドレスバーを隠したときの高さになり、出ているあいだは画面より長い。
+     はみ出した分だけロゴが上下にずれるので、いま見えている高さ（dvh）にそろえる。 */
+  height: 100dvh;
+  background: radial-gradient(ellipse at 50% 40%, #0d1b3e 0%, #050a1a 55%, #000008 100%);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+/* 星 canvas */
+#logoStarCanvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ロゴ フェードイン（カクつき解消） */
+@keyframes logoReveal {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.logo-wordmark-wrap {
+  position: relative;
+  z-index: 1;
+  width: min(80vw, 300px);
+  line-height: 0;
+}
+#logoImg {
+  display: block;
+  width: 100%;
+  height: auto;
+  opacity: 0;              /* 読み込み前は非表示 */
+  will-change: opacity, transform;
+  filter: drop-shadow(0 0 24px rgba(180,200,255,0.25))
+          drop-shadow(0 0 6px rgba(255,255,255,0.12));
+}
+#logoImg.loaded {
+  animation: logoReveal 0.9s cubic-bezier(0.22,1,0.36,1) forwards;
+}
+
+/* TAP テキスト */
+@keyframes tapBlink {
+  0%,49.99%  { opacity: 0.9; }
+  50%,100%   { opacity: 0.2; }
+}
+.tap-to-start-text {
+  position: relative;
+  z-index: 1;
+  margin-top: 32px;
+  font-size: 12px;
+  letter-spacing: 0.28em;
+  color: rgba(160,190,255,0.75);
+  font-family: 'Inter', sans-serif;
+  animation: tapBlink 2.2s ease-in-out infinite;
+  user-select: none;
+  text-transform: uppercase;
+}
+
+/* ── 朝・昼の起動画面（11/6。Claude Design の指示書 design_handoff_schoolpark_splash から）──
+   朝 4:00–9:59 / 昼 10:00–15:59 / 夜 16:00–3:59（今までの宇宙）。端末の時刻で、開いたときに1回だけ決める（11/6 オーナーから）。
+   ?splash=morning|day|night で確かめられる。ロゴは指示書どおりに描いた画像（logo-morning/day-640.webp）。 */
+#logoScreen .sp-sky { position:absolute; inset:0; overflow:hidden; pointer-events:none; display:none; }
+#logoScreen.sp-splash-morning .sp-sky-morning,
+#logoScreen.sp-splash-day .sp-sky-day { display:block; }
+#logoScreen.sp-splash-morning #logoStarCanvas,
+#logoScreen.sp-splash-day #logoStarCanvas { display:none; }
+#logoScreen.sp-splash-morning { background:linear-gradient(180deg,#141c45 0%,#2c3266 30%,#6a5a8f 56%,#c9858a 76%,#f4b98e 90%,#ffd9a8 100%); }
+#logoScreen.sp-splash-day { background:linear-gradient(180deg,#5aa8e6 0%,#8cc6f0 40%,#c4e3f8 75%,#e8f5fd 100%); }
+.sp-sky-morning .sp-horizon { position:absolute; left:50%; bottom:-420px; width:1400px; height:700px; margin-left:-700px; border-radius:50%;
+  background:radial-gradient(ellipse,rgba(255,236,196,.85) 0%,rgba(255,200,150,.35) 40%,transparent 70%); }
+.sp-sky-morning .sp-horizon-breathe { position:absolute; left:50%; bottom:-260px; width:1100px; height:420px; margin-left:-550px; border-radius:50%;
+  background:radial-gradient(ellipse,rgba(255,240,210,.7) 0%,transparent 70%); animation:spSplashBreathe 9s ease-in-out infinite; }
+.sp-sky-morning .sp-star { position:absolute; border-radius:50%; background:#fff; opacity:var(--o); animation:spSplashTw var(--t) ease-in-out infinite; }
+.sp-sky-morning .sp-shoot { position:absolute; left:120px; top:60px; width:130px; height:1.5px; opacity:0;
+  background:linear-gradient(90deg,transparent,#fff); animation:spSplashShoot 11s linear 2s infinite; }
+.sp-sky-day .sp-sun { position:absolute; right:-180px; top:-220px; width:620px; height:620px; border-radius:50%;
+  background:radial-gradient(circle,rgba(255,253,240,.95) 0%,rgba(255,250,225,.5) 25%,transparent 65%); }
+.sp-sky-day .sp-sun-pulse { position:absolute; right:-120px; top:-160px; width:500px; height:500px; border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,248,.9) 0%,transparent 60%); animation:spSplashPulse 6s ease-in-out infinite; }
+.sp-sky-day .sp-cloud { position:absolute; left:0; border-radius:50%; filter:blur(4px); transform:translateX(-520px);
+  background:radial-gradient(ellipse at 50% 60%,rgba(255,255,255,var(--a)) 0%,rgba(255,255,255,calc(var(--a) * .6)) 35%,transparent 70%);
+  animation:spSplashDrift var(--d) linear infinite; }
+#logoScreen.sp-splash-morning #logoImg,
+#logoScreen.sp-splash-day #logoImg { filter:none; }
+#logoScreen.sp-splash-morning #logoImg { box-shadow:0 0 60px rgba(255,214,176,.55),0 0 0 1px rgba(255,255,255,.08); }
+#logoScreen.sp-splash-day #logoImg { box-shadow:0 0 50px rgba(255,255,255,.8),0 18px 44px rgba(18,48,92,.18); }
+#logoScreen.sp-splash-morning .tap-to-start-text,
+#logoScreen.sp-splash-day .tap-to-start-text { margin-top:30px; font-family:'Noto Sans JP',sans-serif; font-size:14px; letter-spacing:.32em;
+  animation:spSplashTap 3.2s ease-in-out infinite; }
+#logoScreen.sp-splash-morning .tap-to-start-text { color:#fff7ea; }
+#logoScreen.sp-splash-day .tap-to-start-text { color:#12305c; }
+@keyframes spSplashTw { 0%,100% { opacity:var(--o); } 50% { opacity:calc(var(--o) * .2); } }
+@keyframes spSplashShoot { 0% { transform:translate(0,0) rotate(18deg); opacity:0; } 2% { opacity:.9; }
+  9% { transform:translate(420px,136px) rotate(18deg); opacity:0; } 100% { transform:translate(420px,136px) rotate(18deg); opacity:0; } }
+@keyframes spSplashBreathe { 0%,100% { opacity:.75; transform:scale(1); } 50% { opacity:1; transform:scale(1.06); } }
+@keyframes spSplashDrift { from { transform:translateX(-520px); } to { transform:translateX(calc(100vw + 520px)); } }
+@keyframes spSplashPulse { 0%,100% { opacity:.8; } 50% { opacity:1; } }
+@keyframes spSplashTap { 0%,100% { opacity:.55; } 50% { opacity:1; } }
+@media (prefers-reduced-motion: reduce) {
+  #logoScreen .sp-sky *,
+  #logoScreen.sp-splash-morning .tap-to-start-text,
+  #logoScreen.sp-splash-day .tap-to-start-text { animation:none !important; }
+  #logoScreen .sp-sky-morning .sp-shoot { display:none; }
+}
+
+#logoScreen { position: fixed; inset: 0; width: 100%; }
+#logoScreen:focus-visible { outline: 3px solid #f6c98a; outline-offset: -6px; }
+/* ログイン画面の空も、既存と同じ時間帯にそろえる（既存の #walletScreen の背景） */
+html[data-sp-time="morning"] .auth-scene { background:linear-gradient(180deg,#141c45 0%,#2c3266 30%,#6a5a8f 56%,#c9858a 76%,#f4b98e 90%,#ffd9a8 100%); }
+html[data-sp-time="day"] .auth-scene { background:linear-gradient(180deg,#5aa8e6 0%,#8cc6f0 40%,#c4e3f8 75%,#e8f5fd 100%); }
+html[data-sp-time="day"] .auth-scene .stars { display:none; }
+html[data-sp-time="night"] .auth-scene { background:radial-gradient(ellipse 70% 60% at 50% 45%,#1b2754 0%,#111a3a 55%,#0a1026 100%); }
+/* 「視差効果を減らす」の人にもロゴの絵を出す（入口の app.css が動きを全部止めるため、現れる動きの代わりに直接見せる） */
+@media (prefers-reduced-motion: reduce) { #logoImg.loaded { opacity:1; } }
+html.reduce-motion #logoImg.loaded { opacity:1; }
