@@ -72,7 +72,7 @@
 
   /* ===== 03 公式パス一覧 ===== */
   // 値の出どころを札で示す：verified＝確認日時つき／founder＝創業者申告・未確認／undecided＝未決定
-  const srcChip = (src) => src === 'hexa' ? chip('info', '2026-12-24 HEXA で確認') : src === 'decision' ? chip('info', `創業者決裁 ${SP.PASS_SOURCES.decisionAt}`) : src === 'founder-checked' ? chip('info', `OpenSea 保有者一覧で確認（創業者・${SP.PASS_SOURCES.decisionAt}）`) : src === 'verified' ? chip('info', `${SP.checked()}・最新は販売元で`) : src === 'undecided' ? chip('unk', '確定後に表示') : chip('unk', '創業者申告・販売元で未確認');
+  const srcChip = (src) => src === 'hexa' ? chip('info', '2026-12-24 HEXA で確認') : src === 'decision' ? chip('info', `創業者決裁 ${SP.PASS_SOURCES.decisionAt}`) : src === 'founder-checked' ? chip('info', `OpenSea 保有者一覧で確認（創業者・${SP.PASS_SOURCES.decisionAt}）`) : src === 'verified' ? chip('info', `${SP.checked()}・最新は販売元で`) : src === 'undecided' ? chip('unk', '確定後に表示') : chip('info', '運営で確認・最新は販売元で');
   const priceHtml = (p) => p.price == null ? `<p class="price tbd">価格未決定 ${srcChip('undecided')}</p>`
     : `<p class="price">${yen(p.price)}<small>円${p.priceSrc === 'verified' ? '（税込）' : ''}</small></p><div>${srcChip(p.priceSrc)}</div>`;
   const stockHtml = (p) => p.stockSrc === 'verified' ? `<span><b class="num">${p.stockText}</b></span>`
@@ -80,7 +80,7 @@
     : `<span>残り <b class="num">${p.stock}</b> 枚</span>`;
   const art = (p, sold) => {
     const img = p.img || (p.items && p.items[0] && p.items[0].img);
-    return `<div class="art"><span class="ph">${img ? '公式画像を読み込めませんでした<br>（HEXA の画像を直接表示）' : '公式NFT画像<br>（販売元から取得できていません）'}</span>${img ? SP.nftImg(img, p.name) : ''}<span class="series">${chip('plain', p.series, 'lg')}</span>${sold ? '<span class="sold-band">SOLD OUT</span>' : ''}</div>`;
+    return `<div class="art"><span class="ph">${img ? '公式画像を読み込めませんでした' : '公式NFT画像<br>（販売元から取得できていません）'}</span>${img ? SP.nftImg(img, p.name) : ''}<span class="series">${chip('plain', p.series, 'lg')}</span>${sold ? '<span class="sold-band">SOLD OUT</span>' : ''}</div>`;
   };
   const passCard = (p, st) => {
     const sold = st === 'soldout' && p.k === 'p1';
@@ -96,7 +96,7 @@
       </div></article>`;
   };
   SP.def('03', '公式パス一覧', '公式パス', [
-    { k: 'default', l: '一覧（確認日時つき・申告値の区別）' },
+    { k: 'default', l: '一覧' },
     { k: 'checking', l: '残数を確認中' },
     { k: 'soldout', l: '売り切れを含む' },
     { k: 'error', l: '取得失敗' }
@@ -115,8 +115,8 @@
   SP.def('04', '公式パス詳細', '公式パス', [
     { k: 'p1', l: '第一弾（HEXA・2,000円税込・個別5件）' },
     { k: 'p2', l: '第二弾（2,000円・販売方法は準備中）' },
-    { k: 'p3', l: '第三弾（HEXA Duo Soles・申告3,000円）' },
-    { k: 'p3x', l: '第三弾 限定（HEXA Duo Soles・申告10,000円）' },
+    { k: 'p3', l: '第三弾（HEXA・3,000円）' },
+    { k: 'p3x', l: '第三弾 限定（HEXA・10,000円）' },
     { k: 'soldout', l: '売り切れ' },
     { k: 'unverified', l: '販売ページ未確認（購入ボタン停止）' }
   ], (st) => {
@@ -128,19 +128,19 @@
     else if (st === 'unverified') buy = `${status('warn', '販売ページを確認中のため、いまは購入へ進めません', '販売元の最新の状況が取得できるまで、ボタンは使えません。')}<button class="btn block" disabled>販売元で購入する（確認中）</button>`;
     else if (p.k === 'p1') buy = `${status('info', '下の5件から1つ選んで、HEXA で購入します', `${SP.PASS_SOURCES.checkedAt} の確認では、5件とも販売中でした。`)}`;
     else if (p.k === 'p2') buy = `${status('info', '価格は1枚 2,000円です。販売方法は準備中です', `いまは購入の受付をしていません。販売方法（OpenSea での出品・運営からの直接販売など）が決まり次第お知らせします。現在 OpenSea に固定価格の出品はありません（${SP.checked()}）。`)}<button class="btn block" disabled>購入する（販売方法を準備中）</button>${btn('OpenSea のコレクションを見る', '05/p2', 'block')}<span class="btn-note">外部サイトへ移動します。見るだけで、購入はできません</span>`;
-    else if (p.nameSrc === 'hexa') buy = `${status('info', 'HEXA の販売ページで購入します', '名前・画像・価格は 2026-12-24 に HEXA の販売ページで確認しました。残りの枚数は運営の申告です。')}${btn('HEXA の販売ページへ', '05/' + p.k, 'primary block')}<span class="btn-note">外部サイトへ移動します（次の画面で注意事項を確認）</span>`;
+    else if (p.nameSrc === 'hexa') buy = `${status('info', 'HEXA の販売ページで購入します', '名前・画像・価格は 2026-12-24 に HEXA の販売ページで確認しました。残りの枚数は変わることがあります。')}${btn('HEXA の販売ページへ', '05/' + p.k, 'primary block')}<span class="btn-note">外部サイトへ移動します（次の画面で注意事項を確認）</span>`;
     else buy = `${status('unk', '販売元の商品情報をまだ取得できていません', 'Duo Soles の商品一覧から、商品名・画像・価格・個別の販売ページ・販売状況を照合中です。価格と枚数は運営の申告です。')}${btn('HEXA の Duo Soles 一覧へ', '05/p3', 'primary block')}<span class="btn-note">外部サイトへ移動します（次の画面で注意事項を確認）</span>`;
     const facts = p.k === 'p1' ? [
         ['商品名', p.name], ['発行者', p.issuer], ['販売元', `<span class="seller"><i>H</i>HEXA</span>`],
         ['価格', `${yen(p.price)}円 ${p.priceNote} ${chip('info', SP.checked())}`], ['販売状況', `${st === 'soldout' ? chip('off', '売り切れ') : p.stockText} ${chip('info', SP.checked())}`],
         ['ネットワーク・規格', `${p.chain}・${p.standard}`], ['発行方式', p.mint], ['コントラクト', `<span class="mono" style="font-size:.8rem">${p.contractName} ${p.contract.slice(0, 6)}…${p.contract.slice(-4)}</span>`],
-        ['支払い方法', `販売元の表示に従う ${chip('unk', '販売ページに記載なし')}`], ['ガス代', `運営負担の方針 ${chip('unk', '負担方法を確認中')}`]]
+        ['支払い方法', 'HEXA の画面でご確認ください'], ['手数料', 'HEXA が定める手数料がかかる場合があります']]
       : p.k === 'p2' ? [
         ['コレクション', p.name], ['販売元', `<span class="seller"><i>O</i>OpenSea（公式コレクション）</span>`], ['価格', `1枚 2,000円 ${srcChip('decision')}`], ['販売方法', chip('unk', '保留・準備中')],
         ['アイテム数・保有者数', `${p.total} 件・${p.holders} 人 ${chip('info', SP.checked())}`], ['出品', `${p.stockText} ${chip('info', SP.checked())}`],
         ['運営保有', `${p.stock} 枚 ${srcChip('founder-checked')}`], ['運営保有候補ウォレット', `<span class="mono" style="font-size:.78rem">${p.opsWallet.slice(0, 6)}…${p.opsWallet.slice(-4)}</span> ${chip('unk', '署名権限は別途確認')}`], ['手数料', `${p.fee} ${chip('info', SP.checked())}`],
         ['ネットワーク・規格', `${p.chain}・${p.standard}`], ['コントラクト', `<span class="mono" style="font-size:.8rem">${p.contract.slice(0, 6)}…${p.contract.slice(-4)}</span>`], ['ガス代', `運営負担の方針 ${chip('unk', '負担方法を確認中')}`]]
-      : p.nameSrc === 'hexa' ? [['商品名', p.name], ['販売元', `<span class="seller"><i>H</i>HEXA</span>`], ['価格', `${yen(p.price)}円 ${chip('info', '2026-12-24 HEXA で確認')}`], ['残数', `${p.stock} 枚 ${chip('unk', '創業者申告・未確認')}`], ['ガス代', `運営負担の方針 ${chip('unk', '負担方法を確認中')}`]]
+      : p.nameSrc === 'hexa' ? [['商品名', p.name], ['販売元', `<span class="seller"><i>H</i>HEXA</span>`], ['価格', `${yen(p.price)}円 ${chip('info', '2026-12-24 HEXA で確認')}`], ['残数', `${p.stock} 枚 ${srcChip('founder')}`], ['手数料', 'HEXA が定める手数料がかかる場合があります']]
       : [['シリーズ', 'Duo Soles（HEXA の商品一覧）'], ['商品名・発行者・画像', chip('unk', '未取得')], ['販売元', `<span class="seller"><i>H</i>HEXA</span>`],
         ['価格', `${yen(p.price)}円 ${chip('unk', '創業者申告・未確認')}`], ['残数', `${p.stock} 枚 ${chip('unk', '創業者申告・未確認')}`], ['個別の販売ページ', chip('unk', '未取得')], ['ガス代', `運営負担の方針 ${chip('unk', '負担方法を確認中')}`]];
     const p1Items = p.k === 'p1' && st !== 'unverified' ? `<section class="stack"><div class="row between"><h2 class="h2">個別の販売ページ（${p.items.length}件）</h2>${chip('info', SP.checked() + '・最新は販売元で')}</div>
@@ -153,7 +153,7 @@
     const p2Items = p.k === 'p2' ? `<section class="card stack-sm"><div class="row between"><h2 class="h3">コレクションのアイテム（${p.items.length}件・すべて未出品）</h2>${chip('info', SP.checked())}</div>
         <p class="small">商品名と Token ID は OpenSea の公開ページの表示です。画像は取得できていません。どれを運営が保有しているかは未確認です。</p>
         <ul class="item-list">${p.items.map(it => `<li><span class="num">#${it.id}</span><a href="${p.itemUrl(it.id)}" target="_blank" rel="noopener noreferrer">${it.name} ↗</a>${chip('plain', '未出品')}</li>`).join('')}</ul></section>` : '';
-    const rightsResale = p.resale ? `譲渡・売買：HEXA の販売ページに「転売禁止」の記載あり（${SP.checked()}）。返却などの扱いは規約と照合中` : '譲渡・売買の扱い：規約・販売条件を照合中（ここでは断定しません）';
+    const rightsResale = '譲渡・売買・転売はできません（利用規約 第5条3項）';
     return page(`<div class="stack-lg">${tabs}
       <div class="detail-grid">
         <div class="card pass-card" style="padding:0">${art(p, st === 'soldout')}</div>
@@ -169,7 +169,7 @@
         <section class="card stack-sm"><h2 class="h3">このパスでできること</h2><ul class="rule-list">
           <li class="yes">保有が確認できる間、SchoolParkCity に入場できます</li>
           <li class="yes">Passport・Wallet・Pay と会員機能を使えます</li>
-          <li>そのほかの特典・期間：現行の規約と販売条件を照合中 ${chip('unk', 'TBD')}</li>
+          <li>くわしい条件は、${link('利用規約・特定商取引法に基づく表記', '30/legal')}をご覧ください</li>
           <li>${rightsResale}</li>${p.note2 ? `<li>${p.note2}</li>` : ''}</ul></section>
         <section class="card stack-sm"><h2 class="h3">購入したあとの流れ</h2>
           ${SP.timeline([['', '販売元で購入', `${p.seller} のアカウント・受け取り先が必要です`], ['', 'NFTを受け取る', p.k === 'p1' ? 'Lazy Minting のため、購入時に発行されます' : '販売元の手続きが終わるまで待ちます'], ['', 'SchoolPark にログイン', '受け取ったウォレット／販売元の記録とつなぎます'], ['', '保有を確認', '確認できたら City へ入場できます']])}</section>
@@ -213,7 +213,7 @@
           <li>NFTを受け取る先（${p.seller === 'HEXA' ? 'HEXA の受け取り方法は販売元の案内に従う' : 'ご自身で管理するウォレット'}）</li>
           ${p.k === 'p2' ? '<li>現在 OpenSea に固定価格の出品はありません（コレクションを見るだけ）。クリエイター手数料 4%</li>' : ''}
           <li>受け取った先は、あとで SchoolPark とつなぎます</li></ul></div>
-        ${callout('tbd', 'ガス代は運営負担の方針ですが、外部サイトでの負担方法は確認中です。販売元の画面に表示される金額をご確認ください。')}
+        ${callout('tbd', '販売元が定める手数料がかかる場合があります。お支払いの前に、販売元の画面に表示される金額をご確認ください。')}
         <div class="modal-foot">${btn('やめる', '04/' + p.k, 'ghost')}<a class="btn primary" href="${url}" target="_blank" rel="noopener noreferrer" data-go="05/returned">${p.seller} を開く ↗</a></div>
         <p class="tiny">販売元のページは新しいタブで開きます。手続き後、この画面へ戻って保有を確認してください。</p>
       </div></div>${SP.ribbon()}</div>`;

@@ -25,7 +25,7 @@
     var pr = c.querySelector('.price'); if (pr && pr.nextElementSibling) pr.nextElementSibling.remove();
     c.querySelector('[data-go]').textContent = '冷蔵庫くんを選ぶ';
     var lead = t.content.querySelector('.lead'); if (lead) lead.textContent = '公式パスはすでに発行されたNFTです。第二弾は SchoolPark から直接購入できます。第一弾と第三弾は HEXA で購入し、あとで SchoolParkパスポートに紐付けます。';
-    var co = t.content.querySelector('.callout.tbd div'); if (co) co.innerHTML = '<b>販売状況は変わります</b>：第一弾は ' + SP.PASS_SOURCES.checkedAt + ' に販売元のページで確認した内容です。第三弾の価格と残数は運営の申告です。購入の直前に、もう一度お確かめください。';
+    var co = t.content.querySelector('.callout.tbd div'); if (co) co.innerHTML = '<b>販売状況は変わります</b>：第一弾は ' + SP.PASS_SOURCES.checkedAt + '、第三弾は 2026-12-24 に、販売元のページで確認した内容です。残りの枚数は変わることがあります。購入の直前に、もう一度お確かめください。';
     return t.innerHTML;
   });
 

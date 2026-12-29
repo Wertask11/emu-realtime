@@ -15,7 +15,7 @@ SP.PASS_SOURCES = {
       name: 'School park『Emu』NFTｓ', issuer: 'LLC.DAO School Park',
       price: 2000, priceNote: '税込（うち消費税182円）', priceSrc: 'verified',
       stock: 5, stockSrc: 'verified', stockText: '販売中 5件',
-      chain: 'Polygon', standard: 'ERC721準拠', mint: 'Lazy Minting（Token ID は購入時に決定・表示は #X(TBD)）',
+      chain: 'Polygon', standard: 'ERC721準拠', mint: '購入したときに発行されます（番号もそのときに決まります）',
       contract: '0xC333F84fd2FD86760e7dC5a288b7a9D4128F2Dab', contractName: 'HEXA NFT MATIC',
       resale: '販売ページに「転売禁止」の記載あり', note2: '販売ページに「保有者限定袋とじメッセージあり」の記載',
       payment: null, sellerPage: 'https://nft.hexanft.com/users/N2IgWc7ul2vOsQ',
