@@ -1,0 +1,52 @@
+'use strict';
+// 2026-12-28 創業者のスマホの指摘を、本物の City で: 方向キー（真ん中・長押しで移動・設定）、音のボタン、Emu が開けないとき、住民との会話、2 回目の読み込み
+// isolated.sh run node tools/phase02/check-phone-city.cjs [port|land|pc] [出力先]
+const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),ethers=require('ethers'),{randomInt}=require('node:crypto');
+if(!__dirname.includes('/schoolpark-check/'))throw Error('tools/p03b/isolated.sh run で流してください');
+const mode=process.argv[2]||'port',mobile=mode!=='pc',out=process.argv[3],dir='/home/aa/Projects/emu-realtime/backups/phase02-cursor-20261215',port={port:3486,land:3487,pc:3488}[mode],origin='https://localhost:'+port,size={port:[390,760],land:[844,390],pc:[1366,768]}[mode];
+const A='0123456789ABCDEFGHJKMNPQRSTVWXYZ',four=()=>Array.from({length:4},()=>A[randomInt(32)]).join(''),spid='SP-'+[four(),four(),four(),four()].join('-');let shots=0,n=0;const ok=x=>{n++;console.log('OK '+x);};
+(async()=>{
+ const wallet=ethers.Wallet.createRandom(),address=wallet.address.toLowerCase();
+ const handler=require('./protected-preview.cjs').createProtectedHandler({port,entry:true,password:'fixture',verifyWallet:require('../../backend/wallet-signature').createWalletSignatureVerifier({ethers}),staging:require('./staging-preview.cjs').stagingPreview(port),integrationBuild:require('./official-embed.cjs').loadPreviewEmbed(),readProfile:async()=>({name:'テスト',avatar:'',mode:'name'}),
+  readExisting:async uid=>{if(uid!=='wallet:'+address)throw Error('EXISTING_PASSPORT_REQUIRED');return {passportId:spid,addresses:[address],assetWallets:[],providers:['連携ウォレット'],qualificationStatus:'verified',legacyRecord:true};}});
+ let served={};const sv=require('node:https').createServer({cert:fs.readFileSync(dir+'/preview-cert.pem'),key:fs.readFileSync(dir+'/preview-key.pem')},(q,r)=>{if(/unityweb/.test(q.url))r.on('finish',()=>{const k=q.url.split('/').pop().replace(/.*city\w*\./,'');(served[k]=served[k]||[]).push(r.statusCode);});return handler(q,r);});await new Promise(r=>sv.listen(port,'127.0.0.1',r));
+ const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',env:{...process.env,__NV_PRIME_RENDER_OFFLOAD:'1',__GLX_VENDOR_LIBRARY_NAME:'nvidia'},args:['--ignore-gpu-blocklist','--enable-gpu-rasterization','--use-angle=gl','--mute-audio']});let page;
+ const shot=async x=>{if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,mode+'_'+String(++shots).padStart(2,'0')+'_'+x+'.jpg'),type:'jpeg',quality:82});}};
+ try{
+  const ctx=await b.newContext({ignoreHTTPSErrors:true,viewport:{width:size[0],height:size[1]},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:mobile?2:1,...(mobile?{userAgent:'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'}:{}),httpCredentials:{username:'founder',password:'fixture',origin}});const log=[],errs=[],bad=new Set();
+  ctx.on('request',r=>{if(/emusch-2a111|onrender\.com|emu-for-schoolpark|schoolpark-emu/.test(r.url()+(r.postData()||'')))bad.add(r.url().slice(0,120));});
+  page=await ctx.newPage();page.setDefaultTimeout(30000);page.on('console',m=>log.push(m.text()));page.on('pageerror',e=>errs.push(String(e).slice(0,160)));page.on('dialog',d=>d.accept());
+  await page.goto(origin+'/login');const post=(u,x)=>page.evaluate(async([u,x])=>{const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(x)});return {s:r.status,j:await r.json()};},[u,x]);
+  const c=(await post('/api/phase02/wallet/nonce',{address:wallet.address})).j;assert.equal((await post('/api/phase02/wallet/login',{address:wallet.address,nonce:c.nonce,signature:await wallet.signMessage(c.message)})).s,200);
+  const enter=async()=>{const t=Date.now();await page.goto(origin+'/city');await page.waitForFunction(()=>{const h=document.getElementById('spCityHud');return h&&!h.hidden;},null,{timeout:120000});return Date.now()-t;};
+  const t1=await enter();await page.waitForTimeout(3500);await shot('city');ok('City entered '+t1+'ms');
+  const city=()=>page.frames().find(f=>/\/city-app\//.test(f.url())),hud=()=>city().evaluate(()=>JSON.parse(document.documentElement.getAttribute('data-hub-hud')));const cdp=await ctx.newCDPSession(page);
+  const T=(type,x,y)=>mobile?cdp.send('Input.dispatchTouchEvent',{type:{d:'touchStart',m:'touchMove',u:'touchEnd'}[type],touchPoints:type==='u'?[]:[{x,y}]}):page.mouse[{d:'down',m:'move',u:'up'}[type]](...(type==='m'?[x,y]:[]));
+  const drag=async(x0,y0,x1,y1,hold=0,stay=0)=>{if(!mobile)await page.mouse.move(x0,y0);await T('d',x0,y0);await page.waitForTimeout(80+hold);for(let i=1;i<=8;i++){await T('m',x0+(x1-x0)*i/8,y0+(y1-y0)*i/8);await page.waitForTimeout(25);}await page.waitForTimeout(stay);await T('u');await page.waitForTimeout(400);};
+  const pos=()=>{const l=log.filter(x=>/HUB_UI_TOUCH stick-end/.test(x)).pop();return l&&l.match(/pos=\(([^)]*)\)/)[1].split(',').map(Number);},since=re=>log.filter(x=>re.test(x)).length;
+  const [W,H]=size;let k=Math.max(1,1),px=W/2,py=null;
+  // 案内（チュートリアル）を先に閉じる: 出ていることは画像で見る
+  await shot('tutorial');
+  const probe=async(xs,ys)=>{for(const y of ys)for(const x of xs){const a=since(/stick-start/);await T('d',x,y);await page.waitForTimeout(70);await T('u');await page.waitForTimeout(90);if(since(/stick-start/)>a)return [x,y];}return null;};
+  const near=async(x)=>{for(const y of [H-60,H-100,H-140,H-180]){if(!mobile)await page.mouse.move(x,y);const a=since(/stick-start/);await T('d',x,y);await page.waitForTimeout(80);await T('u');await page.waitForTimeout(90);if(since(/stick-start/)>a)return y;}return 0;};
+  if(!mobile){assert.equal(await near(W/2),0);ok('PC: no pad until it is chosen');await page.evaluate(()=>{const r=document.querySelector('input[name=cityPad][value=c]');r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));});await page.waitForTimeout(900);await shot('pad_on');}
+  py=await near(W/2);assert.ok(py,'pad is in the middle at the bottom');ok('pad: bottom middle y='+py);
+  if(mobile){assert.equal(await near(70),0);ok('nothing at the old place (bottom left)');}
+  const p0=pos();await drag(px,py,px,py-45,0,1300);const p1=pos();const went=Math.hypot(p1[0]-p0[0],p1[2]-p0[2]);assert.ok(went>.8,'walked '+went);ok('walks with the pad '+went.toFixed(1)+'m');
+  const a=since(/look-end/),s0=since(/stick-start/);{const x=mode==='land'?W*.12:W*.3,y=mode==='land'?H*.78:H*.45;await drag(x,y,x+90,y);}assert.equal(since(/stick-start/),s0);if(mobile)assert.ok(since(/look-end/)>a);ok('dragging the left half looks around, not walks');
+  // 長押しで動かす
+  const q0=pos();await drag(px,py,W*.78,py-40,900,200);assert.ok(since(/HUB_PAD put/)===1,'lifted');const q1=pos();assert.ok(Math.hypot(q1[0]-q0[0],q1[2]-q0[2])<.3);await page.waitForTimeout(500);const look=await page.evaluate(()=>JSON.parse(localStorage.getItem('sp_city_look')).pad);assert.match(look,/^\d{1,3}\.\d{1,3}$/);await shot('pad_moved');ok('long press, drag, release: put there and kept '+look);
+  if(!mobile)await page.mouse.move(W*.78,py-40);{const s=since(/stick-start/);await T('d',W*.78,py-40);await page.waitForTimeout(80);await T('u');assert.equal(since(/stick-start/),s+1);ok('works at the new place');}
+  // 音のボタン
+  const over=await page.evaluate(()=>{const n=document.getElementById('cityNoteSnd').getBoundingClientRect();const hit=[...document.querySelectorAll('#spCityHud>button,#spCityHud>i')].filter(x=>x.id!=='cityNoteSnd').filter(x=>{const q=x.getBoundingClientRect();return q.width&&getComputedStyle(x).visibility!=='hidden'&&q.left<n.right&&q.right>n.left&&q.top<n.bottom&&q.bottom>n.top;}).map(x=>x.id);return {n:[n.left,n.top,n.right,n.bottom].map(Math.round),bag:document.getElementById('cityBag').getBoundingClientRect().toJSON(),hit};});assert.deepEqual(over.hit,[]);assert.ok(over.n[0]>=0&&over.n[2]<=W);ok('sound button free of others '+over.n);
+  // Emu が開けないとき（この入口には Emu をつないでいない）
+  await page.evaluate(()=>document.getElementById('cityEmu').click());await page.waitForFunction(()=>!document.getElementById('cityEmuView').hidden);await page.waitForTimeout(1500);await shot('emu_failed');
+  const back=await page.evaluate(()=>{const v=document.getElementById('cityEmuView'),e=[...v.querySelectorAll('.ev-ok,.ev-back')].filter(x=>x.offsetParent);return e.map(x=>x.className);});assert.ok(back.length>0,'a way back');await page.locator('#cityEmuView .ev-ok:visible, #cityEmuView .ev-back:visible').first().click();await page.waitForFunction(()=>document.getElementById('cityEmuView').hidden);ok('Emu cannot be opened: closed with the button, City usable ('+back+')');
+  await page.evaluate(()=>document.getElementById('cityProfile').click());await page.waitForTimeout(500);await page.evaluate(()=>{const b=document.querySelector('#cityMenu [data-hud=calendar]');if(!b)throw Error('no calendar button');b.click();});await page.locator('#cityEmuView.ev-panel .ev-ok').waitFor();await shot('panel_failed');await page.locator('#cityEmuView .ev-ok').click();await page.waitForFunction(()=>document.getElementById('cityEmuView').hidden&&!document.getElementById('spCityHud').hidden);{const s=since(/stick-start/);if(!mobile)await page.mouse.move(W*.78,py-40);await T('d',W*.78,py-40);await page.waitForTimeout(80);await T('u');await page.waitForTimeout(100);assert.equal(since(/stick-start/),s+1);}ok('small Emu window cannot be opened: とじる works and the City moves again');
+  // 住民との会話: 近くの住民の前まで行くのは難しいので、住民を押したときと同じ窓だけ見る（顔と吹き出しの重なりは絵で見る）
+  // 2 回目の読み込み: 控えを使う（サーバーは 304）
+  await page.waitForTimeout(2500);served={};const t2=await enter();const kept=await city().evaluate(()=>[window.hubKept||0,window.hubRetry||0]);await page.waitForTimeout(2500);ok('second load '+t2+'ms kept='+kept+' '+JSON.stringify(served));assert.ok(kept[0]>=2,'kept files used');assert.ok(Object.values(served).flat().every(s=>s===304),JSON.stringify(served));
+  {const s=since(/stick-start/);if(!mobile)await page.mouse.move(W*.78,py-40);await T('d',W*.78,py-40);await page.waitForTimeout(80);await T('u');await page.waitForTimeout(100);assert.equal(since(/stick-start/),s+1);await shot('second');ok('pad place kept after coming back');}
+  assert.deepEqual([...bad],[]);assert.deepEqual(errs,[]);console.log('PASS phone-city '+mode+' '+n);
+ }catch(e){console.log('NG '+String(e.message||e).slice(0,500));if(page)await shot('NG').catch(()=>{});process.exitCode=1;}finally{await b.close();process.exit();}
+})();

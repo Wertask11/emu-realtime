@@ -1,0 +1,67 @@
+{
+ "kind": "embed",
+ "buildId": "p02-embed-20261215-1908",
+ "contract": "P02_03 v1",
+ "gitSha": "ca20e1c67881393695879487469f286acc43ae2e",
+ "gitDirtyUnitySources": false,
+ "branch": "centralhub/phase03a-architecture",
+ "unity": "6000.7.0f1",
+ "servedRoot": "city-app/",
+ "entry": "city-app/index.html",
+ "settings": {
+  "graphics": "WebGL2 (OpenGLES3) only",
+  "compression": "Brotli + decompressionFallback",
+  "dataCaching": true,
+  "exceptions": "ExplicitlyThrownExceptionsOnly",
+  "threads": false,
+  "memory": "32MB initial, max 2048MB, geometric growth",
+  "stripping": "engine code stripped, managed Medium",
+  "jspi": "disabled before loader (index.html)",
+  "defines": [
+   "SP_EMBED_BUILD"
+  ],
+  "excluded": [
+   "standalone entry bypass (top-level start)",
+   "URL parameters (dev, itest, embed, signwalk, uitest, route, at, walkonly, q, mode, spot, third)",
+   "test runners triggered by URL"
+  ]
+ },
+ "files": [
+  {
+   "path": "city-app/Build/web_city_embed.data.unityweb",
+   "length": 29824950,
+   "sha1": "94cb4aa47cc2852e7b8e612a91fa3c8c917a613c",
+   "sha256": "bcab9015ef70565d19d4e408d6df213be27d026e717c2b294ba2a1988e3faf10"
+  },
+  {
+   "path": "city-app/Build/web_city_embed.framework.js.unityweb",
+   "length": 69079,
+   "sha1": "760820d3d841dd42892a7f3a1b8e95f70e3a79ab",
+   "sha256": "a1416f992829c8b18d828744b6270cf6e1a0ce8f860c0114a5ac6eebcbcc6fc2"
+  },
+  {
+   "path": "city-app/Build/web_city_embed.loader.js",
+   "length": 119084,
+   "sha1": "30cc1d85aa2774ac21521284c3781849093e7434",
+   "sha256": "e8cc6391b927e518198f7651b0ed0621712d27017524442392bdcaf37c933b73"
+  },
+  {
+   "path": "city-app/Build/web_city_embed.wasm.unityweb",
+   "length": 7377410,
+   "sha1": "ac808270b21cdce50a092dc72076e930b111da97",
+   "sha256": "455988c5541896fdacd0436e41422b11a01069e983e5bca79b8335a6f09f2908"
+  },
+  {
+   "path": "city-app/index.html",
+   "length": 3450,
+   "sha1": "58d3171e489e18fbbbf8e001f714e8505c402a41",
+   "sha256": "50ad593887b5095681b1aa936f450fc3bf4b4926ddd4c8e9315e4965b80de187"
+  },
+  {
+   "path": "headers.json",
+   "length": 1329,
+   "sha1": "8091d1b211846d43d4cd5806e58c4ec62381a924",
+   "sha256": "7a385c71e6f1d96ec2e2615c56d21a52073856cab6f837578b8a4096219b233d"
+  }
+ ]
+}

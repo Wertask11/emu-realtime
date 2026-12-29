@@ -66,7 +66,7 @@ function createCityRouter({ db, identity, entitlement, requireFirebaseUser,
       const account = accountSnap.data() || {};
       const isOwner = [account.walletAddress, account.chesAddress]
         .some(a => ownerAddresses.includes(String(a || "").toLowerCase()));
-      const hasOfficialPass = await entitlement.holdsOfficialPass(req.identity.uid, account);
+      const hasOfficialPass = await entitlement.holdsOfficialPass(req.identity.uid, account, { live: true });
       const access = decideSchoolParkAccess(now(), { isOwner, hasOfficialPass });
       if (!access.allowed) return res.status(403).json({ error: "SCHOOLPARK_ACCESS_DENIED" });
       const spid = await identity.findByUid(req.identity.uid);

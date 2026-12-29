@@ -46,6 +46,7 @@ const UNLIMITED = membershipPolicy.UNLIMITED;
 const LIMITS = Object.fromEntries(Object.entries(membershipPolicy.PLANS).map(([key, p]) =>
   [key, Object.fromEntries(["post", "request", "answer", "ichinichi", "discussion", "library", "guestPlay"].map(k => [k, p[k]]))]));
 
+const { passHolders } = require("./phase02/pass-holders");
 function createEntitlement(deps) {
   const db = deps && deps.db;
   /* SchoolPark ID（backend/identity.js）。渡されていれば、公式パスの判定を
@@ -99,7 +100,7 @@ function createEntitlement(deps) {
      チェックサム表記で作られる）ので、両方の形で見る。
      ウォレットで入った人と、LINE等で入った人でアドレスが違うので、
      walletAddress と chesAddress の両方を見る。 */
-  async function holdsOfficialPass(uid, accountData) {
+  async function holdsOfficialPass(uid, accountData, options = {}) {
     if (!db || !uid) return false;
     let acc = accountData;
     if (!acc) {
@@ -124,7 +125,9 @@ function createEntitlement(deps) {
         seen[f] = true;
         try {
           const p = await db.collection("paid_users").doc(f).get();
-          if (p.exists) return true;
+          /* ふだんは一覧にあるかだけを見る（Firestore ルールと答えをそろえるため。手放した人は見回りが一覧から外す）。
+             City の入場（live）だけは、第二弾をいまも持っているかを確かめる（backend/phase02/pass-holders.js） */
+          if (p.exists && (!options.live || !passHolders.isPass2(p) || await passHolders(db, { identity }).holds(f))) return true;
         } catch (e) { /* 読めないときは「持っていない」とはせず、次を試す */ }
       }
     }
@@ -138,7 +141,7 @@ function createEntitlement(deps) {
        足すだけなので、これまで通っていた人が通らなくなることはない。 */
     if (identity && typeof identity.holdsOfficialPassForUid === "function") {
       try {
-        if (await identity.holdsOfficialPassForUid(uid)) return true;
+        if (await identity.holdsOfficialPassForUid(uid, options)) return true;
       } catch (e) { /* 読めないときは、これまでどおりの答えを返す */ }
     }
     return false;
@@ -276,6 +279,7 @@ function createEntitlement(deps) {
 
   /* 契約が変わったときに呼ぶ。次の問い合わせで最新を読み直す。 */
   function forget(uid) { if (uid) cache.clear(); }
+  if (db) passHolders.onChange(db, () => cache.clear());   // 公式パスの一覧が変わったとき
 
   /* ウォレットアドレスから資格を引く。
      Socket.io（議論の発言）は uid を持たずアドレスしか分からないため、

@@ -1523,6 +1523,44 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    /* 第二工程の現在保有資格。クライアントからの読み書きは閉じる。
+       paid_users の公開読み取りは、現行の画面が文書を直接読むため残している。
+       ここを先に閉じると、既存の HEXA 判定が次のルール反映で止まる。
+       このファイルの変更は本番へ反映していない。 */
+    match /phase02_pass_qualifications/{id} {
+      allow read, write: if false;
+    }
+
+    /* 第二工程のサーバー専用台帳（セッション・パスキー・申請・内蔵Wallet・Pay台帳）。
+       Admin SDK のみ読み書きし、クライアントからは一切触らせない。 */
+    match /phase02_auth_state/{id} {
+      allow read, write: if false;
+    }
+    match /phase02_passkeys/{id} {
+      allow read, write: if false;
+    }
+    match /phase02_passkey_owners/{id} {
+      allow read, write: if false;
+    }
+    match /phase02_requests/{id} {
+      allow read, write: if false;
+      match /{sub=**} {
+        allow read, write: if false;
+      }
+    }
+    match /phase02_preferences/{id} {
+      allow read, write: if false;
+    }
+    match /phase02_embedded_wallets/{id} {
+      allow read, write: if false;
+    }
+    match /phase02_pay_orders/{id} {
+      allow read, write: if false;
+    }
+    match /phase02_pay_proofs/{id} {
+      allow read, write: if false;
+    }
+
     /* ═══════════ SchoolPark ID（Passport ID） ═══════════
 
        「この人は誰か」を表す固定の番号。ログイン方法（LINE / Google /
@@ -1706,6 +1744,7 @@ service cloud.firestore {
          超えて断られていた（2026-10-24）。中身（どれを通さないか）は同じ。 */
       allow read, write: if legacyOpenCollection(coll)
         && !coll.matches('knowledge_lab_.*')
+        && !coll.matches('phase02_.*')
         /* EMUER v2 の予算・貢献・報酬・認可履歴はサーバー専用。
            Admin SDK は Rules を経由しない。 */
         && !coll.matches('emuer_v2_.*')

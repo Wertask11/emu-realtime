@@ -1,0 +1,105 @@
+{
+ "checkedAt": "2026-12-19",
+ "items": [
+  {
+   "id": 1,
+   "name": "冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 2,
+   "name": "宇宙飛行士な冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 3,
+   "name": "キング冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 4,
+   "name": "スーパー冷蔵庫マンくん",
+   "sold": true
+  },
+  {
+   "id": 5,
+   "name": "リッチ冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 6,
+   "name": "キャプテン・レイゾウコくん",
+   "sold": false
+  },
+  {
+   "id": 7,
+   "name": "寒がりな冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 8,
+   "name": "デビル冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 9,
+   "name": "妖精王・フェアリー冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 10,
+   "name": "ゲーマー冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 11,
+   "name": "極楽冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 12,
+   "name": "忍者冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 13,
+   "name": "ヴァンパイア冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 14,
+   "name": "ガイコツ冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 15,
+   "name": "あまがえる冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 16,
+   "name": "シェフ冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 17,
+   "name": "カウボーイ冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 18,
+   "name": "４番バッター冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 19,
+   "name": "ラビット冷蔵庫くん",
+   "sold": false
+  },
+  {
+   "id": 20,
+   "name": "ゴールデン・レイゾウコくん",
+   "sold": false
+  }
+ ]
+}

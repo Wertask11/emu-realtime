@@ -1,0 +1,675 @@
+{
+  "version": "2026-12-20",
+  "total": 24,
+  "characters": [
+    {
+      "id": "MC-04",
+      "tier": "main",
+      "displayName": "アリア",
+      "pack": "双陽のプレリュード",
+      "side": "Sol",
+      "role": "案内人",
+      "domain": [
+        "PARK",
+        "CONNECT"
+      ],
+      "colorToken": "mc04-orange",
+      "image": "images/main/mc-04.webp",
+      "variantImage": "images/variants/mc-04-variant.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "迷子の住民、最初の地図",
+          "stars": "★1",
+          "description": "新規住民を3か所案内する",
+          "reward": "ときめきの欠片×1"
+        },
+        {
+          "title": "まだ見てない場所、いっしょに",
+          "stars": "★2",
+          "description": "隠れ冷蔵庫くんを1体見つける",
+          "reward": "ときめきの欠片×2"
+        }
+      ],
+      "heightCm": 150,
+      "heightStatus": "approved",
+      "turnaroundImage": "images/turnaround/mc-04-turnaround.webp"
+    },
+    {
+      "id": "MC-05",
+      "tier": "main",
+      "displayName": "リュード",
+      "pack": "双陽のプレリュード",
+      "side": "Sol",
+      "role": "CONNECTカフェ店主",
+      "domain": [
+        "PARK",
+        "CONNECT"
+      ],
+      "colorToken": "mc05-green",
+      "image": "images/main/mc-05.webp",
+      "variantImage": "images/variants/mc-05-variant.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "常連さんの、言えない悩み",
+          "stars": "★2",
+          "description": "住民の悩みを聞いて、助けられる人につなぐ",
+          "reward": "つながりの欠片×1"
+        },
+        {
+          "title": "始まりの一杯",
+          "stars": "★3",
+          "description": "初対面の住民同士が話す場を作る",
+          "reward": "つながりの欠片×2"
+        }
+      ],
+      "heightCm": 160,
+      "heightStatus": "approved",
+      "turnaroundImage": "images/turnaround/mc-05-turnaround.webp"
+    },
+    {
+      "id": "MC-06",
+      "tier": "main",
+      "displayName": "ノクタ",
+      "pack": "双陽のプレリュード",
+      "side": "Sol",
+      "role": "星空の観測者",
+      "domain": [
+        "PARK",
+        "PLAY"
+      ],
+      "colorToken": "mc06-navy",
+      "image": "images/main/mc-06.webp",
+      "variantImage": "images/variants/mc-06-variant.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "星空ドーム、今日の記録",
+          "stars": "★2",
+          "description": "夜に観測して記録を残す。天気で内容が変わる",
+          "reward": "ひらめきの欠片×1"
+        },
+        {
+          "title": "夜になると見える本音",
+          "stars": "★4",
+          "description": "夜限定。住民の本音の投稿を見つけて応援する",
+          "reward": "ひらめきの欠片×3"
+        }
+      ],
+      "heightCm": 178,
+      "heightStatus": "approved",
+      "turnaroundImage": "images/turnaround/mc-06-turnaround.webp"
+    },
+    {
+      "id": "MC-01",
+      "tier": "main",
+      "displayName": "フーガ",
+      "pack": "双陽のプレリュード",
+      "side": "eS",
+      "role": "司書",
+      "domain": [
+        "SCHOOL",
+        "LEARN"
+      ],
+      "colorToken": "mc01-teal",
+      "image": "images/main/mc-01.webp",
+      "variantImage": "images/variants/mc-01-variant.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "棚の奥で眠る本",
+          "stars": "★3",
+          "description": "紙飛行機の本を見つけて読み、実践して報告する",
+          "reward": "ひらめきの欠片×2"
+        },
+        {
+          "title": "書いたことは、ここに戻ってくる",
+          "stars": "★5",
+          "description": "自分の知識が知恵になって戻ってくるまでを完走する",
+          "reward": "住民チケット×1"
+        }
+      ],
+      "heightCm": 153,
+      "heightStatus": "approved",
+      "turnaroundImage": "images/turnaround/mc-01-turnaround.webp"
+    },
+    {
+      "id": "MC-02",
+      "tier": "main",
+      "displayName": "エチュード",
+      "pack": "双陽のプレリュード",
+      "side": "eS",
+      "role": "職人（作って試す）",
+      "domain": [
+        "SCHOOL",
+        "WORK"
+      ],
+      "colorToken": "mc02-red",
+      "image": "images/main/mc-02.webp",
+      "variantImage": "images/variants/mc-02-variant.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "試作品を、現場で試す",
+          "stars": "★4",
+          "description": "WIL案件の実地テスト。失敗報告でも報酬が出る",
+          "reward": "ひらめきの欠片×3"
+        },
+        {
+          "title": "失敗は、一番の材料",
+          "stars": "★2",
+          "description": "つまずいたところと学びを報告する",
+          "reward": "ひらめきの欠片×1"
+        }
+      ],
+      "heightCm": 170,
+      "heightStatus": "approved",
+      "turnaroundImage": "images/turnaround/mc-02-turnaround.webp"
+    },
+    {
+      "id": "MC-03",
+      "tier": "main",
+      "displayName": "カノン",
+      "pack": "双陽のプレリュード",
+      "side": "eS",
+      "role": "記録係",
+      "domain": [
+        "SOCIETY",
+        "WEB3"
+      ],
+      "colorToken": "mc03-violet",
+      "image": "images/main/mc-03.webp",
+      "variantImage": "images/variants/mc-03-variant.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "割れた議題を結ぶ",
+          "stars": "★5",
+          "description": "意見が割れた議題に、両方の言い分を聞いて提案を出す",
+          "reward": "住民チケット×1"
+        },
+        {
+          "title": "あなたの言葉、戻ってきたよ",
+          "stars": "★3",
+          "description": "知恵カードの循環を記録して、書き手に届ける",
+          "reward": "つながりの欠片×2"
+        }
+      ],
+      "heightCm": 155,
+      "heightStatus": "approved",
+      "turnaroundImage": "images/turnaround/mc-03-turnaround.webp"
+    },
+    {
+      "id": "NPC-13",
+      "tier": "resident",
+      "displayName": "ワルツ",
+      "side": "Sol",
+      "role": "舞踊の先生",
+      "domain": [
+        "PLAY"
+      ],
+      "image": "images/npc/npc-13.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "屋上庭園、三拍子のレッスン",
+          "stars": "★2",
+          "description": "住民と一緒に何かを作る・動く系",
+          "reward": "ときめきの欠片×1"
+        }
+      ],
+      "heightCm": 172,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-13-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-08",
+      "tier": "resident",
+      "displayName": "ファンファ",
+      "side": "Sol",
+      "role": "探検少年",
+      "domain": [
+        "PLAY"
+      ],
+      "image": "images/npc/npc-08.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "路地の奥、影の正体",
+          "stars": "★3",
+          "description": "隠れ冷蔵庫くん探索の上位",
+          "reward": "ときめきの欠片×2"
+        }
+      ],
+      "heightCm": 132,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-08-back.webp"
+    },
+    {
+      "id": "NPC-09",
+      "tier": "resident",
+      "displayName": "セレナ",
+      "side": "Sol",
+      "role": "天気係",
+      "domain": [
+        "CONNECT"
+      ],
+      "image": "images/npc/npc-09.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "今日の空、明日の約束",
+          "stars": "★1",
+          "description": "天気と時間帯で内容が変わる日替わり依頼",
+          "reward": "ときめきの欠片×1"
+        }
+      ],
+      "heightCm": 150,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-09-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-10",
+      "tier": "resident",
+      "displayName": "アレグロ",
+      "side": "Sol",
+      "role": "路上音楽家",
+      "domain": [
+        "PLAY"
+      ],
+      "image": "images/npc/npc-10.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "広場に、音を置いていく",
+          "stars": "★2",
+          "description": "投稿や作品を広場に置く",
+          "reward": "ときめきの欠片×1"
+        }
+      ],
+      "heightCm": 182,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-10-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-11",
+      "tier": "resident",
+      "displayName": "コーダ",
+      "side": "Sol",
+      "role": "写真家",
+      "domain": [
+        "CONNECT"
+      ],
+      "image": "images/npc/npc-11.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "街の今日を、一枚",
+          "stars": "★2",
+          "description": "街の記録を残す",
+          "reward": "つながりの欠片×1"
+        }
+      ],
+      "heightCm": 155,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-11-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-12",
+      "tier": "resident",
+      "displayName": "オーバード",
+      "side": "Sol",
+      "role": "パン屋",
+      "domain": [
+        "CONNECT"
+      ],
+      "image": "images/npc/npc-12.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "朝だけ開く店の、常連",
+          "stars": "★1",
+          "description": "朝の時間帯限定",
+          "reward": "つながりの欠片×1"
+        }
+      ],
+      "heightCm": 137,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-12-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-14",
+      "tier": "resident",
+      "displayName": "ゼファー",
+      "side": "Sol",
+      "role": "凧職人",
+      "domain": [
+        "PLAY"
+      ],
+      "image": "images/npc/npc-14.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "紙飛行機、風の読み方",
+          "stars": "★3",
+          "description": "投稿の届け方を工夫する",
+          "reward": "ひらめきの欠片×2"
+        }
+      ],
+      "heightCm": 179,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-14-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-15A",
+      "tier": "resident",
+      "displayName": "プリモ",
+      "side": "Sol",
+      "role": "双子の姉",
+      "domain": [
+        "PLAY"
+      ],
+      "image": "images/npc/npc-15.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "追いかけて、紙飛行機",
+          "stars": "★2",
+          "description": "誰かの投稿を見つけて反応する",
+          "reward": "ときめきの欠片×1"
+        }
+      ],
+      "imageNote": "npc-15 の左の人物",
+      "heightCm": 135,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-15a-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-15B",
+      "tier": "resident",
+      "displayName": "セコンド",
+      "side": "Sol",
+      "role": "双子の妹",
+      "domain": [
+        "CONNECT"
+      ],
+      "image": "images/npc/npc-15.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "見つけた本、誰の棚へ",
+          "stars": "★2",
+          "description": "見つけた知識を別の住民に渡す",
+          "reward": "つながりの欠片×1"
+        }
+      ],
+      "imageNote": "npc-15 の右の人物",
+      "heightCm": 136,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-15b-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-16",
+      "tier": "resident",
+      "displayName": "ルーナ",
+      "side": "Sol",
+      "role": "占い師",
+      "domain": [
+        "SOCIETY寄り"
+      ],
+      "image": "images/npc/npc-16.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "路地の奥の、影占い",
+          "stars": "★4",
+          "description": "夜限定、住民の悩みに言葉を返す",
+          "reward": "つながりの欠片×3"
+        }
+      ],
+      "heightCm": 162,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-16-back.webp"
+    },
+    {
+      "id": "NPC-17",
+      "tier": "resident",
+      "displayName": "テンポ",
+      "side": "Sol",
+      "role": "案内ロボ（AIスタッフ）",
+      "domain": [
+        "CONNECT"
+      ],
+      "image": "images/npc/npc-17.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "夜の街、ランタンの道",
+          "stars": "★1",
+          "description": "夜の案内",
+          "reward": "ときめきの欠片×1"
+        }
+      ],
+      "isAIStaff": true,
+      "heightCm": 69,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-17-back.webp"
+    },
+    {
+      "id": "NPC-06",
+      "tier": "resident",
+      "displayName": "パストラル",
+      "side": "Sol",
+      "role": "庭師",
+      "domain": [
+        "PLAY"
+      ],
+      "image": "images/npc/npc-06.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "知恵の木に、水をやる",
+          "stars": "★1〜★3",
+          "description": "知恵カードを上げる量で難易度が変わる（境目は未決）",
+          "reward": "ひらめきの欠片×1〜3"
+        }
+      ],
+      "heightCm": 167,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-06-back.webp"
+    },
+    {
+      "id": "NPC-07",
+      "tier": "resident",
+      "displayName": "ユニゾン",
+      "side": "Sol",
+      "role": "PLAYドーム",
+      "domain": [
+        "PLAY"
+      ],
+      "image": "images/npc/npc-07.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "ドームの頂上、声が届くか",
+          "stars": "★3",
+          "description": "みんなで何かを達成する協力系",
+          "reward": "ときめきの欠片×2"
+        }
+      ],
+      "heightCm": 163,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-07-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-02",
+      "tier": "resident",
+      "displayName": "アダージョ",
+      "side": "eS",
+      "role": "歴史の先生",
+      "domain": [
+        "LEARN"
+      ],
+      "image": "images/npc/npc-02.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "古い地図、消えた場所",
+          "stars": "★3",
+          "description": "過去の知識を掘り起こす",
+          "reward": "ひらめきの欠片×2"
+        }
+      ],
+      "heightCm": 178,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-02-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-03",
+      "tier": "resident",
+      "displayName": "オクターヴ",
+      "side": "eS",
+      "role": "数学",
+      "domain": [
+        "LEARN"
+      ],
+      "image": "images/npc/npc-03.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "そろばんと、今日の数字",
+          "stars": "★2",
+          "description": "数字で考える依頼",
+          "reward": "ひらめきの欠片×1"
+        }
+      ],
+      "heightCm": 182,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-03-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-04",
+      "tier": "resident",
+      "displayName": "リーベル",
+      "side": "eS",
+      "role": "言語",
+      "domain": [
+        "LEARN"
+      ],
+      "image": "images/npc/npc-04.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "言葉の届け方",
+          "stars": "★2",
+          "description": "投稿文を磨く",
+          "reward": "ひらめきの欠片×1"
+        }
+      ],
+      "heightCm": 166,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-04-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-05",
+      "tier": "resident",
+      "displayName": "リチェルカーレ",
+      "side": "eS",
+      "role": "科学",
+      "domain": [
+        "LEARN"
+      ],
+      "image": "images/npc/npc-05.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "実験は、失敗から",
+          "stars": "★4",
+          "description": "仮説を立てて試して報告",
+          "reward": "ひらめきの欠片×3"
+        }
+      ],
+      "heightCm": 163,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-05-back.webp",
+      "frontBackMismatch": true
+    },
+    {
+      "id": "NPC-01",
+      "tier": "resident",
+      "displayName": "アルテ",
+      "side": "eS",
+      "role": "美術",
+      "domain": [
+        "LEARN"
+      ],
+      "image": "images/npc/npc-01.webp",
+      "location": null,
+      "quests": [
+        {
+          "title": "色と形の、棚",
+          "stars": "★2",
+          "description": "作品を置く・見る",
+          "reward": "ときめきの欠片×1"
+        }
+      ],
+      "heightCm": 159,
+      "heightStatus": "approved",
+      "turnaroundImage": null,
+      "backImage": "images/back/npc-01-back.webp",
+      "frontBackMismatch": true
+    }
+  ],
+  "rewards": {
+    "fragments": [
+      "ときめきの欠片",
+      "つながりの欠片",
+      "ひらめきの欠片"
+    ],
+    "fragmentsPerTicket": 4,
+    "mixTypesAllowed": true,
+    "ticket": "住民チケット",
+    "ticketUses": [
+      "秘密の扉",
+      "独自教材",
+      "空中層",
+      "現実特典",
+      "公式グッズ",
+      "NFT変換"
+    ]
+  },
+  "timeOfDay": "SchoolPark Cityの朝・昼・夜の切り替えに従う（独自判定を作らない）",
+  "placement": "SchoolPark Cityの3D空間にNPCとして配置する（決定）。場所は創業者が決める（それまで location は null）",
+  "heightNote": "heightCm は絵の比率に合わせて確定（2026-12-20）。足の裏から頭頂まで、髪は含み帽子・ベレー・バンダナ・フード・アンテナ・傘は含まない。Unityの1単位=1m",
+  "turnaroundNote": "メイン6人は turnaroundImage、住民は backImage が後ろ姿。frontBackMismatch: true の住民は、髪色・服は正面（image）に合わせ、後ろ姿は背中の作りの参照にする（確認待ち）。目盛りの数字は身長として読まない"
+}
