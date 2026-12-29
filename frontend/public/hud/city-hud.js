@@ -334,6 +334,7 @@
   var TIER = [['1', 1], ['0', 1], ['0', .85], ['0', .7], ['0', .5]], tier = 0, weak = false, slow = 0, base = window.devicePixelRatio || 1;
   try { var gl = document.createElement('canvas').getContext('webgl'), gx = gl.getExtension('WEBGL_debug_renderer_info'), gn = String(gl.getParameter(gx ? gx.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); weak = /Intel|SwiftShader|llvmpipe|Mali|Adreno|PowerVR|Basic Render/i.test(gn) && !/Intel.*Arc/i.test(gn); gl.getExtension('WEBGL_lose_context').loseContext(); } catch (e) { }
   tier = weak ? 2 : Math.min(screen.width, screen.height) < 760 ? 1 : 0;
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1) base = Math.min(base, 2);   // iPhone・iPad は 3 倍の細かさで描くとメモリが足りずに落ちやすい（2 倍までにする）
   function sharp() {   // 3D の細かさ（文字や窓はそのまま）
     var k = base * (look.qm ? 1 : TIER[tier][1]);
     try { var w = frame.contentWindow, m = Math.min(w.innerWidth, w.innerHeight); if (!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) && m * base >= 705) k = Math.max(k, 705 / m);   /* 700 より小さいと City がスマホの配置（操作パッド）に切り替わる */
