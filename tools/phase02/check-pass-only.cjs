@@ -1,10 +1,10 @@
 'use strict';
 /* 公式パスをいま持っている人だけが Emu forS を使えること（2026-12-29 創業者の決まり）を、本物の backend/server.js と本物の画面で確かめる。
    公式パス・無料・ゲストの 3 通り。つなぐのはこの PC の試験用データベースと、Polygon の代役だけ。
-   node tools/phase02/check-pass-only.cjs pc|mobile [写真の置き場所]     PART=server|free|pass|mid（mid＝入口は開いたが、まだ閉めていない期間。別々に、同時に流せる。無ければ全部）
+   node tools/phase02/check-pass-only.cjs pc|mobile [写真の置き場所]     PART=server|free|pass|mid|fail（fail＝入口の起動に失敗したとき。画面は使わない。mid＝入口は開いたが、まだ閉めていない期間。別々に、同時に流せる。無ければ全部）
       FRONT=1: 前に Vercel の代わり（本物の middleware.js）を置く */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),{fork}=require('node:child_process'),{randomBytes}=require('node:crypto');
-const mobile=process.argv[2]==='mobile',out=process.argv[3],root=path.resolve(__dirname,'../..'),PART=process.env.PART||'',port=(mobile?3530:3520)+({free:2,pass:4,mid:6}[PART]||0),origin='http://localhost:'+port,backend=process.env.FRONT?port+100:port,PROJECT='demo-schoolpark-phase02';
+const mobile=process.argv[2]==='mobile',out=process.argv[3],root=path.resolve(__dirname,'../..'),PART=process.env.PART||'',port=(mobile?3530:3520)+({free:2,pass:4,mid:6,fail:8}[PART]||0),origin='http://localhost:'+port,backend=process.env.FRONT?port+100:port,PROJECT='demo-schoolpark-phase02';
 process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8171';process.env.FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099';
 const {chromium}=require('playwright-core'),{initializeApp}=require('firebase-admin/app'),{getFirestore,Timestamp}=require('firebase-admin/firestore'),{getAuth}=require('firebase-admin/auth'),ethers=require('ethers');
 const app=initializeApp({projectId:PROJECT},'pass-only'),db=getFirestore(app),auth=getAuth(app);
@@ -45,6 +45,22 @@ const mounts=[...fs.readFileSync(path.join(root,'backend/server.js'),'utf8').mat
     const pass=await person('公式パスの人',{pass:true}),free=await person('無料の人'),sub=await person('月額だけの人'),gift=await person('特典だけの人');
     const guestToken=(await (await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=x',{method:'POST',headers:{'content-type':'application/json'},body:'{"returnSecureToken":true}'})).json()).idToken,guest={token:guestToken};
     await db.collection('subscriptions').doc(sub.uid).set({plan:'light',status:'active',currentPeriodEnd:new Date(Date.now()+9e8)});await db.collection('entitlements').doc(gift.uid).set({uid:gift.uid,plan:'plus',source:'admin',startsAt:new Date(Date.now()-1000)});made.push(['subscriptions',sub.uid],['entitlements',gift.uid]);
+    if(!PART||PART==='fail'){
+    // --- 0. 入口（live.cjs）の起動に失敗したとき（監査 A1R-002）。a: 起動の途中で失敗 ／ b: 住所の書きまちがい
+    const open=async who=>{assert.equal((await nav('/')).text,file);assert.equal((await nav('/')).status,200);assert.notEqual((await call('GET','/api/ranking',who)).error,'PASS_REQUIRED');assert.notEqual((await call('GET','/api/ranking')).error,'PASS_REQUIRED');assert.notEqual((await call('POST','/api/billing/checkout',who,{plan:'light'})).error,'SUBSCRIPTIONS_PAUSED');assert.equal((await call('GET','/api/billing/features')).subscriptionsPaused,undefined);assert.equal((await call('GET','/api/schoolpark/entry-status',who)).entry,undefined);};
+    for(const [name,bad] of [['start-up error',{...ON,LIVE_FAIL_TEST:'1'}],['wrong address in the setting',{SCHOOLPARK_ENTRY_ORIGIN:origin+'/x'}]]){
+      const failed=()=>assert.match(err,/入口を始められません/);
+      await start({...bad,SCHOOLPARK_ENTRY_FROM:iso(3600000),SCHOOLPARK_PASS_ONLY_FROM:iso(7200000)});failed();await open(free);assert.equal((await nav('/entry/')).status,404);await stop();ok(name+', before the opening time: as today');
+      await start({...bad,SCHOOLPARK_ENTRY_FROM:iso(-3600000),SCHOOLPARK_PASS_ONLY_FROM:iso(3600000)});failed();assert.equal((await nav('/')).text,file);assert.notEqual((await call('GET','/api/ranking',free)).error,'PASS_REQUIRED');for(const p of ['checkout','change-plan'])assert.equal((await call('POST','/api/billing/'+p,free,{plan:'light'})).error,'SUBSCRIPTIONS_PAUSED');assert.equal((await call('GET','/api/billing/features')).subscriptionsPaused,true);await stop();ok(name+', opened but not closed: the plan sale is stopped, nobody is closed out, the top page does not move');
+      await start({...bad,SCHOOLPARK_ENTRY_FROM:iso(-7200000),SCHOOLPARK_PASS_ONLY_FROM:iso(-3600000)});failed();assert.equal((await nav('/')).status,200);assert.equal((await nav('/')).text,file);
+      for(const who of [null,guest,free,sub,gift])assert.equal((await call('GET','/api/ranking',who)).error,'PASS_REQUIRED');assert.ok(!['PASS_REQUIRED','ACCESS_CHECK_FAILED'].includes((await call('GET','/api/ranking',pass)).error));for(const who of [free,sub,pass])assert.equal((await call('POST','/api/billing/checkout',who,{plan:'light'})).error,'SUBSCRIPTIONS_PAUSED');
+      for(const p of ['/api/billing/status','/api/identity/me','/api/schoolpark/proofs/mine'])assert.ok(!['PASS_REQUIRED','ACCESS_CHECK_FAILED'].includes((await call('GET',p,sub)).error),p);ok(name+', after the closing time: still closed for people without a pass, open for the pass holder, the plan sale still stopped');
+      const c=await person('チェーンの人'),u=await person('読めない人');chain.holders.add(c.address);assert.ok(!['PASS_REQUIRED','ACCESS_CHECK_FAILED'].includes((await call('GET','/api/ranking',c)).error));
+      chain.down=true;const x=await call('GET','/api/ranking',u);assert.equal(x.status,503,JSON.stringify(x));assert.equal(x.error,'ACCESS_CHECK_FAILED');assert.match(x.message,/確かめられませんでした/);assert.ok(!['PASS_REQUIRED','ACCESS_CHECK_FAILED'].includes((await call('GET','/api/ranking',pass)).error));chain.down=false;assert.equal((await call('GET','/api/ranking',u)).error,'PASS_REQUIRED');await stop();ok(name+', Polygon cannot be read: 503 "could not check", never "no pass"');
+    }
+    for(const v of [{},{SCHOOLPARK_ENTRY_ORIGIN:' '}]){await start({...v,LIVE_FAIL_TEST:'1',SCHOOLPARK_ENTRY_FROM:iso(-7200000),SCHOOLPARK_PASS_ONLY_FROM:iso(-3600000)});await open(free);await stop();}ok('no address in the setting: as today, even when the two times have passed');
+    }
+    if(PART!=='fail'){
     if(!PART||PART==='server'){
     // --- 1. 設定が無い間: 今のまま
     await start({});let r=await nav('/');assert.equal(r.status,200);assert.equal(r.text,file);assert.equal(r.cookie,null);assert.equal((await nav('/knowledge-lab.html')).status,200);
@@ -167,6 +183,7 @@ const mounts=[...fs.readFileSync(path.join(root,'backend/server.js'),'utf8').mat
     }
     assert.deepEqual(outside.filter(x=>!/^GET /.test(x)&&!/walletconnect|reown|web3modal|posthog/i.test(x)),[]);
     assert.deepEqual(errors.filter(x=>!/net::|Failed to fetch|NetworkError|^404 /.test(x)),[]);ok('no page errors, nothing sent outside');
+    }
     }
     // 設定を消せば元に戻る
     await stop();await start({});assert.equal((await nav('/')).text,file);assert.notEqual((await call('GET','/api/ranking',sub)).error,'PASS_REQUIRED');ok('taking the setting away brings back today\'s Emu');
