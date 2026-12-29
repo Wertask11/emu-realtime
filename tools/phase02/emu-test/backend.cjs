@@ -26,5 +26,7 @@ process.env.FIREBASE_SERVICE_ACCOUNT=JSON.stringify({type:'service_account',proj
   private_key:privateKey,client_email:'test@demo-schoolpark-phase02.iam.gserviceaccount.com'});
 process.on('unhandledRejection',e=>console.error('rejection',e&&e.message));
 if(process.env.LIVE_SALE_TEST==='1')require('./live-sale.cjs');
+// 入口が起動できないとき（check-pass-only.cjs の PART=fail）。live.cjs を、呼ぶと失敗するものに替える
+if(process.env.LIVE_FAIL_TEST==='1'){const live=require.resolve('../live.cjs');require.cache[live]={id:live,filename:live,loaded:true,exports:{createLive(){throw Error('LIVE_FAIL_TEST');}}};}
 process.on('disconnect',()=>process.exit(0));
 require('../../../backend/server.js');

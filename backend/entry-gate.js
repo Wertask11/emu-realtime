@@ -27,15 +27,17 @@ function createEntryGate({ on, db, firebaseAdmin, entitlement, ownerAddresses = 
   const from = rules.when(env.SCHOOLPARK_PASS_ONLY_FROM);
   if (Number.isNaN(from)) console.error("SCHOOLPARK_PASS_ONLY_FROM を読めません。2027-01-13T00:00:00+09:00 の形で入れてください（読めない間は閉めません）");
   if (Number.isNaN(rules.when(env.SCHOOLPARK_ENTRY_FROM))) console.error("SCHOOLPARK_ENTRY_FROM を読めません。2027-01-01T14:12:00+09:00 の形で入れてください（読めない間は / を切り替えません）");
-  const opened = () => !!on() && rules.opened(env.SCHOOLPARK_ENTRY_FROM, now());   // / を入口へ進める
-  const closed = () => opened() && from !== null && now() >= from;                 // パスの無い人を閉める（入口より先には閉めない）
-  const subscriptionsPaused = () => opened() && String(env.SCHOOLPARK_SUBSCRIPTIONS || "").trim() !== "on";
+  /* 閉めることとサブスクの停止は、設定と日時だけで決まる。入口（live.cjs）の起動に失敗しても外れない（2026-12-29 監査 A1R-002） */
+  const due = () => !!String(env.SCHOOLPARK_ENTRY_ORIGIN || "").trim() && rules.opened(env.SCHOOLPARK_ENTRY_FROM, now());
+  const opened = () => !!on() && due();                                            // / を入口へ進める。入口が起動したときだけ
+  const closed = () => due() && from !== null && now() >= from;                    // パスの無い人を閉める（入口より先には閉めない）
+  const subscriptionsPaused = () => due() && String(env.SCHOOLPARK_SUBSCRIPTIONS || "").trim() !== "on";
 
   /* usable: true ＝ 使える ／ false ＝ パスが無い ／ null ＝ 確かめられなかった */
   async function read(uid) {
     let unread = false; const trouble = () => { unread = true; };
     if (await entitlement.holdsOfficialPass(uid, null, { live: true, trouble })) return { usable: true, why: "pass" };
-    const chain = passOnChain ? await passOnChain(uid) : false;   // City と同じく、一覧に無ければ Polygon を読む。null ＝ 読めない
+    const chain = passOnChain ? await passOnChain(uid) : null;   // City と同じく、一覧に無ければ Polygon を読む。null ＝ 読めない・読む道具が無い
     if (chain) return { usable: true, why: "pass" };
     const account = (await db.collection("ches_accounts").doc(uid).get()).data() || {};
     if ([account.walletAddress, account.chesAddress].some(a => owners.includes(String(a || "").toLowerCase()))) return { usable: true, why: "owner" };
