@@ -8,7 +8,7 @@ process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8171';process.env.FIREBASE_AUTH_E
 const {chromium}=require('playwright-core'),{initializeApp}=require('firebase-admin/app'),{getFirestore,Timestamp}=require('firebase-admin/firestore'),{getAuth}=require('firebase-admin/auth'),ethers=require('ethers');
 const app=initializeApp({projectId:PROJECT},'live-entry'),db=getFirestore(app);
 let outsideAll=()=>[],last=()=>'',n=0,shots=0,server,err='';const ok=x=>{n++;console.log('OK '+x);},made=[],wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function start(on){
+async function start(on){process.env.SCHOOLPARK_ENTRY_ORIGIN=on?origin:'';
   err='';server=fork(path.join(root,'tools/phase02/emu-test/backend.cjs'),[],{cwd:path.join(root,'backend'),env:{PATH:process.env.PATH,HOME:'/nonexistent',NODE_ENV:'test',APP_ENV:'staging',FIREBASE_PROJECT_ID:PROJECT,GCLOUD_PROJECT:PROJECT,PORT:String(backend),...(on?{SCHOOLPARK_ENTRY_ORIGIN:origin}:{}),
     FIRESTORE_EMULATOR_HOST:'127.0.0.1:8171',FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:9099'},stdio:['ignore','ignore','pipe','ipc']});
   server.stderr.on('data',d=>{err+=d;});for(let i=0;i<120;i++){try{await fetch('http://127.0.0.1:'+backend+'/healthz-none');return;}catch{await wait(250);}}throw Error('server did not start '+err.slice(-500));
