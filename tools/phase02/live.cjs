@@ -82,8 +82,8 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
     }
   });
 
-  /* 今の Emu を開けるのは、公式パスのある人だけ（閉める日時の前は、ログインした人みんな）。証明（passport）と契約の管理（billing）は、パスポートのある人みんな */
-  const FREE_SCREENS = new Set(['passport', 'billing']), personOfUid = (uid, spid) => { const provider = /^(wallet|line|passkey):/.exec(uid)?.[1] || 'google'; return { uid, spid, provider, address: provider === 'wallet' ? uid.slice(7) : undefined }; };
+  /* 今の Emu を開けるのは、公式パスのある人だけ（閉める日時の前は、ログインした人みんな）。証明（passport・effort）と契約の管理（billing）は、パスポートのある人みんな */
+  const FREE_SCREENS = new Set(['passport', 'effort', 'billing']), personOfUid = (uid, spid) => { const provider = /^(wallet|line|passkey):/.exec(uid)?.[1] || 'google'; return { uid, spid, provider, address: provider === 'wallet' ? uid.slice(7) : undefined }; };
   async function mayOpen(uid, screen) {
     if (FREE_SCREENS.has(screen)) return;
     const { usable } = await access(uid); if (usable === true) return;
@@ -105,7 +105,7 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
       if (!SCREENS.has(screen) && !FREE_SCREENS.has(screen)) throw Error('BAD_SCREEN');
       await mayOpen(person.uid, screen);
       const code = crypto.randomBytes(32).toString('base64url');
-      await store.create('entry-emu', code, { uid: person.uid, provider: person.provider, address: person.address || '', screen, expires: Date.now() + 60000 });
+      await store.create('entry-emu', code, { uid: person.uid, provider: person.provider, address: person.address || '', spid: person.spid || '', screen, expires: Date.now() + 60000 });
       return `${origin}/city-emu/enter?t=${code}&open=${screen}`;
     },
     // 冷蔵庫くんの会話と「頼む」: このサーバーの今の受け口（/api/reizo・/api/economy）を、本人として呼ぶ。決めるのは今の Emu のサーバー
@@ -122,13 +122,13 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
     const js = { '/city-emu/enter.js': 'enter.live.js' }[url.pathname];
     if (js) { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); return res.end(fs.readFileSync(path.join(__dirname, 'emu-test', js))); }
     const page = (status, data, text) => { res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
-      'Content-Security-Policy': "default-src 'none'; script-src 'self' https://www.gstatic.com; style-src 'unsafe-inline'; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com" + (emulator ? ' http://127.0.0.1:9099' : '') + "; frame-ancestors 'self'; base-uri 'none'; form-action 'none'" });
-      res.end(`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Emu forS</title><body style="margin:0;background:#FBF5E9;color:#3B2417;font:16px sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center"><div><p id="m">${text}</p><p id="b" hidden><button id="yes" style="font:inherit;padding:10px 18px">このパスポートの人に切り替えて開く</button></p></div>${data ? `<script id="d" type="application/json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script><script type="module" src="/city-emu/enter.js"></script>` : ''}</body></html>`); };
+      'Content-Security-Policy': "default-src 'none'; script-src 'self' https://www.gstatic.com; style-src 'unsafe-inline'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com" + (emulator ? ' http://127.0.0.1:9099' : '') + "; frame-ancestors 'self'; base-uri 'none'; form-action 'none'" });
+      res.end(`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Emu forS</title><body style="margin:0;background:#FBF5E9;color:#3B2417;font:16px sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center"><div><p id="m" style="padding:0 16px">${text}</p><div id="b" hidden style="padding:0 16px 16px"><dl style="margin:0 auto 18px;max-width:440px;text-align:left;line-height:1.7;overflow-wrap:anywhere"><dt style="font-size:13px">いま Emu forS に入っている人</dt><dd id="was" style="margin:0 0 10px;font-weight:700"></dd><dt style="font-size:13px">これから開くパスポート</dt><dd id="next" style="margin:0;font-weight:700"></dd></dl><button id="yes" style="font:inherit;padding:10px 18px;min-height:44px">このパスポートの人に切り替えて開く</button><p style="margin:12px 0 0"><button id="no" style="font:inherit;padding:10px 18px;min-height:44px">切り替えずに戻る</button></p></div></div>${data ? `<script id="d" type="application/json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script><script type="module" src="/city-emu/enter.js"></script>` : ''}</body></html>`); };
     const config = { ...firebaseConfig, emulator };
     if (url.pathname === '/city-emu/leave') return page(200, { leave: true, config }, 'ログアウトしています…');
     if (url.pathname !== '/city-emu/enter') return send(res, 404, { error: 'unknown_route' });
     const p = await store.consume('entry-emu', url.searchParams.get('t')); if (!p) return page(403, null, 'この入口は期限切れです。City に戻って、もう一度開いてください。');
-    return page(200, { token: await custom(p), uid: p.uid, provider: p.provider, open: p.screen, ...(p.screen === 'billing' ? { go: '/membership.html#plan' } : {}), config }, '開いています…');
+    return page(200, { token: await custom(p), uid: p.uid, spid: p.spid || '', provider: p.provider, open: p.screen, ...(p.screen === 'billing' ? { go: '/membership.html#plan' } : {}), config }, '開いています…');
   }
 
   const tutorial = require('../../backend/phase02/tutorial').tutorialStore(db);

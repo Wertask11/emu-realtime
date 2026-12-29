@@ -28,5 +28,7 @@ process.on('unhandledRejection',e=>console.error('rejection',e&&e.message));
 if(process.env.LIVE_SALE_TEST==='1')require('./live-sale.cjs');
 // 入口が起動できないとき（check-pass-only.cjs の PART=fail）。live.cjs を、呼ぶと失敗するものに替える
 if(process.env.LIVE_FAIL_TEST==='1'){const live=require.resolve('../live.cjs');require.cache[live]={id:live,filename:live,loaded:true,exports:{createLive(){throw Error('LIVE_FAIL_TEST');}}};}
+// LINE の代わり（check-pass-only.cjs の PART=door）。外へは出ず、合図のコードをそのまま LINE の番号として返す
+if(process.env.LIVE_LINE_TEST==='1'){process.env.LINE_CHANNEL_SECRET='fixture';const real=globalThis.fetch;globalThis.fetch=(u,o)=>{const m=/^https:\/\/api\.line\.me\/oauth2\/v2\.1\/(token|verify)$/.exec(String(u));if(!m)return real(u,o);const q=new URLSearchParams(o.body);return Promise.resolve(Response.json(m[1]==='token'?{id_token:q.get('code')}:{sub:q.get('id_token'),name:'LINEの人'}));};}
 process.on('disconnect',()=>process.exit(0));
 require('../../../backend/server.js');

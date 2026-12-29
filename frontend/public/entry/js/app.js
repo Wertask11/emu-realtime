@@ -20,7 +20,7 @@
   function renderBare() {
     const { id, st } = parse();
     const s = SP.screens[id];
-    document.title = `${id} ${s.title}｜新SchoolPark 第二工程 プロトタイプ`;
+    document.title = 'Emu forS';
     const root = document.getElementById('app');
     root.innerHTML = s.render(st);
     root.setAttribute('data-id', id);
@@ -28,7 +28,7 @@
     const h = root.querySelector('.panel .h2, .panel .ttl, main h1, .modal h2, h1, .h2');
     if (h) { h.setAttribute('tabindex', '-1'); try { h.focus({ preventScroll: true }); } catch (e) {} }
     const live = document.getElementById('live');
-    if (live) live.textContent = `${id} ${s.title}：${(s.states.find(x => x.k === st) || {}).l || ''}`;
+    if (live) live.textContent = `${s.title}：${(s.states.find(x => x.k === st) || {}).l || ''}`;
     if (window.parent !== window) window.parent.postMessage({ type: 'sp-nav', id, st }, '*');
   }
 

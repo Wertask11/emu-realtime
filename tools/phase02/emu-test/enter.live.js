@@ -14,7 +14,14 @@ async function open() {
   document.cookie = window === parent ? 'sp_emu=1; Path=/; Max-Age=43200; SameSite=Lax; Secure' : 'sp_emu_f=1; Path=/; SameSite=Lax; Secure';   // / を開いても入口へ進めない印（frontend/entry-rules.cjs）
   sessionStorage.setItem('cityOpen', d.open); location.replace('/');
 }
-const failed = e => { console.error('CITY_EMU_ENTER', e && e.code); m.textContent = '開けませんでした。' + (parent !== window && parent.location.pathname === '/city' ? 'City' : '前の画面') + 'に戻って、もう一度お試しください。'; };
+const framed = parent !== window, inEntry = framed && parent.location.pathname === '/entry/', tell = s => { if (framed) parent.postMessage({ cityEmu: s }, location.origin); };
+/* 人の呼び方: SchoolPark ID の番号。番号が取れないときは、ログイン方法だけ（LINE の番号などは出さない） */
+const how = uid => /^wallet:/.test(uid) ? 'ウォレット ' + uid.slice(7, 13) + '…' + uid.slice(-4) : /^line:/.test(uid) ? 'LINE' : /^passkey:/.test(uid) ? 'パスキー' : 'Google・メール';
+async function askWho(user) {
+  document.getElementById('was').textContent = how(user.uid); document.getElementById('next').textContent = (d.spid ? d.spid + '（' + how(d.uid) + '）' : how(d.uid));
+  try { const r = await fetch('/api/identity/status', { headers: { Authorization: 'Bearer ' + await user.getIdToken() }, cache: 'no-store', signal: AbortSignal.timeout(8000) }), v = await r.json(); if (r.ok && /^SP-/.test(v.schoolParkId || '')) document.getElementById('was').textContent = v.schoolParkId + '（' + how(user.uid) + '）'; } catch { }
+}
+const failed = e => { tell('failed'); console.error('CITY_EMU_ENTER', e && e.code); m.textContent = '開けませんでした。' + (parent !== window && parent.location.pathname === '/city' ? 'City' : '前の画面') + 'に戻って、もう一度お試しください。'; };
 try {
   await auth.authStateReady();
   if (d.leave) {
@@ -22,7 +29,9 @@ try {
     localStorage.removeItem(MARK); location.replace('/entry/');
   } else {
     const was = auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser.uid : '';
-    if (was && was !== d.uid) { m.textContent = 'この端末の Emu forS には、別のアカウントでログインしています。'; document.getElementById('b').hidden = false; if (parent !== window) parent.postMessage({ cityEmu: 'ask' }, location.origin); document.getElementById('yes').onclick = () => open().catch(failed); }
+    if (was && was !== d.uid) { m.textContent = 'この端末の Emu forS には、別の人（別のログイン方法）で入っています。切り替えますか？'; document.getElementById('b').hidden = false; askWho(auth.currentUser); tell('ask');
+      document.getElementById('yes').onclick = () => { if (inEntry) tell('opening'); open().catch(failed); };
+      document.getElementById('no').onclick = () => { if (framed) tell('closed'); else location.replace('/entry/'); }; }
     else await open();
   }
 } catch (e) { if (d.leave) location.replace('/entry/'); else failed(e); }

@@ -10,11 +10,11 @@ const inCity="  try { if (window === parent || !/^\\/city$/.test(%P%.location.pa
 function make(){
   const head='/* tools/phase02/emu-test/build-live.cjs が作るファイル。直すときは元（open.client.js・knowledge.client.js）を直す */\n';
   let guard=fs.readFileSync(path.join(__dirname,'guard.client.js'),'utf8'),o=fs.readFileSync(path.join(__dirname,'open.client.js'),'utf8'),k=fs.readFileSync(path.join(__dirname,'knowledge.client.js'),'utf8');
-  o=cut(o,"  'use strict';\n",'\n',"  'use strict';\n"+inCity.replace('%P%','parent').replace('^\\/city$','^\\/(city|entry\\/)$')+"  var entry = parent.location.pathname === '/entry/';   // 入口の上では、パスポート（証明）の窓だけを出す\n"+"  if (!sessionStorage.getItem('cityOpen') && !window.name.startsWith('city-emu')) return;\n");
+  o=cut(o,"  'use strict';\n",'\n',"  'use strict';\n"+inCity.replace('%P%','parent').replace('^\\/city$','^\\/(city|entry\\/)$')+"  var entry = parent.location.pathname === '/entry/';   // 入口の上では、パスポート（証明）と探究・活動の記録の窓だけを出す\n"+"  if (!sessionStorage.getItem('cityOpen') && !window.name.startsWith('city-emu')) return;\n");
   o=cut(o,"var CITY = '__CITY_ORIGIN__', html = document.documentElement;",'\n',"var CITY = location.origin, html = document.documentElement;\n");
   o=cut(o,'  /* 試験用の画面から、本物のウォレット','set: function () { } }); } catch (e) { }\n');
   o=cut(o,'      /* 冷蔵庫くんに整えてもらう（AI）は、確認用の環境では',"{ 'content-type': 'application/json' } }));\n");
-  o=cut(o,'  var PANEL = {','};\n','  var PANEL = { calendar: 1, mission: 1, reward: 1, passport: 1, post: 1 };\n  if (entry) { want = \'passport\'; OPEN = { passport: OPEN.passport }; }\n');
+  o=cut(o,'  var PANEL = {','};\n','  var PANEL = { calendar: 1, mission: 1, reward: 1, passport: 1, post: 1, effort: 1 };\n  if (entry) { want = want === \'effort\' ? want : \'passport\'; OPEN = { passport: OPEN.passport, effort: OPEN.effort }; }\n');
   k=cut(k,"  'use strict';\n",'\n',"  'use strict';\n"+inCity.replace('%P%','parent.parent').replace('window === parent','parent === parent.parent'));
   k=cut(k,"    if (m.type === 'emu-knowledge-proofread-result' && !m.ok)",'}, 0);\n');
   k=cut(k,'\n   - 冷蔵庫くんに整えてもらう（AI）は確認用','出す');

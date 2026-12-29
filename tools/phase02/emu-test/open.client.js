@@ -49,7 +49,8 @@
     'guild-learn': guild('learn'), 'guild-work': guild('work'), 'guild-play': guild('play'), 'guild-connect': guild('connect'), requests: requests,
     home: function () { return window.EmuNavigation.go('read'); }, adventure: null, calendar: function () { return window.spCalendarOpen(); }, mission: function () { return window.EmuMissions.open(); }, reward: function () { return window.wsOpenRewards(); },
     library: function () { return window.accountGo('library'); }, plan: function () { return window.accountGo('plan'); }, settings: function () { return window.accountGo('settings'); }, cheer: function () { return window.accountGo('feedback'); },
-    passport: function () { return window.openSpPassport(); }, profile: go('profile'), post: function () { return window.emuOpenKnowledgeComposer(); }, search: go('search'), quest: go('practice', 'experiments'), guild: go('practice'), wisdom: go('wisdom'),
+    passport: function () { return window.openSpPassport(); }, effort: function () { var b = document.createElement('button'); b.dataset.effortOpen = ''; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); },   /* 探究・活動の記録（effort.js の窓） */
+    profile: go('profile'), post: function () { return window.emuOpenKnowledgeComposer(); }, search: go('search'), quest: go('practice', 'experiments'), guild: go('practice'), wisdom: go('wisdom'),
     lab: room('/knowledge-lab.html', 'Knowledge Lab'),
     /* 2026-12-22 創業者: CONNECT 棟は「たまり場」、SchoolPark 棟は「物語はこの場所から」と「理念と年内目標」。今の Emu の SchoolPark 画面（dao.html）をそのまま開く */
     yeargoals: go('practice', 'yeargoals'),
@@ -64,7 +65,7 @@
     stars: function () { return window.spPassportOpenStar(); }, services: room('/schoolpark/services.html', 'SchoolPark の事業とサービス'), paper: room('/schoolpark/emuer-paper.html', 'EMUER 論文'), shop: function () { return window.openEmuShopping('commerce'); }, room: room('/schoolpark/dao.html?screen=city&cityView=my', 'マイCity')
   };
   /* City の上に「窓」だけを出す画面 */
-  var PANEL = { calendar: 1, mission: 1, reward: 1, passport: 1, post: 1 };
+  var PANEL = { calendar: 1, mission: 1, reward: 1, passport: 1, post: 1, effort: 1 };
   function tell(s, extra) { html.setAttribute('data-city-open', s); try { if (parent !== window) parent.postMessage(Object.assign({ cityEmu: s }, extra || {}), CITY); } catch (e) { } }
   function shown(e) {
     if (!e || !e.isConnected || e.getAttribute('aria-hidden') === 'true' || e.hidden) return false;

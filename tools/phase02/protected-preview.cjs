@@ -761,7 +761,7 @@ function html(res, body) {
 }
 
 function loginPage(returning) {
-  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SchoolPark Preview</title>
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Emu forS</title>
 <link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/app.css">
 <main class="page stack" data-screen-root>
 <header class="topbar"><a class="brand" href="/"><img class="mark" src="/assets/brand/schoolpark-logo.jpg" alt="">SchoolPark</a></header>

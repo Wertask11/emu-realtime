@@ -219,6 +219,7 @@
 
   /* 2026-12-29 創業者: 公式パスのある人は「Emuを開く」、パスポートのある人はみんな、証明の画面と契約の管理へ行ける（本番だけ。使えるかはサーバーが決める） */
   var D = { usable: undefined }, doorBase = function () { return R.who === 'new' ? '/staging/api/phase02/' : OLD; };
+  var holds = function () { return !!R.me && (R.who === 'new' ? R.me.pass : R.me.admission) === 'verified'; };   // 「見つかりました」の画面では、公式パスのある人にだけ出す（無い人の画面は変えない）
   function doorHtml() {
     var u = D.usable, b = function (k, t, cls) { return '<button type="button" class="btn block ' + (cls || '') + '" data-door="' + k + '">' + t + '</button>'; };
     return '<h2 class="h3">このパスポートで使えること</h2><div class="stack-sm">' + (u === true ? b('home', 'Emuを開く', 'primary') : u === null ? SP.status('unk', '確かめられませんでした。もう一度お試しください。', 'Emu forS を使えるかどうかを、まだ確かめられていません。') + b('retry', 'もう一度確かめる') : '') +
@@ -226,20 +227,43 @@
   }
   function doorPaint() { var e = document.querySelector('.rl-door'); if (e) e.innerHTML = doorHtml(); }
   function doorLoad() { var who = R.who; api(doorBase(), 'emu/access').then(function (v) { return v.usable; }, function () { return null; }).then(function (u) { if (who !== R.who) return; D.usable = u === true || u === false ? u : null; doorPaint(); }); }
-  function doorFrame(url) {   // 証明の画面は、今の Emu のパスポートをこの上に重ねて出す
-    var w = document.createElement('div'), f = document.createElement('iframe'); w.className = 'rl-door-frame'; w.innerHTML = '<p>パスポートを開いています…</p><button type="button" class="btn sm" data-door="close">閉じる</button>';
-    f.title = 'SchoolParkパスポート'; f.name = 'city-emu'; f.allow = 'clipboard-write; web-share'; f.setAttribute('allowtransparency', 'true'); f.src = url; w.appendChild(f); document.body.appendChild(w);
+  var doorTimer = 0;
+  var DOORS = { passport: 'SchoolParkパスポート', effort: '探究・活動の記録' };
+  function doorFrame(k) {   // 証明の画面は、今の Emu のパスポートをこの上に重ねて出す
+    var w = document.createElement('div'); w.className = 'rl-door-frame'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', DOORS[k]); w.dataset.k = k;
+    w.innerHTML = '<p role="status"></p><button type="button" class="btn sm" data-door="' + k + '" hidden>もう一度</button><button type="button" class="btn sm" data-door="close">閉じる</button>'; document.body.appendChild(w); doorWait(w); w.lastElementChild.focus(); return w;
   }
-  function doorClose(text) { var w = document.querySelector('.rl-door-frame'); if (w) w.remove(); var m = document.querySelector('[data-door-msg]'); if (m) m.innerHTML = text ? SP.status('warn', text, '') : ''; }
-  addEventListener('message', function (e) { var w = document.querySelector('.rl-door-frame iframe'); if (!w || e.source !== w.contentWindow || e.origin !== location.origin || !e.data) return; if (e.data.cityEmu === 'closed') doorClose(); else if (e.data.cityEmu === 'failed') doorClose('開けませんでした。もう一度お試しください。'); else if (e.data.cityEmu === 'passport') w.parentNode.classList.add('is-open'); });
+  function doorWait(w) {   // 20 秒たっても開かないときは、理由と、もう一度・閉じるを出す（あとから開けば、そのまま出す）
+    clearTimeout(doorTimer); w.classList.remove('is-ask', 'is-open'); var p = w.querySelector('p'), again = w.querySelector('[data-door]'); p.textContent = (w.dataset.k === 'effort' ? DOORS.effort : 'パスポート') + 'を開いています…'; again.hidden = true;
+    doorTimer = setTimeout(function () { if (!w.isConnected) return; p.textContent = '20秒たっても開きません。通信が遅いか、Emu forS の準備に時間がかかっています。このまま待つか、もう一度お試しください。'; again.hidden = false; }, 20000);
+  }
+  function doorFail(w, t) { clearTimeout(doorTimer); w.classList.remove('is-ask', 'is-open'); var f = w.querySelector('iframe'); if (f) f.remove(); w.querySelector('p').textContent = t; w.querySelector('[data-door]').hidden = false; }
+  function doorPage(w, url) {
+    var f = document.createElement('iframe'); f.title = DOORS[w.dataset.k]; f.name = 'city-emu'; f.allow = 'clipboard-write; web-share'; f.setAttribute('allowtransparency', 'true'); f.src = url; w.appendChild(f);
+  }
+  function doorClose(text) { clearTimeout(doorTimer); var w = document.querySelector('.rl-door-frame'); if (w) w.remove(); var m = document.querySelector('[data-door-msg]'); if (m) m.innerHTML = text ? SP.status('warn', text, '') : ''; }
+  addEventListener('message', function (e) { var w = document.querySelector('.rl-door-frame iframe'); if (!w || e.source !== w.contentWindow || e.origin !== location.origin || !e.data) return; var box = w.parentNode;
+    if (e.data.cityEmu === 'ask') { clearTimeout(doorTimer); box.classList.add('is-ask'); w.focus(); }   // この端末の Emu に別の人が入っている: 切り替えるかを本人に聞く画面を見せる
+    else if (e.data.cityEmu === 'opening') doorWait(box);   // 本人が切り替えを選んだ
+    else if (e.data.cityEmu === 'closed') doorClose(); else if (e.data.cityEmu === 'failed') doorFail(box, '開けませんでした。もう一度お試しください。'); else if (e.data.cityEmu === box.dataset.k) { clearTimeout(doorTimer); box.classList.remove('is-ask'); box.classList.add('is-open'); } });
   document.addEventListener('click', function (e) {
     var g = e.target.closest && e.target.closest('[data-door]'); if (!g) return; e.preventDefault(); var k = g.dataset.door;
     if (k === 'close') return doorClose(); if (k === 'retry') { g.disabled = true; g.textContent = '確かめています…'; return doorLoad(); }
-    g.disabled = true; doorClose();
-    api(doorBase(), 'emu/open', { screen: k }).then(function (v) { g.disabled = false; if (k === 'passport') doorFrame(v.url); else location.assign(v.url); }, function (x) {
-      g.disabled = false; if (x.status === 401) return SP.goto('08/expired'); if (x.message === 'pass_required') { D.usable = false; doorPaint(); return doorClose('Emu forS を使えるのは、公式パスをお持ちの方だけです。'); } doorClose('確かめられませんでした。もう一度お試しください。'); });
+    doorGo(k, g);
   });
+  function doorGo(k, g) {
+    g.disabled = true; doorClose(); var w = DOORS[k] ? doorFrame(k) : null, gone = function () { return w && !w.isConnected; };   // 待っている間に閉じたら、あとから返事が来ても何も出さない
+    api(doorBase(), 'emu/open', { screen: k }).then(function (v) { g.disabled = false; if (gone()) return; if (w) doorPage(w, v.url); else location.assign(v.url); }, function (x) {
+      g.disabled = false; if (gone()) return; if (x.status === 401) { doorClose(); return SP.goto('08/expired'); } if (w) return doorFail(w, '確かめられませんでした。もう一度お試しください。'); if (x.message === 'pass_required') { D.usable = false; doorPaint(); return doorClose('Emu forS を使えるのは、公式パスをお持ちの方だけです。'); } doorClose('確かめられませんでした。もう一度お試しください。'); });
+  }
+  if (LIVE) SP.book.effort = function (g) { doorGo('effort', g); };   // 入口で開いたパスポートの本の「探究・活動の記録を開く」
 
+  /* 公式パスを確認できたら、今までどおり 1.8 秒で City へ進む。画面にふれた・キーを押したら止めて、下のボタンをゆっくり選べるようにする */
+  function soon(id) {
+    var p, t, on = ['pointerdown', 'keydown', 'wheel', 'touchmove'], stop = function () { clearTimeout(timer); on.forEach(function (n) { removeEventListener(n, stop, true); }); if (p && p.isConnected) p.textContent = t; };
+    var timer = setTimeout(function () { stop(); if (id === R.run) SP.goto('12'); }, 1800);
+    setTimeout(function () { p = document.querySelector('.status p'); if (!p || id !== R.run) return; t = p.textContent; p.textContent = t + 'このまま City に進みます。画面にふれると、ここで止まります。'; }); on.forEach(function (n) { addEventListener(n, stop, { capture: true, passive: true }); });
+  }
   R.after = function (c) {
     var s = c.id + '/' + c.st; R.run++; C.on = false;
     var real = sampleOnly(c); if (real) { SP.walkReplace(real); return true; }
@@ -275,7 +299,7 @@
     else if (s === '33/adding') go(add, '33', function (e) { R.used = e.owner || null; return e.message === 'already_used' ? '33/used' : '33'; });
     else if (s === '33/linking') go(function () { return R.who === 'new' ? linkWallet(window.ethereum && window.ethereum.isMetaMask ? 'metamask' : 'hashport').then(function () { R.note = 'ウォレットは紐付きました。公式パスの保有は、次の確認で調べます。'; P.link = 'linked'; }) : Promise.resolve(); }, '33', '33');
     else if (s === '11/checking') go(check, function () { R.auto = R.pass === 'verified'; return R.auto && P.quick ? '12' : { verified: '11/holder', absent: '11/nonholder', revoked: '11/nonholder' }[R.pass] || '11/unknown'; }, function (e) { return e.status === 401 ? '08/expired' : '11/neterr'; });
-    else if (s === '11/holder' && R.auto) { R.auto = false; var id = R.run; setTimeout(function () { if (id === R.run) SP.goto('12'); }, 1800); }
+    else if (s === '11/holder' && R.auto) { R.auto = false; soon(R.run); }
     else if (s === '12/loading') { document.documentElement.style.background = '#0b1a2e'; document.body.style.visibility = 'hidden'; addEventListener('pageshow', function (e) { if (e.persisted) { document.body.style.visibility = ''; location.replace('/entry/'); } }); if (R.who === 'new') api(NEW, 'city-ticket', {}).then(function (t) { return api('/api/phase02/city/', 'enter-new', { ticket: t.ticket }); }).then(function () { location.replace('/city'); }, function () { document.body.style.visibility = ''; SP.goto('11/neterr'); });   /* 隔離環境で発行した人は 1 回だけの券で City の入口へ（パスはそこで確かめ直す） */
       else location.replace('/city'); }   // 入場の可否は /city がもう一度判断する
     return true;
@@ -360,7 +384,7 @@
       note(q('main .stack-lg'));
     }
     if (s === '33/wallet') app.querySelectorAll('[data-ext]').forEach(function (b) { if (b.dataset.ext === 'MetaMask' && !(window.ethereum && window.ethereum.isMetaMask)) b.querySelector('.tx').insertAdjacentHTML('beforeend', '<small>このブラウザには入っていません</small>'); });
-    if (LIVE && (c.id === '11' && s !== '11/checking' || s === '30/default') && R.who && R.me) { var ds = document.createElement('section'); ds.className = 'card stack-sm rl-door'; D.usable = undefined; ds.innerHTML = doorHtml(); var dm = q('main .stack-lg') || q('main'); if (dm) { dm.appendChild(ds); doorLoad(); } }
+    if (LIVE && (c.id === '11' && s !== '11/checking' || s === '30/default' || s === '09/found' && holds()) && R.who && R.me) { var ds = document.createElement('section'); ds.className = 'card stack-sm rl-door'; D.usable = undefined; ds.innerHTML = doorHtml(); var dm = q('main .stack-lg') || q('main'); if (dm) { dm.appendChild(ds); doorLoad(); } }
     if (c.id === '11') {
       if (R.me && R.me.owner && !document.querySelector('[data-owner]') && s !== '11/checking') { var ow = document.createElement('a'); ow.className = 'btn block'; ow.dataset.owner = '1'; ow.href = '/pass-orders'; ow.textContent = '送る公式パスを見る（運営だけに出ます）'; var od = q('.status'); if (od) od.insertAdjacentElement('afterend', ow); }
       var card = q('.card.white'), box = q('.status p');

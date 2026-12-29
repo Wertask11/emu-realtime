@@ -33,8 +33,10 @@
       note('この番号は、あなた自身につく番号です。ログイン方法を変えても、増やしても、番号は変わりません。') +
       '<div class="bk-doors"><button type="button" data-bk="go:4"><img src="' + 'assets/ehon/pop-money-wallet.webp" alt=""><b>ウォレット</b><small>資産を見る</small></button><button type="button" data-bk="go:5"><img src="assets/ehon/pop-money-coin.webp" alt=""><b>Pay</b><small>支払う・履歴を見る</small></button></div>');
   }
+  /* 今の Emu の「探究・活動の記録」（証明の一覧・受取コード・共有・削除）を、この本の上に重ねて開く。City の中では City の窓、入口では real.js の窓 */
+  function canEffort() { var h = hud(); return h && h.effort ? h.effort() : !!B.effort; }
   function p2(d) {
-    return leafs('Starfield', note('SchoolPark で歩いてきた記録は、星空に残っています。ひとつの行動が、ひとつの星になります。') + G.starDoor() + '<ul class="spp-legend">' + [['#fffaf0', '知識星', '誰かの役に立った'], ['#3b58a3', '体験星', 'いま持っている体験チケット'], ['#f2c35a', '議論星', '議論の結論を残した日数'], ['#c4532a', '学び星', '受け取った学び'], ['#7a5aa6', '改善星', '誰かの知識を良くした']].map(function (s) { return '<li><i class="spp-dot" data-c="' + s[0] + '"></i><b>' + s[1] + '</b>' + s[2] + '</li>'; }).join('') + '</ul>',
+    return leafs('Starfield', (canEffort() ? '<button type="button" class="spp-star-claim bk-effort" data-bk="effort">探究・活動の記録を開く</button>' : '') + note('SchoolPark で歩いてきた記録は、星空に残っています。ひとつの行動が、ひとつの星になります。') + G.starDoor() + '<ul class="spp-legend">' + [['#fffaf0', '知識星', '誰かの役に立った'], ['#3b58a3', '体験星', 'いま持っている体験チケット'], ['#f2c35a', '議論星', '議論の結論を残した日数'], ['#c4532a', '学び星', '受け取った学び'], ['#7a5aa6', '改善星', '誰かの知識を良くした']].map(function (s) { return '<li><i class="spp-dot" data-c="' + s[0] + '"></i><b>' + s[1] + '</b>' + s[2] + '</li>'; }).join('') + '</ul>',
       'Record', sub('SchoolPark の記録') + G.list(d));
   }
   function p3() {
@@ -124,6 +126,7 @@
     if (a === 'open') { B.page = +v; SP.goto('35/p' + v); }
     else if (a === 'close') leave();
     else if (a === 'me') { var H = hud(); if (H) H.editMe(v, function () { window.focus(); reload(); }); }
+    else if (a === 'effort') { var E2 = hud(); if (E2 && E2.effort) E2.openEmu('effort', g); else if (B.effort) B.effort(g); }
     else if (a === 'to') SP.goto(v);
     else if (a === 'copy') navigator.clipboard.writeText(v).then(function () { g.textContent = 'コピーしました'; }, function () { g.textContent = 'コピーできませんでした'; });
     else if (B.busy) return;

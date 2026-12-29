@@ -1,10 +1,10 @@
 'use strict';
 /* 公式パスをいま持っている人だけが Emu forS を使えること（2026-12-29 創業者の決まり）を、本物の backend/server.js と本物の画面で確かめる。
    公式パス・無料・ゲストの 3 通り。つなぐのはこの PC の試験用データベースと、Polygon の代役だけ。
-   node tools/phase02/check-pass-only.cjs pc|mobile [写真の置き場所]     PART=server|free|pass|mid|fail（fail＝入口の起動に失敗したとき。画面は使わない。mid＝入口は開いたが、まだ閉めていない期間。別々に、同時に流せる。無ければ全部）
+   node tools/phase02/check-pass-only.cjs pc|mobile [写真の置き場所]     PART=server|free|pass|mid|fail|door（door＝ログインから「受取コードを発行」までを、パスのある人と無い人で押して行く。STEP=entry|city|free|names|other|back|slow で分けて同時に流せる。fail＝入口の起動に失敗したとき。画面は使わない。mid＝入口は開いたが、まだ閉めていない期間。別々に、同時に流せる。無ければ全部）
       FRONT=1: 前に Vercel の代わり（本物の middleware.js）を置く */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),{fork}=require('node:child_process'),{randomBytes}=require('node:crypto');
-const mobile=process.argv[2]==='mobile',out=process.argv[3],root=path.resolve(__dirname,'../..'),PART=process.env.PART||'',port=(mobile?3530:3520)+({free:2,pass:4,mid:6,fail:8}[PART]||0),origin='http://localhost:'+port,backend=process.env.FRONT?port+100:port,PROJECT='demo-schoolpark-phase02';
+const mobile=process.argv[2]==='mobile',out=process.argv[3],root=path.resolve(__dirname,'../..'),PART=process.env.PART||'',port=(mobile?3530:3520)+({free:2,pass:4,mid:6,fail:8,door:40}[PART]||0)+({city:2,free:4,names:6,other:8,slow:10,back:12}[process.env.STEP]||0),origin='http://localhost:'+port,backend=process.env.FRONT?port+100:port,PROJECT='demo-schoolpark-phase02';
 process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8171';process.env.FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099';
 const {chromium}=require('playwright-core'),{initializeApp}=require('firebase-admin/app'),{getFirestore,Timestamp}=require('firebase-admin/firestore'),{getAuth}=require('firebase-admin/auth'),ethers=require('ethers');
 const app=initializeApp({projectId:PROJECT},'pass-only'),db=getFirestore(app),auth=getAuth(app);
@@ -17,12 +17,14 @@ const rpc=http.createServer((q,s)=>{let b='';q.on('data',c=>b+=c).on('end',()=>{
     if(sel==='0x4e1273f4'){const [who]=ethers.utils.defaultAbiCoder.decode(['address[]','uint256[]'],'0x'+d.slice(10));r='0x'+w(32)+w(who.length)+who.map(a=>w(has(a))).join('');}else r='0x'+w(sel==='0x00fdd58e'?has(d.slice(10,74)):0);}
   return {jsonrpc:'2.0',id:m.id,result:r};};const m=JSON.parse(b);s.setHeader('content-type','application/json');s.end(JSON.stringify(Array.isArray(m)?m.map(one):one(m)));});});
 async function start(env){
-  err='';server=fork(path.join(root,'tools/phase02/emu-test/backend.cjs'),[],{cwd:path.join(root,'backend'),env:{PATH:process.env.PATH,HOME:'/nonexistent',NODE_ENV:'test',APP_ENV:'staging',FIREBASE_PROJECT_ID:PROJECT,GCLOUD_PROJECT:PROJECT,PORT:String(backend),POLYGON_RPC_URL:'http://127.0.0.1:'+rpcPort,...env,
+  err='';server=fork(path.join(root,'tools/phase02/emu-test/backend.cjs'),[],{cwd:path.join(root,'backend'),env:{PATH:process.env.PATH,HOME:'/nonexistent',NODE_ENV:'test',APP_ENV:'staging',FIREBASE_PROJECT_ID:PROJECT,GCLOUD_PROJECT:PROJECT,PORT:String(backend),POLYGON_RPC_URL:'http://127.0.0.1:'+rpcPort,...(PART==='door'?{...POE,LIVE_LINE_TEST:'1',LINE_CHANNEL_ID:'fixture',SCHOOLPARK_LINE_REDIRECT_URI:origin+'/login/'}:{}),...env,
     FIRESTORE_EMULATOR_HOST:'127.0.0.1:8171',FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:9099'},stdio:['ignore','ignore','pipe','ipc']});
   for(const k of ['SCHOOLPARK_ENTRY_ORIGIN','SCHOOLPARK_ENTRY_FROM'])if(env[k])process.env[k]=env[k];else delete process.env[k];   // Vercel の代わりが見る分
   server.stderr.on('data',d=>{err+=d;});for(let i=0;i<120;i++){try{await fetch('http://127.0.0.1:'+backend+'/healthz-none');return;}catch{await wait(250);}}throw Error('server did not start '+err.slice(-500));
 }
 const stop=()=>new Promise(r=>{if(!server||server.exitCode!==null)return r();server.once('exit',r);server.disconnect();});
+// 探究・活動の記録（Proof of Effort）を動かすための、この試験だけの鍵
+const POE={POE_ENABLED:'1',POE_ALLOWED_CODES:JSON.stringify({emu:['quest_completed'],bridge:['participated'],inquiry:['question']}),POE_PRIVATE_KEY:require('node:crypto').generateKeyPairSync('ed25519').privateKey.export({format:'der',type:'pkcs8'}).toString('base64'),POE_BRIDGE_TOKEN:randomBytes(32).toString('base64url')};
 const ON={SCHOOLPARK_ENTRY_ORIGIN:origin},CLOSED={...ON,SCHOOLPARK_PASS_ONLY_FROM:'2026-01-01T00:00:00+09:00'},iso=ms=>new Date(Date.now()+ms).toISOString().replace(/\.\d+Z$/,'Z');
 async function person(kind,over={}){
   const w=ethers.Wallet.createRandom(),address=w.address.toLowerCase(),uid='wallet:'+address;await auth.createUser({uid});
@@ -109,7 +111,7 @@ const mounts=[...fs.readFileSync(path.join(root,'backend/server.js'),'utf8').mat
     const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1366,height:768},hasTouch:mobile,isMobile:mobile});
     // 2026-12-25: 画面（ブラウザ）からも、この PC の外へは出さない。通すのは部品の読み込み（GET）だけ。今の Emu の画面は本番の宛先を持っているため
     const outside=[];outsideAll=()=>outside;const LIB=/^https:\/\/(www\.gstatic\.com\/firebasejs|fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|unpkg\.com)\//;
-    await ctx.route(u=>!/^(localhost|127\.0\.0\.1)$/.test(u.hostname)&&/^https?:$/.test(u.protocol),r=>{const q=r.request();if(q.method()==='GET'&&LIB.test(q.url()))return r.continue();outside.push(q.method()+' '+q.url().split('?')[0].slice(0,150));return r.abort();});
+    await ctx.route(u=>!/^(localhost|127\.0\.0\.1)$/.test(u.hostname)&&/^https?:$/.test(u.protocol),r=>{const q=r.request();if(q.method()==='GET'&&LIB.test(q.url()))return r.continue();outside.push(q.method()+' '+q.url().split('?')[0].slice(0,150));if(process.env.SHOW_OUTSIDE&&q.method()!=='GET')console.log('OUT '+q.url().slice(0,80)+' from '+q.frame().url()+' '+JSON.stringify(q.headers().referer||''));return r.abort();});
     // 今の Emu の画面の宛先を、この PC のサーバーと試験用データベースに書き換えて渡す（ファイルは変えない。City とのつなぎ役 city-open.js は本番のもののまま）
     const {text:toLocal}=require('./emu-test/transform.cjs'),JS='text/javascript; charset=utf-8',from=(v,f)=>`https://www.gstatic.com/firebasejs/${v}/${f}`;
     const local={'firebase-app.js':v=>`export * from "${from(v,'firebase-app.js')}";`,
@@ -136,7 +138,97 @@ const mounts=[...fs.readFileSync(path.join(root,'backend/server.js'),'utf8').mat
       await page.waitForFunction(u=>window.auth?.currentUser?.uid===u&&window._chesEntered,free.uid,{timeout:90000}).catch(async()=>{await shot('NG_mid');throw Error('mid '+page.url()+' '+(await body()).slice(0,200));});await wait(3000);assert.equal(new URL(page.url()).pathname,'/');assert.equal(await page.locator('#spEntryGuard').count(),0);await shot('mid_emu');
       ok('between opening and closing: a free person opens today\'s Emu from the entry');await stop();await start(CLOSED);
     }
-    if(PART!=='pass'&&PART!=='mid'){
+    if(PART==='door'){
+      const frame=async()=>{for(let i=0;i<160;i++){const f=page.frames().find(f=>f.parentFrame()===page.mainFrame()&&f.url().startsWith(origin+'/')&&new URL(f.url()).pathname==='/');if(f)return f;await wait(250);}throw Error('no Emu frame '+page.frames().map(f=>f.url()).join(' '));};
+      const code=async(f,name)=>{const b=f.getByRole('button',{name:'受取コードを発行'});await b.waitFor({timeout:30000});await b.click();await f.getByText('10分間、1回限り').waitFor({timeout:20000});await wait(400);assert.ok(await f.evaluate(()=>{const d=[...document.querySelectorAll('dialog[open]')].pop(),r=d.getBoundingClientRect();return r.width>200&&r.left>=-1&&r.right<=innerWidth+1;}),'dialog fits');await shot(name);await f.locator('dialog[open]').getByRole('button',{name:'閉じる'}).first().click();};
+      // 入口の「証明を受け取る・見せる」→ パスポート → 2 ページ目 → 探究・活動の記録 → 受取コード
+      const fromDoor=async name=>{await page.locator('[data-door=passport]').scrollIntoViewIfNeeded();await page.locator('.rl-door [data-door=passport]').click();await page.waitForFunction(()=>document.querySelector('.rl-door-frame')?.classList.contains('is-open'),null,{timeout:90000});const f=await frame();await f.locator('#sppNext').click();const b=f.locator('#sppRecords [data-effort-open]');await b.waitFor({timeout:40000});await b.scrollIntoViewIfNeeded();await shot(name+'_page2');await b.click();await code(f,name+'_code');await f.evaluate(()=>closeSpPassport());await page.waitForFunction(()=>!document.querySelector('.rl-door-frame'),null,{timeout:15000});};
+      // 押す前に、動かさなくても見えていること
+      const seen=async b=>{await b.waitFor();assert.ok(await b.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.closest('.spp-pages').getBoundingClientRect(),t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.top>=p.top&&r.bottom<=Math.min(p.bottom,innerHeight)&&(t===e||e.contains(t));}),'the button is seen without scrolling');};
+      // コードを出し、会場の担当者（Bridge）の代わりに記録を1件送り、受け取り・共有・停止・削除まで押す
+      page.on('dialog',d=>d.accept());
+      const records=async(f,name)=>{const D=f.locator('dialog[open]'),press=t=>D.getByRole('button',{name:t,exact:true}).first().click();const got=page.waitForResponse(r=>/effort\/v1\/grants$/.test(new URL(r.url()).pathname));await press('受取コードを発行');const {grant}=await (await got).json();
+        const sent=await fetch('http://127.0.0.1:'+backend+'/api/schoolpark/effort/v1/issuers/bridge/events',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+POE.POE_BRIDGE_TOKEN},body:JSON.stringify({grant,eventId:require('node:crypto').randomUUID(),kind:'action',code:'participated',retainUntil:String(Date.now()+30*86400000),digest:'a'.repeat(64)})});assert.ok(sent.ok,'issuer '+sent.status+' '+await sent.text());
+        await press('一覧を更新');await D.getByText('受け取った記録（1件）').waitFor();await press('自分の記録として受け取る');await press('共有URLを作る');await D.getByText('共有中',{exact:true}).waitFor();await D.getByText('共有中',{exact:true}).scrollIntoViewIfNeeded();await shot(name+'_shared');await press('共有停止');await D.getByText('非公開',{exact:true}).waitFor();await press('記録を削除');await D.getByText('受け取った記録（0件）').waitFor();};
+      // 入口の本（35/p2）→ 記録 → 一覧と受取コード → 閉じると同じページ
+      const fromBook=async name=>{await page.evaluate(()=>SP.goto('35/p2'));const b=page.locator('[data-bk=effort]');await b.waitFor({timeout:40000});await wait(900);await seen(b);await shot(name+'_book_page2');await b.click();await page.waitForFunction(()=>document.querySelector('.rl-door-frame')?.classList.contains('is-open'),null,{timeout:90000});const f=await frame();await f.getByText(/受け取った記録（\d+件）/).waitFor({timeout:30000});await records(f,name+'_book');await code(f,name+'_book_code');await page.waitForFunction(()=>!document.querySelector('.rl-door-frame'),null,{timeout:15000});assert.equal(await page.evaluate(()=>document.body.getAttribute('data-screen')),'35/p2');await seen(b);};
+      const step=x=>!process.env.STEP||process.env.STEP===x;
+      if(step('entry')){
+      // --- パスのある人: 「見つかりました」の画面に 3 つのボタン。待っても動かない
+      await signIn(pass);await page.locator('[data-door=home]').waitFor({timeout:40000});await wait(5000);assert.equal(await page.evaluate(()=>document.body.getAttribute('data-screen')),'09/found');assert.deepEqual(await page.locator('[data-door]').evaluateAll(b=>b.map(x=>x.dataset.door)),['home','passport','billing']);await page.locator('.rl-door').scrollIntoViewIfNeeded();await shot('pass_found_door');ok('pass holder: three buttons on the "found" screen, and it stays there');
+      await fromDoor('pass_entry');ok('pass holder: login, proofs, records of activity, a receiving code is issued');
+      await fromBook('pass');ok('pass holder: the Passport book at the entry, page 2, list, code, receive, share, stop and delete, back on the same page');await signIn(pass);
+      await page.locator('[data-door=billing]').click();await page.waitForURL('**/membership.html**',{timeout:60000});ok('pass holder: contract management opens from the "found" screen');
+      await signIn(pass);await page.locator('[data-door=home]').click({timeout:40000});await page.waitForURL(u=>['/','/city-emu/enter'].includes(u.pathname),{timeout:60000});{const other=page.locator('#yes');await Promise.race([page.waitForURL(origin+'/',{timeout:60000}),other.waitFor({timeout:60000}).then(()=>other.click())]);}await page.waitForURL(origin+'/',{timeout:60000});await page.waitForFunction(u=>window.auth?.currentUser?.uid===u,pass.uid,{timeout:60000});ok('pass holder: "Emuを開く" opens from the "found" screen');
+      // 確認できた画面: ふれると止まる。ふれなければ今までどおり進む
+      await signIn(pass);await page.evaluate(()=>SP.goto('11/checking'));await page.waitForFunction(()=>document.body.getAttribute('data-screen')==='11/holder');assert.match(await body(),/画面にふれると、ここで止まります/);await page.locator('main h1').first().click();await wait(4500);assert.equal(await page.evaluate(()=>document.body.getAttribute('data-screen')),'11/holder');assert.doesNotMatch(await body(),/ここで止まります/);assert.equal(await page.locator('[data-door]').count(),3);await shot('pass_holder_stopped');ok('pass confirmed: a touch stops there, with the same three buttons');
+      }
+      if(step('city')){
+      await signIn(pass);await page.evaluate(()=>SP.goto('11/checking'));await page.waitForFunction(()=>document.body.getAttribute('data-screen')==='11/holder');const h0=Date.now();await page.waitForURL('**/city',{timeout:15000});const h1=Date.now()-h0;assert.ok(h1<4000,'auto '+h1);ok('pass confirmed: without a touch the City opens by itself as before ('+h1+'ms)');
+      // City の中: 顔のメニュー・カバン・本のパスポートの 2 ページ目
+      const inCity=()=>page.waitForFunction(()=>{const h=document.getElementById('spCityHud');return h&&!h.hidden;},null,{timeout:120000});await inCity();await wait(3000);
+      const shut=()=>page.waitForFunction(()=>document.getElementById('cityEmuView').hidden,null,{timeout:15000});const ready=()=>page.waitForFunction(()=>document.querySelector('iframe[name="city-emu"]')?.classList.contains('is-ready'),null,{timeout:60000});
+      await page.click('#cityProfile');await shot('city_menu');await page.click('#cityMenu [data-hud=effort]');await ready();await code(await frame(),'city_menu_code');await shut();ok('City: face menu, records of activity, a code; closing comes back to the City');
+      await page.click('#cityBag');await shot('city_bag');await page.click('#cityBagSheet [data-hud=effort]');await ready();await code(await frame(),'city_bag_code');await shut();ok('City: bag, records of activity, a code');
+      await page.click('#cityProfile');await page.click('#cityMenu [data-hud=passport]');{let k;for(let i=0;i<100&&!k;i++){k=page.frames().find(f=>/\/entry\/\?bare=1/.test(f.url()));await wait(100);}await k.locator('#sppNext').click({timeout:30000});await wait(900);const b=k.locator('[data-bk=effort]');await seen(b);await shot('city_book_page2');await b.click();await ready();await (await frame()).getByText(/受け取った記録（\d+件）/).waitFor({timeout:30000});await records(await frame(),'city_book');await code(await frame(),'city_book_code');await shut();assert.equal(await k.locator('#sppPage2').isVisible(),true);await seen(b);assert.equal(await page.evaluate(()=>document.getElementById('city-panel').hidden),false);await page.evaluate(()=>document.getElementById('close-panel').click());await page.waitForFunction(()=>document.getElementById('city-panel').hidden);}ok('City: the Passport book, page 2, list, code, receive, share, stop and delete, back on the same page');
+      await page.click('#cityProfile');await page.click('#cityMenu [data-hud=plan]');await ready();ok('City: the contract screen opens too');
+      // すぐ入る人（続きから 1 回押すだけ）は、今までどおりまっすぐ City
+      await open('08/quick');await screen('08/quick');await page.locator('[data-quick]').first().click();const q0=Date.now();const went=[];while(new URL(page.url()).pathname!=='/city'&&Date.now()-q0<40000){went.push(await page.evaluate(()=>document.body?.getAttribute('data-screen')).catch(()=>''));await wait(60);}assert.equal(new URL(page.url()).pathname,'/city');assert.ok(!went.includes('11/holder'));ok('quick login still goes straight into the City ('+(Date.now()-q0)+'ms)');
+      }
+      if(step('free')){
+      // --- パスの無い人: 「見つかりました」の画面は変わらない。いままでの場所から受取コードまで行ける
+      await signIn(free);await wait(2500);assert.equal(await page.locator('.rl-door').count(),0);ok('no pass: the "found" screen is as before');
+      await page.evaluate(()=>SP.goto('11/checking'));await page.waitForFunction(()=>/^11\/(unknown|nonholder)/.test(document.body.getAttribute('data-screen')||''));await page.locator('[data-door=passport]').waitFor();await wait(1500);assert.equal(await page.locator('[data-door=home]').count(),0);await fromDoor('free_entry');ok('no pass: login, proofs, records of activity, a receiving code is issued');
+      await fromBook('free');ok('no pass: the Passport book at the entry, page 2, list, code, receive, share, stop and delete, back on the same page');
+      }
+      if(step('names')){
+      await signIn(pass);
+      // --- 名前と読み上げ: 画面の番号・作っている間の言葉が、どの画面にも出ない
+      {const bad=[],all=await page.evaluate(()=>SP.order.flatMap(i=>SP.screens[i].states.map(x=>i+'/'+x.k)));let n0=0;for(const who of ['in','out']){if(who==='out'){await wait(3000);await page.goto(origin+'/entry/?bare=1#/02');await post('/api/phase02/logout');await open('02');}for(const x of all){if(/\/(making|checking|loading|adding|linking|deliver|paid|kept|s-.*)$/.test(x)||/^12/.test(x))continue;const v=await page.evaluate(async x=>{SP.goto(x);await new Promise(r=>setTimeout(r,70));return {t:document.title,l:document.getElementById('live')?.textContent||'',b:document.body.innerText,a:[...document.querySelectorAll('[aria-label],[alt],[title]')].map(e=>[e.getAttribute('aria-label'),e.getAttribute('alt'),e.getAttribute('title')].join(' ')).join(' ')};},x).catch(()=>null);if(!v){await open('02').catch(()=>wait(1500).then(()=>open('02')));continue;}n0++;if(v.t!=='Emu forS')bad.push(x+' title '+v.t);if(/^\d\d/.test(v.l))bad.push(x+' live '+v.l);const m=/第二工程|プロトタイプ|SchoolPark Preview|（見本）/.exec(v.b+' '+v.a+' '+v.l);if(m)bad.push(x+' '+m[0]);}}
+        for(const p of ['/entry/','/login/','/entry/?bare=1#/02','/membership.html']){await page.goto('about:blank');await page.goto(origin+p);await wait(800);const v=await page.evaluate(()=>[document.title,document.body.innerText]);if(/第二工程|プロトタイプ|Preview|^\d\d /.test(v.join(' ')))bad.push(p+' '+v[0]);console.log('   title '+p+' = '+v[0]);}
+        assert.deepEqual(bad,[]);ok('names: '+n0+' screens, tab name "Emu forS", no screen number and no words from the making');errors.length=0;}   // 注文の無いまま支払いの画面などへ飛んでいるので、画面のエラーはここでは数えない
+      }
+      if(step('other')||step('back')||step('slow')){
+        const sub='U'+randomBytes(16).toString('hex'),lineUid='line:'+sub;await auth.createUser({uid:lineUid});await db.collection('ches_accounts').doc(lineUid).set({uid:lineUid,provider:'line',displayName:'LINEの人',createdAt:Timestamp.now()});made.push(['ches_accounts',lineUid]);
+        const line={uid:lineUid,...await require('../../backend/identity').createIdentity({db,ethers}).resolveForUid(lineUid,{provider:'line',providerSub:sub,signInProvider:'custom'})};
+        await ctx.route('https://access.line.me/**',x=>{const u=new URL(x.request().url());return x.fulfill({status:302,headers:{location:u.searchParams.get('redirect_uri')+'?code='+sub+'&state='+encodeURIComponent(u.searchParams.get('state'))}});});
+        const lineIn=async()=>{await open('08/default');await screen('08/default');await page.locator('.auth-btn',{hasText:'LINE'}).click();await screen('09/found');},emuUid=f=>f.waitForFunction(()=>window.auth?.currentUser?.uid,null,{timeout:60000}).then(h=>h.jsonValue());
+        const asks=async(where,was,next,name)=>{await where.locator('#yes').waitFor({timeout:40000});await where.waitForFunction(x=>document.getElementById('was').textContent.includes(x),was.spid,{timeout:15000});assert.ok((await where.locator('#next').innerText()).includes(next.spid));assert.doesNotMatch(await where.evaluate(()=>document.body.innerText),/U[0-9a-f]{32}/);assert.ok(await where.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&['yes','no'].every(i=>{const r=document.getElementById(i).getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.height>=44;})),'ask fits');await shot(name);};
+        const toHolder=()=>page.evaluate(()=>SP.goto('11/checking')).then(()=>page.waitForFunction(()=>/^11\/(unknown|nonholder|holder)/.test(document.body.getAttribute('data-screen')||''))).then(()=>page.locator('.rl-door [data-door=passport]').waitFor());
+        const door=async k=>{const b=page.locator('.rl-door [data-door='+k+']');await b.click();};
+        const askFrame=async()=>{await page.waitForFunction(()=>document.querySelector('.rl-door-frame.is-ask iframe'),null,{timeout:40000});return page.frames().find(f=>f.parentFrame()===page.mainFrame()&&/\/city-emu\/enter/.test(f.url()));};
+        const opened=()=>page.waitForFunction(()=>document.querySelector('.rl-door-frame')?.classList.contains('is-open'),null,{timeout:60000});
+        const seat=async who=>{if(who===line){await lineIn();await toHolder();}else await signIn(who);await door('passport');const how=await Promise.race([opened().then(()=>''),askFrame().catch(()=>new Promise(()=>{}))]);if(how){await how.locator('#yes').click();await opened();}assert.equal(await emuUid(await frame()),who.uid);await (await frame()).evaluate(()=>closeSpPassport());await page.waitForFunction(()=>!document.querySelector('.rl-door-frame'));};
+        const at=()=>page.evaluate(()=>indexedDB.databases().then(()=>localStorage.getItem('ches_uid')));
+        if(step('other')){
+          // MetaMask の人で Emu を開いたあと、LINE の別の人で入口から入る
+          await seat(pass);await lineIn();await toHolder();await door('passport');let f=await askFrame();await asks(f,pass,line,'ask_wallet_to_line');assert.equal(await at(),pass.uid);ok('wallet person left in Emu, LINE person at the entry: it asks, with both numbers');
+          await f.locator('#no').click();await page.waitForFunction(()=>!document.querySelector('.rl-door-frame'));assert.equal(await at(),pass.uid);assert.ok(await page.locator('.rl-door [data-door=passport]').isEnabled());ok('going back without switching keeps the person');
+          await door('billing');await page.waitForURL('**/city-emu/enter**');await asks(page,pass,line,'ask_billing');await page.locator('#no').click();await page.waitForURL('**/entry/**');assert.equal(await at(),pass.uid);ok('contracts: it asks too, and going back returns to the entry');
+          await lineIn();await toHolder();await door('billing');await page.waitForURL('**/city-emu/enter**');await page.locator('#yes').click();await page.waitForURL('**/membership.html**',{timeout:60000});assert.equal(await at(),line.uid);ok('contracts: after the choice they open for the LINE person');
+          await seat(pass);await lineIn();await toHolder();await door('passport');f=await askFrame();await f.locator('#yes').click();await opened();assert.equal(await emuUid(await frame()),line.uid);await shot('line_open');await (await frame()).evaluate(()=>closeSpPassport());await page.waitForFunction(()=>!document.querySelector('.rl-door-frame'));await fromDoor('line');ok('proofs: after the choice the Passport opens for the LINE person, up to a receiving code');
+        }
+        if(step('back')){
+          // その逆: LINE の人が残っていて、MetaMask の人で入る（ログインの回数の上限にかからないよう、別に流す）
+          let f;await seat(line);          await signIn(pass);await door('passport');f=await askFrame();await asks(f,line,pass,'ask_line_to_wallet');await f.locator('#no').click();await page.waitForFunction(()=>!document.querySelector('.rl-door-frame'));
+          await page.evaluate(()=>SP.goto('35/p2'));await page.locator('[data-bk=effort]').click();f=await askFrame();await asks(f,line,pass,'ask_book');await f.locator('#no').click();await page.waitForFunction(()=>!document.querySelector('.rl-door-frame'));assert.equal(await page.evaluate(()=>document.body.getAttribute('data-screen')),'35/p2');ok('the Passport book at the entry: it asks too, and goes back to the same page');await toHolder();await page.mouse.click(5,300);
+          await door('home');await page.waitForURL('**/city-emu/enter**');await asks(page,line,pass,'ask_home');assert.equal(await at(),line.uid);await page.locator('#yes').click();await page.waitForURL(u=>u.pathname==='/',{timeout:60000});assert.equal(await emuUid(page),pass.uid);await wait(2500);assert.equal(new URL(page.url()).pathname,'/');ok('the other way round: it asks for proofs and for "Emuを開く", then opens for the wallet person');
+          await seat(line);await signIn(pass);await door('passport');f=await askFrame();await f.locator('#yes').click();await opened();assert.equal(await emuUid(await frame()),pass.uid);ok('the other way round: proofs open for the wallet person');
+          // City の中でも
+          await seat(line);await signIn(pass);await page.evaluate(()=>SP.goto('11/checking'));await page.waitForURL('**/city',{timeout:30000});await page.waitForFunction(()=>{const h=document.getElementById('spCityHud');return h&&!h.hidden;},null,{timeout:120000});await wait(2500);
+          const cityAsk=async()=>{await page.click('#cityProfile');await page.click('#cityMenu [data-hud=effort]');for(let i=0;i<160;i++){const c=page.frames().find(f=>f.parentFrame()===page.mainFrame()&&/\/city-emu\/enter/.test(f.url()));if(c&&await c.locator('#yes').isVisible().catch(()=>false)&&await page.evaluate(()=>document.querySelector('iframe[name="city-emu"]').classList.contains('is-ready')))return c;await wait(250);}throw Error('no ask in the City');};
+          f=await cityAsk();await asks(f,line,pass,'ask_city');await f.locator('#no').click();await page.waitForFunction(()=>document.getElementById('cityEmuView').hidden);assert.equal(await at(),line.uid);f=await cityAsk();await f.locator('#yes').click();await code(await frame(),'city_after_switch');assert.equal(await at(),pass.uid);ok('City: asks, goes back without switching, and opens after the choice');
+        }
+        if(step('slow')){
+          // 20 秒たっても開かない・閉じる・もう一度・届かない
+          let hold=true;await ctx.route(u=>u.origin===origin&&u.pathname==='/city-emu/enter',r=>hold?undefined:r.fallback());await signIn(free);await toHolder();await door('passport');const s0=Date.now(),again=page.locator('.rl-door-frame [data-door=passport]');assert.equal(await again.isVisible(),false);await again.waitFor({timeout:25000});const s1=Date.now()-s0;assert.ok(s1>19000&&s1<22500,'after '+s1);assert.match(await page.locator('.rl-door-frame').innerText(),/20秒たっても開きません。.*もう一度.*閉じる/s);await shot('slow_20s');
+          await page.locator('.rl-door-frame [data-door=close]').click();assert.equal(await page.locator('.rl-door-frame').count(),0);assert.ok(await page.locator('.rl-door [data-door=passport]').isEnabled());ok('not open after 20 s: the reason, once more, and close; close works');
+          await door('passport');await again.waitFor({timeout:25000});hold=false;await again.click();await opened();ok('once more opens it');
+          await (await frame()).evaluate(()=>closeSpPassport());await page.waitForFunction(()=>!document.querySelector('.rl-door-frame'));await page.route('**/emu/open',r=>r.abort());await door('passport');await page.locator('.rl-door-frame').getByText('確かめられませんでした').waitFor({timeout:20000});await page.unroute('**/emu/open');await again.click();await opened();ok('no answer from the server: a message, and once more opens it');
+        }
+      }
+    }
+    if(PART!=='pass'&&PART!=='mid'&&PART!=='door'){
     // ゲスト
     await page.goto(origin+'/');assert.equal(new URL(page.url()).pathname,'/entry/');await shot('guest_top');await page.goto(origin+'/knowledge-lab.html');assert.equal(new URL(page.url()).pathname,'/entry/');assert.equal(await page.locator('[data-door]').count(),0);
     for(const p of ['terms','tokushoho','privacy']){await page.goto(origin+'/'+p+'.html');assert.equal(new URL(page.url()).pathname,'/'+p+'.html');}
@@ -149,7 +241,7 @@ const mounts=[...fs.readFileSync(path.join(root,'backend/server.js'),'utf8').mat
     assert.equal(await page.locator('[data-door=home]').count(),0);assert.equal(await page.locator('[data-door=retry]').count(),0);await page.locator('.rl-door').scrollIntoViewIfNeeded();await shot('free_door');
     {const v=await post('/api/phase02/emu/open',{screen:'home'});assert.equal(v.status,403);assert.equal(v.error,'pass_required');}ok('free: no button to Emu, and the server refuses to open it');
     // 証明の画面
-    await page.locator('[data-door=passport]').click();await page.waitForFunction(()=>document.querySelector('.rl-door-frame')?.classList.contains('is-open'),null,{timeout:90000}).catch(async()=>{await shot('NG_proof');throw Error('proof '+page.frames().map(f=>f.url()).join(' '));});await wait(1500);await shot('free_proof');
+    await page.locator('.rl-door [data-door=passport]').click();await page.waitForFunction(()=>document.querySelector('.rl-door-frame')?.classList.contains('is-open'),null,{timeout:90000}).catch(async()=>{await shot('NG_proof');throw Error('proof '+page.frames().map(f=>f.url()).join(' '));});await wait(1500);await shot('free_proof');
     {const f=page.frames().find(f=>f!==page.mainFrame()&&f.url().startsWith(origin+'/')&&!/city-emu/.test(f.url()));assert.ok(f);assert.equal(await f.evaluate(()=>[...document.querySelectorAll('.city-panel-on')].length>0),true);assert.match(await f.evaluate(()=>[...document.querySelectorAll('.city-panel-on')].map(e=>e.innerText).join(' ')),/パスポート|SP-/);
       await f.evaluate(()=>window.postMessage({cityOpen:'home'},location.origin));ok('free: the Passport with the proofs opens on top of the entry');}
     await page.reload();await wait(800);
@@ -163,7 +255,7 @@ const mounts=[...fs.readFileSync(path.join(root,'backend/server.js'),'utf8').mat
     // あとで公式パスを買った
     await db.collection('paid_users').doc(free.address).set({address:free.address,test:true});made.push(['paid_users',free.address]);await wait(16000);await signIn(free);await page.evaluate(()=>SP.goto('30/default'));await page.locator('[data-door=home]').waitFor({timeout:40000});assert.equal(await keep(),before);ok('free person who then gets a pass: same person, same records, and "Emuを開く" appears');
     }
-    if(PART!=='free'&&PART!=='mid'){
+    if(PART!=='free'&&PART!=='mid'&&PART!=='door'){
     // 公式パス
     await signIn(pass);await page.evaluate(()=>SP.goto('30/default'));await page.locator('[data-door=home]').waitFor({timeout:40000});await page.locator('.rl-door').scrollIntoViewIfNeeded();await shot('pass_door');
     if(process.env.SLOW_LOGIN!=='1'){await page.locator('[data-door=home]').click();await page.waitForURL(u=>['/','/city-emu/enter'].includes(u.pathname),{timeout:60000});const other=page.locator('#yes');await Promise.race([page.waitForURL(origin+'/',{timeout:60000}),other.waitFor({timeout:60000}).then(()=>other.click())]);await page.waitForURL(u=>u.pathname==='/',{timeout:60000});}
@@ -181,7 +273,8 @@ const mounts=[...fs.readFileSync(path.join(root,'backend/server.js'),'utf8').mat
       await c2.addCookies([{name:'sp_emu',value:'1',url:origin}]);await p2.goto(origin+'/terms.html');const back=p2.waitForResponse(r=>new URL(r.url()).pathname==='/');await p2.evaluate(()=>{location.assign('/');});assert.equal((await back).status(),200);await p2.waitForLoadState('load');ok('moving inside Emu does not go through the entry');
       await p2.close();await c2.clearCookies();const p3=await c2.newPage();await p3.goto(origin+'/terms.html');const f=p3.waitForResponse(r=>new URL(r.url()).pathname==='/');await p3.evaluate(()=>{const f=document.createElement('iframe');f.src='/';document.body.appendChild(f);});assert.equal((await f).status(),200);ok('a frame (as in the City) gets today\'s Emu, not the entry');await c2.close();}
     }
-    assert.deepEqual(outside.filter(x=>!/^GET /.test(x)&&!/walletconnect|reown|web3modal|posthog/i.test(x)),[]);
+    // accounts:lookup は、入口の Google ログインの部品が、この端末に残っている人を確かめるもの（部品の宛先は書き換えられない。上で止めている）
+    assert.deepEqual(outside.filter(x=>!/^GET /.test(x)&&!/walletconnect|reown|web3modal|posthog/i.test(x)&&!(PART==='door'&&/accounts:lookup$/.test(x))),[]);
     assert.deepEqual(errors.filter(x=>!/net::|Failed to fetch|NetworkError|^404 /.test(x)),[]);ok('no page errors, nothing sent outside');
     }
     }
