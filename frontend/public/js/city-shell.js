@@ -1,0 +1,201 @@
+'use strict';
+(async()=>{
+  const live=document.documentElement.dataset.live==='1';   // 本番のサーバー（live.cjs）が出した画面
+  const status=document.getElementById('city-status'), panel=document.getElementById('city-panel');
+  const first=document.getElementById('city-first'), end=document.getElementById('city-end');
+  // Only whether this browser has opened the City before. Used for the wording, never for admission.
+  let loadedBefore=false, watch; try{loadedBefore=localStorage.getItem('sp_city_loaded')==='1';}catch{/* storage unavailable */}
+  // 確認専用の公開アドレスだけ: City が開けた・止まった を、サーバーに 1 行残す（本文・ID は送らない）
+  const t0=Date.now(),note=x=>{if(/\.(trycloudflare\.com|lhr\.life)$/.test(location.hostname))try{navigator.sendBeacon('/__clientlog',JSON.stringify({screen:'city',code:x+' '+Math.round((Date.now()-t0)/1000)+'s'+(navigator.onLine?'':' offline')}));}catch{/* 記録できなくても続ける */}};
+  function opened(){if(!first.hidden)note('opened retry='+(frame?.contentWindow.hubRetry||0));clearInterval(watch);first.hidden=true;try{localStorage.setItem('sp_city_loaded','1');}catch{/* storage unavailable */}}
+  const targets={passport:'Passport',wallet:'Wallet',pay:'Pay'};
+  let frame,book=null,build,last=0,seq=0,active=null,ready=false,timer,admission,admissionAt=0;
+  const seen=new Set();let tutorialLast=Promise.resolve();
+  async function check(){
+    const r=await fetch('/api/phase02/city/session',{cache:'no-store',signal:AbortSignal.timeout(18000)});
+    const s=await r.json();
+    if(s&&s.state==='entered'){admission=s;admissionAt=Date.now();}
+    return s;
+  }
+  // 2026-12-27: 通信が短く切れただけで City を終わらせない。資格を確かめられない間は、Unity が操作を止める（資格の基準は変えない）。
+  // サーバーが「資格がない・期限切れ」と答えたときだけ終える。つながらないままなら 10 分で終える
+  let failing=0,cut=false,confirming=null,waiting='',waitingAt=0;
+  function cutOff(on){if(cut===on||!frame)return;cut=on;try{frame.contentWindow.dispatchEvent(new Event(on?'offline':'online'));}catch{/* the child is gone */}}
+  function answer(){
+    const id=waiting;if(!id)return;
+    if(replyNow(id)){waiting='';return;}
+    // Unity は 34 秒答えが無いと再読み込みを求める画面で止まる。その前に「確かめられなかった」と答え、つながったら自分で続きから始める
+    if(Date.now()-waitingAt>20000){waiting='';send('session',id,{state:'error',roles:[]});cutOff(true);}
+  }
+  function confirmNow(){
+    return confirming||(confirming=check().then(s=>{
+      if(!frame)return;
+      if(s?.state==='entered'&&s.build===build&&s.expiresInSec>0){failing=0;armLease(s.expiresInSec);answer();cutOff(false);return;}
+      if(['expired','revoked'].includes(s?.state)||s?.state==='entered'){stop(s.state==='entered'?'error':s.state);return;}
+      throw Error('unconfirmed');
+    }).catch(()=>{
+      if(!frame)return;
+      if(!failing){failing=Date.now();note('check failed');}
+      if(Date.now()-failing>600000){stop('error');return;}
+      answer();clearTimeout(timer);timer=setTimeout(confirmNow,3000);
+    }).finally(()=>{confirming=null;}));
+  }
+  function armLease(seconds){
+    clearTimeout(timer);
+    // The lease tells Unity when to ask again. Do not remove the iframe on that
+    // clock: a panel stays open without a status query, and a still-valid session
+    // must survive the 60s cap. Confirm with the server, and leave only if it refuses.
+    // 期限の 15 秒前に確かめ直す。Unity が 60 秒ごとに聞いてきたときに、待たせず答えられる
+    timer=setTimeout(confirmNow,Math.max(1,seconds>20?seconds-15:seconds)*1000);
+  }
+  function leaseLeft(){
+    const s=admission,left=s?s.expiresInSec-Math.floor((Date.now()-admissionAt)/1000):0;
+    return s&&s.state==='entered'&&s.build===build&&Number.isInteger(left)&&left>0?left:0;
+  }
+  // The membership read can take longer than the 5s Unity waits for "opened", and a panel must not
+  // blank the City while it runs. An admission that is still valid answers at once; the server is asked
+  // again right away and a refusal ends the session.
+  function replyNow(id){
+    const s=admission,left=leaseLeft();
+    if(!left)return false;
+    send('session',id,{state:'entered',roles:Array.isArray(s.roles)?s.roles:[],expiresInSec:left,firstVisit:s.firstVisit===true,
+      ...(Number.isInteger(s.tutorialStep)?{tutorialStep:s.tutorialStep}:{})});
+    return true;
+  }
+  function send(op,id,values={}){
+    frame?.contentWindow?.postMessage({v:1,op,requestId:id,seq:++seq,...values},location.origin);
+  }
+  function stop(reason){
+    note('stop '+reason+(first.hidden?' after':' before')+' open');
+    clearTimeout(timer);
+    if(frame) send('exit',crypto.randomUUID(),{reason});
+    SPCityHud.stop();frame?.remove();frame=null;panel.hidden=true;active=null;book?.remove();book=null;
+    const ended={
+      expired:'ログインの有効期限が切れました。入口から再確認してください。',
+      revoked:'City に入る資格を確認できませんでした。入口から再確認してください。',
+      load:'City を読み込めませんでした。電波のよい所で、もう一度お試しください。'
+    };
+    clearInterval(watch);first.hidden=true;end.hidden=false;
+    if(reason==='load'||reason==='error'){const b=end.querySelector('button')||end.insertBefore(document.createElement('button'),end.querySelector('a'));b.type='button';b.className='btn primary';b.textContent='もう一度読み込む';b.onclick=()=>location.reload();}
+    status.textContent=ended[reason]||'接続を終了しました。入口から再確認してください。';
+  }
+  /* 閉じるときは、先にサーバーへ資格を聞き直す（通信仕様 P02_03「閉じるときは資格を再検証し、パネルを破棄してから closed、失効していれば exit」。2026-12-28 第1回監査 A1-004）。
+     答えが出るまで Unity は止まったまま。失効なら confirmNow が exit を送って終える。
+     5 秒で確かめられないときは closed だけ送る。前の答えは捨ててあるので、資格が確かめられるまで操作は戻らない */
+  let closing=false;
+  async function closePanel(){
+    if(!active||closing)return;
+    closing=true;const id=active;panel.hidden=true;panel.dataset.closing='1';book?.remove();book=null;
+    try{
+      const again=async()=>{if(confirming)await confirming;if(frame&&active===id){admission=null;await confirmNow();}};   // 前から動いていた問い合わせの答えは、閉じたあとの資格ではない
+      if(await Promise.race([again().then(()=>true),new Promise(r=>setTimeout(r,5000))])!==true)admission=null;
+      if(!frame||active!==id)return;
+      active=null;send('closed',id,{refresh:['session','membership']});
+    }finally{closing=false;delete panel.dataset.closing;}
+  }
+  document.getElementById('close-panel').onclick=closePanel;
+  addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
+  addEventListener('message',e=>{if(book&&e.origin===location.origin&&e.source===book.contentWindow&&e.data?.type==='sp-panel-close')closePanel();});
+  function valid(m){
+    if(!m || Object.getPrototypeOf(m)!==Object.prototype || m.v!==1 ||
+      !Number.isSafeInteger(m.seq)||m.seq<=last||typeof m.requestId!=='string'||
+      !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(m.requestId))return false;
+    const fields={ready:['build'],open:['target','from'],status:['reason'],error:['code','detail'],tutorial:['action','step']};
+    if(!Object.hasOwn(fields,m.op)||Object.keys(m).some(k=>!['v','seq','requestId','op',...fields[m.op]].includes(k)))return false;
+    try{if(new TextEncoder().encode(JSON.stringify(m)).length>2048)return false;}catch{return false;}
+    if(m.op==='ready')return !ready && m.build===build;
+    if(!ready)return false;
+    if(m.op==='open')return Object.hasOwn(targets,m.target)&&m.from&&Object.getPrototypeOf(m.from)===Object.prototype&&
+      Object.keys(m.from).every(k=>k==='stationId')&&(!('stationId' in m.from)||allowedStations.has(m.from.stationId));
+    if(m.op==='status')return ['visible','online','timeout','reload'].includes(m.reason);
+    if(m.op==='tutorial')return ['progress','skip','finish'].includes(m.action)&&Number.isInteger(m.step)&&m.step>=1&&m.step<=14;
+    return ['bad_message','open_timeout'].includes(m.code)&&m.detail===undefined;
+  }
+  let allowedStations=new Set();
+  addEventListener('message',async e=>{
+    if(!frame||e.origin!==location.origin||e.source!==frame.contentWindow||!valid(e.data))return;
+    const m=e.data,id=m.requestId;
+    if(m.op==='error'){
+      if(m.code==='open_timeout'&&active===id){last=m.seq;active=null;panel.hidden=true;book?.remove();book=null;}
+      return;
+    }
+    if(seen.has(id))return;
+    if(seen.size>=4096){stop('error');return;}
+    last=m.seq;seen.add(id);
+    try{
+      if(m.op==='ready'||m.op==='status'){
+        ready=true;opened();
+        // Unity records the request id only after postMessage returns, then waits on the
+        // game loop. A fetch yields that loop and the official player (slow first frames)
+        // expires the request before the answer arrives. Reply from the session already
+        // checked at page load, on a microtask, then confirm again.
+        queueMicrotask(()=>{
+          if(!frame)return;
+          if(!waiting){waitingAt=Date.now();setTimeout(answer,20500);}
+          waiting=id;answer();
+          if (m.op === 'ready') {
+            const start = Number(sessionStorage.getItem('spLoginStart'));
+            if (start > 0) { performance.measure('schoolpark-login-to-city', {start: 0, duration: Math.max(0, Date.now() - start)}); sessionStorage.removeItem('spLoginStart'); }
+          }
+          confirmNow();
+        });
+        return;
+      }
+      if(m.op==='tutorial'){
+        // 番号は 1 つずつ順に受け取られる。続けて届いたときに追い越さないよう、前の 1 件を待つ
+        const prev=tutorialLast;let next;tutorialLast=new Promise(r=>{next=r;});await prev;
+        try{const r=await fetch('/api/phase02/city/tutorial',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({requestId:id,step:m.step,action:m.action})});
+        send('tutorialAck',id,{saved:r.ok});}finally{next();}
+        return;
+      }
+      if(active){send('closed',id,{refresh:['session','membership']});return;}
+      active=id;
+      if(leaseLeft())confirmNow();
+      else{await confirmNow();if(!frame||active!==id)return;if(!leaseLeft()){active=null;return;}}   // 確かめられないときは開かない（Unity が 5 秒で戻す）
+      // The same Passport book as the entry flow (page 4 Wallet, page 5 Pay). It reads its own session.
+      const view=SPCityHud.take(),page=m.target==='wallet'?4:m.target==='pay'?5:view.page;
+      const talk=!!(view.who&&m.target==='passport');panel.classList.toggle('talk',talk);
+      book=document.createElement('iframe');book.title=talk?'住民と話す':targets[m.target];panel.classList.remove('mh');if(talk)book.addEventListener('load',()=>{try{const b=book.contentDocument.body,up=()=>panel.classList.toggle('mh',b.classList.contains('w-mh'));up();new MutationObserver(up).observe(b,{attributes:true,attributeFilter:['class']});}catch(e){}});book.src='/entry/?bare=1&panel='+(m.target==='passport'?view.act:'')+(talk?'&talk=1#/36/'+view.who:'#/35/p'+page);
+      // パスポートの本には自分の「×」があるので、本が開いている間は City の「閉じる」を重ねない（入金などの画面では出す）
+      panel.classList.remove('bk','pg');book.addEventListener('load',()=>{try{const b=book.contentDocument.body,own=()=>{const on=b.classList.contains('sp-passport-open');panel.classList.toggle('bk',on);panel.classList.toggle('pg',!on);};own();new MutationObserver(own).observe(b,{attributes:true,attributeFilter:['class']});}catch{/* keep the close button */}});
+      document.getElementById('panel-content').replaceChildren(book);
+      if(active!==id)return;
+      panel.hidden=false;book.focus();send('opened',id);
+    }catch{stop('error');}
+  });
+  addEventListener('online',()=>{if(frame&&first.hidden)confirmNow();});   // 切れている間は City（Unity）が「再接続を待っています」と出して操作を止める。つながったらすぐ確かめ直す
+  try{
+    const s=await check();
+    if(s.state!=='entered'){stop('error');return;}
+    build=s.build;allowedStations=new Set(s.stationIds||[]);
+    frame=document.createElement('iframe');frame.title='SchoolParkCity';frame.src='/city-app/index.html';
+    document.getElementById('city').append(frame);
+    // The picture stays on this page. Existing Emu data is read only here, so edits are kept in this browser.
+    let mine='';
+    const contact=live?async v=>{const r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...v,source:'schoolpark-city'})});const j=await r.json().catch(()=>({}));if(!r.ok||!j.success)throw Error('contact');}:null;
+    const shared=async(path,body)=>{const r=await fetch('/api/phase02/city/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error('city'),{code:String(j.error||'')});return j;};
+    SPCityHud.start(frame,{contact,books:v=>shared('books'+(v?'?v='+encodeURIComponent(v):'')),tryBook:v=>shared('books/try',v),water:n=>shared('tree',{n}),emuNote:live?'':'試験用（本番の記録は出ません）',emuPost:true,stage:true,
+      // 冷蔵庫くん（今の Emu と同じ AI の会話）。失敗したときは種類だけ返し、HUD が既存と同じ言葉で答える
+      async economy(method,path,body){const r=await fetch('/api/phase02/city/reizo/economy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,path,body})});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(String(j.error||'ECONOMY_UNAVAILABLE').slice(0,60));return j;},
+      async reizo(body){const r=await fetch('/api/phase02/city/reizo',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error('reizo'),{category:String(j.category||j.error||'unavailable')});return j;},
+      async emu(screen){const r=await fetch('/api/phase02/emu/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({screen})});if(!r.ok)throw Error('emu');return (await r.json()).url;},
+      note:live?'City で変えた名前と写真は、この端末の City だけに出ます。Emu forS の名前と写真は変わりません。':'この確認用の画面で変えた内容は、この端末だけに残ります。既存の Emu の名前と写真は変わりません。',
+      async load(){const r=await fetch('/api/phase02/profile',{cache:'no-store'});if(!r.ok)throw Error('profile');const p=await r.json();SPCityHud.owner(p.owner===true);mine='sp_city_me_'+p.key;
+        try{return JSON.parse(localStorage.getItem(mine))||p;}catch{return p;}},
+      async save(v){if(!mine)throw Error('profile');localStorage.setItem(mine,JSON.stringify(v));},
+      async logout(){for(const url of ['/api/phase02/logout','/staging/api/setup/logout'])await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{});stop('logout');location.replace(live?'/city-emu/leave':'/entry/');}});
+    {
+      first.hidden=false;const bar=first.querySelector('u');if(loadedBefore)first.querySelector('span').textContent='このままお待ちください';
+      watch=setInterval(()=>{try{bar.style.width=frame.contentDocument.querySelector('#hub-load i').style.width||'0';}catch{/* not loaded yet */}},200);
+    }
+    // The fixture child answers ready immediately. The official embed is about 35MB.
+    // 遅い回線では 60MB あまりに数分かかる。読み込みが進んでいる間は待ち、8 分まったく進まないときだけ終える（目盛りは大きなファイルの途中では動かない。長くても 15 分）
+    const quiet=/^p02-embed-\d{8}-\d{4}$/.test(build)?480000:30000,began=Date.now();let mark='',moved=began;
+    const wait=()=>{let now='';try{if(frame.contentDocument.querySelector('#hub-msg:not([hidden])'))return stop('load');if(frame.contentWindow.hubRetry&&!first.hidden)first.querySelector('span').textContent='回線が途切れたので、続きから読み直しています';now=frame.contentDocument.querySelector('#hub-load i').style.width;}catch{/* not loaded yet */}
+      if(now!==mark){mark=now;moved=Date.now();}
+      if(Date.now()-began>60000&&!first.hidden&&!frame?.contentWindow.hubRetry)first.querySelector('span').textContent='回線がゆっくりなため、時間がかかっています。読み込みは続いています';
+      if(Date.now()-moved>=quiet||Date.now()-began>900000)return stop('error');timer=setTimeout(wait,1000);};
+    timer=setTimeout(wait,1000);
+  }catch{stop('error');}
+})();

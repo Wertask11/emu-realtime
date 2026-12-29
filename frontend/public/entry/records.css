@@ -1,0 +1,74 @@
+/* 価値プロフィール・星空の見た目。eth-* と #room2CloseBtn は既存 Emu の index.html の指定そのまま、bk-* はこの画面で足したもの */
+.eth-card {
+  background:#fff; border:1px solid #e5e5e5; border-radius:16px;
+  padding:20px; box-shadow:0 5px 18px rgba(0,0,0,.04);
+}
+.eth-badge {
+  display:inline-flex; width:max-content; max-width:100%;
+  padding:4px 9px; border-radius:999px; background:#fff2e5;
+  color:#9c5100; font-size:11px; font-weight:bold;
+}
+.eth-reward-note { margin:0; color:#777; font-size:12px; line-height:1.6; }
+.eth-section-head {
+  display:flex; align-items:flex-end; justify-content:space-between;
+  gap:12px; margin-bottom:12px; flex-wrap:wrap;
+}
+.eth-section-head h3 { margin:0 0 3px; font-size:18px; }
+.eth-section-head p { margin:0; color:#777; font-size:12px; }
+.eth-profile-summary { display:grid; gap:14px; align-content:start; }
+.eth-profile > * { min-width:0; }
+.eth-profile .eth-card { overflow-wrap:anywhere; word-break:break-word; }
+.eth-profile-main { display:grid; gap:18px; align-content:start; min-width:0; }
+.eth-profile-head {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:10px; flex-wrap:wrap; margin-bottom:8px;
+}
+.eth-profile-summary h2 { margin:0; font-size:20px; }
+.eth-profile-summary > p { margin:0; color:#777; font-size:12px; line-height:1.7; }
+.eth-metric-list { display:grid; }
+.eth-metric {
+  display:flex; justify-content:space-between; gap:12px;
+  padding:11px 0; border-bottom:1px solid #eee;
+}
+.eth-metric:last-child { border-bottom:0; }
+.eth-timeline { display:grid; }
+.eth-event {
+  position:relative; display:grid; grid-template-columns:16px 1fr;
+  gap:10px; padding:10px 0;
+}
+.eth-event-dot {
+  width:10px; height:10px; margin-top:4px; border-radius:50%; background:#f08300;
+}
+.eth-event:not(:last-child) .eth-event-dot::after {
+  content:""; position:absolute; width:1px; height:42px;
+  margin-left:4px; margin-top:10px; background:#ddd;
+}
+.eth-event strong { font-size:14px; }
+.eth-event p { margin:3px 0 0; color:#777; font-size:12px; line-height:1.6; }
+.eth-loading { color:#888; font-size:12px; }
+#room2CloseBtn {
+  position:absolute; top:14px; right:14px; z-index:1001; display:none;
+  align-items:center; gap:6px; min-height:40px; padding:0 16px;
+  border-radius:999px; border:1px solid rgba(255,255,255,.35);
+  background:rgba(16,14,24,.86); color:#f1efe9;
+  font-family:'Noto Sans JP',sans-serif; font-size:13px; font-weight:700;
+  line-height:1; cursor:pointer;
+}
+#room2CloseBtn:hover { background:rgba(40,36,58,.95); border-color:rgba(255,255,255,.6); }
+@media (max-width:600px) {
+  #room2CloseBtn { top:10px; right:10px; padding:0 13px; font-size:12px; min-height:38px; }
+}
+/* メイン画面に戻るボタン（ヘッダー左上） */
+.bk-sky #room2CloseBtn{display:inline-flex}
+.bk-over{position:fixed;inset:0;z-index:400;overflow:auto;box-sizing:border-box;color:#25211d;font-size:15px;line-height:1.7}.bk-over *{box-sizing:border-box}
+.bk-value{background:#f6f0e4 url("emu/ehon/common/paper-grain.webp");padding:14px 16px 32px}
+.emu-value-back{position:sticky;top:0;z-index:2;display:block;width:max-content;min-height:44px;margin:0 auto 12px 0;padding:0 18px;border:1px solid #cbb99d;border-radius:999px;background:#fffdf7;color:#493d33;font:700 14px/1.2 inherit;font-family:inherit;cursor:pointer}
+.bk-value .eth-profile{display:grid;grid-template-columns:minmax(250px,.7fr) minmax(0,1.3fr);gap:18px;max-width:1080px;margin:0 auto}.bk-value .eth-card{background:#fffdf7;border-color:#e2d5bd}.bk-value .eth-section-head p,.bk-value .eth-profile-summary>p,.bk-value .eth-event p,.bk-value .eth-loading{color:#665b50}.bk-value h2,.bk-value h3{line-height:1.4}
+.bk-lib{max-width:760px;margin:0 auto}.bk-voice{padding:14px 0;border-bottom:1px solid #e2d5bd}.bk-voice:last-child{border-bottom:0}.bk-voice small{font-size:12px;color:#665b50}.bk-voice p{margin:6px 0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}.bk-voice ul{margin:4px 0 0;padding:0;list-style:none}.bk-voice li{padding:10px 0;border-top:1px solid #efe6d4}.bk-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.bk-chips span{padding:3px 10px;border-radius:999px;background:#fff2e5;color:#9c5100;font-size:12px}.bk-value .bk-where{max-width:1080px;margin:14px auto 0;color:#665b50}
+.bk-sky{background:#03050f;overflow:hidden}.bk-sky iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#spPassport .spp-photo{position:relative}#spPassport .spp-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.bk-guild{display:inline-block;color:#F4F1EA;font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:999px;margin-right:6px;vertical-align:1px}.bk-guild[data-ink]{color:#14202A}.bk-round{display:inline-block;border:1px solid currentColor;opacity:.75;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;margin-left:6px;vertical-align:1px}
+@media(max-width:760px){.bk-value .eth-profile{grid-template-columns:minmax(0,1fr)}.bk-value{padding:10px 10px 28px}}
+/* パスポートの写真・名前を押して変える（既存の mobile-shell.css と同じ） */
+#spPassport button.spp-photo{padding:0;cursor:pointer;font:inherit;color:inherit}#spPassport .spp-name-edit{border:0;background:transparent;color:inherit;font:inherit;padding:4px 0;min-height:44px;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px;cursor:pointer}#spPassport button.spp-photo:focus-visible,#spPassport .spp-name-edit:focus-visible{outline:3px solid #c4552b;outline-offset:3px}
+#spPassport button.spp-photo{position:relative;flex-shrink:0}#spPassport button.spp-photo::after{content:'✎';position:absolute;right:2px;bottom:2px;width:20px;height:20px;border-radius:50%;background:#fffaf0;color:#9b4b00;font:16px/20px sans-serif}

@@ -1,0 +1,148 @@
+/* city-tour.css — SchoolParkCity「冷蔵庫くんの案内」v2
+   Emu forS の冷蔵庫くんのガイド（reizo-tour.css）と同じ仲間：生成りの紙・深い緑のボタン・うすい緑の線。
+   City の上に重ねるだけ。City の操作（方向キー・「開く」・W/A/S/D・マウス）をさえぎらない。点滅はしない。 */
+.ct-root { position:fixed; inset:0; z-index:10210; pointer-events:none;
+  font:15px/1.65 system-ui,-apple-system,'Noto Sans JP','Hiragino Sans',sans-serif; color:#25362d;
+  --ct-paper:#fffdf6; --ct-line:#a2b6a3; --ct-ink:#25362d; --ct-sub:#486553; --ct-green:#155c40; --ct-green-dk:#0f4630;
+  --ct-gold:#f2b84b; --ct-done:#2f7d4f; }
+.ct-root [hidden] { display:none !important; }
+
+/* ── 案内の窓 ── */
+.ct-card { position:fixed; box-sizing:border-box; pointer-events:auto; background:var(--ct-paper);
+  border:1.5px solid var(--ct-line); border-radius:18px; box-shadow:0 10px 32px rgba(0,22,15,.28);
+  padding:14px 14px 12px 14px; display:flex; flex-direction:column; gap:8px; overflow:visible; }
+.ct-card.ct-in { animation:ct-in .24s ease-out; }
+@keyframes ct-in { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+
+.ct-top { display:flex; align-items:flex-start; gap:10px; }
+.ct-face { flex:none; width:56px; height:56px; border-radius:14px; background:#fff; border:1.5px solid var(--ct-line);
+  overflow:hidden; display:grid; place-items:center; }
+.ct-face img { width:100%; height:100%; object-fit:contain; display:block; }
+.ct-head { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.ct-brand { font-size:14px; color:var(--ct-sub); display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.ct-dots { display:inline-flex; gap:4px; }
+.ct-dots i { width:8px; height:8px; border-radius:50%; background:#d6e1d7; }
+.ct-dots i.on { background:var(--ct-green); }
+.ct-dots i.now { background:var(--ct-gold); box-shadow:0 0 0 1.5px var(--ct-green); }
+.ct-title { margin:0; font-size:17px; line-height:1.4; font-weight:700; overflow-wrap:anywhere; }
+.ct-fold { flex:none; min-width:44px; min-height:44px; margin:-6px -6px 0 0; border:0; background:none; color:var(--ct-sub);
+  font:inherit; font-size:14px; cursor:pointer; border-radius:10px; }
+
+.ct-body { margin:0; font-size:15px; line-height:1.7; overflow-wrap:anywhere; }
+.ct-tip { margin:0; font-size:14px; color:var(--ct-sub); }
+
+/* やること（チェック） */
+.ct-tasks { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.ct-task { display:flex; align-items:center; gap:10px; min-height:36px; padding:6px 10px; border-radius:12px;
+  background:#f4f7f1; border:1px solid #dbe5d9; font-size:15px; }
+.ct-task.now { background:#fff6e3; border-color:var(--ct-gold); }
+.ct-task.done { color:var(--ct-sub); }
+.ct-box { flex:none; width:22px; height:22px; border-radius:7px; border:2px solid var(--ct-line); background:#fff; display:grid; place-items:center; }
+.ct-task.done .ct-box { background:var(--ct-done); border-color:var(--ct-done); }
+.ct-task.done .ct-box::after { content:''; width:6px; height:11px; border:solid #fff; border-width:0 2.5px 2.5px 0; transform:translateY(-1px) rotate(45deg); }
+.ct-keys { display:inline-flex; gap:3px; flex-wrap:wrap; }
+.ct-key { display:inline-grid; place-items:center; min-width:26px; height:26px; padding:0 5px; border:1.5px solid #8ea592; border-bottom-width:3px;
+  border-radius:6px; background:#fff; font-size:14px; font-weight:700; line-height:1; }
+
+/* パスポートの中身（11〜13） */
+.ct-pages { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.ct-page { border:1px solid #dbe5d9; background:#f4f7f1; border-radius:12px; padding:8px 6px; text-align:center; font-size:14px; line-height:1.45; }
+.ct-page b { display:block; font-size:15px; }
+
+/* ボタン */
+.ct-actions { display:flex; align-items:center; gap:6px; margin-top:2px; }
+.ct-actions .ct-sp { flex:1; }
+.ct-btn { font:inherit; font-size:15px; min-height:44px; min-width:44px; padding:8px 12px; border-radius:12px; cursor:pointer;
+  border:1.5px solid #99b19f; background:#fff; color:#254731; }
+.ct-btn.ct-ghost { border-color:transparent; background:none; color:var(--ct-sub); padding:8px 8px; text-decoration:underline; text-underline-offset:4px; text-decoration-color:#b9c9bc; }
+.ct-btn.ct-primary { background:var(--ct-green); border-color:var(--ct-green); color:#fff; font-weight:700; padding:8px 18px; }
+.ct-btn.ct-primary:hover { background:var(--ct-green-dk); }
+.ct-btn.ct-soft { background:#fff; color:var(--ct-green); border-color:var(--ct-green); font-weight:700; }
+.ct-btn:disabled { opacity:.45; cursor:default; }
+.ct-root :focus-visible { outline:3px solid #86531f; outline-offset:2px; }
+
+/* たたんだ形（スマホ）：小さな札だけ残す */
+.ct-card.ct-mini { padding:6px 6px 6px 8px; gap:0; }
+.ct-card.ct-mini .ct-body, .ct-card.ct-mini .ct-tip, .ct-card.ct-mini .ct-tasks, .ct-card.ct-mini .ct-pages,
+.ct-card.ct-mini .ct-actions, .ct-card.ct-mini .ct-brand { display:none; }
+.ct-card.ct-mini .ct-face { width:40px; height:40px; border-radius:10px; }
+.ct-card.ct-mini .ct-top { align-items:center; }
+.ct-card.ct-mini .ct-title { font-size:15px; }
+.ct-card.ct-mini .ct-fold { margin:0; }
+
+/* ── できた（約1秒）── */
+.ct-cheer { position:absolute; right:14px; top:12px; display:flex; align-items:center; gap:6px; padding:4px 12px 4px 6px; border-radius:999px;
+  background:var(--ct-done); color:#fff; font-size:15px; font-weight:700; pointer-events:none; }
+.ct-cheer::before { content:''; width:22px; height:22px; border-radius:50%; background:#fff
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M6 11.5l3.2 3.2L16 8' fill='none' stroke='%232f7d4f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat; }
+.ct-cheer.ct-play { animation:ct-stamp .35s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes ct-stamp { from { transform:scale(.4); opacity:0 } to { transform:none; opacity:1 } }
+.ct-spark { position:absolute; left:50%; top:50%; width:7px; height:7px; margin:-3.5px; border-radius:50%; background:var(--ct-gold); opacity:0; pointer-events:none; }
+.ct-play .ct-spark { animation:ct-spark .8s ease-out .1s both; }
+@keyframes ct-spark { 0% { opacity:1; transform:rotate(var(--a)) translateY(0) } 100% { opacity:0; transform:rotate(var(--a)) translateY(-30px) } }
+.ct-face.ct-hop { animation:ct-hop .9s ease-out both; }
+@keyframes ct-hop { 0%,100% { transform:none } 20% { transform:translateY(-6px) } 40% { transform:none } 60% { transform:translateY(-3px) } 80% { transform:none } }
+
+/* ── 押す場所の印（点滅しない）── */
+.ct-ring { position:fixed; box-sizing:border-box; border:3px solid var(--ct-gold); border-radius:16px;
+  box-shadow:0 0 0 3px rgba(255,255,255,.95), 0 0 0 7px rgba(242,184,75,.35); pointer-events:none; }
+.ct-ring.ct-in { animation:ct-ring-in .4s ease-out; }
+@keyframes ct-ring-in { from { opacity:0; transform:scale(1.25) } to { opacity:1; transform:none } }
+.ct-arrow { position:fixed; pointer-events:none; display:flex; align-items:center; gap:4px; padding:4px 10px; border-radius:999px;
+  background:var(--ct-paper); border:1.5px solid var(--ct-gold); color:#6b4a12; font-size:14px; font-weight:700; white-space:nowrap;
+  box-shadow:0 4px 12px rgba(0,22,15,.22); }
+.ct-arrow::after { content:''; position:absolute; width:10px; height:10px; background:var(--ct-paper); border:solid var(--ct-gold); border-width:0 1.5px 1.5px 0; }
+.ct-arrow[data-side="below"]::after { top:-6px; left:var(--tip,50%); margin-left:-5px; transform:rotate(-135deg); }
+.ct-arrow[data-side="above"]::after { bottom:-6px; left:var(--tip,50%); margin-left:-5px; transform:rotate(45deg); }
+.ct-arrow[data-side="left"]::after { right:-6px; top:50%; margin-top:-5px; transform:rotate(-45deg); }
+.ct-arrow[data-side="right"]::after { left:-6px; top:50%; margin-top:-5px; transform:rotate(135deg); }
+
+/* 窓（続きから・最後） */
+.ct-card.ct-choice .ct-actions { flex-wrap:wrap; }
+.ct-note { margin:0; font-size:14px; color:var(--ct-sub); }
+
+.ct-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+/* 大きい画面 */
+.ct-root.ct-xl .ct-title { font-size:18px; }
+.ct-root.ct-xl .ct-body, .ct-root.ct-xl .ct-task { font-size:16px; }
+.ct-root.ct-xl .ct-face { width:64px; height:64px; }
+/* スマホ（縦・横）：窓を低くする */
+.ct-root.ct-sp .ct-card { padding:10px 10px 8px 10px; gap:6px; border-radius:16px; }
+.ct-root.ct-sp .ct-face { width:46px; height:46px; border-radius:12px; }
+.ct-root.ct-sp .ct-title { font-size:16px; }
+.ct-root.ct-sp .ct-task { min-height:32px; padding:4px 8px; }
+.ct-root.ct-sp .ct-btn { padding:6px 10px; }
+.ct-root.ct-sp .ct-btn.ct-ghost { padding:6px 6px; }
+.ct-root.ct-sp .ct-btn.ct-primary, .ct-root.ct-sp .ct-btn.ct-soft { padding:6px 14px; }
+.ct-root.ct-land .ct-tip { display:none; }
+
+/* 動きを減らす設定：動かない形 */
+@media (prefers-reduced-motion:reduce) {
+  .ct-root *, .ct-root *::before, .ct-root *::after { animation:none !important; transition:none !important; }
+  .ct-spark { display:none; }
+}
+.ct-root.ct-still *, .ct-root.ct-still *::before { animation:none !important; transition:none !important; }
+.ct-root.ct-still .ct-spark { display:none; }
+
+/* 横向きのスマホ：列がせまいので、見出しまわりを小さく・ボタンを1行に */
+.ct-root.ct-land .ct-face { width:36px; height:36px; border-radius:10px; }
+.ct-root.ct-land .ct-brand > span:first-child { display:none; }
+.ct-root.ct-land .ct-title { font-size:15px; }
+.ct-root.ct-land .ct-task, .ct-root.ct-land .ct-body { font-size:14px; }
+.ct-root.ct-land .ct-actions { gap:2px; }
+.ct-btn { white-space:nowrap; }
+.ct-root.ct-land .ct-btn.ct-ghost { padding:6px 4px; font-size:14px; }
+.ct-root.ct-land .ct-btn.ct-primary, .ct-root.ct-land .ct-btn.ct-soft { padding:6px 12px; }
+.ct-root.ct-land .ct-pages { grid-template-columns:minmax(0,1fr); }
+.ct-root.ct-land .ct-page { padding:4px 6px; text-align:left; }
+.ct-root.ct-land .ct-page b { display:inline; margin-right:6px; }
+.ct-root.ct-land .ct-task.done { display:none; }
+.ct-root.ct-land .ct-pages { display:none; }
+
+/* City の中の物の場所（City が知らせる位置に重ねる、見えない印。2026-12-29） */
+.ct-spot { position:fixed; visibility:visible; opacity:0; pointer-events:none; }
+.ct-spot[hidden] { display:none; }
+.ct-spot[data-spot=pad] { border-radius:50%; }
+/* 一度に隠す（パスポートを開いている間など） */
+.ct-root[style*="hidden"] .ct-card { pointer-events:none; }

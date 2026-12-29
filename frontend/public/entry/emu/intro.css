@@ -1,0 +1,98 @@
+@font-face{font-family:"Playfair Display";font-weight:800;font-style:normal;font-display:swap;src:url("playfair-800.ttf") format("truetype")}
+/* はじめての冒険（12/1 オーナー。docs/plans/09-onboarding-and-missions.md）
+   ②SchoolPark の演出 ③本と扉 ④Emu の見本 ⑤冷蔵庫くんとパスポート … の見た目。
+   既存の画面の上にかぶせるだけ（既存の見た目は変えない）。 */
+.ob-layer { position: fixed; inset: 0; z-index: 100000; font-family: "Zen Kaku Gothic New", "Noto Sans JP", system-ui, sans-serif; }
+.ob-layer[hidden] { display: none !important; }
+@keyframes obFade { to { opacity: 1; } }
+@keyframes obBlink { 50% { opacity: .35; } }
+
+/* ② SchoolPark（白い背景にブランドカラーの文字）
+   12/1 夜 オーナー「もう少しゆっくり」「止まってる」：1文字 1.25 秒。52% のところで着地して、つぶれて、小さくはねて、もどる。
+   着地の時刻は onboarding.js の LETTER_LAND（音を鳴らす瞬間）と同じ。動きは transform だけ（重い画面でも止まらない）。 */
+.ob-brand { background: #fff; display: grid; place-items: center; cursor: pointer; overflow: hidden; }
+.ob-brand-word { display: flex; gap: .02em; font-family: "Playfair Display", "Zen Kaku Gothic New", serif; font-weight: 800; font-size: clamp(44px, 12vw, 120px); letter-spacing: .01em; }
+.ob-brand-word span { display: inline-block; transform-origin: 50% 100%; will-change: transform; animation: obFall 1.25s linear both; text-shadow: 0 6px 0 rgba(0,0,0,.08); }
+.ob-brand-word span.sp { width: .25em; }
+@keyframes obFall {
+  0%   { transform: translateY(-110vh) rotate(-14deg); animation-timing-function: cubic-bezier(.42,0,.9,.5); }
+  52%  { transform: translateY(0) rotate(0) scale(1.14,.84); animation-timing-function: cubic-bezier(.2,.7,.4,1); }
+  68%  { transform: translateY(-.2em) scale(.96,1.05); animation-timing-function: cubic-bezier(.5,0,.7,1); }
+  82%  { transform: translateY(0) scale(1.04,.97); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+.ob-brand-sub { margin-top: 18px; text-align: center; color: #8a8378; letter-spacing: .4em; font-size: 13px; opacity: 0; animation: obFade .8s ease forwards; }
+.ob-brand-dots { position: absolute; inset: 0; pointer-events: none; }
+.ob-brand-dots i { position: absolute; width: 12px; height: 12px; border-radius: 50%; opacity: 0; animation: obPop 1.6s ease-out forwards; }
+@keyframes obPop { 0% { opacity: 0; transform: scale(0); } 30% { opacity: 1; transform: scale(1.3); } 100% { opacity: 0; transform: scale(.6) translateY(-40px); } }
+.ob-tap { position: absolute; bottom: 7vh; left: 0; right: 0; text-align: center; font-size: 13px; letter-spacing: .2em; color: #b4ab9d; opacity: 0; animation: obFade .6s ease forwards, obBlink 2s ease-in-out infinite; }
+
+/* ③ 本（Knowledge Text と同じ絵本の本：/admin/room1/book-fx.css）。時刻は onboarding.js の BOOK と同じ
+   land .9 / open 2.4 / glow 3.9 / door 5.0 / opening 6.0 / pull 8.3 / white 9.5 */
+.ob-bookfx { background: #f3e6c8 url("ehon/common/paper-grain.webp"); cursor: pointer; overflow: hidden; }
+.ob-cam { position: absolute; inset: 0; transform-origin: 50% 50%; will-change: transform; }
+.ob-cam.pull { animation: obPull 1.3s cubic-bezier(.55,0,.85,.35) forwards; }
+@keyframes obPull { to { transform: scale(9); } }
+.ob-bookfx .bfx-fx { position: absolute; z-index: 1; --bfx-bw: min(38vmin, 270px); cursor: pointer; }
+.ob-bfx .bfx-fx__bg { animation: none !important; opacity: 1; background: radial-gradient(60% 55% at 50% 52%, rgba(255,236,190,.55), rgba(120,80,40,.35) 70%, rgba(58,42,32,.55)); }
+.ob-bfx .bfx-fx__stage { animation: none !important; opacity: 1; }
+.ob-bfx .bfx-fx__zoom { animation: none !important; }
+.ob-bfx .bfx-fx__drop { animation-duration: .9s !important; }
+.ob-bfx .bfx-fx__shift { --d: var(--ob-open, 2.4s); animation-duration: 1s !important; }
+.ob-bfx .bfx-fx__cover { --d: var(--ob-open, 2.4s); animation-duration: 1.05s !important; }
+.ob-bfx .bfx-fx__page::after { --d: var(--ob-glow, 3.9s); animation-duration: 3.2s !important; }
+.ob-bfx .bfx-fx__seam { --d: calc(var(--ob-glow, 3.9s) - .3s); animation-duration: 3.4s !important; }
+.ob-bfx .bfx-fx__rays { --d: var(--ob-glow, 3.9s); animation-duration: 3.2s !important; }
+/* 表紙の白い札：「Emu forS」 */
+.ob-bfx .bfx-cov__label { font-size: max(7px, 4.6cqi) !important; letter-spacing: .2em !important; }
+.ob-bfx .ob-cov-title { font-size: clamp(10px, 8cqi, 24px) !important; line-height: 1.18 !important; letter-spacing: 0 !important; -webkit-line-clamp: 3; text-align: center; }
+/* 飛び出すもの（音符・星・花・絵本の絵）は少し大きめ・ゆっくり */
+.ob-bfx .bfx-p--e.ob-pop { width: calc(var(--bw) * .24); height: calc(var(--bw) * .24); margin: calc(var(--bw) * -.12) 0 0 calc(var(--bw) * -.12); background-size: contain; background-repeat: no-repeat; background-position: center; }
+/* 閉じた本のまわりを、ふわふわ飛ぶ音符。表紙が開くと、外へ広がって消える */
+.ob-bfx .ob-orbit { position: absolute; left: 0; top: 0; width: 0; height: 0; transition: transform 1.1s cubic-bezier(.3,.6,.4,1), opacity .9s ease; }
+.ob-bookfx.is-open .ob-bfx .ob-orbit { transform: scale(1.9); opacity: 0; }
+.ob-bfx .ob-orbit i { position: absolute; width: calc(var(--bw) * .2); height: calc(var(--bw) * .2); margin: calc(var(--bw) * -.1) 0 0 calc(var(--bw) * -.1);
+  left: calc(var(--bw) * var(--ox) * 1.05); top: calc(var(--bw) * var(--oy) * 1.1); background: center/contain no-repeat; opacity: 0;
+  animation: obNoteIn .7s ease-out var(--od) forwards, obNoteFloat var(--ob) ease-in-out var(--od) infinite alternate !important; }
+@keyframes obNoteIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes obNoteFloat { from { transform: translateY(6px) rotate(-8deg); } to { transform: translateY(-10px) rotate(8deg); } }
+/* 扉：光の中から立ち上がり、ゆっくり開く */
+.ob-door { position: absolute; z-index: 3; left: 50%; top: 50%; width: min(24vmin, 170px); aspect-ratio: .62; transform: translate(-50%,-50%) scale(.2); opacity: 0; perspective: 900px; }
+.ob-door.on { animation: obDoorRise 1.1s cubic-bezier(.2,1.1,.35,1) forwards; }
+@keyframes obDoorRise { 0% { opacity: 0; transform: translate(-50%,-20%) scale(.2); } 100% { opacity: 1; transform: translate(-50%,-50%) scale(1); } }
+.ob-door .ob-door-frame { position: absolute; inset: 0; border-radius: 999px 999px 8px 8px; background: #3a2a20; box-shadow: 0 0 0 5px #c99a48, 0 0 0 7.5px #3a2a20, 0 0 60px rgba(255,220,140,.95); perspective: 700px; }
+.ob-door .ob-door-light { position: absolute; inset: 6px; border-radius: inherit; background: radial-gradient(circle at 50% 60%, #fffdf2, #ffe7a8 45%, #f2b84b); transition: filter 2s ease; }
+.ob-door .ob-door-panel { position: absolute; inset: 6px; border-radius: 999px 999px 4px 4px; transform-origin: left center; transition: transform 2.6s cubic-bezier(.45,.05,.35,1), filter 2.6s ease;
+  border: 2.5px solid #3a2a20; background: repeating-linear-gradient(90deg, #a8653a 0 20px, #94572f 20px 22px), #a8653a; box-shadow: inset 0 0 0 4px rgba(0,0,0,.2); }
+.ob-door .ob-door-panel::after { content: ""; position: absolute; right: 16%; top: 55%; width: 10px; height: 10px; border-radius: 50%; background: #f2c25a; box-shadow: 0 0 6px #ffd98a; }
+.ob-door.open .ob-door-panel { transform: rotateY(-78deg); filter: brightness(.82); }
+.ob-door.open .ob-door-light { filter: brightness(1.25) saturate(1.1); }
+.ob-door-glow { position: absolute; left: 50%; top: 50%; width: 260%; height: 200%; transform: translate(-50%,-50%) scale(.6); z-index: -1; border-radius: 50%; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255,246,216,.95), rgba(242,195,90,.45) 50%, rgba(242,195,90,0)); transition: opacity 1.5s ease, transform 2.2s ease; }
+.ob-door.on .ob-door-glow { opacity: .7; transform: translate(-50%,-50%) scale(1); }
+.ob-door.open .ob-door-glow { opacity: 1; transform: translate(-50%,-50%) scale(1.5); }
+/* 吸い込まれるとき：まわりのものが扉（まん中）へ流れこむ */
+.ob-stream { position: absolute; left: 50%; top: 46%; width: 0; height: 0; z-index: 4; pointer-events: none; }
+.ob-stream i { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; background: center/contain no-repeat; opacity: 0; transform: translate(var(--sx), var(--sy)) scale(1.4);
+  animation: obStream 1.2s cubic-bezier(.6,0,.9,.5) var(--sd) forwards; }
+@keyframes obStream { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(0,0) scale(.05) rotate(540deg); } }
+.ob-door-caption { position: absolute; z-index: 3; left: 0; right: 0; bottom: 9vh; text-align: center; color: #3a2a20; font-family: "Kiwi Maru", "Shippori Mincho", serif; font-size: 18px; letter-spacing: .2em; opacity: 0; transition: opacity .5s; }
+.ob-door-caption.on { animation: obFade .8s ease forwards; }
+.ob-bookfx.is-pull .ob-door-caption { opacity: 0 !important; animation: none; }
+.ob-white { position: absolute; inset: 0; z-index: 5; background: #fffdf6; opacity: 0; pointer-events: none; }
+.ob-white.on { animation: obFade .6s ease forwards; }
+
+/* Mobile GPUs cannot reliably rasterize the full 3D book at 9× viewport size.
+   Enter through the small door layer; release the book and filtered 3D surfaces. */
+@media (max-width:760px), (pointer:coarse) {
+  .ob-cam.pull { animation:none; transform:none; will-change:auto; }
+  .ob-bookfx.is-pull .ob-bfx { visibility:hidden; }
+  .ob-bookfx.is-pull .ob-door { animation:obDoorEnter 1.3s cubic-bezier(.55,0,.85,.35) forwards; will-change:transform; }
+  .ob-bookfx.is-pull .ob-door .ob-door-panel, .ob-bookfx.is-pull .ob-door-glow, .ob-bookfx.is-pull .ob-stream { display:none; }
+  .ob-bookfx.is-pull .ob-door .ob-door-light { filter:none; }
+}
+@keyframes obDoorEnter {
+  from { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  to { opacity:1; transform:translate(-50%,-50%) scale(9); }
+}
+
