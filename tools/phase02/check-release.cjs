@@ -26,6 +26,8 @@ try {
   ok('City ' + b.id + ' を、この場所のファイルだけで読めた（' + b.assets.size + ' 件、' + Math.round([...b.assets.values()].reduce((n, a) => n + a.body.length, 0) / 1048576) + 'MB）');
   let n = 0; for (const l of fs.readFileSync(path.join(root, 'SHA256SUMS.txt'), 'utf8').split('\n').filter(Boolean)) { const [h, f] = l.trim().split(/\s+\*?/); createHash('sha256').update(fs.readFileSync(path.join(root, f))).digest('hex') === h ? n++ : ng('中身が違う ' + f); } ok('照合表と一致 ' + n + ' 件');
 } catch (e) { ng('City を読めない: ' + e.message); }
+// 2026-12-29: / を新しい入口へ切り替える 1 組（Vercel と Render が同じ決まりを読む）
+{ const need = ['frontend/middleware.js', 'frontend/entry-rules.cjs', 'backend/entry-gate.js', 'frontend/public/pass-fetch.js'], none = need.filter(f => !fs.existsSync(path.join(dir, f))); none.length ? ng('入口の切り替えのファイルが無い: ' + none.join(', ')) : ok('入口の切り替えのファイルがそろっている'); }
 // Render から大きいファイルを送らない: 同じ URL のファイルが全部 frontend/public にある。音は 1 つにまとめた物だけ
 { const { staticFiles } = require('./static-files.cjs'), pub = path.join(dir, 'frontend/public'), miss = [...staticFiles(dir)].filter(([u, f]) => !fs.existsSync(path.join(pub, u)) || !fs.readFileSync(path.join(pub, u)).equals(fs.readFileSync(f))).map(x => x[0]);
   miss.length ? ng('Vercel 側に無い、または中身が違うファイル ' + miss.length + ' 件: ' + miss.slice(0, 5).join(', ')) : ok('大きくて変わらないファイルは全部 Vercel 側にある');

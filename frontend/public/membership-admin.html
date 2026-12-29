@@ -996,21 +996,8 @@ async function renderMembers() {
       + '<div class="row"><span>月あたりの売上</span><span>' + Number(summary.mrr || 0).toLocaleString("ja-JP") + ' 円</span></div>'
       + '</div>';
 
-    /* 施行時の付与。公式パス保有者に plus、オーナーに pro を渡す。
-       先に空打ちで人数を見てから配れるようにしている。
-
-       会員がゼロでも必ず出す。付与の対象は「契約している人」ではなく
-       「公式パスを持っている人」なので、有料会員がいなくても配る相手はいる。 */
-    /* 11/28 点検：9月1日の付与は済んでいる。押し間違えないよう、たたんで「済み」と出す（中身・動きはそのまま） */
-    const grant = '<details class="card"><summary style="cursor:pointer;font-weight:700">済み：9月1日の最初の付与（ふだんは使いません）</summary>'
-      + '<h3 style="color:#b45309;">最初の付与（9月1日の制限に備える）</h3>'
-      + '<p class="hint">オーナーに Emu forS pro（期限なし）、公式パス（NFT）をお持ちの方に Emu forS plus を6か月、'
-      + 'それ以外の既存の方に Emu forS light を6か月お渡しします。<b>重なる場合は公式パスを優先します。</b><br>'
-      + '実行した時点より後に登録した方には渡しません。二度押しても増えません。</p>'
-      + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">'
-      + '<button id="grantDry" class="btn">まず人数を数える（配らない）</button>'
-      + '<button id="grantRun" class="btn" style="background:#b45309;color:#fff;">実際に配る</button>'
-      + '</div><p id="grantOut" class="hint" style="margin-top:10px;"></p></details>';
+    /* 2026-12-29 創業者「前からの会員への6か月の特典は、廃止します」。新しく付ける操作は無くした（サーバーも断る）。過去の記録は残る */
+    const grant = '<div class="card"><h3>前からの会員への 6 か月の特典</h3><p class="hint">2026年12月29日に廃止しました。新しく付けることはできません。これまでの記録は残っています。</p></div>';
 
     /* 1人ずつ渡す。指定はSchoolParkパスポートのID（アドレス）。
        期限は入れなければ「期限なし」。同じ人に渡し直すと上書きする。 */
@@ -1347,35 +1334,6 @@ async function renderMembers() {
       } finally {
         btn.disabled = false;
       }
-    };
-
-    async function runGrant(dryRun) {
-      const out = $("#grantOut");
-      out.textContent = dryRun ? "数えています…" : "配っています…";
-      try {
-        const r = await api("/api/billing/admin/founding/grant", {
-          method: "POST", body: { dryRun: dryRun, months: 6, grantedBy: "initial-2026-09" }
-        });
-        out.innerHTML = (dryRun ? "<b>数えただけです（まだ配っていません）</b><br>" : "<b>配りました</b><br>")
-          + "見たアカウント " + r.scanned + " 件<br>"
-          + "Emu forS pro（オーナー）: <b>" + r.proTarget + " 人</b><br>"
-          + "Emu forS plus（公式パス保有者）: <b>" + r.plusTarget + " 人</b><br>"
-          + "Emu forS light（それ以外の既存の方）: <b>" + r.lightTarget + " 人</b><br>"
-          + (dryRun ? "配る予定" : "配った") + ": <b>" + r.granted + " 件</b>　"
-          + "すでに配ってあった: " + r.skipped + " 件<br>"
-          + "対象外（実行時点より後に登録）: " + r.tooNew + " 人<br>"
-          + "light と plus の期限: " + fmt(r.expiresAt);
-        if (!dryRun) renderMembers();
-      } catch (e) {
-        out.textContent = "失敗しました（" + e.message + "）";
-      }
-    }
-    $("#grantDry").onclick = () => runGrant(true);
-    $("#grantRun").onclick = () => {
-      if (!confirm("実際に配ります。\n\nオーナーに pro（期限なし）、公式パス保有者に plus（6か月）、"
-        + "それ以外の既存の方に light（6か月）。重なる場合は公式パスを優先します。\n"
-        + "先に「まず人数を数える」で確認しましたか？")) return;
-      runGrant(false);
     };
   } catch (e) {
     el.innerHTML = '<p class="empty">会員一覧を読み込めませんでした（' + esc(e.message) + '）</p>';

@@ -37,7 +37,16 @@
   function until(f, ms) { return new Promise(function (ok) { var t0 = Date.now(), t = setInterval(function () { var v = null; try { v = f(); } catch (e) { } if (v || Date.now() - t0 > (ms || 8000)) { clearInterval(t); ok(v || null); } }, 150); }); }
   function daoApp() { return until(function () { return window.spDaoAppSafe && window.spDaoAppSafe(); }); }
   function room(url, title) { return function () { return window.openSpRoom(url, title); }; }
+  /* 2026-12-29 創業者: ギルドの門・共同プロジェクト室は、その場所の名前のギルドをまっすぐ開く（3ギルドの表示になったら、移った先のギルド） */
+  function guild(id) { return async function () { await window.EmuNavigation.go('practice', {}); var a = await daoApp(); if (!a || typeof window.spGuildOpen !== 'function' || typeof window.spGuildDefs !== 'function') return; var S = window.SpGuildStore, defs = await window.spGuildDefs(), to = S && S.displayIdOf ? S.displayIdOf(id, defs) : id; if (to) window.spGuildOpen(to, a); }; }
+  /* 募集の掲示板: 「知識を探す」の中の募集の一覧（いまの Emu では隠してある）を、City から開いたときだけ出す */
+  async function requests() {
+    await window.EmuNavigation.go('search'); var list = document.getElementById('emuRequestList'), page = document.getElementById('emuRequestsPage'); if (!list || !page) return;
+    [].forEach.call(page.children, function (e) { if (e.hasAttribute('data-retired')) { e.removeAttribute('data-retired'); e.hidden = false; } else e.style.setProperty('display', 'none', 'important'); });
+    if (typeof window.loadKnowledgeRequests === 'function') window.loadKnowledgeRequests(true); window.scrollTo(0, 0);
+  }
   var OPEN = {
+    'guild-learn': guild('learn'), 'guild-work': guild('work'), 'guild-play': guild('play'), 'guild-connect': guild('connect'), requests: requests,
     home: function () { return window.EmuNavigation.go('read'); }, adventure: null, calendar: function () { return window.spCalendarOpen(); }, mission: function () { return window.EmuMissions.open(); }, reward: function () { return window.wsOpenRewards(); },
     library: function () { return window.accountGo('library'); }, plan: function () { return window.accountGo('plan'); }, settings: function () { return window.accountGo('settings'); }, cheer: function () { return window.accountGo('feedback'); },
     passport: function () { return window.openSpPassport(); }, profile: go('profile'), post: function () { return window.emuOpenKnowledgeComposer(); }, search: go('search'), quest: go('practice', 'experiments'), guild: go('practice'), wisdom: go('wisdom'),

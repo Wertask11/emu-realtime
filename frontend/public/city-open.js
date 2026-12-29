@@ -1,10 +1,48 @@
 /* tools/phase02/emu-test/build-live.cjs が作るファイル。直すときは元（open.client.js・knowledge.client.js）を直す */
+/* 入口の「Emuを開く」や、ログイン・支払いの戻りで / が開いたとき（しるし sp_emu があるときだけ動く。frontend/entry-rules.cjs）。
+   使える人かをサーバーに聞き、使えない人は入口へ進める。確かめられないときは決めつけず、もう一度聞けるようにする。
+   受け口そのものは backend/entry-gate.js が断る。ここは画面の案内だけ */
+(function () {
+  'use strict';
+  if (window !== parent || !/(?:^|;\s*)sp_emu=1(?:;|$)/.test(document.cookie)) return;
+  var cover, wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+  function show(text, retry) {
+    if (!cover) { cover = document.createElement('div'); cover.id = 'spEntryGuard'; cover.setAttribute('role', 'alertdialog'); cover.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#FBF5E9;color:#3B2417;font:16px/1.8 sans-serif;display:grid;place-items:center;text-align:center;padding:20px'; document.documentElement.appendChild(cover); }
+    cover.innerHTML = '<div><p></p><p><button type="button" style="font:inherit;padding:10px 18px;min-height:44px"></button></p><p><a href="/entry/" style="color:inherit">入口へ戻る</a></p></div>';
+    cover.querySelector('p').textContent = text; var b = cover.querySelector('button'); b.textContent = 'もう一度'; b.onclick = retry;
+  }
+  async function person() {   // ログインの処理は今の Emu がする。済むまで待つ
+    var back = /[?&](?:code|oobCode|emailSignIn|obLink)=/.test(location.search), google = false; try { google = !!localStorage.getItem('ches_google_redirect'); } catch (e) { }
+    for (var t = Date.now(); !window.auth && Date.now() - t < 30000;) await wait(100);
+    if (!window.auth) return null; if (window.auth.authStateReady) await window.auth.authStateReady();
+    for (t = Date.now(); !window.auth.currentUser && (back || google) && Date.now() - t < 180000;) await wait(250);
+    return window.auth.currentUser || false;
+  }
+  async function check() {
+    try {
+      var u = await person(); if (u === null) throw Error('auth');
+      if (!u) return leave();
+      for (var n = 0; n < 2; n++) {
+        var r = await fetch('/api/schoolpark/entry-status', { headers: { Authorization: 'Bearer ' + await u.getIdToken(n > 0) }, cache: 'no-store', signal: AbortSignal.timeout(20000) });
+        if (r.status !== 401) break;
+      }
+      var v = await r.json(); if (!r.ok) throw Error('status');
+      if (!v.entry) { document.cookie = 'sp_emu=; Path=/; Max-Age=0; SameSite=Lax; Secure'; return done(); }   // 切り替えを戻したあと
+      if (v.usable === true) return done(); if (v.usable === false) return leave();
+      throw Error('unknown');
+    } catch (e) { show('確かめられませんでした。もう一度お試しください。', function () { show('確かめています…'); cover.querySelector('button').remove(); check(); }); }
+  }
+  function done() { if (cover) cover.remove(); cover = null; }
+  function leave() { location.replace('/entry/'); }
+  check();
+})();
 /* City から選んだ画面を、今の Emu の関数で開くだけ。画面も動きも既存のまま（この1枚は配信のときに足していて、既存のファイルには無い）
    2026-12-21: ミッション・カレンダー・パスポート・投稿などの「窓」は、Emu の全画面を出さず、その窓だけを City の上に出す（周りは透明）。
    Emu のボタンは、ロゴを出さず「知識を読む」から。一度開いた Emu は City の裏で待っていて、次からは読み込み直さずに切り替える。 */
 (function () {
   'use strict';
-  try { if (window === parent || !/^\/city$/.test(parent.location.pathname)) return; } catch (e) { return; }
+  try { if (window === parent || !/^\/(city|entry\/)$/.test(parent.location.pathname)) return; } catch (e) { return; }
+  var entry = parent.location.pathname === '/entry/';   // 入口の上では、パスポート（証明）の窓だけを出す
   if (!sessionStorage.getItem('cityOpen') && !window.name.startsWith('city-emu')) return;
   var CITY = location.origin, html = document.documentElement;
   var want = sessionStorage.getItem('cityOpen') || 'home';
@@ -36,7 +74,16 @@
   function until(f, ms) { return new Promise(function (ok) { var t0 = Date.now(), t = setInterval(function () { var v = null; try { v = f(); } catch (e) { } if (v || Date.now() - t0 > (ms || 8000)) { clearInterval(t); ok(v || null); } }, 150); }); }
   function daoApp() { return until(function () { return window.spDaoAppSafe && window.spDaoAppSafe(); }); }
   function room(url, title) { return function () { return window.openSpRoom(url, title); }; }
+  /* 2026-12-29 創業者: ギルドの門・共同プロジェクト室は、その場所の名前のギルドをまっすぐ開く（3ギルドの表示になったら、移った先のギルド） */
+  function guild(id) { return async function () { await window.EmuNavigation.go('practice', {}); var a = await daoApp(); if (!a || typeof window.spGuildOpen !== 'function' || typeof window.spGuildDefs !== 'function') return; var S = window.SpGuildStore, defs = await window.spGuildDefs(), to = S && S.displayIdOf ? S.displayIdOf(id, defs) : id; if (to) window.spGuildOpen(to, a); }; }
+  /* 募集の掲示板: 「知識を探す」の中の募集の一覧（いまの Emu では隠してある）を、City から開いたときだけ出す */
+  async function requests() {
+    await window.EmuNavigation.go('search'); var list = document.getElementById('emuRequestList'), page = document.getElementById('emuRequestsPage'); if (!list || !page) return;
+    [].forEach.call(page.children, function (e) { if (e.hasAttribute('data-retired')) { e.removeAttribute('data-retired'); e.hidden = false; } else e.style.setProperty('display', 'none', 'important'); });
+    if (typeof window.loadKnowledgeRequests === 'function') window.loadKnowledgeRequests(true); window.scrollTo(0, 0);
+  }
   var OPEN = {
+    'guild-learn': guild('learn'), 'guild-work': guild('work'), 'guild-play': guild('play'), 'guild-connect': guild('connect'), requests: requests,
     home: function () { return window.EmuNavigation.go('read'); }, adventure: null, calendar: function () { return window.spCalendarOpen(); }, mission: function () { return window.EmuMissions.open(); }, reward: function () { return window.wsOpenRewards(); },
     library: function () { return window.accountGo('library'); }, plan: function () { return window.accountGo('plan'); }, settings: function () { return window.accountGo('settings'); }, cheer: function () { return window.accountGo('feedback'); },
     passport: function () { return window.openSpPassport(); }, profile: go('profile'), post: function () { return window.emuOpenKnowledgeComposer(); }, search: go('search'), quest: go('practice', 'experiments'), guild: go('practice'), wisdom: go('wisdom'),
@@ -55,6 +102,7 @@
   };
   /* City の上に「窓」だけを出す画面 */
   var PANEL = { calendar: 1, mission: 1, reward: 1, passport: 1, post: 1 };
+  if (entry) { want = 'passport'; OPEN = { passport: OPEN.passport }; }
   function tell(s, extra) { html.setAttribute('data-city-open', s); try { if (parent !== window) parent.postMessage(Object.assign({ cityEmu: s }, extra || {}), CITY); } catch (e) { } }
   function shown(e) {
     if (!e || !e.isConnected || e.getAttribute('aria-hidden') === 'true' || e.hidden) return false;

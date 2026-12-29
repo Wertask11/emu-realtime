@@ -202,7 +202,7 @@
   var OLD30 = SP.screens['30'].render;
   SP.screens['30'].render = function (st) {
     if (st === 'legal') return OLD30(st); var page = function (h) { return SP.page('<div class="stack-lg">' + h + '</div>', { w: 'mid', back: R.askBack || '02' }); };
-    if (st !== 'contact') return page('<div class="stack-sm"><p class="kicker">Contract</p><h1 class="h1">ご契約の確認</h1></div>' + SP.status('info', 'これまでのご契約は、これまでどおりです', '確認・変更・解約は、SchoolParkCity の右上のプロフィールにある「サブスクリプション」からできます。City に入れない方は、お問い合わせからご連絡ください。') + '<div class="row">' + SP.btn('ログインする', '08', 'primary') + '<button type="button" class="btn ghost" data-go="30/contact" data-ask="membership">問い合わせる</button></div>');
+    if (st !== 'contact') return page('<div class="stack-sm"><p class="kicker">Contract</p><h1 class="h1">ご契約の確認</h1></div>' + SP.status('info', 'これまでのご契約は、これまでどおりです', LIVE ? '確認・お支払い方法の変更・解約・返金は、公式パスが無くてもできます。' + (R.who ? '下の「契約の管理・解約・返金」から進めてください。' : 'ログインすると、契約の管理へ進むボタンが出ます。') : '確認・変更・解約は、SchoolParkCity の右上のプロフィールにある「サブスクリプション」からできます。City に入れない方は、お問い合わせからご連絡ください。') + '<div class="row">' + (LIVE && R.who ? '' : SP.btn('ログインする', '08', 'primary')) + '<button type="button" class="btn ghost" data-go="30/contact" data-ask="membership">問い合わせる</button></div>');
     if (Q.state === 'sent') return page(SP.status('ok', 'お問い合わせを送りました', 'ご記入のメールアドレスへ、運営から返信します。') + '<div class="row">' + SP.btn('戻る', R.askBack || '02', 'primary') + '</div>');
     return page('<div class="stack-sm"><p class="kicker">Contact</p><h1 class="h1">お問い合わせ</h1></div>' + SP.keyNote() + '<form id="rlAsk" class="stack" novalidate><label class="field"><span>内容の種類</span><select name="topic">' + TOPICS.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === Q.topic ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></label><label class="field"><span>返信先のメールアドレス</span><input type="email" name="email" autocomplete="email" maxlength="254" value="' + esc(Q.email) + '"></label><label class="field"><span>内容</span><textarea name="text" rows="6" maxlength="4800">' + esc(Q.text) + '</textarea></label>' + (R.id && R.who ? '<p class="tiny">SchoolPark ID（' + esc(R.id) + '）を添えて送ります。</p>' : '') + '<div id="rlAskMsg" role="alert">' + (Q.state ? SP.status('warn', Q.state, '書いた内容は消えていません。') : '') + '</div><button type="submit" class="btn primary block">送る</button></form>');
   };
@@ -216,6 +216,29 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (v) { if (!r.ok || !v.success) throw Error(); }); }).then(function () { Q.state = 'sent'; Q.text = ''; SP.walkReplace('30/contact'); }).catch(function () { no('送れませんでした。時間をおいて、もう一度お試しください'); });
   });
   document.addEventListener('click', function (e) { var g = e.target.closest && e.target.closest('[data-go^="30"],[data-go^="10"],[data-go^="26"],[data-go^="27"],[data-go="33/review"]'); if (!g) return; var h = (location.hash.match(/^#\/([0-9]{2}(?:\/[a-z0-9]+)?)/) || [])[1] || '02'; if (!/^(30|10|26|27)/.test(h) && !/\/(checking|loading|adding|linking|making|deliver)$/.test(h)) R.askBack = h; Q.state = ''; if (g.getAttribute('data-go') === '30/contact') Q.topic = g.dataset.ask || 'general'; }, true);
+
+  /* 2026-12-29 創業者: 公式パスのある人は「Emuを開く」、パスポートのある人はみんな、証明の画面と契約の管理へ行ける（本番だけ。使えるかはサーバーが決める） */
+  var D = { usable: undefined }, doorBase = function () { return R.who === 'new' ? '/staging/api/phase02/' : OLD; };
+  function doorHtml() {
+    var u = D.usable, b = function (k, t, cls) { return '<button type="button" class="btn block ' + (cls || '') + '" data-door="' + k + '">' + t + '</button>'; };
+    return '<h2 class="h3">このパスポートで使えること</h2><div class="stack-sm">' + (u === true ? b('home', 'Emuを開く', 'primary') : u === null ? SP.status('unk', '確かめられませんでした。もう一度お試しください。', 'Emu forS を使えるかどうかを、まだ確かめられていません。') + b('retry', 'もう一度確かめる') : '') +
+      b('passport', '証明を受け取る・見せる') + b('billing', '契約の管理・解約・返金', 'ghost') + '</div><div data-door-msg role="alert"></div>';
+  }
+  function doorPaint() { var e = document.querySelector('.rl-door'); if (e) e.innerHTML = doorHtml(); }
+  function doorLoad() { var who = R.who; api(doorBase(), 'emu/access').then(function (v) { return v.usable; }, function () { return null; }).then(function (u) { if (who !== R.who) return; D.usable = u === true || u === false ? u : null; doorPaint(); }); }
+  function doorFrame(url) {   // 証明の画面は、今の Emu のパスポートをこの上に重ねて出す
+    var w = document.createElement('div'), f = document.createElement('iframe'); w.className = 'rl-door-frame'; w.innerHTML = '<p>パスポートを開いています…</p><button type="button" class="btn sm" data-door="close">閉じる</button>';
+    f.title = 'SchoolParkパスポート'; f.name = 'city-emu'; f.allow = 'clipboard-write; web-share'; f.setAttribute('allowtransparency', 'true'); f.src = url; w.appendChild(f); document.body.appendChild(w);
+  }
+  function doorClose(text) { var w = document.querySelector('.rl-door-frame'); if (w) w.remove(); var m = document.querySelector('[data-door-msg]'); if (m) m.innerHTML = text ? SP.status('warn', text, '') : ''; }
+  addEventListener('message', function (e) { var w = document.querySelector('.rl-door-frame iframe'); if (!w || e.source !== w.contentWindow || e.origin !== location.origin || !e.data) return; if (e.data.cityEmu === 'closed') doorClose(); else if (e.data.cityEmu === 'failed') doorClose('開けませんでした。もう一度お試しください。'); else if (e.data.cityEmu === 'passport') w.parentNode.classList.add('is-open'); });
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest && e.target.closest('[data-door]'); if (!g) return; e.preventDefault(); var k = g.dataset.door;
+    if (k === 'close') return doorClose(); if (k === 'retry') { g.disabled = true; g.textContent = '確かめています…'; return doorLoad(); }
+    g.disabled = true; doorClose();
+    api(doorBase(), 'emu/open', { screen: k }).then(function (v) { g.disabled = false; if (k === 'passport') doorFrame(v.url); else location.assign(v.url); }, function (x) {
+      g.disabled = false; if (x.status === 401) return SP.goto('08/expired'); if (x.message === 'pass_required') { D.usable = false; doorPaint(); return doorClose('Emu forS を使えるのは、公式パスをお持ちの方だけです。'); } doorClose('確かめられませんでした。もう一度お試しください。'); });
+  });
 
   R.after = function (c) {
     var s = c.id + '/' + c.st; R.run++; C.on = false;
@@ -337,6 +360,7 @@
       note(q('main .stack-lg'));
     }
     if (s === '33/wallet') app.querySelectorAll('[data-ext]').forEach(function (b) { if (b.dataset.ext === 'MetaMask' && !(window.ethereum && window.ethereum.isMetaMask)) b.querySelector('.tx').insertAdjacentHTML('beforeend', '<small>このブラウザには入っていません</small>'); });
+    if (LIVE && (c.id === '11' && s !== '11/checking' || s === '30/default') && R.who && R.me) { var ds = document.createElement('section'); ds.className = 'card stack-sm rl-door'; D.usable = undefined; ds.innerHTML = doorHtml(); var dm = q('main .stack-lg') || q('main'); if (dm) { dm.appendChild(ds); doorLoad(); } }
     if (c.id === '11') {
       if (R.me && R.me.owner && !document.querySelector('[data-owner]') && s !== '11/checking') { var ow = document.createElement('a'); ow.className = 'btn block'; ow.dataset.owner = '1'; ow.href = '/pass-orders'; ow.textContent = '送る公式パスを見る（運営だけに出ます）'; var od = q('.status'); if (od) od.insertAdjacentElement('afterend', ow); }
       var card = q('.card.white'), box = q('.status p');

@@ -51,8 +51,8 @@
      Emu に無い・まだつないでいない場所は、そう書く（押して何も起きない、にしない） */
   sheet('cityStSheet', '', '<p class="emu-me-note" id="stNote"></p><div class="st-acts" id="stActs"></div>');
   var ST = [
-    [/^B-PL-01$/, 'games'], [/^B-PL-02$/, 'adventure'], [/^(B-1F-01|B-2F-0[23]|B-3F-01|B-LN-01|B-WK-01)$/, 'quest'], [/^(B-1F-G\d|B-3F-P\d)$/, 'guild'], [/^B-2F-0[14]$/, 'wisdom'],
-    [/^(A-3F-|A-4F-0[1-5]|A-1F-0[34]|A4-01)/, 'lab'], [/^(A1-0[34]|A3-)/, 'post'], [/^(A-GH-|A2-0|A-2F-05|A1-0[12])/, 'home'], [/^A-2F-0[1-4]$/, 'text'],
+    [/^B-PL-01$/, 'games'], [/^B-PL-02$/, 'adventure'], [/^(B-1F-01|B-2F-0[23]|B-3F-01|B-LN-01|B-WK-01)$/, 'quest'], [/^B-(1F-G|3F-P)1$/, 'guild-learn'], [/^B-(1F-G|3F-P)2$/, 'guild-work'], [/^B-(1F-G|3F-P)3$/, 'guild-play'], [/^B-(1F-G|3F-P)4$/, 'guild-connect'], [/^A1-02$/, 'requests'], [/^B-2F-0[14]$/, 'wisdom'],
+    [/^(A-3F-|A-4F-0[1-5]|A-1F-0[34]|A4-01)/, 'lab'], [/^(A1-0[34]|A3-)/, 'post'], [/^(A-GH-|A2-0|A-2F-05|A1-01)/, 'home'], [/^A-2F-0[1-4]$/, 'text'],
     [/^(HUB-03|B-1F-03)$/, 'calendar'], [/^(A-DM-01|A-4F-06)$/, 'stars'], [/^HUB-20$/, 'shop'], [/^HUB-21$/, 'room'], [/^B-4F-05$/, 'services'], [/^A5-02$/, 'paper'],
     [/^B-4F-01$/, 'contact'], [/^B-CN-01$/, 'tamariba'], [/^A5-01$/, 'story'], [/^A5-03$/, 'yeargoals'],   /* 2026-12-22 創業者: DAO 円卓→お問い合わせ、たまり場・物語・理念は今の Emu の画面 */
     [/^(B-3F-02|B-4F-04)$/, 'profile'], [/^(HUB-02|HUB-3[01]|B-WK-02)$/, 'reizo']

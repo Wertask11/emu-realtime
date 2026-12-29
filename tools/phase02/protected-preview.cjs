@@ -615,7 +615,12 @@ function createProtectedHandler(deps) {
         let who = {};   // 確認用の写しにだけ使う名前と写真。読めなければ付けない
         if (deps.emuTest.port) try { const p = session.staging ? await deps.staging.city('profile', { spid: session.passportId, uid: uidOf(session) }) : await deps.readProfile?.(session.uid, session.passportId); who = { name: String(p?.name || '').slice(0, 40), avatar: String(p?.avatar || '').slice(0, 500) }; } catch { }
         return json(res, 200, { url: await deps.emuTest.open({ ...personOf(session), ...who }, screen) });
-      } catch (error) { note('emu/open', error); return json(res, error.message === 'BAD_SCREEN' ? 400 : 503, { error: 'EMU_TEST_UNAVAILABLE' }); }
+      } catch (error) { if (/^(?:pass_required|check_failed)$/.test(error.message)) return json(res, error.status, { error: error.message }); note('emu/open', error); return json(res, error.message === 'BAD_SCREEN' ? 400 : 503, { error: 'EMU_TEST_UNAVAILABLE' }); }
+    }
+    // 入口の「Emuを開く」を出すかどうか（本番だけ）。null ＝ 確かめられなかった
+    if (url === '/api/phase02/emu/access' && req.method === 'GET' && deps.emuTest?.access) {
+      const session = sessionFrom(req); if (!session) return json(res, 401, { error: 'login_required' });
+      return json(res, 200, { usable: await deps.emuTest.access(uidOf(session)).catch(() => null) });
     }
     if (url === '/api/phase02/pass/approve' && req.method === 'POST') {
       return json(res, 403, { error: 'EXISTING_QUALIFICATIONS_READONLY' });

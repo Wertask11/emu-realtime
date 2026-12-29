@@ -11,6 +11,7 @@ const A='0123456789ABCDEFGHJKMNPQRSTVWXYZ',four=()=>Array.from({length:4},()=>A[
 const LIST=[['home',4,/知識|読む/],['adventure',1,/冒険|SchoolPark|はじめ/],['library',9,/履歴|下書き|ライブラリ/],['text',5,/Knowledge Text|教材|Room/i],['lab',6,/Knowledge Lab|研究|掛け合わせ/],['search',6,/検索|探す/],
  ['guild',10,/ギルド/],['yeargoals',10,/全体像/],['quest',12,/#0\d\d/],['passport',13,/パスポート|PASSPORT/i],['profile',13,/プロフィール|価値/],['wisdom',28,/知恵/],['stars',14,/./],['ringo',14,/./],['gods',14,/./],['echo',14,/./],
  ['reward',17,/EMUER|報酬/],['room',19,/City|部屋|CITY/i],['shop',20,/公式ショップ[\s\S]*EMUER/],['orders',31,/交換履歴/],['tamariba',21,/CONNECT|たまり場|ギルド/i],['plan',22,/プラン|サブスクリプション|会員/],['calendar',23,/カレンダー|月/],['mission',23,/ミッション/],
+ ['guild-learn',10,/LEARN/,'learn'],['guild-work',10,/WORK/,'work'],['guild-play',10,/PLAY/,'play'],['guild-connect',10,/CONNECT/,'connect'],['requests',6,/知識を探しています[\s\S]*(募集|困りごと)/],
  ['settings',26,/設定/],['cheer',29,/応援|ひとこと|送/],['guarantee',30,/保証|語り合える/],['elevator',33,/エレベーター/],['paper',32,/EMUER|論文/],['story',32,/SchoolParkは何のために存在するのか/],['services',18,/サービス|事業/],['post',4,/知識|投稿|届ける/]];
 (async()=>{
   const mineList=LIST.filter((_,i)=>i%parts===part-1),wallet=ethers.Wallet.createRandom(),address=wallet.address.toLowerCase(),uid='wallet:'+address,spid='SP-'+[four(),four(),four(),four()].join('-'),tls={certFile:dir+'/preview-cert.pem',keyFile:dir+'/preview-key.pem'};let browser,bad=0;
@@ -27,7 +28,7 @@ const LIST=[['home',4,/知識|読む/],['adventure',1,/冒険|SchoolPark|はじ�
     const post=(p,b)=>page.evaluate(async([p,b])=>{const r=await fetch(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});return {s:r.status,...await r.json()};},[p,b]);
     const c=await post('/api/phase02/wallet/nonce',{address:wallet.address});assert.equal((await post('/api/phase02/wallet/login',{address:wallet.address,nonce:c.nonce,signature:await wallet.signMessage(c.message)})).s,200);
     let errs=[];page.on('pageerror',e=>errs.push(e.message.slice(0,120)));page.on('response',r=>{if(r.status()>=500||r.status()===404)errs.push(r.status()+' '+r.url().replace(/https:\/\/localhost:\d+/,'').slice(0,90));});
-    for(const [key,no,want] of mineList){
+    for(const [key,no,want,guild] of mineList){
       errs=[];const t0=Date.now();let state='',why='';
       try{
         for(const again of [0,1]){   // 2 回目は再読み込み
@@ -37,6 +38,8 @@ const LIST=[['home',4,/知識|読む/],['adventure',1,/冒険|SchoolPark|はじ�
           const seen=async()=>{let t='';for(const f of page.frames().slice(1)){try{t+=' '+await f.evaluate(()=>document.body?document.body.innerText:'');}catch{}}return t;};
           let t='';for(let i=0;i<24;i++){t=await seen();if(want.test(t)&&(key==='home'||t.trim().length>2))break;await wait(500);}
           assert.ok(want.test(t),'expected words not shown: '+t.replace(/\s+/g,' ').slice(0,120));
+          if(guild){const f=page.frames().find(x=>x.name()==='city-emu'),now=()=>f.evaluate(()=>{const a=window.spDaoAppSafe&&window.spDaoAppSafe();return a&&a.state.screen==='guild'&&a.state.curGuild?String(a.state.curGuild.id||''):'';});let g='';for(let i=0;i<30&&!(g=await now());i++)await wait(500);assert.equal(g,guild,'opened guild');}
+          if(key==='requests'){const f=page.frames().find(x=>x.name()==='city-emu');assert.equal(await f.evaluate(()=>document.querySelector('#emuRequestsPage .emu-knowledge-pair').getBoundingClientRect().height),0);assert.ok(await f.evaluate(()=>document.getElementById('emuRequestList').getBoundingClientRect().top<innerHeight));}   // 一覧ではなく、その名前のギルドそのもの
           if(!again){const who=await page.frames()[1].evaluate(()=>localStorage.getItem('ches_uid'));assert.equal(who,uid);await wait(1200);if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,String(no).padStart(2,'0')+'_'+key+'.jpg'),type:'jpeg',quality:75});}}
         }
       }catch(e){why=e.message.split('\n')[0].slice(0,200);bad++;if(out)await page.screenshot({path:path.join(out,'NG_'+key+'.jpg'),type:'jpeg',quality:75}).catch(()=>{});if(bad>=3&&bad===mineList.indexOf(mineList.find(x=>x[0]===key))+1)throw Error('first screens all failed: '+why);}

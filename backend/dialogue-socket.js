@@ -57,6 +57,8 @@ function attachDialogueSocket(io, deps) {
       socket.data.dialogueActor = await authenticate(socket);
       socket.data.sessionId = socket.handshake.auth.sessionId;
       takeRate(socket.data.dialogueActor.uid, joinRates, 12);
+      const may = deps.usable ? (await deps.usable(socket.data.dialogueActor.uid)).usable : true;
+      if (may !== true) throw error(may === null ? "ACCESS_CHECK_FAILED" : "PASS_REQUIRED");
       await authorize(socket);
       if ((active.get(socket.data.dialogueActor.uid)?.size || 0) >= 4 ||
           [...active.values()].reduce((n, set) => n + set.size, 0) >= 200) throw error("DIALOGUE_CAPACITY");
