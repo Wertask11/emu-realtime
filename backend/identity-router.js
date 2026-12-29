@@ -234,6 +234,15 @@ function createIdentityRouter(deps) {
             + "運営の確認が必要です。"
         });
       }
+      if (code === "LINK_LIMIT_REACHED") {
+        return res.status(409).json({
+          error: "LINK_LIMIT_REACHED",
+          message: "このパスポートには、これ以上ログイン方法を足せません。運営にお問い合わせください。"
+        });
+      }
+      if (code === "IDENTITY_REVIEW_REQUIRED") {
+        return res.status(403).json({ error: "IDENTITY_REVIEW_REQUIRED" });
+      }
       if (["TICKET_NOT_FOUND", "TICKET_USED", "TICKET_EXPIRED", "TICKET_BROKEN"].includes(code)) {
         return res.status(400).json({ error: code });
       }
@@ -283,16 +292,18 @@ function createIdentityRouter(deps) {
 
      所有の確認は署名（personal_sign / EIP-191）。手数料はかからない。
      アドレスを名乗るだけでは連携できない。 */
-  router.get("/link/wallet/nonce", requireFirebaseUser, limitRead, (req, res) => {
-    if (!ethers || !walletNonces) return unavailable(res);
+  router.get("/link/wallet/nonce", requireFirebaseUser, limitRead, async (req, res) => {
+    if (!ethers || (!walletNonces && !deps.authState)) return unavailable(res);
     let address;
     try {
       address = ethers.utils.getAddress(String(req.query.address || "").trim());
     } catch (e) {
       return res.status(400).json({ error: "INVALID_ADDRESS" });
     }
-    if (typeof purgeWalletNonces === "function") purgeWalletNonces();
-    if (walletNonces.size > 5000) return res.status(503).json({ error: "BUSY" });
+    if (!deps.authState) {
+      if (typeof purgeWalletNonces === "function") purgeWalletNonces();
+      if (walletNonces.size > 5000) return res.status(503).json({ error: "BUSY" });
+    }
 
     const nonce = randomUUID();
     const issuedAt = new Date().toISOString();
@@ -305,24 +316,35 @@ function createIdentityRouter(deps) {
       "issuedAt: " + issuedAt
     ].join("\n");
 
-    walletNonces.set(nonce, {
+    const record = {
       address, message, purpose: "link",
       uid: req.identity.uid,
-      expiresAt: Date.now() + NONCE_TTL
-    });
+      expiresAt: Date.now() + NONCE_TTL,
+      expires: Date.now() + NONCE_TTL
+    };
+    if (deps.authState) {
+      await deps.authState.create("identity_wallet_nonce", nonce, record);
+    } else {
+      walletNonces.set(nonce, record);
+    }
     return res.json({ nonce, message, issuedAt, expiresInMs: NONCE_TTL });
   });
 
   router.post("/link/wallet", requireFirebaseUser, limitWrite, async (req, res) => {
-    if (!db || !identity || !ethers || !walletNonces) return unavailable(res);
+    if (!db || !identity || !ethers || (!walletNonces && !deps.authState)) return unavailable(res);
     try {
       const { address, nonce, signature } = req.body || {};
       if (!address || !nonce || !signature) return res.status(400).json({ error: "MISSING_PARAMS" });
 
-      if (typeof purgeWalletNonces === "function") purgeWalletNonces();
-      const issued = walletNonces.get(String(nonce));
-      // 1回限り。検証の成否にかかわらず捨てる（使い回しを防ぐ）。
-      walletNonces.delete(String(nonce));
+      let issued;
+      if (deps.authState) {
+        issued = await deps.authState.consume("identity_wallet_nonce", String(nonce));
+      } else {
+        if (typeof purgeWalletNonces === "function") purgeWalletNonces();
+        issued = walletNonces.get(String(nonce));
+        // 1回限り。検証の成否にかかわらず捨てる（使い回しを防ぐ）。
+        walletNonces.delete(String(nonce));
+      }
       if (!issued) return res.status(401).json({ error: "NONCE_EXPIRED" });
       if (issued.purpose !== "link") return res.status(401).json({ error: "NONCE_PURPOSE" });
       /* 券を出した本人と、いま署名している本人が同じであること。 */

@@ -3,31 +3,31 @@
      管理画面（membership-admin.html）は載せない。 -->
 <urlset xmlns="http://www.sitemap.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://schoolpark-emu.vercel.app/</loc>
+    <loc>https://emu-for-schoolpark.vercel.app/</loc>
     <lastmod>2026-08-17</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://schoolpark-emu.vercel.app/guarantee.html</loc>
+    <loc>https://emu-for-schoolpark.vercel.app/guarantee.html</loc>
     <lastmod>2026-08-17</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://schoolpark-emu.vercel.app/terms.html</loc>
+    <loc>https://emu-for-schoolpark.vercel.app/terms.html</loc>
     <lastmod>2026-08-17</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://schoolpark-emu.vercel.app/tokushoho.html</loc>
+    <loc>https://emu-for-schoolpark.vercel.app/tokushoho.html</loc>
     <lastmod>2026-08-17</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://schoolpark-emu.vercel.app/privacy.html</loc>
+    <loc>https://emu-for-schoolpark.vercel.app/privacy.html</loc>
     <lastmod>2026-08-17</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>

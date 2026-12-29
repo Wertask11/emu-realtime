@@ -6,7 +6,7 @@ const {chromium}=require('playwright');
 const PUB=path.resolve(__dirname,'../../frontend/public');
 let browser;
 before(async()=>{browser=await chromium.launch({args:['--no-sandbox']});});
-after(async()=>{await browser.close();});
+after(async()=>{await browser?.close();});
 async function open({width=390,loggedIn=true,skipFailure=false}={}){
   const state={steps:Object.fromEntries(['s05','s06','s07','s08'].map(s=>[s,1])),gifts:{},skipped:false};
   const calls={skip:0,resume:0,step:0,gift:0,verify:0};

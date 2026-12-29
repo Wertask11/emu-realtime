@@ -7,6 +7,7 @@
    どの画面も同じ読み方（wallet-success-ui.js の emuEmuerSummary）。
    読めなかったものは 0 と出さず「読み込めませんでした（通信エラー）」と出し、合計も出さない。
    サーバーとチェーンは試験用の返事。本物のアカウントやお金は使わない。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -37,7 +38,7 @@ before(async () => {
     res.setHeader('content-type', 'text/javascript; charset=utf-8');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

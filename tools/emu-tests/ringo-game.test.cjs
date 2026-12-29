@@ -3,6 +3,7 @@
    ① 偏りすぎ（ほぼ必ず勝てた）　② 臨場感（場面・顔・効いたときの動き）　③ 毎回同じ（その日の機嫌・相手の手・出来事）
    ④ レベルアップ（端末に残る・特典・★）　⑤ 不具合（結果の二重表示・風呂場の手番・手札が尽きると止まる・降りても経験値）
    と、遊んでいる間は問い合わせの💬を隠すこと。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -20,7 +21,7 @@ before(async () => {
     res.setHeader('content-type', file.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

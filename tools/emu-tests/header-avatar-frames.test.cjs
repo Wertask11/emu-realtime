@@ -7,6 +7,7 @@
    右上は👤のままだった。しかも SchoolPark は描き直すたびにボタンを作り直す。
 
    index.html の本物の関数を取り出し、偽物の SchoolPark（描き直すとボタンが👤に戻る）で確かめる。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -43,7 +44,7 @@ before(async () => {
     if (req.url === '/test/parent') return res.end(PARENT);
     res.statusCode = 404; res.end();
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

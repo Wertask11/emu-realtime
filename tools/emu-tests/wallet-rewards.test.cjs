@@ -10,6 +10,7 @@
       記録されていなかった。いまは印を付けて送り、届かなければ端末に残して、次に開いたときに送り直す。
 
    サーバー（/api/emuer/v2）は試験用の返事。本物のアカウントやお金は使わない。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -38,7 +39,7 @@ before(async () => {
     res.setHeader('content-type', file.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

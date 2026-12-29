@@ -1,0 +1,34 @@
+'use strict';
+// 2026-12-28 創業者のスマホ「Emu が開けない」: City と Emu が別々の公開アドレスのとき（確認用サイトと同じ形）に、Emu が開いて、City に戻れること。アドレスは PC の中だけで引き、外へは出ない
+// isolated.sh run node tools/phase02/check-phone-emu.cjs port [出力先]
+const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),ethers=require('ethers'),{randomInt}=require('node:crypto');
+if(!__dirname.includes('/schoolpark-check/'))throw Error('tools/p03b/isolated.sh run で流してください');
+const mode=process.argv[2]||'port',mobile=mode!=='pc',out=process.argv[3],dir='/home/aa/Projects/emu-realtime/backups/phase02-cursor-20261215',port={port:3490,land:3487,pc:3488}[mode],origin='https://city-check-only.trycloudflare.com',EMU=3492,emuOrigin='https://emu-check-only.trycloudflare.com',size={port:[390,760],land:[844,390],pc:[1366,768]}[mode];
+const A='0123456789ABCDEFGHJKMNPQRSTVWXYZ',four=()=>Array.from({length:4},()=>A[randomInt(32)]).join(''),spid='SP-'+[four(),four(),four(),four()].join('-');let shots=0,n=0;const ok=x=>{n++;console.log('OK '+x);};
+(async()=>{
+ const wallet=ethers.Wallet.createRandom(),address=wallet.address.toLowerCase();
+ const emuTest=require('./emu-test/gateway.cjs').emuTest({certFile:dir+'/preview-cert.pem',keyFile:dir+'/preview-key.pem',port:EMU,publicOrigin:emuOrigin,cityOrigin:origin,reizo:false});assert.equal(await emuTest.ready,true);
+ const handler=require('./protected-preview.cjs').createProtectedHandler({port,entry:true,publicOrigin:origin,emuTest,password:'fixture',host:'127.0.0.1',verifyWallet:require('../../backend/wallet-signature').createWalletSignatureVerifier({ethers}),staging:require('./staging-preview.cjs').stagingPreview(port,origin,'fixture'),integrationBuild:require('./official-embed.cjs').loadPreviewEmbed(),readProfile:async()=>({name:'テスト',avatar:'',mode:'name'}),
+  readExisting:async uid=>{if(uid!=='wallet:'+address)throw Error('EXISTING_PASSPORT_REQUIRED');return {passportId:spid,addresses:[address],assetWallets:[],providers:['連携ウォレット'],qualificationStatus:'verified',legacyRecord:true};}});
+ let served={};const sv=require('node:https').createServer({cert:fs.readFileSync(dir+'/preview-cert.pem'),key:fs.readFileSync(dir+'/preview-key.pem')},(q,r)=>{if(/unityweb/.test(q.url))r.on('finish',()=>{const k=q.url.split('/').pop().replace(/.*city\w*\./,'');(served[k]=served[k]||[]).push(r.statusCode);});return handler(q,r);});await new Promise(r=>sv.listen(port,'127.0.0.1',r));
+ const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',env:{...process.env,__NV_PRIME_RENDER_OFFLOAD:'1',__GLX_VENDOR_LIBRARY_NAME:'nvidia'},args:['--ignore-gpu-blocklist','--enable-gpu-rasterization','--use-angle=gl','--mute-audio',...(process.env.REAL_DPR?['--force-device-scale-factor=2','--window-size=520,900']:[]),'--host-resolver-rules=MAP city-check-only.trycloudflare.com 127.0.0.1:'+port+',MAP emu-check-only.trycloudflare.com 127.0.0.1:'+EMU]});let page;
+ const shot=async x=>{if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'emu_'+String(++shots).padStart(2,'0')+'_'+x+'.jpg'),type:'jpeg',quality:82});}};
+ try{
+  const ctx=await b.newContext({ignoreHTTPSErrors:true,...(process.env.REAL_DPR?{viewport:null,hasTouch:true}:{viewport:{width:size[0],height:size[1]},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1}),   /* 倍率 2 の「スマホのふり」は、別アドレスの枠の幅を半分に計算してしまう。高精細の確認は REAL_DPR=1（画面そのものを 2 倍にする） */
+...(mobile?{userAgent:'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'}:{}),httpCredentials:{username:'founder',password:'fixture',origin}});const log=[],errs=[],bad=new Set();
+  ctx.on('request',r=>{if(/emusch-2a111|onrender\.com|emu-for-schoolpark|schoolpark-emu/.test(r.url()+(r.postData()||'')))bad.add(r.url().slice(0,120));});
+  page=await ctx.newPage();page.setDefaultTimeout(30000);page.on('console',m=>log.push(m.text()));page.on('pageerror',e=>errs.push(String(e).slice(0,160)));page.on('dialog',d=>d.accept());
+  await page.goto(origin+'/login');const post=(u,x)=>page.evaluate(async([u,x])=>{const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(x)});return {s:r.status,j:await r.json()};},[u,x]);
+  const c=(await post('/api/phase02/wallet/nonce',{address:wallet.address})).j;assert.equal((await post('/api/phase02/wallet/login',{address:wallet.address,nonce:c.nonce,signature:await wallet.signMessage(c.message)})).s,200);
+  const enter=async()=>{const t=Date.now();await page.goto(origin+'/city');await page.waitForFunction(()=>{const h=document.getElementById('spCityHud');return h&&!h.hidden;},null,{timeout:120000});return Date.now()-t;};
+  const t1=await enter();await page.waitForTimeout(3500);await shot('city');ok('City entered '+t1+'ms');
+  await page.evaluate(()=>addEventListener('message',e=>console.log('MSG '+e.origin.slice(8,20)+' '+JSON.stringify(e.data).slice(0,160))));
+  const open=async(how,name)=>{const t=Date.now();await how();await page.waitForFunction(()=>{const v=document.getElementById('cityEmuView');return v&&!v.hidden&&v.querySelector('iframe.is-ready');},null,{timeout:20000});await page.waitForTimeout(1200);const f=page.frames().find(f=>f.url().startsWith(emuOrigin));assert.ok(f,'Emu frame');const u=await f.evaluate(()=>({t:document.body.innerText.length,w:innerWidth,h:innerHeight,dpr:devicePixelRatio,vv:visualViewport.scale}));assert.ok(u.t>50,JSON.stringify(u));await shot('emu_'+name);console.log(name,JSON.stringify(u));ok('Emu opens across the two addresses: '+name+' '+(Date.now()-t)+'ms');return f;};
+  const shut=async()=>{await page.waitForFunction(()=>document.getElementById('cityEmuView').hidden&&!document.getElementById('spCityHud').hidden,null,{timeout:10000});};
+  await open(()=>page.evaluate(()=>document.getElementById('cityEmu').click()),'home');await page.locator('#cityEmuView .ev-back').click();await shut();ok('back to the City');
+  await open(()=>page.evaluate(()=>document.querySelector('#cityMenu [data-hud=calendar]').click()),'calendar');
+  await page.reload();await page.waitForFunction(()=>{const h=document.getElementById('spCityHud');return h&&!h.hidden;},null,{timeout:120000});await open(()=>page.evaluate(()=>document.getElementById('cityEmu').click()),'again');await page.locator('#cityEmuView .ev-back').click();await shut();ok('works after reloading the page');
+  const other=await b.newContext({ignoreHTTPSErrors:true});const q=await other.newPage();assert.equal((await q.goto(emuOrigin+'/')).status(),403);ok('Emu address alone: refused without the City ticket');
+  assert.deepEqual([...bad],[]);assert.deepEqual(errs,[]);console.log('PASS phone-emu '+mode+' '+n);
+ }catch(e){console.log(log.filter(x=>/^MSG emu/.test(x)).slice(-6).join('\n'));console.log('NG '+String(e.message||e).slice(0,500));if(page)await shot('NG').catch(()=>{});process.exitCode=1;}finally{await b.close();process.exit();}
+})();

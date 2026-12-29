@@ -10,6 +10,7 @@
      ・パソコンの幅、Emu の外（emuInAppRefresh が無いページ）では何もしない（ブラウザの動きのまま）
      ・index.html の emuInAppRefresh が、引っぱられた場所ごとに正しい読み直しを呼ぶ
    親の役は、このテストの小さなページが受け持つ。本物のサーバーやアカウントは使わない。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -46,7 +47,7 @@ before(async () => {
     res.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

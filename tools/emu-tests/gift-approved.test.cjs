@@ -5,6 +5,7 @@
    いまは「🎉 延長が認められました」と、いつまで使えるか（あと何日か）を先に出し、
    「知識を届ける」で投稿の画面を開く。延長の期間が過ぎたら、そう出してプランを案内する。
    サーバー（/api/emu-gift）は試験用の返事。本物のアカウントは使わない。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -30,7 +31,7 @@ before(async () => {
     res.setHeader('content-type', 'text/javascript; charset=utf-8');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

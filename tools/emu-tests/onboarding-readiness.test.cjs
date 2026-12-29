@@ -10,7 +10,7 @@ const SIDE=ROOT.match(/<nav id="emuSideNav"[\s\S]*?<\/nav>/)[0];
 const BOTTOM=ROOT.match(/<nav id="emuBottomNav"[\s\S]*?<\/nav>/)[0];
 let browser;
 before(async()=>{browser=await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']});});
-after(async()=>{await browser.close();});
+after(async()=>{await browser?.close();});
 async function open(width=1440,date='2026-12-03T00:00:00Z'){
  const context=await browser.newContext({viewport:{width,height:900}}),external=[];
  await context.addInitScript(now=>{const real=Date.now, start=real();Date.now=()=>now+real()-start;},Date.parse(date));

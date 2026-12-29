@@ -7,6 +7,7 @@
    消すのはサーバー（/api/posts/:id/delete）。だれが・いつ・どの端末から消したかが、運営だけの記録に残る。
    投稿・書き直しのあとには、投稿ID だけをサーバーに送り、端末の情報を記録してもらう（/api/post-audit）。
    親（index.html）の役は、このテストの小さなページが受け持つ。本物の保存先は使わない。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -46,7 +47,7 @@ before(async () => {
     res.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

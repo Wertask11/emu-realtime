@@ -26,6 +26,7 @@
 const crypto = require("node:crypto");
 const express = require("express");
 const path = require("node:path");
+const { pass2Guard, isPass2 } = require("./phase02/pass2-guard");
 
 const PRODUCTS = "mitemiru_products";
 /* ショップ。みてみるの画面は「ショップを選ぶ → 中の商品を見る」という
@@ -357,6 +358,7 @@ function createMitemiruRouter(deps) {
   const entitlement = deps.entitlement;
   const policy = require("./emuer-v2/policy");
   const siteOrigin = env.PUBLIC_SITE_ORIGIN || "https://schoolpark-emu.vercel.app";
+  const entryOrigin = deps.entryOrigin || siteOrigin; // 新しい SchoolPark の入口（tools/phase02/live.cjs）で売る品の戻り先
   const jpycReceiver = String(env.MITEMIRU_JPYC_RECEIVER || TREASURY).toLowerCase();
   const limited = deps.rateLimit
     ? deps.rateLimit({ windowMs: 60_000, max: 12, key: "mitemiru-order" })
@@ -372,7 +374,7 @@ function createMitemiruRouter(deps) {
     const code = String(error && error.message || "");
     const known = {
       PRODUCT_NOT_FOUND: 404, ORDER_NOT_FOUND: 404, NOT_FOR_SALE: 409, SOLD_OUT: 409, METHOD_NOT_AVAILABLE: 409,
-      PASSPORT_LINK_REQUIRED: 409,
+      PASSPORT_LINK_REQUIRED: 409, STABLE_PENDING_OTHER: 409,
       PLAN_REQUIRED: 403, PERIOD_LIMIT_REACHED: 409, INSUFFICIENT_EMUER: 409, EMUER_NOT_ACTIVE: 409,
       WALLET_REQUIRED: 400, ORDER_NOT_PENDING: 409, ORDER_EXPIRED: 409, CHAIN_PAYMENT_NOT_FOUND: 409,
       CHAIN_PAYMENT_MISMATCH: 409, TX_NOT_FOUND: 409, TX_FAILED: 409, TX_PENDING: 409, TX_ALREADY_USED: 409,
@@ -414,7 +416,7 @@ function createMitemiruRouter(deps) {
     if (storeType === "real_partner") return out;
     if (product.prices.EMUER !== null && emuerEnabled()) out.push("emuer_ledger", "emuer_chain");
     if (product.prices.JPYC !== null) out.push("jpyc");
-    if (product.prices.JPY !== null && stripe) out.push("jpy_card");
+    if (product.prices.JPY !== null && stripe && (!deps.testCardCatalogOnly || product.phase02TestCardGoods === true)) out.push("jpy_card");
     if (product.prices.JPY !== null && product.cashAtVenue) out.push("jpy_cash");
     return out;
   }
@@ -588,6 +590,8 @@ function createMitemiruRouter(deps) {
       }
       const snap = await db.collection(PRODUCTS).where("status", "==", "live").limit(100).get();
       const rows = snap.docs.map(d => ({ id: d.id, data: d.data() || {} }))
+        // 公式パス第二弾は、新しい SchoolPark の入口だけで売る（届けるウォレットの確かめが要る）
+        .filter(r => r.data.entryOnly !== true || deps.entryShop === true)
         .filter(r => !shopId || String(r.data.shopId || "") === shopId)
         .sort((a, b) => (a.data.sortOrder || 0) - (b.data.sortOrder || 0) || (a.data.createdAtMs || 0) - (b.data.createdAtMs || 0));
       const products = await Promise.all(rows.map(async r => {
@@ -691,12 +695,13 @@ function createMitemiruRouter(deps) {
       product.storeType = storeType;
       if (storeType === "real_partner") throw err("PARTNER_CHECKOUT_NOT_READY");
       const requestId = String(b.requestId || "");
-      if (storeType === "schoolpark_virtual" && !/^[A-Za-z0-9_-]{16,80}$/.test(requestId)) throw err("IDEMPOTENCY_KEY_REQUIRED");
-      const id = storeType === "schoolpark_virtual"
+      const bindRequest = storeType === "schoolpark_virtual" || deps.bindOrderToPassport === true;
+      if (bindRequest && !/^[A-Za-z0-9_-]{16,80}$/.test(requestId)) throw err("IDEMPOTENCY_KEY_REQUIRED");
+      const id = bindRequest
         ? crypto.createHash("sha256").update(`${identity.uid}:${requestId}`).digest("hex").slice(0, 40)
         : crypto.randomBytes(12).toString("hex");
       let passportId = null;
-      if (storeType === "schoolpark_virtual") {
+      if (bindRequest) {
         const prior = await orderRef(id).get();
         if (prior.exists) {
           const existing = prior.data() || {};
@@ -707,7 +712,7 @@ function createMitemiruRouter(deps) {
         const person = passportId && deps.identity.readIdentity ? await deps.identity.readIdentity(passportId) : null;
         if (!person || person.status !== "active") throw err("PASSPORT_LINK_REQUIRED");
       }
-      if (product.status !== "live") throw err("NOT_FOR_SALE");
+      if (product.status !== "live" || (product.entryOnly === true && deps.entryShop !== true)) throw err("NOT_FOR_SALE");
       if (product.orderDeadlineMs && now() > product.orderDeadlineMs) throw err("ORDER_CLOSED");
       if (!methodsFor(product).includes(method)) throw err("METHOD_NOT_AVAILABLE");
       if (remaining(product) === 0) throw err("SOLD_OUT");
@@ -740,7 +745,7 @@ function createMitemiruRouter(deps) {
         delivery, physical: PHYSICAL_MODES.includes(mode),
         ...(product.orderDeadlineMs ? { orderDeadlineMs: product.orderDeadlineMs } : {}),
         ...(choice ? { choice } : {}), ...(claimId ? { claimId } : {}),
-        ...(storeType === "schoolpark_virtual" ? { requestId } : {})
+        ...(bindRequest ? { requestId } : {})
       };
 
       if (passportId) base.passportId = passportId;
@@ -762,7 +767,8 @@ function createMitemiruRouter(deps) {
       if (method === "emuer_chain" || method === "jpyc") {
         if (!/^0x[0-9a-f]{40}$/.test(wallet)) throw err("WALLET_REQUIRED");
       }
-      const hold = method === "jpy_cash" ? CASH_HOLD_MS : ONLINE_HOLD_MS;
+      /* 公式パス第二弾は、Stripe の画面が閉じる 31 分より長く押さえる（注文だけ先に切れて、2つ払える時間を作らない） */
+      const hold = method === "jpy_cash" ? CASH_HOLD_MS : isPass2(base) ? ONLINE_HOLD_MS + 5 * 60 * 1000 : ONLINE_HOLD_MS;
       const order = { ...base, status: "pending_payment", expiresAtMs: now() + hold };
       let exchange = null;
       if (method === "emuer_chain") {
@@ -796,8 +802,8 @@ function createMitemiruRouter(deps) {
             metadata: { kind: "mitemiru", orderId: id, productId },
             payment_intent_data: { metadata: { kind: "mitemiru", orderId: id } },
             expires_at: Math.floor((now() + 31 * 60 * 1000) / 1000),
-            success_url: `${siteOrigin}/?billing=mitemiru`,
-            cancel_url: `${siteOrigin}/?billing=mitemiru`
+            success_url: product.entryOnly === true ? `${entryOrigin}/entry/?billing=pass2` : `${siteOrigin}/?billing=mitemiru`,
+            cancel_url: product.entryOnly === true ? `${entryOrigin}/entry/?billing=pass2` : `${siteOrigin}/?billing=mitemiru`
           });
           order.stripeSessionId = session.id;
           order.stripeUrl = session.url;
@@ -815,12 +821,15 @@ function createMitemiruRouter(deps) {
     await db.runTransaction(async tx => {
       const ps = await tx.get(productRef(order.productId));
       const cs = order.claimId ? await tx.get(claimRef(order.claimId)) : null;
+      /* 公式パス第二弾は、届くまで1人1件。すてぶるペイの注文とも同じ札で確かめる（phase02/pass2-guard.js） */
+      const hold = isPass2(order) ? await pass2Guard(db).reserve(tx, order.passportId, id, { home: deps.pass2Home || null }) : null;
       const p = ps.exists ? ps.data() || {} : null;
       if (!p || p.status !== "live") throw err("NOT_FOR_SALE");
       if (remaining(p) === 0) throw err("SOLD_OUT");
       if (cs && cs.exists) throw err("ALREADY_OWNED");
       tx.set(productRef(order.productId), { reserved: Number(p.reserved || 0) + 1 }, { merge: true });
       tx.create(orderRef(id), order);
+      if (hold) hold();
       if (order.claimId) tx.create(claimRef(order.claimId), { productId: order.productId, uid: order.uid, orderId: id, createdAtMs: now() });
       if (shipping) tx.create(db.collection(SHIPPING).doc(id), { ...shipping, orderId: id, uid: order.uid, createdAtMs: now() });
     });
@@ -1025,7 +1034,9 @@ function createMitemiruRouter(deps) {
       if (o.method === "jpy_card" && stripe && o.stripeSessionId) {
         const session = await stripe.checkout.sessions.retrieve(o.stripeSessionId).catch(() => null);
         if (session && session.payment_status === "paid") throw err("ALREADY_DONE");
-        if (session && session.status === "open") await stripe.checkout.sessions.expire(o.stripeSessionId).catch(() => {});
+        /* 公式パス第二弾は、支払い画面が本当に閉じたと分かるまで取り消さない（開いたままだと、次の注文と両方払えてしまう） */
+        if (!session && isPass2(o)) throw err("CARD_UNAVAILABLE");
+        if (session && session.status === "open") await stripe.checkout.sessions.expire(o.stripeSessionId).catch(() => { if (isPass2(o)) throw err("CARD_UNAVAILABLE"); });
       }
       await release(id, "cancelled");
       return res.json({ ok: true });

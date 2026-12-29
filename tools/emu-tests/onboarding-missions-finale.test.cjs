@@ -10,7 +10,7 @@ const ROOT = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8').replace(/<scr
 const STEPS = Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['s' + String(i + 5).padStart(2, '0'), 1]));
 let browser;
 before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
-after(async () => { await browser.close(); });
+after(async () => { await browser?.close(); });
 async function open(width, options = {}) {
   const state = { version: options.version || 0, linkReview: 0, gifts: 0, finishes: 0, claims: [], paid: 0, claimed: {}, failure: options.failure || '', failFinish: false };
   const missions = [ ['post1', 'はじめての知識', 30], ['post5', '知識の種まき', 100], ['good10', 'ありがとうの人', 30] ];

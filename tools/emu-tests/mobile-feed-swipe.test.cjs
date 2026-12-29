@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
 const PUB=path.resolve(__dirname,'../../frontend/public');
 let browser;
-before(async()=>{browser=await chromium.launch({args:['--no-sandbox']});});after(async()=>browser.close());
+before(async()=>{browser=await chromium.launch({args:['--no-sandbox']});});after(async()=>browser?.close());
 async function open(width=390){
   const context=await browser.newContext({viewport:{width,height:900},hasTouch:true,isMobile:width<=760});
   await context.route('**/*',route=>{

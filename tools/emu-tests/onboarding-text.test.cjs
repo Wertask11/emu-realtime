@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 const PUB = path.resolve(__dirname, '../../frontend/public');
 let browser;
 before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
-after(async () => { await browser.close(); });
+after(async () => { await browser?.close(); });
 
 async function open(width, { failHelpful = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 850 } });

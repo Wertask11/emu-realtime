@@ -7,6 +7,15 @@
   ],
   "indexes": [
     {
+      "//": "City の大階段：届いた質問（新しい順）",
+      "collectionGroup": "phase02_city_stage_questions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "event", "order": "ASCENDING" },
+        { "fieldPath": "at", "order": "DESCENDING" }
+      ]
+    },
+    {
       "//": "学びの軌跡：今月つくった自分の投稿",
       "collectionGroup": "posts",
       "queryScope": "COLLECTION",

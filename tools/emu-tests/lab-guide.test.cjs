@@ -5,6 +5,7 @@
      前は別タブで開き、スマホ・アプリ内ブラウザでは同じ画面で開いて、ガイドの「戻る」で Emu が最初（ロゴの画面）から読み直しになっていた
    ・Emu の冷蔵庫くんの「この画面のガイド」が、Lab を開いているあいだ「準備中」だった。Lab の画面ごとのガイドを呼ぶ
    サーバーへの通信は止めて開く（本物のアカウントやデータは使わない）。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -24,7 +25,7 @@ before(async () => {
     res.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

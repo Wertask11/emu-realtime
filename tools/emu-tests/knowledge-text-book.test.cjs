@@ -4,6 +4,7 @@
    ・本を押すと演出が出て、終わると本文が出る（もとの本文の出し方はそのまま）
    ・押すと演出をとばせる。動きを減らす設定では演出なしですぐ本文
    サーバーは偽物（このテストの中の決まった答え）。本物のデータは使わない。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -22,7 +23,7 @@ before(async () => {
     res.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

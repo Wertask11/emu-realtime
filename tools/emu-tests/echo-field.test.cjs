@@ -4,6 +4,7 @@
    ③ 基本配置の保存（端末に残る・保存したと分かる）　④ わかりやすく（動きの説明）　⑤ 右上の「✕ 遊びを閉じる」と重ならない
    ⑥ 新しい駒 🦅鷹（ななめ）　⑦ ランク（初心者・中級者・上級者）　⑧ もう一度 → 基本配置で開始で CPU の駒が無かった
    ⑨ ほかの不具合（移動＋1・攻撃＋1・疾風の王・共鳴の追加移動・外周で手番が終わらない・前の試合のログ） */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -28,7 +29,7 @@ before(async () => {
     res.setHeader('content-type', file.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/plain; charset=utf-8');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

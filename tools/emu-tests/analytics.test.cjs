@@ -1,6 +1,8 @@
 'use strict';
 const {test}=require('node:test');const assert=require('node:assert/strict');const vm=require('node:vm');const fs=require('node:fs');const {randomUUID}=require('node:crypto');
-const source=fs.readFileSync('frontend/public/emu-analytics.js','utf8');
+const {resolve}=require('node:path');
+const readPublic = file => fs.readFileSync(resolve(__dirname, '../../frontend/public', file), 'utf8');
+const source=readPublic('emu-analytics.js');
 const memory=()=>{const values=new Map();return {getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)}};
 function browser({dnt='0',hostname='emu-for-schoolpark.vercel.app',fail=false,responseStatus=1,localStorage=memory(),sessionStorage=memory()}={}) {
  const calls=[],listeners={},intervals=[];let clock=0;const timers=new Map();
@@ -57,7 +59,7 @@ test('storage unavailability or blocked initialization never throws into applica
  assert.doesNotThrow(()=>browser({localStorage:storage,sessionStorage:storage}).api.track('post_publish',{}));
 });
 test('hooks follow persistence and real UI; no invented quest_start or business/rules edits',()=>{
- const root=fs.readFileSync('frontend/public/index.html','utf8'),lab=fs.readFileSync('frontend/public/knowledge-lab/lab.js','utf8');
+ const root=readPublic('index.html'),lab=readPublic('knowledge-lab/lab.js');
  assert.match(root,/await _postBatch\.commit\(\);[\s\S]{0,250}track\('post_publish'/);
  assert.match(root,/if \(!!saved !== joined\) throw[\s\S]{0,140}if \(joined\).*track\('quest_join'/);
  assert.match(root,/const c = await _spRestDoc\(w.path, true, true\);[\s\S]{0,230}if \(rounds > w.rounds\)/);
@@ -71,6 +73,6 @@ test('11/27 クエストの②「つまずいたところと学び」を出せ�
  assert.equal(b.api.track('quest_finish_done',{stuck:'PRIVATE_STUCK',insight:'PRIVATE_INSIGHT'},'q1:1'),true);
  await b.api.flush();const sent=b.calls.flatMap(c=>c.body.batch).filter(x=>x.event==='quest_finish_done');
  assert.equal(sent.length,1);assert.doesNotMatch(JSON.stringify(b.calls),/PRIVATE/);
- const index=fs.readFileSync('frontend/public/index.html','utf8');
+ const index=readPublic('index.html');
  for(const name of [...index.matchAll(/EmuAnalytics\?\.track\('([a-z_]+)'/g)].map(m=>m[1]))assert.ok(source.includes(' '+name+': '),'送る名前は計測の決まりに載っている: '+name);
 });

@@ -2,6 +2,7 @@
 /* 11/30 オーナー「投稿フォームがずれる。動く。スワイプしたらね（スマホ版）」。
    入力欄が枠より少しはみ出すと、フォーム（overflow:auto）が横にもスクロールでき、指で横に動いていた。
    スマホの幅で、絵本の見た目（emu-ehon.css）を当てた投稿フォームが横に動かないこと・入力欄が枠に収まることを確かめる。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -19,7 +20,7 @@ before(async () => {
     res.setHeader('content-type', (TYPES[path.extname(file)] || 'application/octet-stream') + '; charset=utf-8');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

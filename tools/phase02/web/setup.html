@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>利用の準備｜SchoolPark</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="app.css">
+<main class="page narrow stack"><h1 class="h1">SchoolParkをはじめる</h1>
+<p id="test-instructions">検証環境です。テスト用のメールとパスワードを使用してください。</p>
+<form id="login" class="card stack"><label>メール<input type="email" required id="email" autocomplete="username"></label>
+<label>パスワード<input type="password" required minlength="6" id="password" autocomplete="current-password"></label>
+<button class="btn primary" value="login">ログインする</button><button class="btn" value="signup">新しく登録する</button>
+<button class="btn" type="button" id="new-passkey" hidden>検証用パスキーで新しく登録</button>
+<button class="btn" type="button" id="passkey">パスキーで入場する</button></form>
+<section hidden id="owner" class="card stack"><h2 class="h2">利用の準備</h2><div id="summary"></div><ol id="setup-progress"></ol>
+<div class="row"><button class="btn" data-view="passport">Passport</button><button class="btn" data-view="wallet">Wallet</button><button class="btn" data-view="pay">Pay</button></div><section id="details"></section>
+<div class="stack"><button class="btn" id="link-wallet">持っているWalletを連携</button>
+<button class="btn" disabled>SchoolPark内でWalletを準備（準備中）</button>
+<p>Walletの連携署名では送金しません。秘密鍵や復元フレーズを入力する必要はありません。</p>
+<label>支払い元<select id="payment-source"><option value="">連携Walletを選択</option></select></label>
+<button class="btn" id="save-source">支払い元を保存</button></div>
+<div class="stack"><h3>公式パスと本人確認</h3><label>希望するパス<select id="series"><option value="first">第一弾　2,000円</option><option value="second">第二弾　2,000円</option><option value="third">第三弾　3,000円</option><option value="limited">第三弾限定　10,000円</option></select></label>
+<p>検証用の希望記録です。販売・決済・本人確認事業者の審査は開始されません。</p>
+<button class="btn" data-request="purchase">購入希望を保存</button><button class="btn" data-request="kyc-start">本人確認の準備を保存</button>
+<button class="btn" data-request="migration">移行受付状況を確認</button><button class="btn" data-request="return">返却希望を保存</button>
+<p id="requests"></p></div><button class="btn" id="register">この端末にパスキーを登録</button><div id="keys"></div><button class="btn" id="reauthenticate">登録済みパスキーで再認証</button><p>端末を変更した場合は、同期済みパスキーや別の登録済み端末を利用できます。すべてを紛失した場合の本人確認による復旧は準備中です。</p>
+<button class="btn" id="logout">ログアウト</button></section><p role="status" id="notice"></p>
+<a href="/">入口へ戻る</a></main><script src="webauthn.js"></script><script src="js/setup.js"></script></html>

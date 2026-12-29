@@ -20,7 +20,7 @@
 
   var API = (window.CHES_CONFIG && window.CHES_CONFIG.identityEndpoint)
     || "https://emu-realtime.onrender.com/api/identity";
-  var SITE = "https://schoolpark-emu.vercel.app";
+  var SITE = "https://emu-for-schoolpark.vercel.app";
   var LAND = "/invite.html";
 
   /* 配る文面。ここを直せば、共有ボタン・コピー・動画の台本がそろう。 */

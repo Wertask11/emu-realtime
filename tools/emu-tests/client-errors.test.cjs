@@ -1,6 +1,7 @@
 'use strict';
 /* 画面のエラーを運営に知らせる（frontend/public/client-errors.js、11/3 点検 15）。
    送るのは、エラーの文・このサイトのファイルと行・ページだけ。ほかのサイトのエラーと、同じエラーの繰り返しは送らない。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -23,7 +24,7 @@ before(async () => {
     if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.statusCode = 404; return res.end(); }
     res.setHeader('content-type', 'text/javascript'); fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = 'http://127.0.0.1:' + server.address().port;
   browser = await chromium.launch();
 });

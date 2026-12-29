@@ -3,7 +3,7 @@ const {test,before,after}=require('node:test');const assert=require('node:assert
 const PUB=path.resolve(__dirname,'../../frontend/public'),SOURCE=fs.readFileSync(path.join(PUB,'index.html'),'utf8');
 const start=SOURCE.indexOf('<div id="spReizoPanel"');const panel=SOURCE.slice(start,SOURCE.indexOf('\n\n<script>',start));
 const cssStart=SOURCE.indexOf('.sp-reizo-panel {');const css=SOURCE.slice(cssStart,SOURCE.indexOf('/* ═',cssStart));
-let browser;before(async()=>browser=await chromium.launch({args:['--no-sandbox']}));after(async()=>browser.close());
+let browser;before(async()=>browser=await chromium.launch({args:['--no-sandbox']}));after(async()=>browser?.close());
 async function open(width,height=740,reverse=false){
  const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:width<700});
  await context.route('**/*',route=>{

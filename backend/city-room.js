@@ -223,7 +223,7 @@ function createCityRoomRouter({
         hasOfficialPass: false,
       });
       if (!access.allowed) {
-        const hasOfficialPass = await entitlement.holdsOfficialPass(uid, a);
+        const hasOfficialPass = await entitlement.holdsOfficialPass(uid, a, { live: true });
         access = decideSchoolParkAccess(now(), { isOwner, hasOfficialPass });
       }
       if (!access.allowed) fail("SCHOOLPARK_ACCESS_DENIED", 403);

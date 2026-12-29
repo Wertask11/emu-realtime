@@ -9,6 +9,7 @@
    1. 書けた時点で「書けました」を返して閉じる。読み直しは待たずに裏で走らせる。
    2. 書いた投稿は、読み直しを待たずに一覧の先頭へすぐ出す（emu-knowledge-post-added）。
    3. 書く前に始まっていた読み直しが遅れて届いても、書いた投稿が一度消えて見えないようにする。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -44,7 +45,7 @@ before(async () => {
     res.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

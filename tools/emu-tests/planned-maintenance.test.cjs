@@ -3,6 +3,7 @@
    maintenance.json の from〜until のあいだ、運営以外にはメンテナンス中の画面を出す（理由の文は message）。
    運営のアドレスでログインしている端末には出さない。from より前に開いた画面にも、from になったら出す。until を過ぎたら出さない。
    本物の index.html から、メンテナンスの画面と出し方の部分を切り出して確かめる。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -26,7 +27,7 @@ before(async () => {
     const wallet = url.searchParams.get('wallet');
     res.end(`<!doctype html><meta charset="utf-8"><body><script>${wallet ? `localStorage.setItem('emuWallet', ${JSON.stringify(wallet)});` : 'localStorage.clear();'}</script>${BLOCK}</body>`);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });
