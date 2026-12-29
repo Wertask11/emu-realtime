@@ -18176,6 +18176,18 @@ function _spAliasesOf(p) {
   });
   return aliases;
 }
+/* 本人の記録（認められた完走・投票した議題の数）をサーバーから。読めなければ null（0件ではない） */
+function _spOwnRecords() {
+  const uid = window.auth && window.auth.currentUser && window.auth.currentUser.uid;
+  if (!uid) return Promise.resolve(null);
+  return _spMemo('own-records:' + uid, SP_COMPLETED_TTL_MS, async function () {
+    const r = await fetch('https://emu-realtime.onrender.com/api/identity/records', { headers: await emuAuthHeaders(false) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    if (!d || !Array.isArray(d.quests)) throw new Error('BAD_BODY');
+    return { quests: d.quests, votes: Number(d.votes) || 0, guilds: Array.isArray(d.guilds) ? d.guilds : [] };
+  }).catch(function (e) { console.warn('本人の記録を読めませんでした:', e && e.message); return null; });
+}
 async function _spCompletedQuestsOnce(p, aliases) {
   const fb = window.fbLib;
   if (!p || !fb || !window.db) return null;
@@ -18195,6 +18207,9 @@ async function _spCompletedQuestsOnce(p, aliases) {
   } catch (e) {
     console.warn('完走したクエストを読めませんでした:', e && (e.message || e));
   }
+  /* 一覧を直接読めない人（2027-01-13 からの、公式パスの無い人）は、本人の分だけをサーバーに聞く */
+  const own = docs === null ? await _spOwnRecords() : null;
+  if (own) { docs = own.quests; if (own.guilds.length) { try { gdefs = SpGuildStore.merge(own.guilds); } catch (e) {} } }
   if (docs === null) return null;   /* 分からない。0本ではない */
   if (!docs.length) return [];      /* クエストが1本も無い */
 
@@ -18212,7 +18227,7 @@ async function _spCompletedQuestsOnce(p, aliases) {
   let couldNotRead = false;
   await Promise.all(docs.map(async function (q) {
     let hit = false, at = 0, rounds = 0;
-    const rows = await _spReadAll('sp_quests/' + encodeURIComponent(q.id) + '/commits')
+    const rows = own ? q.commits : await _spReadAll('sp_quests/' + encodeURIComponent(q.id) + '/commits')
                    .catch(function () { return null; });
     if (rows === null) {
       /* 読めなかった。「受けていない」ではない。 */
@@ -23821,7 +23836,7 @@ async function openSpPassport() {
   try {
     const fb = window.fbLib;
     const snap = await _spReadAll('sp_votes');
-    if (!snap) throw new Error('議題を読めなかった');
+    if (!snap) { const own = await _spOwnRecords(); votes = own ? own.votes : null; throw new Error('議題を読めなかった'); }
     const ids = [];
     snap.forEach(function (s) { ids.push(s.id); });
     /* 議題1件ごとに「自分が入れたか」を1往復ずつ聞いていた。まとめて同時に聞く。 */
@@ -23960,7 +23975,7 @@ async function openSpPassport() {
     }
   } catch (e) { console.warn('限定星を読めませんでした:', e && e.message); }
 
-  if (rec) rec.innerHTML = _sppRow('SchoolPark｜投票した議題', votes + '件')
+  if (rec) rec.innerHTML = _sppRow('SchoolPark｜投票した議題', votes === null ? 'いま確認できませんでした' : votes + '件')
     + doneHtml
     + '<button type="button" class="spp-star-claim" hidden data-effort-open>探究・活動の記録を開く</button>'
     + '<a class="spp-star-claim" hidden data-inquiry-open href="https://emu-inquiry-os.onrender.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Emu Inquiry OS で探究する</a>'

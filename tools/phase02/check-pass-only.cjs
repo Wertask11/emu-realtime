@@ -2,6 +2,7 @@
 /* 公式パスをいま持っている人だけが Emu forS を使えること（2026-12-29 創業者の決まり）を、本物の backend/server.js と本物の画面で確かめる。
    公式パス・無料・ゲストの 3 通り。つなぐのはこの PC の試験用データベースと、Polygon の代役だけ。
    node tools/phase02/check-pass-only.cjs pc|mobile [写真の置き場所]     PART=server|free|pass|mid|fail（fail＝入口の起動に失敗したとき。画面は使わない。mid＝入口は開いたが、まだ閉めていない期間。別々に、同時に流せる。無ければ全部）
+      RULES=<firestore.rules>: 別の規則で流す（1/13 の規則案を、日時だけ過去にした写しなど）
       FRONT=1: 前に Vercel の代わり（本物の middleware.js）を置く */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),{fork}=require('node:child_process'),{randomBytes}=require('node:crypto');
 const mobile=process.argv[2]==='mobile',out=process.argv[3],root=path.resolve(__dirname,'../..'),PART=process.env.PART||'',port=(mobile?3530:3520)+({free:2,pass:4,mid:6,fail:8}[PART]||0),origin='http://localhost:'+port,backend=process.env.FRONT?port+100:port,PROJECT='demo-schoolpark-phase02';
@@ -40,7 +41,7 @@ const mounts=[...fs.readFileSync(path.join(root,'backend/server.js'),'utf8').mat
 (async()=>{
   await new Promise(r=>rpc.listen(rpcPort,'127.0.0.1',r));const file=fs.readFileSync(path.join(root,'frontend/public/index.html'),'utf8');
   try{
-    {const r=await fetch('http://127.0.0.1:8171/emulator/v1/projects/'+PROJECT+':securityRules',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({rules:{files:[{name:'security.rules',content:fs.readFileSync(path.join(root,'firestore.rules'),'utf8')}]}})});assert.equal(r.status,200);}
+    {const r=await fetch('http://127.0.0.1:8171/emulator/v1/projects/'+PROJECT+':securityRules',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({rules:{files:[{name:'security.rules',content:fs.readFileSync(process.env.RULES||path.join(root,'firestore.rules'),'utf8')}]}})});assert.equal(r.status,200);}
     if(process.env.FRONT)await require('./vercel-front.cjs').front({root,port,backend});
     const pass=await person('公式パスの人',{pass:true}),free=await person('無料の人'),sub=await person('月額だけの人'),gift=await person('特典だけの人');
     const guestToken=(await (await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=x',{method:'POST',headers:{'content-type':'application/json'},body:'{"returnSecureToken":true}'})).json()).idToken,guest={token:guestToken};
@@ -148,9 +149,12 @@ const mounts=[...fs.readFileSync(path.join(root,'backend/server.js'),'utf8').mat
     await signIn(free);await page.evaluate(()=>SP.goto('11/checking'));await page.waitForFunction(()=>/^11\/(unknown|nonholder)/.test(document.body.getAttribute('data-screen')||''));await page.waitForFunction(()=>SP.real&&document.querySelector('[data-door=passport]'));await wait(1500);
     assert.equal(await page.locator('[data-door=home]').count(),0);assert.equal(await page.locator('[data-door=retry]').count(),0);await page.locator('.rl-door').scrollIntoViewIfNeeded();await shot('free_door');
     {const v=await post('/api/phase02/emu/open',{screen:'home'});assert.equal(v.status,403);assert.equal(v.error,'pass_required');}ok('free: no button to Emu, and the server refuses to open it');
-    // 証明の画面
+    // 証明の画面。認められた完走 1 本（2 周）・投票 1 件・参加ギルド 1 つ。ほかの人の完走は出ない
+    {const q='proof'+Date.now(),q2=q+'x',v='vote'+Date.now();for(const [d,x] of [['sp_quests/'+q,{title:'パスのない人の完走',series:'general',questNumber:901,guildId:'learn',status:'OPEN',createdAt:Date.now()}],['sp_quests/'+q+'/commits/'+free.address,{name:'無料の人',approved:true,approvedRounds:2,approvedAt:Date.now()}],['sp_quests/'+q2,{title:'ほかの人の完走',series:'general',questNumber:902,guildId:'learn',status:'OPEN',createdAt:Date.now()}],['sp_quests/'+q2+'/commits/'+pass.address,{name:'x',approved:true}],['sp_votes/'+v,{title:'g',kind:'free',createdAt:Date.now()}],['sp_votes/'+v+'/ballots/'+free.address,{optionId:'a'}],['sp_guild_members/learn/joins/'+free.address,{name:'n',at:1}]]){await db.doc(d).set(x);const i=d.lastIndexOf('/');made.push([d.slice(0,i),d.slice(i+1)]);}}
     await page.locator('[data-door=passport]').click();await page.waitForFunction(()=>document.querySelector('.rl-door-frame')?.classList.contains('is-open'),null,{timeout:90000}).catch(async()=>{await shot('NG_proof');throw Error('proof '+page.frames().map(f=>f.url()).join(' '));});await wait(1500);await shot('free_proof');
     {const f=page.frames().find(f=>f!==page.mainFrame()&&f.url().startsWith(origin+'/')&&!/city-emu/.test(f.url()));assert.ok(f);assert.equal(await f.evaluate(()=>[...document.querySelectorAll('.city-panel-on')].length>0),true);assert.match(await f.evaluate(()=>[...document.querySelectorAll('.city-panel-on')].map(e=>e.innerText).join(' ')),/パスポート|SP-/);
+      {let t='';for(let i=0;i<80;i++){t=await f.evaluate(()=>document.getElementById('sppRecords')?.textContent||'');if(/完走したクエスト/.test(t)&&/参加ギルド/.test(t))break;await wait(500);}
+      assert.match(t,/完走したクエスト2件/,t.slice(0,300));assert.match(t,/パスのない人の完走/);assert.match(t,/投票した議題[1-9]\d*件/);assert.match(t,/参加ギルドLEARN/);assert.match(t,/完走証明ページ/);assert.doesNotMatch(t,/ほかの人の完走/);ok('free: their own finished quests, votes and guilds are in the Passport, nobody else\'s');}
       await f.evaluate(()=>window.postMessage({cityOpen:'home'},location.origin));ok('free: the Passport with the proofs opens on top of the entry');}
     await page.reload();await wait(800);
     // 契約の管理

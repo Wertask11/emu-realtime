@@ -88,6 +88,15 @@ function createIdentityRouter(deps) {
   router.get("/me", requireFirebaseUser, limitRead, resolveHandler);
   router.post("/resolve", requireFirebaseUser, limitRead, resolveHandler);
 
+  /* 本人のパスポートに出す記録。Firestore の一覧を直接読めない人（公式パスの無い人）の画面だけが使う */
+  const ownRecords = require("./own-records").createOwnRecords({ db, identity });
+  router.get("/records", requireFirebaseUser, limitRead, async (req, res) => {
+    if (!db || !identity) return unavailable(res);
+    res.set("Cache-Control", "no-store, max-age=0");
+    try { return res.json({ ok: true, ...await ownRecords.mine(req.identity.uid, req.identity.account || {}) }); }
+    catch (e) { console.error("パスポートの記録:", e.message); return res.status(503).json({ error: "RECORDS_UNAVAILABLE" }); }
+  });
+
   /* ───────── 番号を作らずに、いまの状態だけ見る ─────────
 
      「はじめまして、でよろしいですか？」の確認を出すかどうかを決めるためのもの。
