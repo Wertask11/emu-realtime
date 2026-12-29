@@ -475,20 +475,24 @@ function createEffortRouter({
   }
   // 送った取引がどうなったかを読み、記録に書く。送らない。まだ分からないときは、そのまま
   async function settle(id, { spid, chain: { key, sent } }) {
-    const got = await chain.look(sent, key),
+    const begun = now(),
+      got = await chain.look(sent, key),
       doc = ref("records", id),
       both = uses(spid);
-    if (got.state === "open" && !sent.goneAt) return { key, sent };
     return db.runTransaction(async (tx) => {
       const row = (await tx.get(doc)).data(),
         old = await readUses(tx, both),
         mine = row?.chain?.sent;
       if (mine?.n !== sent.n) return row?.chain || { key };
-      // 「別の取引と入れかわった」は、時間をあけて2回続けて同じ答えのときだけ信じる
-      const twice = got.state === "gone" && mine.goneAt && now() - mine.goneAt >= GONE_GAP;
-      if (got.state === "open" || (got.state === "gone" && !twice)) {
-        const goneAt = got.state === "gone" ? mine.goneAt || now() : 0;
-        const next = { key, sent: { ...mine, goneAt } };
+      // 「別の取引と入れかわった」は、時間をあけて2回続けて同じ答えのときだけ信じる。
+      // seen … 答えを書いた回数。読んでいる間にほかの答えが書かれていたら、順番が分からないので、この「入れかわった」は数えない。
+      // 「まだ分からない」は、いつでも印を消して数え直す
+      const gone = got.state === "gone";
+      if (gone && (mine.seen || 0) !== (sent.seen || 0)) return row.chain;
+      const twice = gone && mine.goneAt && begun - mine.goneAt >= GONE_GAP;
+      if (got.state === "open" || (gone && !twice)) {
+        const goneAt = gone ? mine.goneAt || now() : 0;
+        const next = { key, sent: { ...mine, goneAt, seen: (mine.seen || 0) + 1 } };
         tx.set(doc, { ...row, chain: next });
         return next;
       }
@@ -498,7 +502,7 @@ function createEffortRouter({
       const next =
         got.state === "minted"
           ? owned(key, got, sent)
-          : { key, last: { to: sent.to, tx: sent.tx, n: sent.n, cost } };
+          : { key, last: { to: sent.to, tx: sent.tx, n: sent.n } }; // 手数料は、30日で消える記録（chainuse）だけに置く
       const { flight, ...rest } = row;
       tx.set(doc, { ...rest, chain: next });
       return next;
@@ -561,7 +565,7 @@ function createEffortRouter({
           at: p.receivedAt,
         });
         const { old: _, ...keep } = sent,
-          next = { ...row, chain: { key, sent: { ...keep, goneAt: 0 } }, flight: now() };
+          next = { ...row, chain: { key, sent: { ...keep, goneAt: 0, seen: (was?.seen || 0) + 1 } }, flight: now() };
         tx.set(doc, next);
         return next;
       });
@@ -592,13 +596,14 @@ function createEffortRouter({
         // 前に送った分が、あとから届いていたとき
         const had = await chain.find(key);
         if (had) {
-          const last = row.chain?.last || { to: wallet, tx: "", n: random(), cost: 0 },
-            next = owned(key, had, last);
+          const last = row.chain?.last || { to: wallet, tx: "", n: random() },
+            next = owned(key, had, last),
+            paid = last.tx ? (await chain.look(last, key).catch(() => null))?.cost ?? POL_ONE : 0; // 読めないときは、多めに数える
           await db.runTransaction(async (tx) => {
             const r = (await tx.get(doc)).data(),
               old = await readUses(tx, both);
             if (!r || r.chain?.tokenId) return;
-            tally(tx, both, old, last, false);
+            tally(tx, both, old, { n: last.n, cost: paid }, false);
             tx.set(doc, { ...r, chain: next });
           });
           return out(next);

@@ -135,3 +135,21 @@ test("監査15：チェーンの答えが食いちがう間は、終わったこ
 test("監査16：終わった分の時刻と手数料は、30日で消える。ほかの人の発行が続いても", async (t) => {
   const { done, chain, clock, router, used } = await open(t); await chain(await done()); clock.t += 20 * 864e5; await chain(await done("bob"), "bob"); assert.equal(used().all.sends.length, 2); clock.t += 11 * 864e5; await router.sweep(); assert.equal(used().all.sends.length, 1); clock.t += 20 * 864e5; await router.sweep(); assert.equal(used().all, undefined); assert.deepEqual(Object.keys(used()), ["line"]);
 });
+test("監査15：確認が重なっても、あいだに「まだ分からない」があれば、2回続けてとは数えない", async (t) => {
+  // look の答えと、終わる順番を、試験から決める
+  const { f, done, chain, clock, router, row } = await open(t), id = await done(); f.hold = []; await chain(id); f.pool.clear(); const [raw] = f.hold; f.hold = null; const send = f.provider.send.bind(f.provider); let gate = null; const until = () => { let go; const p = new Promise((r) => (go = r)); return { p, go }; };
+  f.provider.send = async (m, a) => { const g = gate; if (m === "eth_getTransactionByHash" && g && !g.used) { g.used = true; const v = await send(m, a); g.at.go(); await g.p.p; return g.open ? { hash: a[0] } : v; } return send(m, a); };
+  const slow = (open) => { gate = { open, at: until(), p: until() }; const g = gate, run = router.sweep(); return { reach: g.at.p, end: async () => { g.p.go(); await run; } }; };
+  clock.t += 3 * 6e4; f.nonce = 1; // 番号は、別の取引が使ったように見える
+  // 先に始めた「まだ分からない」が、あとから終わる
+  const a = slow(true); await a.reach; await router.sweep(); assert.ok(row(id).chain.sent.goneAt, "1回目"); await a.end(); assert.equal(row(id).chain.sent.goneAt, 0, "重なっていても、印を消す"); clock.t += 6 * 6e4; await router.sweep(); assert.ok(row(id).chain.sent, "ここが、あらためて1回目"); assert.ok(row(id).chain.sent.goneAt);
+  // 先に始めた「入れかわった」が、「まだ分からない」のあとに終わる
+  const b = slow(false); await b.reach; f.pool.add(row(id).chain.sent.tx); await router.sweep(); f.pool.clear(); assert.equal(row(id).chain.sent.goneAt, 0); clock.t += 6 * 6e4; await b.end(); assert.equal(row(id).chain.sent.goneAt, 0, "古い答えは数えない"); assert.ok(row(id).chain.sent);
+  // 間があいていないものは、2回目に数えない。続けて2回なら、決める
+  await router.sweep(); const c = slow(false); await c.reach; clock.t += 6 * 6e4; await c.end(); assert.ok(row(id).chain.sent, "始めたのが早すぎる"); await router.sweep(); assert.equal(row(id).chain.sent, undefined); assert.ok(row(id).chain.last); assert.equal(f.minted.length, 0); f.nonce = 0; f.mine(raw); assert.equal((await chain(id)).b.tokenId, "1"); assert.equal(f.minted.length, 1);
+});
+test("監査16：手数料は、証明の中には残さない。あとから届いた分は、チェーンの額で数える", async (t) => {
+  const { f, done, chain, clock, router, row, used } = await open(t), id = await done(); f.hold = []; await chain(id); const [raw] = f.hold; f.hold = null; f.pool.clear(); f.nonce++; for (let i = 0; i < 3; i++) { clock.t += 6 * 6e4; await router.sweep(); }
+  assert.deepEqual(Object.keys(row(id).chain.last).sort(), ["n", "to", "tx"]); clock.t += 31 * 864e5; await router.sweep(); assert.equal(used().all, undefined); assert.ok(!JSON.stringify(row(id)).includes("cost"), "30日たてば、手数料はどこにも残らない");
+  f.nonce--; f.mine(raw); assert.equal((await chain(id)).b.tokenId, "1"); assert.equal(used().all.sends[0].cost, 0.016); assert.ok(!JSON.stringify(row(id)).includes("cost"));
+});
