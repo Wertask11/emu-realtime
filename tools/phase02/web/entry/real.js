@@ -11,7 +11,7 @@
   // この端末に残すのは「どちらの入口か」と「ウォレットの種類」だけ
   var KEY = 'sp_entry_kind', mem = function () { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
   var remember = function (o) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(mem(), o))); } catch (e) { } };
-  var MSG = { SALE_NOT_OPEN: '第二弾の販売は、まだ始まっていません。始まると、この画面から購入できます。', JPYC_PAUSED: 'JPYC での直接のお支払いは準備中です。すてぶるペイをお使いください。', STABLE_NOT_READY: 'すてぶるペイは、お店の設定がまだ終わっていないので使えません。カードをお使いください。', STABLE_UNREACHABLE: 'すてぶるペイにつながりません。もう一度押すと、同じ注文のまま続けられます。', STABLE_REJECTED: 'すてぶるペイで支払いを始められませんでした。ほかの方法をお試しください。', STABLE_PENDING_OTHER: 'お支払い待ち、またはお届け待ちの公式パスがあります。二重に払わないよう、届くまで次の注文はできません。', STABLE_ENDED: 'すてぶるペイの支払いは成立しませんでした。振り込み済みの日本円は、あなたの JPYC の残高に残ります。', DEMO_OFF: 'この確認用サイトでは、LINE・Google のログインは使えません。「SchoolParkパスポートで続ける」か「はじめから」をお使いください。', LINE_CANCELLED: 'LINE の連携をやめました。ほかの方法を選ぶか、もう一度お試しください。', invalid_proof: '確認の有効期限が切れました。もう一度お試しください。', CHALLENGE_EXPIRED: '確認の有効期限が切れました。もう一度お試しください。', LINK_LIMIT_REACHED: 'これ以上、ログイン方法を追加できません。', login_method_removed: 'この方法は登録が外れています。別の方法でお試しください。', GOOGLE_OFF: 'Google の追加は準備中です。', LINE_LOGIN_FAILED: 'LINE の確認ができませんでした。もう一度お試しください。', WALLET_LOGIN_FAILED: 'ウォレットの確認ができませんでした。もう一度お試しください。', LOGIN_FAILED: 'ログインの確認ができませんでした。もう一度お試しください。', METHOD_REQUIRED: 'ログイン方法を選んでください。', EXISTING_PASSPORT_REQUIRED: 'この方法につながった SchoolPark ID が見つかりません。以前と違う方法かもしれません。はじめての方は「はじめから」でパスポートを発行してください。', IDENTITY_REVIEW_REQUIRED: 'ID の紐付けに確認が必要です。お問い合わせください。', READONLY_FIREBASE_REQUIRED: '既存の ID を読み取る設定が、いま使えません。', LINE_NOT_CONFIGURED: 'LINE の接続設定が、いま使えません。', METAMASK_NOT_FOUND: 'MetaMask が見つかりません。MetaMask を入れたブラウザで開いてください。', WRONG_CHAIN: 'ネットワークを Polygon に切り替えてください。', ACCOUNT_CHANGED: 'ウォレットのアカウントが途中で変わりました。もう一度お試しください。', PASSKEY_VERIFICATION_FAILED: 'このパスキーは既存の会員として登録されていません。ここで新しくパスポートを発行した方は「SchoolParkパスポートで続ける」を選んでください。', RECENT_LOGIN_REQUIRED: '安全のため、もう一度ログインしてから登録してください。', PASSKEY_REAUTH_REQUIRED: '登録済みのパスキーでログインしてから追加してください。', passkey_reauthentication_required: '登録済みのパスキーでログインしてから追加してください。', recent_login_required: '安全のため、もう一度ログインしてから登録してください。', unknown_key: 'このパスキーのパスポートが見つかりません。既存の会員の方は「パスキーで続ける」を選んでください。', BAD_WORDS: '控えの言葉が正しくありません。12語を、順番どおりに入れてください。', OTHER_WALLET: 'この控えは、別のウォレットのものです。このパスポートのウォレットの控えを入れてください。', WRONG_PASSPHRASE: '合言葉が違います。', WRONG_PASSKEY: 'このウォレットは、別のパスキーで守られています。ウォレットをつくったときのパスキーを選んでください。', NO_INNER_WALLET: 'この端末にウォレットの鍵がありません。控えから戻してください。', INSUFFICIENT_EMUER: 'EMUER が足りません。', NEED_PASSPHRASE: '合言葉を入れてください。', INSUFFICIENT_JPYC: '確認用の JPYC が足りません。', CARD_NOT_PAID: 'Stripe の支払いがまだ終わっていません。支払い画面で済ませてから、もう一度確かめてください。', CARD_UNAVAILABLE: 'カード払いが、いま使えません。', PAY_SOURCE: '支払い元がパスポートのウォレットではありません。', JPYC_NOT_SENT: 'JPYC がまだ送られていません。取り消して、もう一度お試しください。', INVALID_TX_HASH: 'JPYC の支払いがまだ送られていません。取り消して、もう一度お試しください。', TX_NOT_FOUND: 'JPYC の支払いが見つかりません。取り消して、もう一度お試しください。', login_required: 'ログインの期限が切れました。「つづきから」で入り直してください。', session_expired: 'ログインの期限が切れました。「つづきから」で入り直してください。', offline: 'サーバーにつながりません。通信を確かめて、もう一度お試しください。', NotAllowedError: '本人の確認が中断されました。もう一度お試しください。', InvalidStateError: 'この端末のパスキーは、すでに登録されています。', 'auth/popup-closed-by-user': 'Google の画面が閉じられました。もう一度お試しください。', 'auth/popup-blocked': 'Google の画面を開けませんでした。ポップアップを許可してください。', 'auth/unauthorized-domain': 'この確認用のアドレスでは、Google ログインが許可されていません。', WALLET_CANCELLED: 'ウォレットの選択をやめました。' };
+  var MSG = { SALE_NOT_OPEN: '第二弾の販売は、まだ始まっていません。始まると、この画面から購入できます。', JPYC_PAUSED: 'JPYC での直接のお支払いは準備中です。すてぶるペイをお使いください。', STABLE_NOT_READY: 'すてぶるペイは、お店の設定がまだ終わっていないので使えません。カードをお使いください。', STABLE_UNREACHABLE: 'すてぶるペイにつながりません。もう一度押すと、同じ注文のまま続けられます。', STABLE_REJECTED: 'すてぶるペイで支払いを始められませんでした。ほかの方法をお試しください。', STABLE_PENDING_OTHER: 'お支払い待ち、またはお届け待ちの公式パスがあります。二重に払わないよう、届くまで次の注文はできません。', STABLE_ENDED: 'すてぶるペイの支払いは成立しませんでした。振り込み済みの日本円は、あなたの JPYC の残高に残ります。', DEMO_OFF: 'この確認用サイトでは、LINE・Google のログインは使えません。「SchoolParkパスポートで続ける」か「はじめから」をお使いください。', RATE_LIMITED: '短い時間に何度も押されたので、いったん止めました。1分ほど待ってから、もう一度お試しください。', LINE_OTHER_BROWSER: 'LINE から、はじめとは別のブラウザに戻りました。このまま「もう一度試す」から LINE を選ぶと、ここで続けられます。', LINE_CANCELLED: 'LINE の連携をやめました。ほかの方法を選ぶか、もう一度お試しください。', invalid_proof: '確認の有効期限が切れました。もう一度お試しください。', CHALLENGE_EXPIRED: '確認の有効期限が切れました。もう一度お試しください。', LINK_LIMIT_REACHED: 'これ以上、ログイン方法を追加できません。', login_method_removed: 'この方法は登録が外れています。別の方法でお試しください。', GOOGLE_OFF: 'Google の追加は準備中です。', LINE_LOGIN_FAILED: 'LINE の確認ができませんでした。もう一度お試しください。', WALLET_LOGIN_FAILED: 'ウォレットの確認ができませんでした。もう一度お試しください。', LOGIN_FAILED: 'ログインの確認ができませんでした。もう一度お試しください。', METHOD_REQUIRED: 'ログイン方法を選んでください。', EXISTING_PASSPORT_REQUIRED: 'この方法につながった SchoolPark ID が見つかりません。以前と違う方法かもしれません。はじめての方は「はじめから」でパスポートを発行してください。', IDENTITY_REVIEW_REQUIRED: 'ID の紐付けに確認が必要です。お問い合わせください。', READONLY_FIREBASE_REQUIRED: '既存の ID を読み取る設定が、いま使えません。', LINE_NOT_CONFIGURED: 'LINE の接続設定が、いま使えません。', METAMASK_NOT_FOUND: 'MetaMask が見つかりません。MetaMask を入れたブラウザで開いてください。', WRONG_CHAIN: 'ネットワークを Polygon に切り替えてください。', ACCOUNT_CHANGED: 'ウォレットのアカウントが途中で変わりました。もう一度お試しください。', PASSKEY_VERIFICATION_FAILED: 'このパスキーは既存の会員として登録されていません。ここで新しくパスポートを発行した方は「SchoolParkパスポートで続ける」を選んでください。', RECENT_LOGIN_REQUIRED: '安全のため、もう一度ログインしてから登録してください。', PASSKEY_REAUTH_REQUIRED: '登録済みのパスキーでログインしてから追加してください。', passkey_reauthentication_required: '登録済みのパスキーでログインしてから追加してください。', recent_login_required: '安全のため、もう一度ログインしてから登録してください。', unknown_key: 'このパスキーのパスポートが見つかりません。既存の会員の方は「パスキーで続ける」を選んでください。', BAD_WORDS: '控えの言葉が正しくありません。12語を、順番どおりに入れてください。', OTHER_WALLET: 'この控えは、別のウォレットのものです。このパスポートのウォレットの控えを入れてください。', WRONG_PASSPHRASE: '合言葉が違います。', WRONG_PASSKEY: 'このウォレットは、別のパスキーで守られています。ウォレットをつくったときのパスキーを選んでください。', NO_INNER_WALLET: 'この端末にウォレットの鍵がありません。控えから戻してください。', INSUFFICIENT_EMUER: 'EMUER が足りません。', NEED_PASSPHRASE: '合言葉を入れてください。', INSUFFICIENT_JPYC: '確認用の JPYC が足りません。', CARD_NOT_PAID: 'Stripe の支払いがまだ終わっていません。支払い画面で済ませてから、もう一度確かめてください。', CARD_UNAVAILABLE: 'カード払いが、いま使えません。', PAY_SOURCE: '支払い元がパスポートのウォレットではありません。', JPYC_NOT_SENT: 'JPYC がまだ送られていません。取り消して、もう一度お試しください。', INVALID_TX_HASH: 'JPYC の支払いがまだ送られていません。取り消して、もう一度お試しください。', TX_NOT_FOUND: 'JPYC の支払いが見つかりません。取り消して、もう一度お試しください。', login_required: 'ログインの期限が切れました。「つづきから」で入り直してください。', session_expired: 'ログインの期限が切れました。「つづきから」で入り直してください。', offline: 'サーバーにつながりません。通信を確かめて、もう一度お試しください。', NotAllowedError: '本人の確認が中断されました。もう一度お試しください。', InvalidStateError: 'この端末のパスキーは、すでに登録されています。', 'auth/popup-closed-by-user': 'Google の画面が閉じられました。もう一度お試しください。', 'auth/popup-blocked': 'Google の画面を開けませんでした。ポップアップを許可してください。', 'auth/unauthorized-domain': 'この確認用のアドレスでは、Google ログインが許可されていません。', WALLET_CANCELLED: 'ウォレットの選択をやめました。' };
   var say = function (e) { var k = e && (e.code || e.name); return MSG[e && e.message] || MSG[k] || MSG[e && e.name] || MSG[e && e.cause && e.cause.name] || (k === 4001 ? 'ウォレットで拒否されました。' : 'うまくいきませんでした。もう一度お試しください。（' + esc(k && k !== 'Error' ? k : e && e.message) + '）'); };
   /* 読むだけの通信は、一瞬切れても自動で 3 回までやり直す（2026-12-26。12/25 に JPYC の準備が 1 回だけ「つながりません」になった）。支払い・発行など、2 回送ってはいけないものはやり直さない */
   var READ = /^(me|sale-info|balances)$/;
@@ -23,7 +23,8 @@
     var r, v; try { r = await fetch(base + path, data === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); } catch (e) { throw Error('offline'); }
     v = await r.json().catch(function () { return {}; }); if (!r.ok) { var x = Error(v.error || (r.status >= 500 ? 'offline' : 'HTTP_' + r.status)); x.status = r.status; x.owner = v.owner; throw x; } return v;
   }
-  async function who() { var v = R.who === 'new' ? await api(NEW, 'me') : await api(OLD, 'me'); R.me = v; SP.data.user.id = R.id = v.schoolParkId || v.passportId; if (R.who === 'new') SP.data.user.name = esc(v.displayName || '（名前なし）'); return v; }
+  async function who() { return took(R.who === 'new' ? await api(NEW, 'me') : await api(OLD, 'me')); }
+  function took(v) { R.me = v; SP.data.user.id = R.id = v.schoolParkId || v.passportId; if (R.who === 'new') SP.data.user.name = esc(v.displayName || '（名前なし）'); return v; }
   function host(name, hash, q) { if (LIVE) name = location.hostname; var u = new URL('/entry/', location.href); u.hostname = name; u.search = q || ''; u.hash = hash; location.assign(u); return new Promise(function () { }); }   // パスキーは localhost、LINE の戻り先は 127.0.0.1 に決まっている
   var query = function (k) { return new URLSearchParams(location.search).get(k); }, clean = function () { history.replaceState(null, '', '?bare=1' + location.hash); };
   var start = function (purpose) { return api(NEW, 'proof-start', { purpose: purpose }); };
@@ -39,7 +40,7 @@
     if (!R.registered) { var o = await api(NEW, 'signup-options', { name: P.name }), g = await W.startRegistration({ optionsJSON: I.ask(o) }); I.take(g); await api(NEW, 'signup-finish', g); R.registered = g.id; }   // 1回目: 登録
     var secret = await confirm(R.registered);   // 2回目: 本人確認 → 発行
     if (P.name) await api(NEW, 'profile', Object.assign({ displayName: P.name }, P.avatar ? { avatar: P.avatar } : {}));
-    R.registered = false; R.who = 'new'; await who();
+    R.registered = false; await only('new'); R.who = 'new'; await who();
     if (secret) for (var i = 1; i <= 3; i++) try { await innerWallet(secret, R.cred); break; } catch (e) {   // 通信などで止まったら、同じウォレットのまま 3 回までやり直す（2026-12-25: 1 回で黙ってあきらめ、ウォレットなしで発行が終わることがあった）
       console.warn('inner wallet try ' + i + ': ' + String(e && e.message).replace(/0x[0-9a-f]+/gi, '').slice(0, 60)); if (i < 3) { await new Promise(function (r) { setTimeout(r, 600 * i); }); await who().catch(function () { }); }
       else R.unmade = true;   // それでもだめなら、発行は取り消さず、画面で知らせる（パスポートのウォレットの頁から続けられる）
@@ -87,10 +88,27 @@
       var hex = '0x' + Array.from(new TextEncoder().encode(text), function (b) { return b.toString(16).padStart(2, '0'); }).join(''), s = await p.request({ method: 'personal_sign', params: [hex, a[0]] });
       var n = await p.request({ method: 'eth_accounts' }); if (!n[0] || n[0].toLowerCase() !== a[0].toLowerCase()) throw Error('ACCOUNT_CHANGED'); return s; } };
   }
+  /* LINE へ行く前の控え。スマホの LINE は新しいタブで戻ることがあるので、10 分だけ端末にも残す（読むのは preview-client.js） */
+  function away(o) { sessionStorage.setItem('spEntry', JSON.stringify(o)); if (LIVE) try { localStorage.setItem('spEntry', JSON.stringify(Object.assign({ at: Date.now() }, o))); } catch (e) { } }
+  function drop() { sessionStorage.removeItem('spEntry'); try { localStorage.removeItem('spEntry'); } catch (e) { } }
+  /* すでにログインしている人には、もう一度ログインさせない（2026-12-29 創業者「何回もログインになる」）。?again=1 は、わざと入り直すとき（送る公式パスのページ） */
+  async function look() {
+    if (!LIVE || inCity || R.who || R.looking || query('again')) return; R.looking = true;
+    try {
+      var h = location.hash, id = R.run, quick = /^#\/08\/quick/.test(h);
+      for (var w of mem().who === 'member' ? ['member', 'new'] : ['new', 'member']) {
+        var v = await api(w === 'new' ? NEW : OLD, 'me').catch(function () { return null; }); if (R.who || location.hash !== h || id !== R.run) return; if (!v) continue;
+        R.who = w; took(v); P.issued = true; P.existing = w === 'member'; P.quick = quick; mine(); remember({ who: w }); SP.walkReplace(w === 'new' || quick ? '11/checking' : '09/found'); return;
+      }
+    } finally { R.looking = false; }
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && /^#\/08(\/(default|more|quick|loading))?$/.test(location.hash)) look(); });   // 別のタブでログインが済んでいたとき
+  /* 1 つのブラウザに、別の人のログインを残さない（覚える時間が長いので） */
+  var only = function (w) { return LIVE ? api(w === 'new' ? OLD : NEW, 'logout', {}).catch(function () { }) : null; };
   // LINE の画面からブラウザの「戻る」で戻ったとき（127.0.0.1 の受け取り口に、何も持たずに戻ってくる）: やめたのと同じ扱いで元の画面へ
   function lineBack() {
     var raw = sessionStorage.getItem('spEntry'); if (!raw || !LIVE && location.hostname !== '127.0.0.1' || location.search.match(/[?&](proof|ng|line|code|error)=/) || R.method) return false;
-    var from = {}; try { from = JSON.parse(raw) || {}; } catch (e) { } sessionStorage.removeItem('spEntry');
+    var from = {}; try { from = JSON.parse(raw) || {}; } catch (e) { } drop();
     if (from.link) { var u = new URL('/entry/', location.href); if (!LIVE) u.hostname = 'localhost'; u.search = '?ng=LINE_CANCELLED&way=line'; u.hash = '/33/adding'; location.replace(u); }
     else { sessionStorage.setItem('spEntryError', 'LINE_CANCELLED'); location.replace('/entry/#/08/error'); }
     return true;
@@ -103,7 +121,7 @@
       if (LIVE) { if (!R.cfg) R.cfg = await api(OLD, 'auth-config'); if (!R.cfg.line) throw Error('LINE_NOT_CONFIGURED'); R.bind = (await start('enter')).bind; R.link = false; }
       else if (location.hostname === 'localhost') { var b = await start('enter').catch(function () { return { bind: '0' }; }); return host('127.0.0.1', '#/08/loading', '?line=' + (P.quick ? 'quick' : '1') + '&bind=' + b.bind); }
       if (!R.bind) return host('localhost', '#/08/loading', '?line=' + (P.quick ? 'quick' : '1'));   // 受け渡しの券は、パスポートのある localhost で始める
-      var u = (await api(OLD, 'line/start', {})).url; sessionStorage.setItem('spEntry', JSON.stringify({ quick: P.quick, link: R.link, bind: R.bind === '0' ? '' : R.bind })); location.assign(u); return new Promise(function () { });
+      var u = (await api(OLD, 'line/start', {})).url; away({ quick: P.quick, link: R.link, bind: R.bind === '0' ? '' : R.bind }); location.assign(u); return new Promise(function () { });
     }
     if (m === 'pass') {
       if (local('#/08')) return new Promise(function () { });
@@ -115,16 +133,16 @@
       else if (m === 'key') { if (local('#/08')) return new Promise(function () { }); var k = await api(OLD, 'passkey/login/options', {});
         try { await api(OLD, 'passkey/login/finish', { ticket: k.ticket, response: await W.startAuthentication({ optionsJSON: k.options }) }); }
         catch (e) { if (e.message !== 'PASSKEY_VERIFICATION_FAILED') throw e;   // SchoolPark パスポート（新しく発行した人）のパスキーを選んだとき: パスポートの入口で確かめ直す
-          await confirm(); R.who = 'new'; P.existing = false; remember({ who: 'new' }); SP.ppKeep('pass'); return; } }
+          await confirm(); await only('new'); R.who = 'new'; P.existing = false; remember({ who: 'new' }); SP.ppKeep('pass'); return; } }
       else if (m === 'metamask' || m === 'hashport') { var w = await provider(m), n = await api(OLD, 'wallet/nonce', { address: w.address }), sg = await w.sign(n.message), wb = location.hostname === '127.0.0.1' ? null : await start('enter').catch(function () { return null; });
         var wr = await api(OLD, 'wallet/login', Object.assign({ address: w.address, nonce: n.nonce, signature: sg }, wb ? { bind: wb.bind } : {})); remember({ ext: m }); if (wr.proof) return entered('ext', wr.proof); }
       else throw Error('METHOD_REQUIRED');
       R.who = 'member'; P.existing = true;
     }
-    await who(); P.issued = true; mine(way); SP.ppKeep(way); remember({ who: R.who });
+    await only(R.who); await who(); P.issued = true; mine(way); SP.ppKeep(way); remember({ who: R.who });
   }
   /* 新しく発行した人が、登録した LINE・Google・ウォレットで入る。同じパスポートに戻る */
-  async function entered(way, code) { await api(NEW, 'proof-finish', { code: code }); R.who = 'new'; P.existing = false; await who(); P.issued = true; mine(way); SP.ppKeep(way); remember({ who: 'new' }); }
+  async function entered(way, code) { await api(NEW, 'proof-finish', { code: code }); await only('new'); R.who = 'new'; P.existing = false; await who(); P.issued = true; mine(way); SP.ppKeep(way); remember({ who: 'new' }); }
   function outside() { return (R.me.wallet ? R.me.wallet.addresses : []).filter(function (a) { return a !== R.me.innerWallet; }); }
   function mine(way) {   // 登録済みとして見せるのは、サーバーの記録にある方法と、いま使えた方法だけ
     if (R.who === 'new') { P.ways = ['pass', 'key'].concat(['line', 'google'].filter(function (w) { return (R.me.methods || []).indexOf(w) >= 0; })); if (outside().length) P.ways.push('ext'); return; }
@@ -137,7 +155,7 @@
       clean(); come(); R.who = 'new'; P.existing = false; P.issued = true; await who(); mine(); if (ng) throw Error(ng);
       await api(NEW, 'proof-finish', { code: code }); await who(); mine(); P.adding = ''; R.note = ''; return;
     }
-    if (P.adding === 'line' && R.who === 'new') { if (local('#/33')) return new Promise(function () { }); var b = await startLink(); leave(); if (LIVE) { sessionStorage.setItem('spEntry', JSON.stringify({ quick: false, link: true, bind: b.bind })); location.assign((await api(OLD, 'line/start', {})).url); return new Promise(function () { }); } return host('127.0.0.1', '#/08/loading', '?line=link&bind=' + b.bind); }
+    if (P.adding === 'line' && R.who === 'new') { if (local('#/33')) return new Promise(function () { }); var b = await startLink(); leave(); if (LIVE) { away({ quick: false, link: true, bind: b.bind }); location.assign((await api(OLD, 'line/start', {})).url); return new Promise(function () { }); } return host('127.0.0.1', '#/08/loading', '?line=link&bind=' + b.bind); }
     if (P.adding === 'google' && R.who === 'new') {
       if (!R.cfg || !R.cfg.googleLink) throw Error('GOOGLE_OFF');
       var f = await firebase(), g = new f.m.GoogleAuthProvider(); g.setCustomParameters({ prompt: 'select_account' }); var t = await (await f.m.signInWithPopup(f.auth, g)).user.getIdToken();
@@ -188,7 +206,7 @@
   function sampleOnly(c) {
     var n = +c.id, isNew = R.who === 'new';
     if (c.id === '09' && c.st === 'link') return isNew ? '33' : '08/more';
-    if (c.id === '09' && c.st !== 'found') return '32';
+    if (c.id === '09' && c.st !== 'found') return '32'; if (LIVE && c.id === '09' && !R.me) return '08/default';   // 読み直したとき: ログイン中なら look() がここへ戻す
     if (c.id === '10') return c.st === 'mismatch' ? '08/more' : ask('account');
     if (c.id === '13') return R.who ? '35/p1' : '02';
     if (n >= 15 && n <= 18) return '35/p1'; if (n === 19 || n === 20) return '35/p4'; if (n === 21) return isNew ? '33/wallet' : '08/more'; if (n >= 22 && n <= 24) return '35/p5';
@@ -273,6 +291,7 @@
         if (!ok || R.who !== 'new' || location.hash !== h0) return; P.issued = true; var le = sessionStorage.getItem('spEntryError'); if (le) { sessionStorage.removeItem('spEntryError'); R.note = say(Error(le)); }
         else if (mid && c.id === '33') R.note = 'ログイン方法の追加は完了していません。もう一度選ぶか、ほかの方法を選んでください。';
         SP.walkReplace(c.id + (c.st && !mid && c.st !== 'default' && c.st !== 'choose' ? '/' + c.st : '')); }); }
+    if (c.id === '08' && /^(default|more|quick)$/.test(c.st)) look();
     // ブラウザの「戻る」でキャッシュから戻ったときも、同じように確かめ直す
     if (!R.showHook) { R.showHook = true; addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); }); }   // ページを開いた最初の 1 回だけ
     if (LIVE && /^08\//.test(s)) (R.cfg ? Promise.resolve(R.cfg) : api(OLD, 'auth-config')).then(function (v) { R.cfg = v; if (!v.line) document.querySelectorAll('.auth-btn').forEach(function (b) { if (/LINE/.test(b.textContent)) { b.disabled = true; b.style.opacity = '.5'; b.title = 'LINE は準備中です'; } }); }, function () { });
@@ -292,8 +311,9 @@
     else if (s === '08/loading') {
       var back = sessionStorage.getItem('spEntryBack'); sessionStorage.removeItem('spEntryBack');
       if (query('proof')) { var code = query('proof'), w8 = query('way'); P.quick = !!query('quick'); clean(); R.method = w8; go(function () { return entered(w8, code); }, '11/checking', '08/error'); }
-      else if (back) { P.quick = back === 'quick'; go(async function () { R.who = 'member'; await who(); P.existing = P.issued = true; mine('line'); SP.ppKeep('line'); remember({ who: 'member' }); }, function () { return P.quick ? '11/checking' : '09/found'; }, '08/error'); }
+      else if (back) { P.quick = back === 'quick'; go(async function () { R.who = 'member'; await only('member'); await who(); P.existing = P.issued = true; mine('line'); SP.ppKeep('line'); remember({ who: 'member' }); }, function () { return P.quick ? '11/checking' : '09/found'; }, '08/error'); }
       else { var q = new URLSearchParams(location.search).get('line'); if (q) { R.bind = query('bind') || ''; R.link = q === 'link'; clean(); R.method = 'line'; P.quick = q === 'quick'; }
+        if (LIVE && !R.method) { SP.walkReplace('08/default'); return true; }   // 途中で読み直されたとき: 方法を選ぶ画面へ（ログイン中なら、そのまま続く）
         go(function () { return login(R.method); }, function () { return R.who === 'new' || P.quick ? '11/checking' : '09/found'; }, '08/error'); }
     }
     else if (s === '33/adding') go(add, '33', function (e) { R.used = e.owner || null; return e.message === 'already_used' ? '33/used' : '33'; });

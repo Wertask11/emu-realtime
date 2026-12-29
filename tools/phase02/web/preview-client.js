@@ -164,26 +164,29 @@ if (path === '/login') {
     }
     try { location.assign((await post('/api/phase02/line/start', {})).url); } catch (e) { fail(e); }
   };
-  const query = new URLSearchParams(location.search);
+  const query = new URLSearchParams(location.search), LIVE = document.querySelector('main').dataset.live === '1';   // LIVE: 本番の入口。古い画面（/passport）へは送らない
+  // スマホの LINE は、元のタブではなく新しいタブで開くことがある。そのときも続きが分かるように、10 分だけ端末にも控えておく（real.js が書く）
+  function kept() { const here = sessionStorage.getItem('spEntry'); if (here) return here; try { const v = JSON.parse(localStorage.getItem('spEntry')); return v && Date.now() - v.at < 600000 ? JSON.stringify(v) : null; } catch { return null; } }
+  function drop() { sessionStorage.removeItem('spEntry'); try { localStorage.removeItem('spEntry'); } catch { /* 使えないブラウザ */ } }
   if (query.has('code') && query.has('state')) {
     const body = { code: query.get('code'), state: query.get('state') };
     history.replaceState(null, '', '/login');
-    const entry = sessionStorage.getItem('spEntry'); // set by the Phase 3B entry before leaving for LINE
+    const entry = kept(); // set by the Phase 3B entry before leaving for LINE
     let from = {}; // {quick, link, bind}
     try { from = JSON.parse(entry) || {}; } catch { /* left by an older page */ }
-    sessionStorage.removeItem('spEntry');
+    drop();
     try {
       const result = await post('/api/phase02/line/login', { ...body, ...(from.bind ? { bind: from.bind, link: from.link === true } : {}) });
       if (result.proof) backToEntry(from, 'proof', result.proof);
       else {
-        if (entry) sessionStorage.setItem('spEntryBack', from.quick ? 'quick' : '1');
-        location.assign(entry ? '/entry/#/08/loading' : '/passport');
+        if (entry || LIVE) sessionStorage.setItem('spEntryBack', from.quick ? 'quick' : '1');
+        location.assign(entry || LIVE ? '/entry/#/08/loading' : '/passport');
       }
-    } catch (e) { if (from.link) backToEntry(from, 'ng', e.message); else if (entry) { sessionStorage.setItem('spEntryError', e.message); location.assign('/entry/#/08/error'); } else fail(e); }
-  } else if (query.has('error') && query.has('state') && sessionStorage.getItem('spEntry')) {
+    } catch (e) { if (from.link) backToEntry(from, 'ng', e.message); else if (entry || LIVE) { sessionStorage.setItem('spEntryError', !entry && /^(CHALLENGE_EXPIRED|LINE_LOGIN_FAILED)$/.test(e.message) ? 'LINE_OTHER_BROWSER' : e.message); location.assign('/entry/#/08/error'); } else fail(e); }
+  } else if (query.has('error') && query.has('state') && (LIVE || kept())) {
     // LINE の画面で「やめる」を押して戻った: 入口の同じ画面へ戻し、理由を出す（そのまま /login に残さない）
-    let from = {}; try { from = JSON.parse(sessionStorage.getItem('spEntry')) || {}; } catch { /* left by an older page */ }
-    sessionStorage.removeItem('spEntry'); history.replaceState(null, '', '/login');
+    let from = {}; try { from = JSON.parse(kept()) || {}; } catch { /* left by an older page */ }
+    drop(); history.replaceState(null, '', '/login');
     if (from.link) backToEntry(from, 'ng', 'LINE_CANCELLED'); else { sessionStorage.setItem('spEntryError', 'LINE_CANCELLED'); location.assign('/entry/#/08/error'); }
   } else if (location.hash === '#line' && location.hostname === '127.0.0.1') {
     history.replaceState(null, '', '/login');

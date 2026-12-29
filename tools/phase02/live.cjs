@@ -146,8 +146,11 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
     passkeys: require('./member-passkeys.cjs').memberPasskeys(db),
     live: { origin, store, tutorials: { async view(id) { const t = await tutorial.read(id); return { firstVisit: t.firstVisit, tutorialStep: t.step }; }, async apply(id, m) { return { saved: await tutorial.save(id, m) }; } } }
   });
-  const writes = rateLimit ? rateLimit({ windowMs: 60000, max: 60, key: 'entry-write' }) : (q, r, n) => n();
-  const signin = rateLimit ? rateLimit({ windowMs: 60000, max: 20, key: 'entry-signin' }) : (q, r, n) => n();
+  /* 回数の上限は 1 人ごと（2026-12-29）。画面は Vercel を通って来るので、req.ip だけだと、大勢が同じ住所に見えて 14:12 にまとめて止まる。
+     はじめの住所は書きかえて送れるので、つないで来た住所ごとの大きな上限も重ねる。1 回のログインは 3〜5 回分 */
+  const first = req => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim().slice(0, 45);
+  const limit = (key, each, all) => { if (!rateLimit) return (q, r, n) => n(); const a = rateLimit({ windowMs: 60000, max: all, key: key + '-all' }), b = rateLimit({ windowMs: 60000, max: each, key, by: first }); return (q, r, n) => a(q, r, () => b(q, r, n)); };
+  const writes = limit('entry-write', 60, 1200), signin = limit('entry-signin', 30, 600);
   return function live(req, res, next) {
     if (req.path === WEBHOOK) {   // すてぶるペイのお知らせ。生の本文で署名を確かめる（server.js は、ここだけ JSON にしない）
       if (req.method !== 'POST' || !sale) return send(res, 404, { error: 'unknown_route' });

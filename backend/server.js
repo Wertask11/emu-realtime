@@ -195,9 +195,9 @@ function requireRoom1Admin(req, res, next) {
 }
 
 const rateBuckets = new Map();
-function rateLimit({ windowMs, max, key }) {
+function rateLimit({ windowMs, max, key, by }) {
   return (req, res, next) => {
-    const bucketKey = `${key}:${req.identity?.uid || req.ip || "unknown"}`;
+    const bucketKey = `${key}:${(by && by(req)) || req.identity?.uid || req.ip || "unknown"}`;
     const now = Date.now();
     if (rateBuckets.size > 5000) {
       for (const [storedKey, stored] of rateBuckets) if (stored.resetAt <= now) rateBuckets.delete(storedKey);

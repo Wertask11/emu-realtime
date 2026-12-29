@@ -15,7 +15,7 @@ const cookie = (req,name) => (req.headers.cookie || '').split('; ').find(p=>p.st
 function createSetup({auth, db, identity, requests,chain,readBalances,trial,proofs,sale,live,shelf}) {
   const origin = live ? live.origin : testOrigin, rpID = new URL(origin).hostname;
   const setCookie = (name,value,age) => name+'='+value+'; HttpOnly; SameSite=Strict; Path='+(live?'/staging/; Secure':'/')+'; Max-Age='+age;
-  const state = require('../../backend/phase02/auth-state').authState(db);
+  const state = require('../../backend/phase02/auth-state').authState(db), STAY = live ? 604800 : 1800;   // ログインを覚える秒数（本番は 7 日）
   const keys = db.collection(live ? 'phase02_entry_passkeys' : 'phase02_test_passkeys');
   const stablePay = require('./stable-pay.cjs'), stable = sale ? stablePay.stableShop({db,sale,onArrived:o=>sale.hand?holders.arrived(o.spid,o.wallet,o.item,o.id):null,client:live?live.stable||null:stablePay.clientFromEnv(),returnUrl:origin+'/entry/?billing=stable'}) : null;   // すてぶるペイ（Sandbox）
   if (stable?.ready) setInterval(()=>stable.sweep().catch(()=>{}),60000).unref();
@@ -53,9 +53,9 @@ function createSetup({auth, db, identity, requests,chain,readBalances,trial,proo
   }
   async function establish(req,res,uid,spid,key=null,via=null) {
     const id=random(), now=Date.now();
-    await state.create('session',id,{uid,spid,key,via,issued:now,expires:now+1800000});
+    await state.create('session',id,{uid,spid,key,via,issued:now,expires:now+STAY*1000});
     await state.remove('session',cookie(req,'sp_session'));
-    res.setHeader('Set-Cookie', [setCookie('sp_session',id,1800),setCookie('sp_challenge','',0)]);
+    res.setHeader('Set-Cookie', [setCookie('sp_session',id,STAY),setCookie('sp_challenge','',0)]);
   }
   // ログインに使った方法（LINE・Google・つないだウォレット）が、いまもそのパスポートのものか
   const viaOwner=async uid=>await identity.findByUid(uid)||(/^wallet:0x[0-9a-f]{40}$/.test(uid)?identity.findByAddress(uid.slice(7)):null);

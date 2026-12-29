@@ -101,6 +101,8 @@ function createProtectedHandler(deps) {
   // 本番の入口（live.cjs）: 合言葉の門は無く、ログインと手続きの途中は phase02_auth_state に残す（サーバーが眠っても続けられる）
   const store = deps.live ? deps.live.store : null;
   const sessions = new Map();
+  // 本番はログインを 7 日覚える（2026-12-29 創業者「何回もログインになる」。スマホは画面がよく読み直される）。確認環境は今までどおり 30 分
+  const STAY = deps.live ? 7 * 86400000 : 30 * 60000, until = verified => deps.live ? Date.now() + STAY : Math.min(verified.expiresAt, Date.now() + STAY);
   const challenges = new Map();
   const tutorials = createTutorialStore();
   const authorize = createAccess({
@@ -144,7 +146,7 @@ function createProtectedHandler(deps) {
   /* 送る公式パス・いま持っている人の一覧（お客さんの名前と送り先が出る）は、運営のウォレットの署名で今回ログインした人だけ（2026-12-28 第1回監査 A1-005）。
      同じパスポートでも、LINE・Google・パスキーで入ったときは開けない */
   const ownerSigned = s => isOwner(s) && s.addresses.some(a => String(a || '').toLowerCase() === s.signedWallet) && (deps.ownerAddresses || OWNER_ADDRESSES).includes(s.signedWallet);
-  const ownerGate = s => !isOwner(s) ? 'owner_only' : ownerSigned(s) ? '' : 'owner_wallet_login';
+  const ownerGate = s => !isOwner(s) ? 'owner_only' : ownerSigned(s) && Date.now() - s.authTime < 1800000 ? '' : 'owner_wallet_login';
   const isOwner = s => !!s && !s.staging && s.addresses.some(a => (deps.ownerAddresses || OWNER_ADDRESSES).includes(String(a || '').toLowerCase()));   // 運営（第二弾を送る人）
   // 失敗の理由を記録に残す（人・番号・中身は書かない）
   const note = (where, error) => { const m = String(error?.code || error?.message || error); console.error(new Date().toISOString(), where, /^[\w /.:-]{1,80}$/.test(m) && !/SP-|0x|@|passkey|line:/.test(m) ? m : 'error'); };
@@ -213,9 +215,9 @@ function createProtectedHandler(deps) {
     await keep(id, { authTime: verified.authTime || 0, keyId: verified.keyId, uid: verified.uid, email: verified.email || '', passportId: account.passportId,
       addresses, signedWallet: walletOf(signed), chesAddress: account.chesAddress, operator: !deps.live && isOperator(addresses),
       legacyRecord: account.legacyRecord === true, qualificationSource: account.qualificationSource || 'preview-local',
-      expiresAt: Math.min(verified.expiresAt, Date.now() + 30 * 60 * 1000) });
+      expiresAt: until(verified) });
     return json(res, 200, { passportLinked: true, passportId: account.passportId }, {
-      'Set-Cookie': `p02preview=${id}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=1800`
+      'Set-Cookie': `p02preview=${id}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${STAY / 1000}`
     });
   }
   async function challenge(req, res, data) {   // data: 値、または nonce から値を作る関数
@@ -448,7 +450,7 @@ function createProtectedHandler(deps) {
     if (req.method === 'GET' && url.startsWith('/entry/') && deps.entry && require('./entry.cjs').serveEntry(url, res, html, Boolean(deps.live))) return;
     if (req.method === 'GET' && url === '/') return serveWeb('/start.html', res);
     if (req.method === 'GET' && (['/start.js','/sp-start-select.css','/sp-start-select.js','/js/core.js','/js/pass-data.js','/js/screens-entry.js','/fonts.css'].includes(url) || /^\/(assets|ehon|fonts)\/[a-zA-Z0-9_./-]+$/.test(url)) && serveWeb(url,res)) return;
-    if (url === '/login' || url === '/login/') return html(res, loginPage(/[?&]code=/.test(req.url) && /[?&]state=/.test(req.url)));
+    if (url === '/login' || url === '/login/') return html(res, loginPage(/[?&]code=/.test(req.url) && /[?&]state=/.test(req.url), !!deps.live));
     if (url === '/api/phase02/wallet/balances' && req.method === 'GET') {
       const session = sessionFrom(req);
       if (!session) return json(res, 401, { error: 'login_required' });
@@ -760,10 +762,10 @@ function html(res, body) {
   res.end(body);
 }
 
-function loginPage(returning) {
+function loginPage(returning, live) {
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Emu forS</title>
 <link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/app.css">
-<main class="page stack" data-screen-root>
+<main class="page stack" data-screen-root${live ? ' data-live="1"' : ''}>
 <header class="topbar"><a class="brand" href="/"><img class="mark" src="/assets/brand/schoolpark-logo.jpg" alt="">SchoolPark</a></header>
 ${returning ? '<section class="card cream stack" id="returning" role="status"><h1 class="h1">LINE の確認をしています</h1><p>そのままお待ちください。1分ほどかかることがあります。</p></section>' : ''}
 <section class="card cream stack" id="login-choices"${returning ? ' hidden' : ''}><h1 class="h1">つづきから</h1>

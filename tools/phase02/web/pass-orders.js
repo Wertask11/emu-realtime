@@ -54,7 +54,7 @@
       say.textContent = (v.orders.length ? '送るパスが ' + v.orders.length + ' 件あります。「MetaMask で送る」を押して MetaMask で確認すると、届いたことを自動で確かめて、この一覧から消えます。' : '送るパスはありません。') + (v.test ? '（試験用の環境です。本物の公式パスは動きません）' : '');
     }, function (e) {
       list.textContent = ''; say.textContent = '';
-      if (e.message === 'login_required' || /^owner_/.test(e.message)) { say.appendChild(document.createTextNode(e.message === 'owner_wallet_login' ? 'お客さんの名前と送り先が出るページなので、運営のウォレット（MetaMask）でログインしたときだけ開けます。下から、MetaMask でログインし直してください。' : e.message === 'owner_only' ? 'このページは、運営のウォレットをつないだアカウントだけが見られます。' : '先に「つづきから」で、運営のアカウントでログインしてください。')); var a = el('a', 'btn', 'ログインする'); a.href = '/entry/#/08'; list.appendChild(a); }
+      if (e.message === 'login_required' || /^owner_/.test(e.message)) { say.appendChild(document.createTextNode(e.message === 'owner_wallet_login' ? 'お客さんの名前と送り先が出るページなので、運営のウォレット（MetaMask）でログインしたときだけ開けます。下から、MetaMask でログインし直してください。' : e.message === 'owner_only' ? 'このページは、運営のウォレットをつないだアカウントだけが見られます。' : '先に「つづきから」で、運営のアカウントでログインしてください。')); var a = el('a', 'btn', 'ログインする'); a.href = '/entry/?again=1#/08/more'; list.appendChild(a); }
       else say.textContent = e.message === 'not_by_hand' ? 'いまは、パスを自動で渡す設定です。' : 'いまは確かめられません。注文が無いという意味ではありません。少し待ってから、もう一度お試しください。';
     }).then(function () { again.disabled = false; });
   }
