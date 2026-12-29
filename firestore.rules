@@ -51,6 +51,39 @@ service cloud.firestore {
       return signedIn() && value is string && value.size() > 0
         && addrIsMine(get(accountPath()).data, value);
     }
+    /* ───────── 2027-01-13 0:00（日本時間）から、公式パスをいま持っている人だけ ─────────
+       画面から直接ここへ書く所を、サーバーの入口（backend/entry-gate.js）と同じ日時に閉める。
+       無料・ゲスト・月額プランだけの人は、作ることも書きかえることもできない。運営はできる。
+       ・それより前は、これまでと何も変わらない（時刻は Firebase が付けるので、端末の時計では動かせない）。
+       ・Emu の記録を読むことも、同じ人だけにする（mayRead。2026-12-29 創業者・監査 A1R-001）。
+       ・本人のパスポート・証明・契約と返金に要るもの、自分だけの記録（下書き・宿題・星の並び・自分の投稿・自分の参加の印）は、
+         これまでどおり本人が読める。自分のものを消すこと（投稿・下書き・参加の取り消しなど）も止めない。
+       ・ログインとパスポートに要る記録（ches_accounts・ches_wallets）、自分の回数の記録（plan_usage・plan_counts）、
+         Camellia、混雑の印（sp_active_users）も、これまでどおり。
+       ・「持っている」は paid_users の記録で見る。チェーンは見に行けないので、1/13 までに、いま持っている人の記録をそろえておく。
+       日時をずらすときは、ここと Render の SCHOOLPARK_PASS_ONLY_FROM を同じにする。 */
+    function passOnlyFrom() {
+      return timestamp.date(2027, 1, 12) + duration.value(15, 'h');   // JST 1/13 0:00
+    }
+    function mayUse(a) {
+      return request.time < passOnlyFrom() || isOwnerData(a) || hasPassFor(a);
+    }
+    function usable() {
+      return request.time < passOnlyFrom() || (signedIn() && mayUse(get(accountPath()).data));
+    }
+    /* 読んでよい人か。見に行くのは多くて5回（本人の記録1・paid_users 4）で、1回の読み取りの上限10回に入る。
+       中身（resource）を見ないので、一覧の読み取りにもそのまま使える。 */
+    function mayRead() {
+      return usable();
+    }
+    /* 本人で、しかも使える人か。アカウントは1回だけ読む。 */
+    function isMyUse(value) {
+      return signedIn() && value is string && value.size() > 0
+        && isMyUseWith(get(accountPath()).data, value);
+    }
+    function isMyUseWith(a, value) {
+      return addrIsMine(a, value) && mayUse(a);
+    }
     function isOwnLabPost(data) {
       return signedIn() && data.get('authorSchoolParkId', '') is string
         && data.get('authorSchoolParkId', '').size() > 0
@@ -359,7 +392,7 @@ service cloud.firestore {
        回数の記録の場所と書いたあとの数は1回だけ求めて持ち回る
        （1回の書き込みで評価できる式にも上限（1000）がある）。 */
     function mayCreateWith(a, addr, minRank, kind) {
-      return addrIsMine(a, addr)
+      return addrIsMine(a, addr) && mayUse(a)
         && (!enforcing() || mayCreateRanked(a, minRank, kind, usagePath()));
     }
     /* 見に行く回数の節約（A1-010・2026-12-29）。確かめる中身は前と同じ。
@@ -416,8 +449,8 @@ service cloud.firestore {
         && mayCreateForQuestWith(get(accountPath()).data, addr, qid);
     }
     function mayCreateForQuestWith(a, addr, qid) {
-      return addrIsMine(a, addr)
-        && (!enforcing() || hasPassFor(a) || rankOfUser(a) >= 1)   // 公式パス（plus 相当）を先に見る。段を数えると、住所が2つで古い付与の残る人が上限を超えた
+      return addrIsMine(a, addr) && mayUse(a)
+        && (!enforcing() || hasPassFor(a) || rankOfUser(a) >= 1)   // 公式パス（plus 相当）は先に見る。段を数えると上限を超える人がいた
         && exists(/databases/$(database)/documents/sp_quests/$(qid)/commits/$(addr));
     }
 
@@ -426,7 +459,7 @@ service cloud.firestore {
        サーバーを通らずクライアントから直接書いているため、
        ここを開けたままだと画面のボタンを隠すだけになってしまう。 */
     function canWriteAs(minRank) {
-      return !enforcing() || myRank() >= minRank;
+      return (!enforcing() || myRank() >= minRank) && usable();
     }
 
     /* ───────── 回数の上限 ─────────
@@ -493,7 +526,7 @@ service cloud.firestore {
         && mayAddToLibraryWith(get(accountPath()).data, owner, minRank);
     }
     function mayAddToLibraryWith(a, owner, minRank) {
-      return addrIsMine(a, owner)
+      return addrIsMine(a, owner) && mayUse(a)
         && (!enforcing() || (hasPassFor(a) && mayAddAs(2, minRank)) || mayAddAs(rankOfUser(a), minRank));   // 同じ理由で、公式パスを先に見る（上限は plus も pro も同じ 1,000）
     }
     function mayAddAs(rank, minRank) {
@@ -634,25 +667,25 @@ service cloud.firestore {
     // 立てられた議論。誰でも一覧を読めて、参加できる。
     // 作成・更新は自分名義のときだけ（同じ議題は同じIDに集約されるため update も許す）。
     match /discussion_rooms/{id} {
-      allow read: if true;
+      allow read: if mayRead();
       // 議論を立てるのは plus 以上（9/1から）。参加・発言は light 以上。
-      allow create: if isMyWallet(request.resource.data.get('author', ''))
+      allow create: if isMyUse(request.resource.data.get('author', ''))
         && canWriteAs(2)
         && request.resource.data.topic is string
         && request.resource.data.topic.size() > 0
         && request.resource.data.topic.size() <= 120;
       // 他の人が同じ議題に入ったときは、最終利用日時だけ更新できる。
       // 議題・ジャンル・作成者は書き換えられない（作成者が乗っ取られないように）。
-      allow update: if hasAccount() && changedOnly(['lastActiveAt']);
+      allow update: if hasAccount() && usable() && changedOnly(['lastActiveAt']);
       allow delete: if false;
     }
 
     // 議論から生まれた「みんなの結論」。誰でも読めるが、書けるのは
     // 自分名義で新規に残すときだけ。他人の結論の書き換え・削除はできない。
     match /discussion_conclusions/{id} {
-      allow read: if true;
+      allow read: if mayRead() || isMyWallet(resource.data.get('author', ''));
       // 結論を残すのは light 以上（9/1から）
-      allow create: if isMyWallet(request.resource.data.get('author', ''))
+      allow create: if isMyUse(request.resource.data.get('author', ''))
         && canWriteAs(1)
         && request.resource.data.conclusion is string
         && request.resource.data.conclusion.size() > 0
@@ -680,8 +713,9 @@ service cloud.firestore {
     }
 
     // バッジと集計はサーバー専用。公開表示に必要な記録の読み取りは維持する。
-    match /rank_badges/{id} { allow read: if true; allow write: if false; }
-    match /evolve_users/{id} { allow read: if true; allow write: if false; }
+    match /rank_badges/{id} { allow read: if mayRead() || isMyWallet(id); allow write: if false; }
+    match /evolve_users/{id} { allow read: if mayRead() || isMyWallet(id); allow write: if false; }
+    // sp_stats は入場者の合計の数字だけ。画面がログインの前から見張るので、1/13 のあとも開けておく。
     match /sp_stats/{id} { allow read: if true; allow write: if false; }
     match /sp_entrants/{id} { allow read: if signedIn() && isMyWallet(id); allow write: if false; }
     match /sp_brand_entrants/{id} { allow read, write: if false; }
@@ -716,7 +750,7 @@ service cloud.firestore {
     }
 
     match /posts/{postId} {
-      allow read: if true;
+      allow read: if mayRead() || isMyWallet(resource.data.get('address', ''));
 
       /* 知識を届けるのは light 以上（9/1から）。
          クエストのための投稿（questId 付き）だけは、月の回数に数えない。
@@ -759,14 +793,14 @@ service cloud.firestore {
         && !resource.data.keys().hasAny(['knowledgeLab'])
         && postImageOk(request.resource.data)
         && postTextOk(request.resource.data)
-        && isMyWallet(resource.data.get('address', ''))
+        && isMyUse(resource.data.get('address', ''))
       || (changedOnly(['acceptedChangeCount', 'lastChangedAt'])
-        && isMyWallet(resource.data.get('address', ''))
+        && isMyUse(resource.data.get('address', ''))
         && request.resource.data.get('acceptedChangeCount', 0) == resource.data.get('acceptedChangeCount', 0) + 1)
       /* 改善案を「反映した」記録（11/11）。画面（change-reflection-ui.js）はこの2つの欄を書くが、
          ここで許していなかったので「反映記録を保存できませんでした」になっていた。 */
       || (changedOnly(['reflectedChangeCount', 'lastChangedAt'])
-        && isMyWallet(resource.data.get('address', ''))
+        && isMyUse(resource.data.get('address', ''))
         && request.resource.data.get('reflectedChangeCount', 0) == resource.data.get('reflectedChangeCount', 0) + 1)
       // Good は、認証ユーザー自身のウォレットを1件追加し、件数を1増やす場合だけ許可。
       || (changedOnly(['goodCount', 'goodUsers'])
@@ -796,24 +830,25 @@ service cloud.firestore {
          件数の上限（light 30 / plus 1,000）も、ここで確かめる。
          画面だけで数えていたときは、画面を通さなければ何件でも作れた。 */
       allow create: if mayAddToLibrary(request.resource.data.get('owner', ''), 0);
-      allow read, update: if isMyWallet(resource.data.get('owner', ''));
+      allow read: if isMyWallet(resource.data.get('owner', ''));
+      allow update: if isMyUse(resource.data.get('owner', ''));
       // 消すときは、持っている数の記録も1つ減らしてもらう
       allow delete: if isMyWallet(resource.data.get('owner', '')) && libraryDecremented();
     }
 
     match /post_good_impacts/{impactId} {
-      allow read: if signedIn();
-      allow create: if isMyWallet(request.resource.data.get('fromAddress', ''))
+      allow read: if signedIn() && mayRead();
+      allow create: if isMyUse(request.resource.data.get('fromAddress', ''))
         && request.resource.data.postId is string;
       allow update, delete: if false;
     }
 
     match /post_changes/{changeId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && mayRead();
       /* 作るときは「まだ見てもらっていない」形だけ（11/11）。
          status や反映の欄を縛っていなかったので、最初から「採用済み・反映済み」の改善案を作れ、
          投稿者と組めば（同じ人の2つのアカウントでも）反映の報酬を何件でも作れた。 */
-      allow create: if isMyWallet(request.resource.data.get('fromAddress', ''))
+      allow create: if isMyUse(request.resource.data.get('fromAddress', ''))
         && request.resource.data.postId is string
         && request.resource.data.get('accepted', false) == false
         && request.resource.data.get('status', 'pending') == 'pending'
@@ -823,7 +858,7 @@ service cloud.firestore {
       /* 採用するのは投稿した本人。投稿の名義はウォレットでもアプリの作ったアドレスでもよい
          （11/11。前は walletAddress だけを見ていて、もう片方の名義の投稿では採用できなかった）。 */
       allow update: if signedIn()
-        && isMyWallet(get(/databases/$(database)/documents/posts/$(resource.data.postId)).data.get('address', ''))
+        && isMyUse(get(/databases/$(database)/documents/posts/$(resource.data.postId)).data.get('address', ''))
         && ((resource.data.get('status', '') == 'pending'
             && changedOnly(['status', 'acceptedAt', 'acceptedBy'])
             && request.resource.data.status == 'accepted')
@@ -838,7 +873,7 @@ service cloud.firestore {
     }
 
     match /knowledge_requests/{requestId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && mayRead();
       // 知識を募集するのは light 以上（9/1から）
       /* 募集の作り方は2通り。
            ・これまで：懸賞は募集者の残高から（settlementStatus: uncommitted）
@@ -858,7 +893,7 @@ service cloud.firestore {
       /* 回答が付いた数（いちばん多い書き込み）を先に見る。採用の形は、
          これまでの形（募集者の残高から）と v2（運営トレジャリー）の2通り。
          形を先に決めてから、重い本人確認を1回だけする。 */
-      allow update: if signedIn() && (
+      allow update: if signedIn() && usable() && (
         (changedOnly(['answerCount'])
           && request.resource.data.answerCount == resource.data.answerCount + 1)
         || (resource.data.status == 'open'
@@ -876,7 +911,7 @@ service cloud.firestore {
     }
 
     match /knowledge_answers/{answerId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && mayRead();
       // 募集へ答えるのは light 以上（9/1から）
       allow create: if mayCreate(request.resource.data.get('answerAuthor', ''), 1, 'answer')
         && request.resource.data.status == 'submitted'
@@ -887,7 +922,7 @@ service cloud.firestore {
         && changedOnly(['status', 'acceptedAt'])
         && resource.data.status == 'submitted'
         && request.resource.data.status == 'accepted'
-        && isMyWallet(get(/databases/$(database)/documents/knowledge_requests/$(resource.data.requestId)).data.author)
+        && isMyUse(get(/databases/$(database)/documents/knowledge_requests/$(resource.data.requestId)).data.author)
         && distinctKnowledgePeople(resource.data.requestAuthor, resource.data.answerAuthor);
       allow delete: if false;
     }
@@ -902,12 +937,12 @@ service cloud.firestore {
     }
 
     match /emuer_bounty_claims/{claimId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && mayRead();
       allow create: if signedIn()
         && request.resource.data.status == 'pending'
         && claimMatchesAward(request.resource.data,
              getAfter(/databases/$(database)/documents/knowledge_requests/$(request.resource.data.requestId)).data)
-        && isMyWallet(request.resource.data.get('requestAuthor', ''))
+        && isMyUse(request.resource.data.get('requestAuthor', ''))
         && distinctKnowledgePeople(request.resource.data.requestAuthor, request.resource.data.recipient);
       allow update, delete: if false;
     }
@@ -943,19 +978,20 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /user_profiles/{address} {
-      allow read: if true;
+      allow read: if mayRead() || isMyWallet(address);
       allow write: if false;
     }
     // EMUERの表示用キャッシュ（localStorageの写し）。ドキュメントIDは本人のウォレット。
     // 残高の正は emuer_offchain（サーバー専用）なので、ここは本人が自分の分だけ書ければよい。
     match /emuer_rate/{wallet} {
-      allow read: if true;
-      allow write: if isMyWallet(wallet);
+      allow read: if mayRead() || isMyWallet(wallet);
+      allow create, update: if isMyUse(wallet);
+      allow delete: if isMyWallet(wallet);
     }
     // エアドロ登録。GENESISバッジの表示でクライアントが読むため、読み取りは開ける。
     // （登録はサーバーの /airdrop/register が行うので書き込みは閉じたまま）
-    match /airdrop_registrations/{document=**} {
-      allow read: if true;
+    match /airdrop_registrations/{address} {
+      allow read: if mayRead() || isMyWallet(address);
       allow write: if false;
     }
     match /secret_door_rewards/{document=**} {
@@ -1089,8 +1125,8 @@ service cloud.firestore {
          special 特殊ギルド。投票もギルドに関われる人だけ
        どちらも「議題を出す」のはギルドに関われる人だけ。 */
     match /sp_votes/{voteId} {
-      allow read: if canAccessSchoolPark();
-      allow create: if canAccessSchoolPark()
+      allow read: if canAccessSchoolPark() && mayRead();
+      allow create: if canAccessSchoolPark() && usable()
         && isMyWallet(request.resource.data.get('createdBy', ''))
         && canGuild()
         && request.resource.data.get('kind', '') in ['free', 'special']
@@ -1112,7 +1148,7 @@ service cloud.firestore {
              採択された議題からしか「Questにする」へ進めない。
            ・ギルドの後付け：guildId がまだ空の古い議題に、1回だけ入れる。
              すでに入っているものを別のギルドへ動かすことはできない。 */
-      allow update: if canAccessSchoolPark() && ((isMyWallet(resource.data.get('createdBy', ''))
+      allow update: if canAccessSchoolPark() && usable() && ((isMyWallet(resource.data.get('createdBy', ''))
           && changedOnly(['closesAt'])
           && request.resource.data.closesAt is int
           && request.resource.data.closesAt <= resource.data.get('closesAt', 0))
@@ -1131,10 +1167,11 @@ service cloud.firestore {
       allow delete: if false;
 
       match /ballots/{addr} {
-        allow read: if canAccessSchoolPark();
+        allow read: if canAccessSchoolPark() && mayRead();
+        allow get: if canAccessSchoolPark() && isMyWallet(addr);
         /* 文書のIDが自分のアドレスのときだけ作れる。他人の票は作れない。
            特殊ギルドの議題は、ギルドに関われる人だけが入れられる。 */
-        allow create: if canAccessSchoolPark() && isMyLowerAddr(addr)
+        allow create: if canAccessSchoolPark() && usable() && isMyLowerAddr(addr)
           && request.resource.data.get('optionId', '') is string
           && request.resource.data.get('optionId', '').size() > 0
           && (
@@ -1198,13 +1235,13 @@ service cloud.firestore {
     }
     /* 通し番号の元帳。もう使わないが、記録は残す（読むだけ）。 */
     match /sp_quest_counters/{id} {
-      allow read: if canAccessSchoolPark();
+      allow read: if canAccessSchoolPark() && mayRead();
       allow write: if false;
     }
     /* 予約札。運営だけが立てられる。いちど立てたら書き換えも削除もできない。
        番号を別のクエストへ付け替えられないようにするため。 */
     match /sp_quest_numbers/{key} {
-      allow read: if canAccessSchoolPark();
+      allow read: if canAccessSchoolPark() && mayRead();
       allow update, delete: if false;
       allow create: if canAccessSchoolPark() && isOwner()
         && request.resource.data.keys().hasOnly(['questId'])
@@ -1216,7 +1253,7 @@ service cloud.firestore {
     }
 
     match /sp_quests/{questId} {
-      allow read: if canAccessSchoolPark();
+      allow read: if canAccessSchoolPark() && mayRead();
       /* クエストは「仕事」なので、誰でも出せるものではない。
          当面は運営だけ。自分名義であることも合わせて確かめる。
 
@@ -1251,15 +1288,16 @@ service cloud.firestore {
          同じ運営でも、ウォレットで入ったときとLINE等で入ったときで
          アドレスが変わるため、名義だけで見ると
          「自分が出したクエストなのに自分で完了にできない」が起きる。 */
-      allow update: if canAccessSchoolPark() && questId != 'founder-quest-000'
+      allow update: if canAccessSchoolPark() && usable() && questId != 'founder-quest-000'
         && (isOwner() || isMyWallet(resource.data.get('owner', '')))
         && changedOnly(['status', 'closedAt'])
         && request.resource.data.status in ['OPEN', 'RUNNING', 'CLOSED'];
       allow delete: if false;
 
       match /commits/{addr} {
-        allow read: if canAccessSchoolPark();
-        allow create: if canAccessSchoolPark() && questId != 'founder-quest-000' && isMyLowerAddr(addr)
+        allow read: if canAccessSchoolPark() && mayRead();
+        allow get: if canAccessSchoolPark() && isMyWallet(addr);
+        allow create: if canAccessSchoolPark() && usable() && questId != 'founder-quest-000' && isMyLowerAddr(addr)
           // 受けるときに自分で「認められた」ことにはできない
           /* 周回の数も同じ（11/11）。approvedRounds を自分で入れて受けると、
              知恵カードを運営の承認なしで何枚でも置けた（サーバーはこの数を見て枚数を決める）。 */
@@ -1277,7 +1315,7 @@ service cloud.firestore {
 
            数であること・減らないことだけ確かめる。減らせると、認めた
            周回を無かったことにできてしまう。 */
-        allow update: if canAccessSchoolPark() && isOwner()
+        allow update: if canAccessSchoolPark() && usable() && isOwner()
           && changedOnly(['approved', 'approvedAt', 'approvedBy', 'approvedRounds', 'lastApprovedAt'])
           && request.resource.data.approved is bool
           && (!('approvedRounds' in request.resource.data)
@@ -1292,8 +1330,8 @@ service cloud.firestore {
          受けた記録（commits/{番号}）があることを、その場で確かめる。
          いちど書いた報告は、書き換えも削除もできない。 */
       match /logs/{logId} {
-        allow read: if canAccessSchoolPark();
-        allow create: if canAccessSchoolPark() && questId != 'founder-quest-000' && isMyWallet(request.resource.data.get('author', ''))
+        allow read: if canAccessSchoolPark() && mayRead();
+        allow create: if canAccessSchoolPark() && usable() && questId != 'founder-quest-000' && isMyWallet(request.resource.data.get('author', ''))
           && exists(/databases/$(database)/documents/sp_quests/$(questId)/commits/$(request.resource.data.author))
           && request.resource.data.body is string
           && request.resource.data.body.size() > 0
@@ -1342,11 +1380,12 @@ service cloud.firestore {
 
        ほかの文書を見に行かないので、参照は0回。 */
     match /sp_tasks/{uid} {
-      allow read, write: if canAccessSchoolPark() && isMe(uid);
+      allow read, delete: if canAccessSchoolPark() && isMe(uid);
+      allow create, update: if canAccessSchoolPark() && usable() && isMe(uid);
 
       match /items/{taskId} {
         allow read, delete: if canAccessSchoolPark() && isMe(uid);
-        allow create, update: if canAccessSchoolPark() && isMe(uid)
+        allow create, update: if canAccessSchoolPark() && usable() && isMe(uid)
           && request.resource.data.title is string
           && request.resource.data.title.size() > 0
           && request.resource.data.title.size() <= 200
@@ -1365,7 +1404,8 @@ service cloud.firestore {
        「一定に達したかどうか」の答えだけをここに置く。
        いまは運営が管理画面から書く。あとでサーバーが自動で書くようにする。 */
     match /sp_trust/{addr} {
-      allow read: if canAccessSchoolPark();
+      allow read: if canAccessSchoolPark() && mayRead();
+      allow get: if canAccessSchoolPark() && isMyWallet(addr);
       allow write: if canAccessSchoolPark() && isOwner();
     }
 
@@ -1381,7 +1421,7 @@ service cloud.firestore {
        議題ごとの投票資格（sp_votes の kind）としてこれまでどおり残している。
        同じギルドの中に、誰でも投票できる議題と、関われる人だけの議題が並ぶ。 */
     match /sp_guilds/{guildId} {
-      allow read: if canAccessSchoolPark();
+      allow read: if canAccessSchoolPark() && mayRead();
       allow create, update: if canAccessSchoolPark() && isOwner()
         && guildIdShape(guildId)
         && request.resource.data.name is string
@@ -1407,12 +1447,13 @@ service cloud.firestore {
        投票権とは関係が無い。議題の投票資格はこれまでどおり
        一般（誰でも）／特殊（関われる人だけ）で決まる。 */
     match /sp_guild_members/{guildId} {
-      allow read: if canAccessSchoolPark();
+      allow read: if canAccessSchoolPark() && mayRead();
       allow write: if false;    /* 数は下の2つを数えて出す。まとめの数字は置かない */
 
       match /joins/{addr} {
-        allow read: if canAccessSchoolPark();
-        allow create: if canAccessSchoolPark() && isMyLowerAddr(addr)
+        allow read: if canAccessSchoolPark() && mayRead();
+        allow get: if canAccessSchoolPark() && isMyWallet(addr);
+        allow create: if canAccessSchoolPark() && usable() && isMyLowerAddr(addr)
           && request.resource.data.get('name', '') is string
           && request.resource.data.get('name', '').size() <= 60
           && request.resource.data.get('at', 0) is int;
@@ -1421,8 +1462,9 @@ service cloud.firestore {
       }
 
       match /supports/{addr} {
-        allow read: if canAccessSchoolPark();
-        allow create: if canAccessSchoolPark() && isMyLowerAddr(addr)
+        allow read: if canAccessSchoolPark() && mayRead();
+        allow get: if canAccessSchoolPark() && isMyWallet(addr);
+        allow create: if canAccessSchoolPark() && usable() && isMyLowerAddr(addr)
           && request.resource.data.get('name', '') is string
           && request.resource.data.get('name', '').size() <= 60
           && request.resource.data.get('at', 0) is int;
@@ -1440,10 +1482,10 @@ service cloud.firestore {
        乗った記録は joins/{パスポート番号}。文書のIDが誰かを表すので、
        同じ人が二重に乗ることはできない。降りるのは自分の分だけ。 */
     match /sp_park/{itemId} {
-      allow read: if canAccessSchoolPark();
+      allow read: if canAccessSchoolPark() && mayRead();
       /* ボードと挑戦は light 以上なら誰でも。集まりは運営だけ。
          「いま開いてる部屋」は行き先を持てず成り立たなかったので、種類ごと外した。 */
-      allow create: if canAccessSchoolPark() && isMyWallet(request.resource.data.get('by', ''))
+      allow create: if canAccessSchoolPark() && usable() && isMyWallet(request.resource.data.get('by', ''))
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 120
@@ -1456,13 +1498,14 @@ service cloud.firestore {
         );
       /* 出した本人が、しまうことだけできる。
          クエストと同じ理由で、運営はどの入り方でも触れるようにしておく。 */
-      allow update: if canAccessSchoolPark() && (isOwner() || isMyWallet(resource.data.get('by', '')))
+      allow update: if canAccessSchoolPark() && usable() && (isOwner() || isMyWallet(resource.data.get('by', '')))
         && changedOnly(['hidden']);
       allow delete: if canAccessSchoolPark() && (isOwner() || isMyWallet(resource.data.get('by', '')));
 
       match /joins/{addr} {
-        allow read: if canAccessSchoolPark();
-        allow create: if canAccessSchoolPark() && isMyLowerAddr(addr);
+        allow read: if canAccessSchoolPark() && mayRead();
+        allow get: if canAccessSchoolPark() && isMyWallet(addr);
+        allow create: if canAccessSchoolPark() && usable() && isMyLowerAddr(addr);
         allow update: if false;
         allow delete: if canAccessSchoolPark() && isMyWallet(addr);
       }
@@ -1488,7 +1531,7 @@ service cloud.firestore {
 
        いちど置いた知恵は書き換えも削除もできない。 */
     match /sp_wisdom/{wisdomId} {
-      allow read: if canAccessSchoolPark();
+      allow read: if canAccessSchoolPark() && mayRead();
       /* 置くのはサーバーだけ（Admin SDK はこのルールを通らない）。
 
          「知恵カードは、完了したクエストからしか生まれない」。
@@ -1513,8 +1556,9 @@ service cloud.firestore {
          もとになるので、自分で押せると自分で点を増やせてしまう。
          画面でもボタンを隠しているが、押せる道が残らないようここでも止める。 */
       match /cites/{addr} {
-        allow read: if canAccessSchoolPark();
-        allow create: if canAccessSchoolPark() && isMyLowerAddr(addr)
+        allow read: if canAccessSchoolPark() && mayRead();
+        allow get: if canAccessSchoolPark() && isMyWallet(addr);
+        allow create: if canAccessSchoolPark() && usable() && isMyLowerAddr(addr)
           && get(/databases/$(database)/documents/sp_wisdom/$(wisdomId)).data.get('author', '') != addr;
         allow update: if false;
         allow delete: if canAccessSchoolPark() && isMyWallet(addr);
@@ -1535,7 +1579,7 @@ service cloud.firestore {
        書くのは止める。運営が入れるときは、Firebase の管理画面か
        サーバー（Admin SDK）から入れる。どちらもこのルールを通らない。 */
     match /paid_users/{addr} {
-      allow read: if true;
+      allow read: if mayRead() || isMyWallet(addr);
       allow write: if false;
     }
 
@@ -1665,7 +1709,7 @@ service cloud.firestore {
        形の崩れたブロックは、読むときに画面側（index.html の _spYearBlock）が
        落とす。書けるのは運営だけなので、ここは件数と全体の形だけを縛る。 */
     match /sp_docs/{docId} {
-      allow read: if true;
+      allow read: if mayRead();
       allow create, update: if canAccessSchoolPark() && isOwner()
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
@@ -1688,7 +1732,7 @@ service cloud.firestore {
        書けるのは運営だけ。金額はあとから書き換えられない
        （直すときは、打ち消しの記録をもう1本入れる）。 */
     match /sp_treasury/{entryId} {
-      allow read: if canAccessSchoolPark();
+      allow read: if canAccessSchoolPark() && mayRead();
       allow create: if canAccessSchoolPark() && isOwner()
         && request.resource.data.get('kind', '') in ['in', 'out']
         && request.resource.data.get('currency', '') in ['EMUER', 'JPYC', 'JPY']
@@ -1714,7 +1758,7 @@ service cloud.firestore {
        置けるのは決まった欄だけ。並びは600個まで・自分だけの星座は3つまで・完成した日は12星座ぶんまで。 */
     match /sp_star_layouts/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
-      allow create, update: if signedIn() && request.auth.uid == uid
+      allow create, update: if signedIn() && usable() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['slots', 'customs', 'completed', 'updatedAt'])
         && request.resource.data.slots is list && request.resource.data.slots.size() <= 600
         && request.resource.data.customs is list && request.resource.data.customs.size() <= 3
@@ -1727,7 +1771,7 @@ service cloud.firestore {
        前はいちばん下の受け皿で通っていた。受け皿を閉じたので、ここに書く（11/11）。
        置けるのは時刻（ts）だけ。文書のIDは画面が作る2つの形だけ。 */
     match /sp_active_users/{sessionId} {
-      allow read: if true;
+      allow read: if mayRead();
       allow create, update: if sessionId.matches('^(wallet_0x[0-9a-f]{40}|client_[a-z0-9]{1,24})$')
         && request.resource.data.keys().hasOnly(['ts'])
         && request.resource.data.ts is number;
