@@ -5,6 +5,7 @@
    window.ethereum に置く（Emu はウォレットとのやりとりを全部 window.ethereum で行うので、そのまま使える）。
    WalletConnect の本物（relay・QR）にはつながない。試験用の偽物のウォレットを使う。
    最後に、同梱した本物の部品がブラウザで読み込めることだけを確かめる。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -54,7 +55,7 @@ before(async () => {
     if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.statusCode = 404; return res.end(); }
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

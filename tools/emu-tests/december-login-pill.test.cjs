@@ -4,6 +4,7 @@
    - 押すといつもの受け取りの窓（wsOpenRewards）を開く。押した日・×の日・受け取り済みの日は、その日は出さない
    - 12月以外・ログインしていない・EMUER v2 が止まっているときは出さない
    - 札の額は backend/emuer-v2/calendar.js・jpyc-gifts.js と同じ */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -36,7 +37,7 @@ before(async () => {
     res.setHeader('content-type', 'text/javascript; charset=utf-8');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

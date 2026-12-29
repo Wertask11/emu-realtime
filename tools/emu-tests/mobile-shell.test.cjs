@@ -40,7 +40,7 @@ function boot(){
 }
 let browser;
 before(async()=>{browser=await chromium.launch({args:['--no-sandbox']});fs.mkdirSync(OUT,{recursive:true});});
-after(async()=>browser.close());
+after(async()=>browser?.close());
 async function open(width,height=800){
   const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:width<=760,reducedMotion:'reduce'});
   const requests=[],profile={displayName:'冒険者'};

@@ -4,6 +4,7 @@
    - SchoolPark のクエスト：協賛の袋が出る → 協賛する → 完走した人は「ご褒美を受け取る」。
    - 体験チケット：交換履歴のボタンで QR が出る。チケットのページは未使用／使用済みを出し、暗証番号で使用済みにする。
    - 届いた応援：ログインしたあと「応援が届いたよ」を出し、見たことにする。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -67,7 +68,7 @@ before(async () => {
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = 'http://127.0.0.1:' + server.address().port;
   browser = await chromium.launch();
 });

@@ -2,6 +2,7 @@
 /* 日常の神々（11/30 オーナーの7つの直し）。
    ① 大きすぎ ② 対戦カードゲームらしい画面 ③ 上下に動かさずに遊べる ④ 召喚の演出が見える
    ⑤ 絵が切れる ⑥ お札（入れ替え・千里眼・返し罠） ⑦ 不具合 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -19,7 +20,7 @@ before(async () => {
     res.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

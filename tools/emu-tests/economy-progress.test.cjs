@@ -1,5 +1,6 @@
 'use strict';
 // Browser UI tests only: real app/auth-header code, isolated HTTP responses. No Firebase/payment/provider access.
+const { listenLocal } = require('./listen-local.cjs');
 const {test,before,after}=require('node:test'),assert=require('node:assert/strict');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const evidence=process.env.ECONOMY_UX_EVIDENCE;
@@ -14,7 +15,7 @@ before(async()=>{
   const file=path.join(ROOT,new URL(req.url,'http://local').pathname);
   if(!file.startsWith(ROOT+path.sep)||!fs.existsSync(file)){res.statusCode=404;return res.end();}
   res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html');fs.createReadStream(file).pipe(res);
- });await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
+ });await listenLocal(server);base='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch();
 });
 after(async()=>{await browser?.close();server?.closeAllConnections();await new Promise(r=>server?.close(r));});

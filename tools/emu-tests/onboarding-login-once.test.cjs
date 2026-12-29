@@ -11,7 +11,7 @@ const A = '0x' + 'a'.repeat(40), B = '0x' + 'b'.repeat(40);
 const STEPS = Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['s' + String(i + 5).padStart(2, '0'), 1]));
 let browser;
 before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
-after(async () => { await browser.close(); });
+after(async () => { await browser?.close(); });
 async function open({ busy = false, selected = A, failure = 0, walletKind = 'metamask', restoreSession = false, noCarry = false, partiallyEntered = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 1100, height: 800 } });
   const calls = { carry: [], gifts: 0, reads: 0, applied: restoreSession && noCarry }, errors = [];

@@ -4,6 +4,7 @@
    ・「ギルドの決まり」は、見出しの右の「詳細」を押したときだけ出す（× か外側を押すと閉じる）。スマホでも画面からはみ出さない
    ・ギルドの中の画面では、上の「← 知識を試す」と見出し（GUILD・ギルド名・EMUER・サービス）を出さない
    SchoolPark の画面（dao.html）を、何も持たない親の枠の中で開いて確かめる。外への通信はしない。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -32,7 +33,7 @@ before(async () => {
     res.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

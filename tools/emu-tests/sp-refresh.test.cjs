@@ -28,7 +28,7 @@ const DEFS = [
 
 function loadVotes(over = {}) {
   const window = Object.assign({ db: {}, fbLib: { query() {}, collection() {}, orderBy() {}, limit() {}, getDocs: never }, spCanGuild: never, spTrustScore: async () => null }, over.window || {});
-  return build(INDEX, ['spDaoLoadVotes', '_spGuildCard'], {
+  return build(INDEX, ['spDaoLoadVotes', '_spGuildCard', '_spGuildMembersOf'], {
     window,
     spGuildDefs: async () => DEFS,
     spPassportLoad: over.spPassportLoad || never,
@@ -38,7 +38,7 @@ function loadVotes(over = {}) {
     _spReadAll: async () => null,
     _spVoteClosed: () => false,
     _spCountLabel: (n) => (n == null ? '—' : String(n)),
-    SpGuildStore: { guildIdOf: () => null },
+    SpGuildStore: { guildIdOf: () => null, memberIdsOf: g => [g.id] },
     SpQuestStore: { isFounder: () => false },
     SP_TRUST_NEED: 30
   }, 'let _spVoteDocs = [], _spGuildQuestDocs = [], _spGuildOpenId = null;').spDaoLoadVotes;

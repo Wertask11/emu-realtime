@@ -6,6 +6,7 @@
    ・混ぜる → はじける → 新しい発見。1日3回（残りを出す。0回なら押せない）
    ・行き先：自分だけに保存／公開／ギルドの議題（公開してから）／クエストに参加
    サーバーは偽物（このテストの中の決まった答え）。本物のアカウントやデータは使わない。 */
+const { listenLocal } = require('./listen-local.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -29,7 +30,7 @@ before(async () => {
     res.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await listenLocal(server);
   base = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });

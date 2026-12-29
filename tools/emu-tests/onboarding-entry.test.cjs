@@ -10,7 +10,7 @@ const PUB = path.resolve(__dirname,'../../frontend/public');
 const STEPS = Array.from({length:12},(_,i) => 's'+String(i+5).padStart(2,'0'));
 let browser;
 before(async () => { browser=await chromium.launch({args:['--no-sandbox']}); });
-after(async () => { await browser.close(); });
+after(async () => { await browser?.close(); });
 
 function bootstrap() {
   window.__chapters=[];window.__logins=0;window.__guests=0;window.__finales=0;
