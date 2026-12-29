@@ -25,7 +25,7 @@ function createEntryGate({ on, db, firebaseAdmin, entitlement, ownerAddresses = 
   const owners = ownerAddresses.map(a => String(a).toLowerCase()), kept = new Map();
   const isOpen = (method, path) => OPEN.some(([m, re]) => (!m || m.includes(method)) && re.test(path));
   const from = rules.when(env.SCHOOLPARK_PASS_ONLY_FROM);
-  if (Number.isNaN(from)) console.error("SCHOOLPARK_PASS_ONLY_FROM を読めません。2027-01-01T14:12:00+09:00 の形で入れてください（読めない間は閉めません）");
+  if (Number.isNaN(from)) console.error("SCHOOLPARK_PASS_ONLY_FROM を読めません。2027-01-12T00:00:00+09:00 の形で入れてください（読めない間は閉めません）");
   if (Number.isNaN(rules.when(env.SCHOOLPARK_ENTRY_FROM))) console.error("SCHOOLPARK_ENTRY_FROM を読めません。2027-01-01T14:12:00+09:00 の形で入れてください（読めない間は / を切り替えません）");
   const opened = () => !!on() && rules.opened(env.SCHOOLPARK_ENTRY_FROM, now());   // / を入口へ進める
   const closed = () => opened() && from !== null && now() >= from;                 // パスの無い人を閉める（入口より先には閉めない）
