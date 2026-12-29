@@ -352,6 +352,8 @@ function createMitemiruRouter(deps) {
   const chain = deps.chain === undefined ? createChainAdapter(env) : deps.chain;
   const stripe = deps.stripe === undefined
     ? (env.STRIPE_SECRET_KEY ? require("stripe")(env.STRIPE_SECRET_KEY) : null) : deps.stripe;
+  /* 入口だけで売る品（公式パス第二弾）を、いま売ってよいか。関数なら注文のたびに聞く（売り始める時刻） */
+  const entryShop = () => typeof deps.entryShop === "function" ? deps.entryShop() === true : deps.entryShop === true;
   const emuerEnabled = deps.emuerEnabled || (() => false);
   const assets = deps.digitalAssets || loadDigitalAssets(path.join(__dirname, "private-assets"));
   const isOwner = deps.isOwner || (() => false);
@@ -591,7 +593,7 @@ function createMitemiruRouter(deps) {
       const snap = await db.collection(PRODUCTS).where("status", "==", "live").limit(100).get();
       const rows = snap.docs.map(d => ({ id: d.id, data: d.data() || {} }))
         // 公式パス第二弾は、新しい SchoolPark の入口だけで売る（届けるウォレットの確かめが要る）
-        .filter(r => r.data.entryOnly !== true || deps.entryShop === true)
+        .filter(r => r.data.entryOnly !== true || entryShop())
         .filter(r => !shopId || String(r.data.shopId || "") === shopId)
         .sort((a, b) => (a.data.sortOrder || 0) - (b.data.sortOrder || 0) || (a.data.createdAtMs || 0) - (b.data.createdAtMs || 0));
       const products = await Promise.all(rows.map(async r => {
@@ -712,7 +714,7 @@ function createMitemiruRouter(deps) {
         const person = passportId && deps.identity.readIdentity ? await deps.identity.readIdentity(passportId) : null;
         if (!person || person.status !== "active") throw err("PASSPORT_LINK_REQUIRED");
       }
-      if (product.status !== "live" || (product.entryOnly === true && deps.entryShop !== true)) throw err("NOT_FOR_SALE");
+      if (product.status !== "live" || (product.entryOnly === true && !entryShop())) throw err("NOT_FOR_SALE");
       if (product.orderDeadlineMs && now() > product.orderDeadlineMs) throw err("ORDER_CLOSED");
       if (!methodsFor(product).includes(method)) throw err("METHOD_NOT_AVAILABLE");
       if (remaining(product) === 0) throw err("SOLD_OUT");

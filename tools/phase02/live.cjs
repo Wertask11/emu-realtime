@@ -2,7 +2,7 @@
 /* 本番の入口（ログイン・パスポート発行・City・パスポートの本）。backend/server.js の中で動く。
    - 環境変数 SCHOOLPARK_ENTRY_ORIGIN（例 https://emu-for-schoolpark.vercel.app）を入れるまで何も始めない。消せば元に戻る。
    - 画面と手続きは、確認用の 3443 で試験しているもの（protected-preview.cjs・setup-service.cjs）と同じ。ここは本番の記録へのつなぎだけ。
-   - サーバーは資産を動かさない。利用者の鍵を受け取らない・持たない。第二弾の販売は、SCHOOLPARK_PASS2_SALE=hand を入れるまで「準備中」。
+   - サーバーは資産を動かさない。利用者の鍵を受け取らない・持たない。第二弾の販売は、SCHOOLPARK_PASS2_SALE=hand を入れ、SCHOOLPARK_ENTRY_FROM の時刻になるまで「準備中」。
      hand = 支払いのあと、運営が自分の OpenSea から送る（2026-12-27 創業者「A で行く」）。サーバーは Polygon を読んで届いたことを確かめるだけ。 */
 const crypto = require('node:crypto'), path = require('node:path'), fs = require('node:fs');
 const PATHS = /^\/(?:entry(?:\/|$)|staging\/|city(?:$|-app\/|-emu\/)|hud\/|login\/?$|(?:passport|wallet|pay|pass-orders)$|pass-orders\.js$|webauthn\.js$|preview-client\.js$|app\.css$|city-shell\.css$|fonts\.css$|js\/(?:city-shell|wallet-balances)\.js$|fonts\/|assets\/(?:brand|ehon)\/|api\/phase02\/|api\/setup\/me$)/;
@@ -43,14 +43,17 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
   const requests = require('../../backend/phase02/applications').applications(db, { migrationStart: require('../../backend/phase02/founder-policy').MIGRATION_START });
   const stablePay = require('./stable-pay.cjs'), pass2 = require('../../backend/phase02/confirmed-pass-registry.json').assets.filter(a => /^second-/.test(a.id));
   const sale = env.SCHOOLPARK_PASS2_SALE === 'hand' ? saleFor({ ethers, provider, assets: pass2 }) : null;
-  const setup = require('./setup-service.cjs').createSetup({ auth, db, identity, requests, chain, readBalances: member.readBalances, proofs, sale, live: { origin, stable: !sale ? null : emulator ? createLive.testStable || null : stablePay.liveClient(env) } });
+  /* 第二弾を売ってよい時刻か（注文のたびに見るので、再起動は要らない）。SCHOOLPARK_ENTRY_FROM が無い・読めないときは売らない（/ の切り替えの「無ければすぐ」とは違う） */
+  const now = emulator && createLive.testNow || Date.now, saleFrom = require('../../frontend/entry-rules.cjs').when(env.SCHOOLPARK_ENTRY_FROM), saleOpen = () => Boolean(sale) && Number.isFinite(saleFrom) && now() >= saleFrom;
+  if (sale && !Number.isFinite(saleFrom)) console.error('SCHOOLPARK_ENTRY_FROM が無いか読めないので、第二弾は売りません。2027-01-01T14:12:00+09:00 の形で入れてください');
+  const setup = require('./setup-service.cjs').createSetup({ auth, db, identity, requests, chain, readBalances: member.readBalances, proofs, sale, live: { origin, saleOpen, stable: !sale ? null : emulator ? createLive.testStable || null : stablePay.liveClient(env) } });
   const shopRouter = shop ? shop(async (req, res, next) => {
     try {
       const s = await setup.session(req), { addresses } = await require('../../backend/phase02/owner-wallets').ownerWallets(identity, s.spid);
       const preferred = (await db.collection('phase02_preferences').doc(s.spid).get()).get('paymentSource');
       req.identity = { uid: s.uid, walletAddress: addresses.includes(preferred) ? preferred : '', account: {} }; next();
     } catch { res.status(401).json({ error: 'login_required' }); }
-  }) : null;
+  }, saleOpen) : null;
   const send = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
   async function staging(req, res) {
     const full = req.url, tail = full.slice('/staging'.length), p = tail.split('?')[0];
@@ -65,7 +68,9 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
     }
     const s = /^\/api\/phase02\/shop(\/(?:orders|products|orders\/[a-f0-9]{40}\/(?:confirm|cancel)))$/.exec(p);
     if (s) {
+      if (req.body?.productId !== undefined && typeof req.body.productId !== 'string') return send(res, 400, { error: 'bad_request' });
       if (!shopRouter) return send(res, 503, { error: 'shop_unavailable' });
+      if (s[1] === '/orders' && req.method === 'POST' && /pass2-no-/.test(String(req.body?.productId || '')) && !saleOpen()) return send(res, 409, { error: 'SALE_NOT_OPEN' });
       const item = s[1] === '/orders' && req.method === 'POST' && /^pass2-no-(\d{1,2})$/.exec(String(req.body?.productId || ''));
       if (item) { try { if (req.headers.origin !== origin) return send(res, 403, { error: 'wrong_origin' }); await setup.canBuy(req, Number(item[1])); } catch (e) { return send(res, e.status || 503, { error: e.status ? e.message : 'shop_unavailable' }); } }
       req.url = s[1]; res.setHeader('Cache-Control', 'no-store');
@@ -133,7 +138,7 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
 
   const tutorial = require('../../backend/phase02/tutorial').tutorialStore(db);
   const handler = createProtectedHandler({
-    ...member, readExisting: member.readExisting, firebaseConfig, publicOrigin: origin, entry: true, googleLink: true, staging, sale: Boolean(sale), emuTest: emu, get integrationBuild() { return integrationBuild(); },
+    ...member, readExisting: member.readExisting, firebaseConfig, publicOrigin: origin, entry: true, googleLink: true, staging, get sale() { return saleOpen(); }, get saleIn() { return sale && Number.isFinite(saleFrom) ? Math.max(0, saleFrom - now()) : null; }, emuTest: emu, get integrationBuild() { return integrationBuild(); },
     library: null, ownerAddresses: ownerAddresses || OWNER_ADDRESSES,
     lineChannelId, lineRedirectUri, lineReady: Boolean(lineChannelId && lineRedirectUri && env.LINE_CHANNEL_SECRET),
     missingLine: lineRedirectUri ? [] : ['SCHOOLPARK_LINE_REDIRECT_URI'],

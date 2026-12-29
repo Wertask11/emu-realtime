@@ -314,6 +314,7 @@ function createSetup({auth, db, identity, requests,chain,readBalances,trial,proo
         const stock=await sale.stock(), shop=await shopLeft(s.spid), held=[...new Set([...await stable.held(),...shop.held])].filter(id=>stock[id]&&!shop.sold.includes(id)); for(const id of [...held,...shop.sold]) if(id in stock) stock[id]=0;   // すてぶるペイの振込待ちで取り置き中の子
         return {...sale.info(),wallet:mine,stock,held,stable:stable.ready,stableOrder:await stable.open(s.spid),...(byHand?{cardOrder:await byHand.mine(s.spid)}:{})};
       }
+      if(route==='stable-start'&&live?.saleOpen&&!live.saleOpen()) throw fault(409,'SALE_NOT_OPEN');   // 売り始める時刻の前
       if(route==='stable-status') return {order:await stable.mine(s.spid,body.orderId)};
       if(!mine) throw fault(409,'inner_wallet_required');
       if(route==='stable-start') return {order:await stable.start({spid:s.spid,uid:s.uid,wallet:mine,item:Number(body.item)})};

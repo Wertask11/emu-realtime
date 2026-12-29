@@ -29,11 +29,13 @@ const file = require.resolve('stripe', { paths: [BACK] });
 require.cache[file] = { id: file, filename: file, loaded: true, exports: () => ({ checkout: { sessions: {
   create: async o => { const id = 'cs_test_' + o.metadata.orderId; cards[id] = { id, url: 'https://checkout.stripe.com/c/pay/' + id, status: 'open', payment_status: 'unpaid', metadata: o.metadata, amount_total: o.line_items[0].price_data.unit_amount, currency: 'jpy', success_url: o.success_url, payment_intent: 'pi_' + id }; return cards[id]; },
   retrieve: async id => ({ ...cards[id] }), expire: async id => Object.assign(cards[id], { status: 'expired' }) } }, webhooks: { constructEvent() { throw Error('no'); } } }) };
+createLive.testNow = () => createLive.clock || Date.now();
 process.env.STRIPE_SECRET_KEY = 'sk_test_stand_in';
 process.on('message', m => {
   if (m.send) at[m.send[0]] = m.send[1].toLowerCase();
   if (m.stable) for (const p of Object.values(pays)) if (p.status === 'created') p.status = m.stable;
   if (m.card) for (const c of Object.values(cards)) if (c.status === 'open') Object.assign(c, { status: 'complete', payment_status: 'paid' });
   if ('down' in m) down = m.down;
+  if ('clock' in m) createLive.clock = m.clock;   // 売り始める時刻の前後を、注文の受け口で試す
   process.send({ n: m.n, pays: Object.values(pays), cards: Object.values(cards) });
 });

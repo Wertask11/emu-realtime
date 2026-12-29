@@ -324,7 +324,7 @@ function createProtectedHandler(deps) {
     if (url === '/api/phase02/build') return json(res, 200, { commit: runningCommit, sourceSha256: runningSource, unityBuild: deps.integrationBuild?.id, unityManifestSha256: deps.integrationBuild?.manifestSha256 });
     if (url === '/api/phase02/auth-config' || url === '/api/phase02/line/start') deps.wakeLine?.();
     if (url === '/api/phase02/auth-config') return json(res, 200, {
-      wallet: Boolean(deps.readExisting), line: Boolean(deps.readExisting && deps.lineReady), googleLink: Boolean(deps.googleLink), sale: Boolean(deps.sale),
+      wallet: Boolean(deps.readExisting), line: Boolean(deps.readExisting && deps.lineReady), googleLink: Boolean(deps.googleLink), sale: Boolean(deps.sale), ...(deps.saleIn > 0 ? { saleIn: deps.saleIn } : {}),
       missing: [...(deps.readExisting ? [] : ['GOOGLE_APPLICATION_CREDENTIALS (or FIREBASE_SERVICE_ACCOUNT)']), ...(deps.missingLine || [])]
     });
     if (url === '/webauthn.js' && req.method === 'GET') {

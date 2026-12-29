@@ -2138,11 +2138,11 @@ if (db && firebaseAdmin && process.env.SCHOOLPARK_ENTRY_ORIGIN) {
       db, firebaseAdmin, identity, ethers, env: process.env, ownerAddresses: SP_OWNER_ADDRESSES, rateLimit, access: uid => entryGate.usable(uid),
       integrationBuild: () => cityBuildReader(),
       // Pay は今のみてみる（mitemiru）と同じ台帳・同じ決まり。本人の確かめ方だけがパスポートの入口になる
-      shop: requireUser => {
+      shop: (requireUser, saleOpen) => {
         const express = require("express"), router = express.Router();
         router.use(require("./economy/shop-guard").serviceOrderGuard(db, requireUser), require("./mitemiru").createMitemiruRouter({
           db, identity, requireFirebaseUser: requireUser, requireOwner: (_req, res) => res.sendStatus(403), entitlement, rateLimit, env: process.env,
-          bindOrderToPassport: true, entryShop: true, entryOrigin: String(process.env.SCHOOLPARK_ENTRY_ORIGIN || "").trim().replace(/\/$/, ""), emuerEnabled: () => emuerV2.isEnabled(), isOwner: () => false
+          bindOrderToPassport: true, entryShop: saleOpen, entryOrigin: String(process.env.SCHOOLPARK_ENTRY_ORIGIN || "").trim().replace(/\/$/, ""), emuerEnabled: () => emuerV2.isEnabled(), isOwner: () => false
         }).router);
         return router;
       }
