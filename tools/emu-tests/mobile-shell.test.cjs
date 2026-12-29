@@ -82,11 +82,11 @@ for(const width of [320,375,390,412,760])test(`${width}px: balanced header, exac
     await page.locator('#emuHeaderReizo').tap();assert.deepEqual(await page.evaluate(()=>window.__calls),['reizo']);
     await page.locator('#emuHeaderProfile').tap();
     const menu=page.locator('#emuAccountMenu');
-    assert.deepEqual(await menu.locator('[role=menuitem]').allTextContents(),['SchoolParkパスポート','サブスクリプション','カレンダー','ミッション','履歴','設定','応援する','お問い合わせ']);
+    assert.deepEqual(await menu.locator('[role=menuitem]').allTextContents(),['SchoolParkパスポート','契約・お支払い','カレンダー','ミッション','履歴','設定','応援する','お問い合わせ']);
     const r=await menu.boundingBox();assert.ok(r.x>=0&&r.x+r.width<=width+1&&r.y+r.height<=801);
     if(width===390)await page.screenshot({path:path.join(OUT,'menu-390.png')});
     if(width===390){await page.setViewportSize({width,height:460});await page.evaluate(()=>closeAccountMenu());}
-    for(const [label,call]of[['サブスクリプション','plan'],['カレンダー','calendar'],['ミッション','missions'],['履歴','history'],['応援する','feedback'],['お問い合わせ','contact']]){
+    for(const [label,call]of[['契約・お支払い','plan'],['カレンダー','calendar'],['ミッション','missions'],['履歴','history'],['応援する','feedback'],['お問い合わせ','contact']]){
       if(!(await menu.isVisible()))await page.locator('#emuHeaderProfile').tap();
       if(width===390){const short=await menu.boundingBox();assert.ok(short.y+short.height<=461);}
       await menu.getByRole('menuitem',{name:label,exact:true}).tap();
