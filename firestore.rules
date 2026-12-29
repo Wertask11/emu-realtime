@@ -360,24 +360,39 @@ service cloud.firestore {
        （1回の書き込みで評価できる式にも上限（1000）がある）。 */
     function mayCreateWith(a, addr, minRank, kind) {
       return addrIsMine(a, addr)
-        && (!enforcing() || mayCreateRanked(a, rankWithoutPass(), minRank, kind, usagePath()));
+        && (!enforcing() || mayCreateRanked(a, minRank, kind, usagePath()));
     }
-    function rankWithoutPass() {
-      let g = grantRank();
-      return g == 3 ? 3 : higherOf(g, subRank());
-    }
-    function mayCreateRanked(a, r0, minRank, kind, path) {
+    /* 見に行く回数の節約（A1-010・2026-12-29）。確かめる中身は前と同じ。
+       同じ記録でも「exists してから get」は2回、「get してから exists」は1回に数えられる。
+       前は「有るか」を先に見ていたので、公式パスの人の回答が10回を超えて、時々断られていた。
+       そこで、先に get で読む。記録が無いと、その条件だけが失敗し、|| の次の条件へ進む。
+       段は「いちばん上の段」を求める代わりに、契約・公式パス・付与のどれか1つで足りるかを順に見る。
+       上限は段が上がるほど広いので、結果は同じ。足りた所で止まる。 */
+    function mayCreateRanked(a, minRank, kind, path) {
       let after = getAfter(path).data.get(kind, 0);
-      return after == usedBeforeAt(path, kind) + 1
-        && (rankFits(r0, minRank, kind, path, after)
-            || (r0 < 2 && hasPassFor(a) && rankFits(2, minRank, kind, path, after)));
+      return countedOnce(path, kind, after)
+        && planFits(a, minRank, kind, after - transitionCreditAt(path, kind));
     }
-    function rankFits(rank, minRank, kind, path, after) {
-      return rank >= minRank && limitOf(rank, kind) > 0
-        && after <= limitOf(rank, kind) + transitionCreditAt(path, kind);
+    function countedOnce(path, kind, after) {
+      return get(path).data.get(kind, 0) == after - 1
+        || (after == 1 && !exists(path));
     }
-    function usedBeforeAt(path, kind) {
-      return exists(path) ? get(path).data.get(kind, 0) : 0;
+    /* 契約・付与の原本の場所は membershipUid と同じ決まり（SchoolPark ID の参照先 → 無ければ本人の uid）。
+       参照先は1回だけ読んで持ち回る（1回の書き込みで評価できる式にも上限（1000）がある）。 */
+    function planFits(a, minRank, kind, count) {
+      let identity = /databases/$(database)/documents/sp_identities/$(a.get('spid', ''));
+      return anyPlanFits(a, get(identity).data.get('membershipSources', {}), minRank, kind, count)
+        || ((a.get('spid', '') == '' || !exists(identity)) && anyPlanFits(a, {}, minRank, kind, count));
+    }
+    function anyPlanFits(a, sources, minRank, kind, count) {
+      return rankFits(subRankOf(get(/databases/$(database)/documents/subscriptions/$(sources.get('subscriptionUid', request.auth.uid))).data), minRank, kind, count)
+        || (hasPassFor(a) && rankFits(2, minRank, kind, count))
+        || rankFits(grantRankOf(get(/databases/$(database)/documents/entitlements/$(sources.get('grantUid', request.auth.uid))).data), minRank, kind, count);
+    }
+    /* count は、引き継ぎの分（transitionCredits）を引いた、書いたあとの回数 */
+    function rankFits(rank, minRank, kind, count) {
+      let limit = limitOf(rank, kind);
+      return rank >= minRank && limit > 0 && count <= limit;
     }
     function transitionCreditAt(path, kind) {
       return request.time >= timestamp.date(2026, 11, 1) - duration.value(9, 'h')
@@ -402,7 +417,7 @@ service cloud.firestore {
     }
     function mayCreateForQuestWith(a, addr, qid) {
       return addrIsMine(a, addr)
-        && (!enforcing() || rankOfUser(a) >= 1)
+        && (!enforcing() || hasPassFor(a) || rankOfUser(a) >= 1)   // 公式パス（plus 相当）を先に見る。段を数えると、住所が2つで古い付与の残る人が上限を超えた
         && exists(/databases/$(database)/documents/sp_quests/$(qid)/commits/$(addr));
     }
 
@@ -478,7 +493,8 @@ service cloud.firestore {
         && mayAddToLibraryWith(get(accountPath()).data, owner, minRank);
     }
     function mayAddToLibraryWith(a, owner, minRank) {
-      return addrIsMine(a, owner) && (!enforcing() || mayAddAs(rankOfUser(a), minRank));
+      return addrIsMine(a, owner)
+        && (!enforcing() || (hasPassFor(a) && mayAddAs(2, minRank)) || mayAddAs(rankOfUser(a), minRank));   // 同じ理由で、公式パスを先に見る（上限は plus も pro も同じ 1,000）
     }
     function mayAddAs(rank, minRank) {
       return rank >= minRank
