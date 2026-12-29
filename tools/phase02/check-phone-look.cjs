@@ -27,7 +27,7 @@ const A='0123456789ABCDEFGHJKMNPQRSTVWXYZ',four=()=>Array.from({length:4},()=>A[
   const [W,H]=size;let k=Math.max(1,1),px=W/2,py=null;
   // 絵で見るための歩き: 住民と話す → 地図で目印 → 光の道
   const press=async(x,y,w=700)=>{await T('d',x,y);await page.waitForTimeout(70);await T('u');await page.waitForTimeout(w);};
-  await press(W*.66,282,900);const N=[['NPC-10',-3.96,52.52]];let me;for(let i=0;i<30;i++){await press(W/2,H-82,250);me=pos();if(me&&Math.abs(me[1])<1.5&&Math.hypot(-3.96-me[0],52.52-me[2])<14)break;await city().evaluate(i=>window.hubHudSet('go',String(i)),i);await page.waitForTimeout(900);}assert.ok(me);const [id,nx,nz]=N.map(p=>[...p,Math.hypot(p[1]-me[0],p[2]-me[2])]).sort((a,b)=>a[3]-b[3])[0];
+  await page.locator('.ct-card button',{hasText:'スキップ'}).click();await page.waitForTimeout(4200);const N=[['NPC-10',-3.96,52.52]];let me;for(let i=0;i<30;i++){await press(W/2,H-82,250);me=pos();if(me&&Math.abs(me[1])<1.5&&Math.hypot(-3.96-me[0],52.52-me[2])<14)break;await city().evaluate(i=>window.hubHudSet('go',String(i)),i);await page.waitForTimeout(900);}assert.ok(me);const [id,nx,nz]=N.map(p=>[...p,Math.hypot(p[1]-me[0],p[2]-me[2])]).sort((a,b)=>a[3]-b[3])[0];
   const yaw=()=>{const l=log.filter(x=>/look-end yaw=/.test(x)).pop();return l&&+l.match(/yaw=(-?\d+)/)[1];};await drag(W/2,H*.4,W/2+20,H*.4);
   const face=async()=>{for(let i=0;i<8;i++){const p=pos(),want=Math.atan2(nx-p[0],nz-p[2])*180/Math.PI;let d=((want-yaw())%360+540)%360-180;if(Math.abs(d)<2.5)return;const px=Math.max(-170,Math.min(170,d/.15/2));await drag(W/2-px/2,H*.4,W/2+px/2,H*.4);}};
   await face();await shot('facing');const dist=()=>{const p=pos();return Math.hypot(nx-p[0],nz-p[2]);};console.log('to',id,dist().toFixed(1)+'m');

@@ -86,7 +86,10 @@ function createLiveReaders(fetchImpl = fetch) {
 const loginError = (error, fallback) => ['EXISTING_PASSPORT_REQUIRED','IDENTITY_REVIEW_REQUIRED'].includes(error.message) ? error.message : fallback;
 
 // server.js の運営ウォレットと同じ（大階段で催しを始められる人。確認用の画面だけで使う）
-const OWNER_ADDRESSES = ['0x66a676fdb1d45914472d3e0b53c75c8d0cfd2a98', '0x8ab838ebb2e3bf160bc61b7182d348a8500b35f7'];
+/* 運営のウォレット。今の Emu の運営の一覧（backend/server.js の SP_OWNER_ADDRESSES）と同じ 4 つ。
+   2026-12-29 創業者の確認 P3: PC の運営ウォレットが抜けていて「送る公式パス」が出なかった */
+const OWNER_ADDRESSES = ['0x66a676fdb1d45914472d3e0b53c75c8d0cfd2a98', '0x8ab838ebb2e3bf160bc61b7182d348a8500b35f7',
+  '0xdcc687c05f130e57597a8525771299a4efb6edf7', '0x195f4478ee3865ee1dd360b79e121c638bdd42ac'];
 function createProtectedHandler(deps) {
   const sourceFiles = ['protected-preview.cjs', 'existing-auth.cjs', 'web/preview-client.js', '../../backend/phase02/confirmed-pass-registry.json', '../../backend/phase02/chain-reader.js'];
   const sourceDigest = crypto.createHash('sha256');

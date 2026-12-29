@@ -10,7 +10,7 @@
   function opened(){if(!first.hidden)note('opened retry='+(frame?.contentWindow.hubRetry||0));clearInterval(watch);first.hidden=true;try{localStorage.setItem('sp_city_loaded','1');}catch{/* storage unavailable */}}
   const targets={passport:'Passport',wallet:'Wallet',pay:'Pay'};
   let frame,book=null,build,last=0,seq=0,active=null,ready=false,timer,admission,admissionAt=0;
-  const seen=new Set();
+  const seen=new Set();let tutorialLast=Promise.resolve();
   async function check(){
     const r=await fetch('/api/phase02/city/session',{cache:'no-store',signal:AbortSignal.timeout(18000)});
     const s=await r.json();
@@ -142,9 +142,12 @@
         return;
       }
       if(m.op==='tutorial'){
-        const r=await fetch('/api/phase02/city/tutorial',{method:'POST',headers:{'Content-Type':'application/json'},
+        // 番号は 1 つずつ順に受け取られる。続けて届いたときに追い越さないよう、前の 1 件を待つ
+        const prev=tutorialLast;let next;tutorialLast=new Promise(r=>{next=r;});await prev;
+        try{const r=await fetch('/api/phase02/city/tutorial',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({requestId:id,step:m.step,action:m.action})});
-        send('tutorialAck',id,{saved:r.ok});return;
+        send('tutorialAck',id,{saved:r.ok});}finally{next();}
+        return;
       }
       if(active){send('closed',id,{refresh:['session','membership']});return;}
       active=id;
