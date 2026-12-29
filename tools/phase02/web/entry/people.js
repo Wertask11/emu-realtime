@@ -83,7 +83,7 @@
     var s = K.s || Q.empty(), need = D.rewards.fragmentsPerTicket, have = s.pieces.slice(0, need), h = '';
     for (var i = 0; i < need; i++) h += '<div class="pe-piece p' + i + (have[i] ? ' on' : '') + '"><span>' + (have[i] ? esc(have[i]) : 'まだありません') + '</span></div>';
     return tabs(1) + '<div class="stack-sm"><h1 class="h1">欠片とチケット</h1><p class="lead">欠片が4つそろうと、1枚の絵になり、住民チケット1枚になります。種類は混ぜて使えます。</p></div>' + off() + msg() +
-      '<div class="pe-two"><div class="stack-sm"><div class="pe-puzzle" aria-label="欠片 ' + have.length + '／' + need + '">' + h + '</div><p class="tiny center">絵柄は仮です</p>' + (K.off ? '' : pb('exchange', '4つあわせて住民チケットにする', 'primary block', s.pieces.length < need)) + '</div>' +
+      '<div class="pe-two"><div class="stack-sm"><div class="pe-puzzle" aria-label="欠片 ' + have.length + '／' + need + '">' + h + '</div>' + (K.off ? '' : pb('exchange', '4つあわせて住民チケットにする', 'primary block', s.pieces.length < need)) + '</div>' +
       '<div class="stack">' + SP.rows(D.rewards.fragments.map(function (f) { return [esc(f), '<b>' + s.pieces.filter(function (x) { return x === f; }).length + '</b> 個']; }).concat([[esc(D.rewards.ticket), '<b id="peTickets">' + s.tickets + '</b> 枚']])) +
       '<h2 class="h2">住民チケットの使い道</h2><ul class="pe-uses">' + D.rewards.ticketUses.map(function (u) { return '<li><span>' + esc(u) + '</span>' + SP.chip('wait', '準備中') + '</li>'; }).join('') + '</ul></div></div>';
   }

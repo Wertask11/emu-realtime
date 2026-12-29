@@ -18,6 +18,8 @@ const { ensureVerifiedAccount, accountRouter, activityRouter, awardRankingBadge,
 // =====================
 const app = express();
 app.set("trust proxy", 1);
+/* 訪問者ごとの回数の制限。中継の番号（req.ip）では数えない（理由は rate-limit.js。下の受け口より前に作る） */
+const rateLimit = require("./rate-limit").createRateLimit();
 const server = http.createServer(app);
 
 const io = new Server(server, {
@@ -192,23 +194,6 @@ function requireRoom1Admin(req, res, next) {
   const expected = process.env.ADMIN_SECRET_KEY;
   if (expected && req.headers["x-admin-key"] === expected) return next();
   requireOwner(req, res, next);
-}
-
-const rateBuckets = new Map();
-function rateLimit({ windowMs, max, key, by }) {
-  return (req, res, next) => {
-    const bucketKey = `${key}:${(by && by(req)) || req.identity?.uid || req.ip || "unknown"}`;
-    const now = Date.now();
-    if (rateBuckets.size > 5000) {
-      for (const [storedKey, stored] of rateBuckets) if (stored.resetAt <= now) rateBuckets.delete(storedKey);
-    }
-    let bucket = rateBuckets.get(bucketKey);
-    if (!bucket || bucket.resetAt <= now) bucket = { count: 0, resetAt: now + windowMs };
-    bucket.count += 1;
-    rateBuckets.set(bucketKey, bucket);
-    if (bucket.count > max) return res.status(429).json({ error: "RATE_LIMITED", retryAfterMs: bucket.resetAt - now });
-    next();
-  };
 }
 
 const uploadRateLimit = rateLimit({ windowMs: 60_000, max: 10, key: "upload" });

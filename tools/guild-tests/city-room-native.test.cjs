@@ -82,7 +82,7 @@ before(async () => {
     identityAccountCache: new Map(),
     IDENTITY_CACHE_MS: 300000,
     SP_OWNER_ADDRESSES: [deriveAddress("room-owner").toLowerCase()],
-    rateBuckets: new Map(),
+    rateLimit: require("../../backend/rate-limit").createRateLimit(),
     Date,
     Map,
     String,
@@ -90,9 +90,8 @@ before(async () => {
   };
   vm.createContext(c);
   vm.runInContext(
-    grab("async function requireFirebaseUser(", 'app.use("/api/auth"') +
-      grab("function requireOwner(", "/* Room1") +
-      grab("function rateLimit(", "const uploadRateLimit"),
+    grab("async function requireFirebaseUser(", 'app.use((req, res, next) => entryGate') +
+      grab("function requireOwner(", "/* Room1"),
     c,
   );
   const app = express();

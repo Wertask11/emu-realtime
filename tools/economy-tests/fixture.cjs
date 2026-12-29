@@ -59,7 +59,7 @@ async function createFixture({
   const verified = require("../../backend/verified-platform");
   const source = fs.readFileSync(path.join(ROOT, "backend/server.js"), "utf8");
   const from = source.indexOf("async function requireFirebaseUser("),
-    to = source.indexOf('app.use("/api/auth"', from);
+    to = source.indexOf('app.use((req, res, next) => entryGate', from);
   const context = {
     firebaseAdmin: { auth: () => fb.auth() },
     db,

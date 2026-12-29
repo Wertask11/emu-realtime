@@ -248,7 +248,7 @@
       + '<svg viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="この30日の知識の価値の動き。いま ' + last + '"><defs><linearGradient id="wcG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f6f5c" stop-opacity=".35"/><stop offset="1" stop-color="#1f6f5c" stop-opacity="0"/></linearGradient></defs>'
       + [0, .5, 1].map(function (g) { var y = (Hh - 8 - g * (Hh - 20)).toFixed(1); return '<line x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '" class="wc-grid"/>'; }).join('')
       + '<polygon points="0,' + (Hh - 8) + ' ' + line + ' ' + W + ',' + (Hh - 8) + '" fill="url(#wcG)"/><polyline points="' + line + '" class="wc-line"/><circle cx="' + xy[N][0] + '" cy="' + xy[N][1] + '" r="3.5" class="wc-dot"/></svg>'
-      + '<p class="wc-foot">30日前 〜 きょう　本 1冊で 1、「やってみた」で +3（仮）。' + (shared ? '全部の本と知恵カードの合計' : 'いまはこの端末の本だけ') + '</p>';
+      + '<p class="wc-foot">30日前 〜 きょう　本 1冊で 1、「やってみた」で +3。' + (shared ? '全部の本と知恵カードの合計' : 'いまはこの端末の本だけ') + '</p>';
     return w;
   }
   function drawWall() {

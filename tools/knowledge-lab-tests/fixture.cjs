@@ -19,9 +19,9 @@ async function createFixture({port=0,reset=true,aiEnv={},aiFetcher}={}){
   const identity=require('../../backend/identity').createIdentity({db,ethers}),entitlement=require('../../backend/entitlement').createEntitlement({db,identity});
   const source=fs.readFileSync(path.join(ROOT,'backend/server.js'),'utf8');
   const grab=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
-  const context={firebaseAdmin,db,ensureVerifiedAccount,identityAccountCache:new Map(),IDENTITY_CACHE_MS:300000,SP_OWNER_ADDRESSES:[deriveAddress('lab-owner').toLowerCase()],rateBuckets:new Map(),Date,Map,String,console};
+  const context={firebaseAdmin,db,ensureVerifiedAccount,identityAccountCache:new Map(),IDENTITY_CACHE_MS:300000,SP_OWNER_ADDRESSES:[deriveAddress('lab-owner').toLowerCase()],rateLimit:require('../../backend/rate-limit').createRateLimit(),Date,Map,String,console};
   vm.createContext(context);
-  vm.runInContext(grab('async function requireFirebaseUser(','app.use("/api/auth"')+grab('function requireOwner(','/* Room1')+grab('function rateLimit(','const uploadRateLimit'),context);
+  vm.runInContext(grab('async function requireFirebaseUser(','app.use((req, res, next) => entryGate')+grab('function requireOwner(','/* Room1'),context);
   const isOwner=a=>[a.walletAddress,a.account?.chesAddress].some(v=>context.SP_OWNER_ADDRESSES.includes(String(v||'').toLowerCase()));
   const api=require('../../backend/knowledge-lab/router').createKnowledgeLabRouter({db,identity,entitlement,requireFirebaseUser:context.requireFirebaseUser,requireOwner:context.requireOwner,rateLimit:context.rateLimit,isOwner,emuerEnabled:()=>true,aiFetcher,env:{...aiEnv,KNOWLEDGE_LAB_ENABLED:'true',FIRESTORE_EMULATOR_HOST:'127.0.0.1:8787'}});
   const app=express();app.use('/api/knowledge-lab',api.router);
