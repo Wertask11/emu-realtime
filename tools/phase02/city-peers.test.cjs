@@ -19,7 +19,7 @@ test('第二弾は持っている番号だけ。確かめられないときは�
 });
 test('券が無い・別の場所・使い回しは入れない',async()=>{
   await assert.rejects(open('https://evil.test'));
-  const a=await open();a.send('{"t":"x"}');await wait(60);assert.equal(a.code,4003);
+  const a=await open();a.send('{"t":"x"}');await wait(60);assert.equal(a.code,4003);assert.deepEqual(a.got,[{x:4003}]);
   const j=await P.avatar(db,who('once'),{join:true,skin:'p3'}),b=await open();b.send(JSON.stringify({t:j.ticket}));await wait(30);const c=await open();c.send(JSON.stringify({t:j.ticket}));await wait(60);assert.equal(c.code,4003);b.close();
 });
 test('近くの人だけ・隠した人は出ない・番号に ID は入らない・手を振る',async()=>{
@@ -28,10 +28,10 @@ test('近くの人だけ・隠した人は出ない・番号に ID は入らな�
   const last=a.got.at(-1);assert.equal(last.l.length,1);assert.deepEqual([last.l[0].p,last.l[0].e,last.l[0].c],[[5,0,0],'wave',1]);assert.deepEqual(Object.values(a.got[0].s),[{n:'B',s:'p1-2'}]);assert.ok(!JSON.stringify(a.got).includes('SP-'));
   assert.equal(far.got.length,0);assert.equal(h.got.at(-1).l.length,2);assert.equal(none.got.at(-1).l.length,2);   // 隠した人・姿を選んでいない人は、見えるが見られない
   await P.avatar(db,who('B'),{hide:true});await wait(1100);assert.deepEqual(a.got.at(-1).l,[]);
-  const b2=await enter('B',[0,0,0]);await wait(30);assert.equal(b.code,4009);   // 同じ人は 1 つだけ
+  const b2=await enter('B',[0,0,0]);await wait(30);assert.equal(b.code,4009);assert.deepEqual(b.got.at(-1),{x:4009});   // 同じ人は 1 つだけ
   a.send('{"p":[1e9,0,0],"r":0}');a.send('{"p":["1",0,0],"r":0}');await wait(30);assert.deepEqual([...P._people.values()].find(p=>p.name==='A').p,[0,0,0]);
   for(let i=0;i<20;i++) a.send('{"p":[1,1,1],"r":0,"m":1}');await wait(60);assert.equal(a.code,4008);
   const big=await enter('Z',[0,0,0],{skin:'p3'});big.send('x'.repeat(2000));await wait(60);assert.equal(big.code,1009);
   for(const w of [b2,far,h,none]) w.close();await wait(60);assert.equal(P._people.size,0);
 });
-test('切ったら、つながっている人も止まる',async()=>{const a=await enter('A',[0,0,0]);P.configure({on:false});await wait(1100);assert.equal(a.code,4001);});
+test('切ったら、つながっている人も止まる',async()=>{const a=await enter('A',[0,0,0]);P.configure({on:false});await wait(1100);assert.equal(a.code,4001);assert.deepEqual(a.got.at(-1),{x:4001});assert.equal(P._people.size,0);});

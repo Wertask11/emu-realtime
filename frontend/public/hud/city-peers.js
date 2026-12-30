@@ -23,26 +23,28 @@
       } catch (e) { console.warn('PEER_SKIN_FAILED'); }
     }; i.src = '/hud/peers/' + look.s + '.png';
   }
+  /* 4001 = 10 分ごとの確かめ直し、4009 = 同じ人が別の画面で開いた。本番では切れた合図がおくれて番号も届かないので、サーバーは先に文字（x）で知らせてくる */
+  function ended(code) { shut(code === 4001); wait = Date.now() + (code === 4001 ? 0 : code === 4009 ? 6e4 : Math.min(6e4, 3000 * Math.pow(2, tries++))); }
   function heard(e) {
-    var j, u = win(); try { j = JSON.parse(e.data); } catch (x) { return; } if (!u || !Array.isArray(j.l)) return;
+    var j, u = win(); try { j = JSON.parse(e.data); } catch (x) { return; } if (typeof j.x === 'number') return ended(j.x); if (!u || !Array.isArray(j.l)) return;
     if (j.s) for (var k in j.s) if (/^[a-z0-9]{6,12}$/.test(k) && /^p(1-\d+|2-\d+|3x?)$/.test(j.s[k].s)) { names[k] = j.s[k]; last[k] = Date.now(); art(k, j.s[k]); }
     /* City が覚えておく絵は 40 人分まで。しばらく離れていて戻った人には、もう一度渡す */
     j.l.forEach(function (x) { if (names[x.k] && Date.now() - (last[x.k] || 0) > 6000) art(x.k, names[x.k]); last[x.k] = Date.now(); });
     near = j.l.length; try { u.hubPeers(JSON.stringify({ l: j.l })); } catch (x) { console.warn('PEERS_FAILED'); } wave();
   }
   function push() { if (!ws || ws.readyState !== 1) return; var v = pose(); if (!v || v === sent) return; try { var p = JSON.parse(v); ws.send(JSON.stringify({ p: p.p, r: p.r, m: p.m })); sent = v; } catch (e) { } }
-  function shut() { clearInterval(send); send = 0; near = 0; sent = ''; var w = ws; ws = null; if (w) { w.onclose = null; try { w.close(); } catch (e) { } } var u = win(); if (u && Object.keys(names).length) try { u.hubPeers('{"l":[]}'); } catch (e) { } wave(); }
+  function shut(keep) { clearInterval(send); send = 0; if (!keep) near = 0; sent = ''; var w = ws; ws = null; if (w) { w.onclose = null; try { w.close(); } catch (e) { } } var u = win(); if (!keep && u && Object.keys(names).length) try { u.hubPeers('{"l":[]}'); } catch (e) { } wave(); }
   async function join() {
     if (joining || ws || off || Date.now() < wait) return; joining = true;
     try {
-      me = await api({ join: true }); if (!me.on) { off = true; joining = false; return; }
+      me = await api({ join: true }); if (!me.on) { off = true; joining = false; shut(); return; }
       if (window.SPCityLog && window.SPCityLog.draw) window.SPCityLog.draw();
       if (!me.skin && !me.hide && !asked) { asked = true; ask(); }
       var w = ws = new WebSocket(me.url), t = me.ticket; me.ticket = '';
       w.onopen = function () { tries = 0; w.send(JSON.stringify({ t: t })); sent = ''; clearInterval(send); send = setInterval(push, 300); };
       w.onmessage = heard;
-      w.onclose = function (e) { if (ws !== w) return; shut(); wait = Date.now() + (e.code === 4001 ? 0 : e.code === 4009 ? 6e4 : Math.min(6e4, 3000 * Math.pow(2, tries++))); };   // 4001 = 10 分ごとの確かめ直し、4009 = 同じ人が別の画面で開いた
-    } catch (e) { wait = Date.now() + Math.min(12e4, 5000 * Math.pow(2, tries++)); }
+      w.onclose = function (e) { if (ws === w) ended(e.code); };
+    } catch (e) { shut(); wait = Date.now() + Math.min(12e4, 5000 * Math.pow(2, tries++)); }
     joining = false;
   }
   function guided() { var t = window.CityTour; return !!(t && t.isRunning && t.isRunning()); }

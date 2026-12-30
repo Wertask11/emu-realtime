@@ -47,7 +47,7 @@ const num=(v,m)=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=m;
 function tell() {   // 1 秒ごと。それぞれの人に、近くの人だけを送る
   const now=Date.now();
   for(const [ws,p] of people) {
-    if(now-p.from>TTL||!conf.on) { ws.close(4001,'again'); continue; }
+    if(now-p.from>TTL||!conf.on) { end(ws,4001); continue; }
     if(!p.p) continue;
     const near=[]; for(const [o,q] of people) if(o!==ws&&q.tag!==p.tag&&q.p&&!q.hide&&q.skin) { const d=Math.hypot(q.p[0]-p.p[0],q.p[1]-p.p[1],q.p[2]-p.p[2]); if(d<=NEAR) near.push([d,q]); }
     near.sort((a,b)=>a[0]-b[0]); near.length=Math.min(near.length,MOST);
@@ -55,6 +55,11 @@ function tell() {   // 1 秒ごと。それぞれの人に、近くの人だけ�
     const s={}; for(const [,q] of near) if(!p.told.has(q.look)) { p.told.add(q.look); s[q.look]={n:q.name,s:q.skin}; } if(p.told.size>500) p.told.clear();
     ws.send(JSON.stringify({l:near.map(([,q])=>({k:q.look,p:q.p,r:q.r,m:q.m,e:q.e,c:q.c})),...(Object.keys(s).length?{s}:{})}));
   }
+}
+/* 終わりの合図。本番では、途中の中継が「切る」の合図を約20秒おくらせる（番号も届かない）。だから先に文字で知らせて、すぐ切る */
+function end(ws,code) {
+  people.delete(ws); if(ws.readyState!==1) return;
+  try { ws.send(JSON.stringify({x:code})); } catch {} ws.close(code); setTimeout(()=>ws.terminate(),2000).unref();
 }
 let timer=null, beat=null;
 function attach(server) {
@@ -70,16 +75,16 @@ function attach(server) {
   return true;
 }
 function join(ws) {
-  let p=null; const late=setTimeout(()=>{if(!p) ws.close(4003,'no_ticket');},5000);
+  let p=null; const late=setTimeout(()=>{if(!p) end(ws,4003);},5000);
   ws.on('error',()=>{}); ws.on('close',()=>{clearTimeout(late); people.delete(ws);}); ws.on('pong',()=>{if(p) p.ok=true;});
   let n=0,win=0;
   ws.on('message',raw=>{
-    const now=Date.now(); if(now-win>1000) { win=now; n=0; } if(++n>10) return ws.close(4008,'too_fast');
-    let m; try { m=JSON.parse(raw); } catch { return ws.close(4000,'bad'); }
+    if(ws.readyState!==1) return; const now=Date.now(); if(now-win>1000) { win=now; n=0; } if(++n>10) return end(ws,4008);
+    let m; try { m=JSON.parse(raw); } catch { return end(ws,4000); }
     if(!p) {
       const t=m&&typeof m.t==='string'?tickets.get(m.t):null; if(t) tickets.delete(m.t);
-      if(!t||t.until<now) return ws.close(4003,'no_ticket');
-      for(const [o,q] of people) if(q.tag===t.tag) { people.delete(o); o.close(4009,'moved'); }   // 同じ人は 1 つだけ（あとから開いた画面）
+      if(!t||t.until<now) return end(ws,4003);
+      for(const [o,q] of people) if(q.tag===t.tag) end(o,4009);   // 同じ人は 1 つだけ（あとから開いた画面）
       p={tag:t.tag,name:t.name,skin:t.skin,hide:t.hide,look:key(),p:null,r:0,m:0,e:'',c:0,from:now,ok:true,told:new Set(),had:0,last:0}; people.set(ws,p); return;
     }
     if(!m||typeof m!=='object') return;
