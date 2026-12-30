@@ -203,7 +203,10 @@
   }
   /* ---- 公式パス 第二弾のカード払い（Stripe のテスト環境。請求も NFT の移動もない） ---- */
   var SHOP = NEW.replace('setup/', 'phase02/shop/'), C = R.card = { state: '' };
-  async function cardReady() { var v = await api(SHOP, 'products'), p = v.products.find(function (x) { return x.id === 'pass2-no-' + (SP.p2order.item || 1); }); return !p ? 'none' : p.soldOut ? 'taken' : p.methods.indexOf('jpy_card') >= 0 ? 'ready' : 'nokey'; }
+  async function cardReady() { var v = await api(SHOP, 'products'), p = v.products.find(function (x) { return x.id === 'pass2-no-' + (SP.p2order.item || 1); }); var card = p && p.methods.indexOf('jpy_card') >= 0;
+    /* 残高不足などで支払い終えていない自分の注文が、自分を締め出さないようにする（2026-12-30）。支払いへ進むと cardTidy が前の注文を片づける */
+    if (card && p.soldOut && (await api(SHOP, 'orders')).orders.some(function (o) { return o.productId === p.id && o.method === 'jpy_card' && o.status === 'pending_payment'; })) return 'ready';
+    return !p ? 'none' : p.soldOut ? 'taken' : card ? 'ready' : 'nokey'; }
   /* 前に開いたままのカードの支払い画面を片づける（2026-12-28 監査 A1-002: 届くまで 1 人 1 件）。払ってあればその注文へ、まだなら Stripe の画面ごと閉じる。確かめられないときは新しく作らない */
   async function cardTidy() {
     var rows = (await api(SHOP, 'orders')).orders.filter(function (o) { return /^pass2-no-\d+$/.test(o.productId) && o.method === 'jpy_card' && o.status === 'pending_payment'; });
