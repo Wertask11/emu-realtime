@@ -62,11 +62,12 @@
     var qs = ALL.filter(function (q) { return q.who === c; }), b = K.b, s = K.s, twin = { 'NPC-15A': 'NPC-15B', 'NPC-15B': 'NPC-15A' }[c.id], t = twin && WHO.find(function (x) { return x.id === twin; });
     var ch = function (attr, t, off, cls) { return '<li><button type="button" class="pe-ch' + (cls ? ' ' + cls : '') + '" ' + attr + (off || K.busy ? ' disabled' : '') + '>' + t + '</button></li>'; };
     var bye = ch('data-go="' + K.from + '"', 'またね', false, 'pe-close'), say = '', card = '', list = '';
-    if (b.step === 0) {
+    if (c.id === 'NPC-17' && b.step >= 2) { var gd = guide(c, ch, bye); say = gd.say; card = gd.card; list = gd.list; }
+    else if (b.step === 0) {
       say = '<p class="pe-say pe-hello"><b>' + esc(c.displayName) + '</b><span>' + esc(c.role) + '</span>' + (c.isAIStaff ? SP.chip('plain', 'AIスタッフ') : '') + '</p>' + line(c, '');
       list = ch('data-pe="b:quest:0"', '依頼を聞く' + (qs.length > 1 ? '（' + qs.length + '件）' : '')) + (t ? ch('data-go="36/' + twin + '"', esc(t.displayName) + 'の依頼を聞く') : '') + ch('data-go="38"', '欠片とチケット') + bye;
     } else {
-      var q = qs[b.i % qs.length], st = !s ? '' : s.done[q.id] ? 'done' : s.on[q.id] ? 'on' : '', shut = q.only && q.only !== Q.timeOfDay(), other = qs.length > 1 ? ch('data-pe="b:quest:' + ((b.i + 1) % qs.length) + '"', 'ほかの依頼') : ''; other += (t ? ch('data-go="36/' + twin + '"', esc(t.displayName) + 'の依頼を聞く') : '') + ch('data-go="38"', '欠片とチケット');
+      var q = qs[b.i % qs.length], st = !s ? '' : s.done[q.id] ? 'done' : s.on[q.id] ? 'on' : '', shut = q.only && q.only !== Q.timeOfDay(), other = qs.length > 1 ? ch('data-pe="b:quest:' + ((b.i + 1) % qs.length) + '"', 'ほかの依頼') : ''; other += (t ? ch('data-go="36/' + twin + '"', esc(t.displayName) + 'の依頼を聞く') : '') + (c.id === 'NPC-17' ? ch('data-pe="g:menu"', '総合案内にもどる') : '') + ch('data-go="38"', '欠片とチケット');
       say = '<p class="pe-role">' + esc(c.role) + (c.isAIStaff ? '・AIスタッフ' : '') + '</p>' + line(c, st) + '<p class="pe-say">' + esc(q.title) + '</p>';
       card = '<div class="pe-card2" data-q="' + q.id + '" data-st="' + st + '"><p class="pe-meta"><span class="pe-star" aria-label="難しさ ' + esc(q.stars) + '">' + esc(q.stars) + '</span>' + (q.only ? SP.chip('plain', T[q.only] + '限定') : '') + (st === 'on' ? SP.chip('wait', '受けている依頼') : st === 'done' ? SP.chip('ok', '終わりました') : '') + '</p><p>' + esc(q.description) + '</p><p class="pe-reward">報酬　<b>' + esc(q.reward) + '</b></p>' + how(q, st) + msg() + '</div>';
       if (K.off) list = other + bye;
@@ -77,6 +78,34 @@
     }
     var mark = K.fx && K.fx.at > Date.now() - 1500 ? '<div class="pe-stamp ' + K.fx.k + '" aria-hidden="true">' + (K.fx.k === 'go' ? '受注' : '達成') + '</div>' : '';
     return '<div class="pe-mh"' + bar(c) + '><div class="pe-face">' + pic(c) + '</div><div class="pe-bub"><p class="pe-name">' + esc(c.displayName) + '</p>' + say + card + mark + '</div><ol class="pe-chs" aria-label="えらぶ">' + list + '</ol></div>' + (K.off ? off() : '');
+  }
+  /* ---- 依頼ボード（2026-12-30 創業者「今日のクエストじゃなくて依頼ボードにして、NPC の依頼をすべてここでも受けたり確認できたりする処理にして」）
+     依頼・条件・報酬・受け方は、住民に話しかけたときと同じ（同じ依頼、同じ記録）。見た目は Claude Design の設計待ち（P03B_41）。いまは今ある部品だけで組む */
+  var BF = [['open', '受けられる'], ['on', '受けている'], ['done', '終わった'], ['all', 'すべて']];
+  var stOf = function (q) { var s = K.s; return !s ? '' : s.done[q.id] ? 'done' : s.on[q.id] ? 'on' : 'open'; };
+  function board(f) {
+    var n = { open: 0, on: 0, done: 0, all: ALL.length }, ok = K.s && !K.off; if (ok) ALL.forEach(function (q) { n[stOf(q)]++; }); if (!ok) f = 'all';
+    var L = ALL.filter(function (q) { return f === 'all' || stOf(q) === f; }), none = { open: 'いま受けられる依頼はありません。', on: '受けている依頼はありません。「受けられる」から選べます。', done: 'まだ終わった依頼はありません。' };
+    return '<div class="pe-board"><div class="stack-sm"><h1 class="h1">依頼ボード</h1><p class="lead">『双陽のプレリュード』と、City の住民からの依頼です。ここで受けても、住民に話しかけて受けても、同じ依頼です。</p></div>' +
+      '<nav class="pe-tabs pe-tabs4" aria-label="依頼をしぼる">' + BF.map(function (t) { return '<button type="button" data-go="37/' + t[0] + '"' + (t[0] === f ? ' aria-current="page"' : '') + (ok || t[0] === 'all' ? '' : ' disabled') + '>' + t[1] + (ok || t[0] === 'all' ? '（' + n[t[0]] + '）' : '') + '</button>'; }).join('') + '</nav>' + off() + msg() +
+      (L.length ? '<div class="pe-quests">' + L.map(function (q) { return quest(q, false); }).join('') + '</div>' : '<p>' + none[f] + '</p>') + '<div class="center">' + SP.btn('欠片とチケットを見る', '38', '') + '</div></div>';
+  }
+  /* ---- 総合案内: 案内ロボのテンポに聞く（2026-12-30 創業者「NPC に話しかけたら色々教えてくれる感じにして」）。事実の説明だけを出す。[聞くこと, 答え, 行き先（City の場所の名前）, City の中で開く物] */
+  var GUIDE = [
+    ['依頼を受けたい', '住民に話しかけるか、Sol 1F の「依頼ボード」で受けられます。終わったら、同じ場所で報酬を受け取ります。', '', '37/open', '依頼ボードを開く'],
+    ['知識の本を読みたい', '本棚に立ててある本が、みんなの届けた知識です。近づいて「手に取る」と読めます。eS 2F の本の回廊と、Sol 2F の知恵ライブラリにあります。', 'eS｜2F 本の回廊', 'books', '本の一覧を開く'],
+    ['知識を書きたい', '「カバン」を開いてノートに書くと、City の本棚に本になって並びます。', '', '', ''],
+    ['知恵の木を育てたい', '本を読んで「やってみた」を押すと、知恵になります。知恵の分だけ、eS 1F の知恵の木に水をやれます。', 'eS｜1F 知恵の樹アトリウム', 'tree', '知恵の木を開く'],
+    ['遊びたい', 'PLAY 棟のドームに、ゲームの台があります。', 'Sol｜PLAY ドーム', '', ''],
+    ['場所をさがしたい', '左上の地図を押して、場所を選びます。「付近に移動する」でその近くへ行き、「目印をつける」で光の道が案内します。', '', '', ''],
+    ['困っている', 'お問い合わせの窓から、SchoolPark に伝えられます。', '', 'contact', 'お問い合わせを開く']
+  ];
+  function guide(c, ch, bye) {
+    var i = K.b.i, g = K.b.step === 3 ? GUIDE[i] : null;
+    var say = '<p class="pe-role">' + esc(c.role) + '</p>' + (g ? '<p class="pe-say">' + esc(g[0]) + '</p>' : line(c, '') + '<p class="pe-say">総合案内。聞きたいことをえらんでください。</p>');
+    if (!g) return { say: say, card: '', list: GUIDE.map(function (x, n) { return ch('data-pe="g:' + n + '"', x[0]); }).join('') + ch('data-pe="b:quest:0"', '依頼を聞く') + bye };
+    var h = hud(), can = h && h.goPlace && h.hasPlace(g[2]);
+    return { say: say, card: '<div class="pe-card2"><p>' + esc(g[1]) + '</p></div>', list: (g[2] && can ? ch('data-pe="go:' + i + '"', 'そこへ行く', false, 'pe-go') : '') + (g[3] && (h || /^37/.test(g[3])) ? ch(/^37/.test(g[3]) ? 'data-pe="board"' : 'data-pe="open:' + g[3] + '"', g[4], false, 'pe-go') : '') + ch('data-pe="g:menu"', 'ほかのことを聞く') + bye };
   }
   /* ---- 欠片とチケット ---- */
   function pieces() {
@@ -89,6 +118,7 @@
   }
 
   SP.def('36', '住民（City で話しかけた人）', '住民とクエスト', WHO.map(function (c) { return { k: c.id, l: c.displayName }; }), function (st) { if (talk()) { K.who = st; return '<div class="scr pe-talk pe-talk-mh" data-screen-root><main class="page" id="main"><div class="pe">' + chat(WHO.find(function (x) { return x.id === st; })) + '<p class="tiny pe-foot" id="peFoot"></p></div></main></div>'; } return page(one(st)); });
+  SP.def('37', '依頼ボード', '住民とクエスト', BF.map(function (t) { return { k: t[0], l: t[1] }; }), function (st) { return page(board(st)); });
   SP.def('38', '欠片とチケット', '住民とクエスト', [{ k: 'box', l: '持っているもの' }], function () { return page(pieces()); });
 
 
@@ -97,10 +127,10 @@
   function paint() { var y = scrollY, f = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.pe; app.innerHTML = SP.screens[now.id].render(now.st); document.body.classList.toggle('w-mh', talk() && now.id === '36'); if (TALK) document.body.classList.toggle('w-talk', now.id === '36'); foot(); if (f) { var b = app.querySelector('[data-pe="' + f + '"]'); if (b) b.focus({ preventScroll: true }); } scrollTo(0, y); }
   function foot() { var r = app.querySelector('.sample-ribbon'); if (r && window.SP_REAL) r.remove(); var f = app.querySelector('#peFoot'); if (f && !K.off) f.textContent = window.SP_LIVE ? '受けた依頼と欠片は、あなたのパスポートに記録されます。' : window.SP_REAL ? '確認用の環境です。欠片とチケットは、この PC の中だけの記録です。' : '見本の画面です。受けた依頼は保存されません。'; }
   async function load() { var id = ++K.seq; try { var r = await K.src.load(); if (id !== K.seq) return; K.off = r.off || ''; K.s = r.state || null; } catch (e) { if (id !== K.seq) return; K.s = null; K.off = 'いまは依頼の記録を取得できません。住民と依頼の内容は見られます。'; } if (mine()) paint(); }
-  var mine = function () { return ['36', '38'].indexOf(now.id) >= 0; };
+  var mine = function () { return ['36', '37', '38'].indexOf(now.id) >= 0; };
   K.after = function (c, a) {
     app = a; var was = now; now = c;
-    if (mine()) { if (was.id !== c.id || was.st !== c.st) { K.note = null; K.b = { step: talk() ? 1 : 0, i: 0 }; K.fx = null; paint(); chFocus(); } else foot(); load(); return; }
+    if (mine()) { if (was.id !== c.id || was.st !== c.st) { K.note = null; K.b = { step: talk() ? c.st === 'NPC-17' ? 2 : 1 : 0, i: 0 }; K.fx = null; paint(); chFocus(); } else foot(); load(); return; }
     K.seq++; document.body.classList.remove('w-mh'); if (TALK) document.body.classList.remove('w-talk');
   };
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-go="14/idle"]'); if (b && mine() && SP.book.out) { e.preventDefault(); e.stopImmediatePropagation(); SP.book.out(); } }, true);   // /city のパネルの中では、閉じるのは City 側
@@ -108,7 +138,10 @@
   function cue(k) { try { var w = window.SPCitySound ? window : window.parent; if (!w.SPCitySound) return; if (k === 'finish' && w.CityElevatorEmu && w.SPCitySound.state().level) { w.CityElevatorEmu.playRevealChime(); return; } w.SPCitySound.play(k === 'accept' ? 'knock' : 'page'); } catch (e) { } }
   document.addEventListener('click', function (e) {
     var g = e.target.closest && e.target.closest('[data-pe]'); if (!g || !mine()) return; var v = g.dataset.pe.split(':');
-    if (v[0] === 'open') { var h = hud(); if (h) { var bye = document.querySelector('.pe-close'); if (bye) bye.click(); if (h.openCity && ['books', 'mybooks', 'tree', 'log'].indexOf(v[1]) >= 0) h.openCity(v[1]); else h.openEmu(v[1]); } return; }
+    if (v[0] === 'open') { var h = hud(); if (h) { var bye = document.querySelector('.pe-close'); if (bye) bye.click(); if (h.openCity && ['books', 'mybooks', 'tree', 'log', 'contact'].indexOf(v[1]) >= 0) h.openCity(v[1]); else h.openEmu(v[1]); } return; }
+    if (v[0] === 'g') { K.b = v[1] === 'menu' ? { step: 2, i: 0 } : { step: 3, i: +v[1] || 0 }; paint(); chFocus(); cue('page'); return; }
+    if (v[0] === 'go') { var hg = hud(), pl = GUIDE[+v[1]][2], cl = document.querySelector('.pe-close'); if (hg && cl) { cl.click(); hg.goPlace(pl); } return; }
+    if (v[0] === 'board') { var hb = hud(), cb = document.querySelector('.pe-close'); if (hb && hb.openBoard && cb) { cb.click(); hb.openBoard(); } else SP.goto('37/open'); return; }
     if (v[0] === 'b') { K.b = { step: 1, i: +v[2] || 0 }; K.note = null; K.fx = null; paint(); chFocus(); cue('page'); return; }
     if (v[0] === 'do' && !K.busy) {
       var what = v[1], id = v[2] ? v[2] + ':' + v[3] : ''; K.busy = true; K.seq++; K.note = null; paint();

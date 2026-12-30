@@ -51,7 +51,7 @@
      Emu に無い・まだつないでいない場所は、そう書く（押して何も起きない、にしない） */
   sheet('cityStSheet', '', '<p class="emu-me-note" id="stNote"></p><div class="st-acts" id="stActs"></div>');
   var ST = [
-    [/^B-PL-01$/, 'games'], [/^B-PL-02$/, 'adventure'], [/^(B-1F-01|B-2F-0[23]|B-3F-01|B-LN-01|B-WK-01)$/, 'quest'], [/^B-(1F-G|3F-P)1$/, 'guild-learn'], [/^B-(1F-G|3F-P)2$/, 'guild-work'], [/^B-(1F-G|3F-P)3$/, 'guild-play'], [/^B-(1F-G|3F-P)4$/, 'guild-connect'], [/^A1-02$/, 'requests'], [/^B-2F-0[14]$/, 'wisdom'],
+    [/^B-PL-01$/, 'games'], [/^B-PL-02$/, 'adventure'], [/^B-1F-01$/, 'board'], [/^(B-2F-0[23]|B-3F-01|B-LN-01|B-WK-01)$/, 'quest'], [/^B-(1F-G|3F-P)1$/, 'guild-learn'], [/^B-(1F-G|3F-P)2$/, 'guild-work'], [/^B-(1F-G|3F-P)3$/, 'guild-play'], [/^B-(1F-G|3F-P)4$/, 'guild-connect'], [/^A1-02$/, 'requests'], [/^B-2F-0[14]$/, 'wisdom'],
     [/^(A-3F-|A-4F-0[1-5]|A-1F-0[34]|A4-01)/, 'lab'], [/^(A1-0[34]|A3-)/, 'post'], [/^(A-GH-|A2-0|A-2F-05|A1-01)/, 'home'], [/^A-2F-0[1-4]$/, 'text'],
     [/^(HUB-03|B-1F-03)$/, 'calendar'], [/^(A-DM-01|A-4F-06)$/, 'stars'], [/^HUB-20$/, 'shop'], [/^HUB-21$/, 'room'], [/^B-4F-05$/, 'services'], [/^A5-02$/, 'paper'],
     [/^B-4F-01$/, 'contact'], [/^B-CN-01$/, 'tamariba'], [/^A5-01$/, 'story'], [/^A5-03$/, 'yeargoals'],   /* 2026-12-22 創業者: DAO 円卓→お問い合わせ、たまり場・物語・理念は今の Emu の画面 */
@@ -79,10 +79,14 @@
     if (opt && opt.emu) { var b = node('button', 'emu-me-save', 'Emu の知恵ライブラリも見る'); b.type = 'button'; b.onclick = function () { emuOpen('wisdom', null); }; acts.insertBefore(b, acts.firstChild); }
     open('cityStSheet', null);
   }
+  /* 依頼ボード: パスポートの画面と同じ窓（開け閉めは今までどおり Unity の open）で、住民の依頼の一覧を出す。閉じた直後は、City が動けるようになるのを待つ */
+  function whenFree(f) { var n = 0, ok = 0; (function look() { var m = {}; try { m = JSON.parse(frame.contentDocument.documentElement.getAttribute('data-hub-hud')) || {}; } catch (e) { } var p = document.getElementById('city-panel'); ok = m.on === 1 && !m.who && (!p || p.hidden) ? ok + 1 : 0; if (ok >= 3) return f(); if (++n < 60) setTimeout(look, 150); })(); }
+  function openBoard() { menu(false); help(false); whenFree(function () { want = { page: 1, act: '', who: 'BOARD' }; try { frame.contentWindow.hubHudOpen('passport'); } catch (e) { want = null; console.warn('HUD_BOARD_FAILED'); } }); }
   function station(id) {
     var k = (ST.find(function (r) { return r[0].test(id); }) || [])[1];
     if (k === 'reizo') { $('cityReizo').click(); return; }
     if (k === 'contact') { help(true); return; }
+    if (k === 'board') { openBoard(); return; }   // 2026-12-30: 依頼ボードは City の中の窓で開く（今の Emu の画面には移らない）
     if (k === 'wisdom') { wisdomShelf(); if (opt && opt.books) { var v0 = shared && shared.v; pullShared().then(function () { if (shared && shared.v !== v0 && $('cityStSheet').classList.contains('open')) wisdomShelf(); }); } return; }
     if (k && k !== 'games' && opt && opt.emu) { emuOpen(k, null); return; }
     var acts = $('stActs'); acts.innerHTML = '';
@@ -604,7 +608,9 @@
   window.SPCityHud = {
     take: function () { var m = {}; try { m = JSON.parse(frame.contentDocument.documentElement.getAttribute('data-hub-hud')) || {}; } catch (e) { } if (!want && /^(MC|NPC)-\d\d[AB]?$/.test(m.who || '')) return { page: 1, act: '', who: m.who };   /* City で話しかけた住民 */ var w = want || { page: 1, act: '' }; want = null; return w; },   // 次に開くページ
     /* 本のパスポートから、名前と写真を変える（同じ場所の親ページ、または City の中の iframe から呼ぶ） */
-    openCity: function (k) { menu(false); help(false); if (k === 'log') { if (window.SPCityLog && window.SPCityLog.show) window.SPCityLog.show(); } else if (k === 'tree') { drawTree(); open('cityTreeSheet', null); } else openWall(k === 'mybooks'); },   /* 住民の依頼から開く */
+    openBoard: openBoard, hasPlace: function (n) { return !!n && places().indexOf(n) >= 0; },
+    goPlace: function (n) { whenFree(function () { var i = places().indexOf(n); if (i >= 0) try { frame.contentWindow.hubHudSet('go', String(i)); frame.contentWindow.focus(); } catch (e) { console.warn('HUD_GO_FAILED'); } }); },
+    openCity: function (k) { menu(false); help(false); if (k === 'contact') help(true); else if (k === 'log') { if (window.SPCityLog && window.SPCityLog.show) window.SPCityLog.show(); } else if (k === 'tree') { drawTree(); open('cityTreeSheet', null); } else openWall(k === 'mybooks'); },   /* 住民の依頼から開く */
     can: function () { return !!opt; }, openEmu: function (k, from) { return !!(opt && opt.emu) && emuOpen(k, from || null) !== false; }, effort: function () { return !!(opt && opt.emu); }, id: function (v) { spid = String(v || '').slice(0, 60); }, editMe: editMe, use: function (o) { opt = o; }, owner: function (on) { var L = $('cityBagSheet').querySelector('.bag-items'), a = L.querySelector('[data-owner]'); if (!on) { if (a) a.remove(); return; } if (a) return; a = node('a', ''); a.dataset.owner = '1'; a.href = '/pass-orders'; a.target = '_blank'; a.rel = 'noopener'; a.innerHTML = '<i aria-hidden="true">📮</i><b>送る公式パス</b><small>売れたパスを送る（運営だけに出ます）</small>'; L.appendChild(a); },
     /* o: { load(): {name,avatar,mode}, save(next), logout(), note } */
     start: function (f, o) { frame = f; opt = o; tour = null; if (window.SPCityTour) window.SPCityTour.start(f); shared = null; pullShared(); if (window.SPCityStage) window.SPCityStage.attach(f, o); if (window.SPCityPeers && o && o.stage) window.SPCityPeers.attach(f); seen = ''; sent = {}; put = {}; wallSent = ''; try { bk = JSON.parse(f.contentDocument.documentElement.getAttribute('data-hub-hud')).bk || ''; } catch (e) { bk = ''; } guide(); paint(); ask4(); /* 読み込み中に天気を聞いておき、入った後に空が急に変わらないようにする */ clearInterval(timer); timer = setInterval(follow, 100); evTry = 0; emuWarm(9000); clearInterval(tick); tick = setInterval(function () { if (frame && !h.hidden) { ask4(); if (!document.hidden && Date.now() - sharedAt > 55e3) pullShared(); } }, 6e4); Promise.resolve().then(o.load).then(function (v) { v = v || {}; me = { name: String(v.name || '').slice(0, 30), avatar: safe(v.avatar), mode: v.mode === 'name' || v.mode === 'avatar' ? v.mode : '' }; spid = String(v.id || o.id && o.id() || '').slice(0, 60); paint(); }).catch(function () { /* 読めないときは 👤 のまま */ }); },

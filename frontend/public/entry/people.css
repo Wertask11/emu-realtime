@@ -71,3 +71,6 @@
 @media (min-width:701px){.pe-talk-mh .pe-line{font-size:1rem;line-height:1.5;margin:4px 0}}
 /* 2026-12-25: 白い地の絵を、切り抜きのように見せず、縁のある札として置く（絵は変えない） */
 .pe-talk-mh .pe-face .pe-pic{box-sizing:border-box;background:#fff;border:2px solid #2f2418;border-radius:12px}
+/* 依頼ボード（仮の見た目。Claude Design の P03B_41 が届いたら差し替える） */
+.pe-board{display:grid;gap:20px}.pe-tabs4{grid-template-columns:repeat(4,1fr)}.pe-tabs4 button[disabled]{opacity:.5;cursor:default}.pe-board .pe-msg{position:sticky;top:8px;z-index:3}
+@media (max-width:600px){.pe-tabs4{grid-template-columns:repeat(2,1fr)}}
