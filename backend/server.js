@@ -2256,6 +2256,7 @@ app.use("/api/ichinichi", require("./retired-features").ichinichiRetired);
 // Start server
 // =====================
 const PORT = process.env.PORT || 3000;
+try { require("../tools/phase02/city-peers.cjs").attach(server); } catch (e) { console.error("City のアバターを始められません（ほかはそのまま動きます）:", e.message); }
 server.listen(PORT, () => {
   console.log(`🔥 Emu Server running on port ${PORT}`);
 });

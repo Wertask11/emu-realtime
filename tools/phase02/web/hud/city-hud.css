@@ -343,3 +343,17 @@ body:has(#city-panel:not([hidden])) .city-log{display:none}
 .city-log.open .lg-forms{max-height:min(52dvh,440px)}
 @media (max-width:700px),(pointer:coarse) and (max-height:520px){.city-log.open{max-height:calc(100dvh - 104px)}}
 @media (max-width:700px),(pointer:coarse) and (max-height:520px){.cs-pill.lg-bar{top:140px;bottom:auto;left:8px;transform:none;max-width:calc(100vw - 70px);white-space:normal;text-align:left}}   /* スマホ: 動かす丸と重ねない */
+
+/* 2026-12-30: アバター（city-peers.js） */
+.cp-wave,.cp-ask{pointer-events:auto}
+.cp-wave{position:fixed;right:14px;top:42%;z-index:31;width:56px;height:56px;border:2px solid #2f2418;border-radius:50%;background:#FBF5E9;font-size:28px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}.cp-wave[hidden]{display:none}
+.cp-wave.is-on{animation:cpwave .7s}@keyframes cpwave{25%{transform:rotate(-18deg)}50%{transform:rotate(16deg)}75%{transform:rotate(-10deg)}}
+@media (prefers-reduced-motion:reduce){.cp-wave.is-on{animation:none}}
+.cp-ask{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:32;width:min(320px,calc(100vw - 32px));padding:12px 14px;border:2px solid #2f2418;border-radius:14px;background:#FBF5E9;color:#2f2418;font:600 .9rem/1.6 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3)}.cp-ask p{margin:0 0 8px}
+.cp-ask button{min-height:44px;margin-right:8px;padding:6px 18px;border:1.5px solid #A8441F;border-radius:999px;background:#A8441F;color:#fff;font:inherit;cursor:pointer}.cp-ask button+button{background:#fff;color:#2f2418;border-color:#b89b6c}
+.cp-ask[hidden]{display:none}
+.cp-skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;margin-bottom:8px}
+.lg-top .cp-skins button{padding:4px;border-radius:12px;display:grid;justify-items:center;gap:2px;font-weight:600}.cp-skins i{display:block;width:72px;height:90px;background:0 0/auto 90px no-repeat}
+.cp-skins small{font-size:.68rem;line-height:1.2}.cp-skins button[aria-pressed=true]{border-color:#A8441F;border-width:3px;background:#fde7c8}
+body.w-talk .cp-wave,#cityEmuView:not([hidden])~.cp-wave{display:none}
+.cp-wave:focus-visible,.cp-ask button:focus-visible{outline:3px solid #1F5FBF;outline-offset:2px}

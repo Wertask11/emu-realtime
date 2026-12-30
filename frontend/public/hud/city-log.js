@@ -37,10 +37,11 @@
     q('.lg-here').textContent = !here ? '' : others > 0 ? 'いま City に ' + here.n + ' 人います。あなたと、' + here.names.slice(0, 8).map(function (x) { return x ? x + ' さん' : 'SchoolPark の住民'; }).join('、') + (others > Math.min(8, here.names.length) ? ' ほか' : '') : 'いま City にいるのは、あなただけです。';
     q('.lg-meet').hidden = !n; if (n) { q('.lg-meet span').textContent = (n.start <= clock() ? '' : '次の集まり：') + when(n) + '「' + n.title + '」' + n.placeName; q('.lg-go').hidden = n.start - clock() > 18e5; }
     q('.lg-say').hidden = !phrases.length; q('.lg-set').hidden = !(meet && meet.places);
-    q('.lg-forms').hidden = !form;
+    q('.lg-forms').hidden = !form; var P = window.SPCityPeers && window.SPCityPeers.on(); q('.lg-me').hidden = !P; q('.lg-note').textContent = P ? '近くの人には、おたがいの姿と表示名が見えます。「わたしの姿」で隠せます。' : 'どこにいるかは表示しません。City に来た人の表示名が出ます。';
   }
   function openForm(k) {
     form = form === k ? '' : k; say(''); var f = box.querySelector('.lg-forms'); f.textContent = '';
+    if (form === 'me' && window.SPCityPeers) window.SPCityPeers.form(f, function (t) { say(t); });
     if (form === 'say') { f.innerHTML = '<p>ひとこと（1日1つ。選び直すと入れ替わります）</p><div class="lg-words">' + phrases.map(function (t, i) { return '<button type="button" data-k="' + i + '">' + esc(t) + '</button>'; }).join('') + '</div>'; }
     if (form === 'set') {
       var s = meet.setting || { title: '', place: 'stage', weekday: 6, date: '', time: '21:00', minutes: 60 }, opt = function (v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; };
@@ -82,10 +83,10 @@
   }
   function make() {
     box = document.createElement('section'); box.id = 'cityLog'; box.className = 'city-log'; box.setAttribute('aria-label', 'City のログ'); box.hidden = true;
-    box.innerHTML = '<button type="button" class="lg-pill" aria-expanded="false" aria-controls="cityLogList">ログ<span class="lg-n"></span><b aria-label="新しいお知らせ"></b></button><div class="lg-top"><p class="lg-here"></p><p class="lg-meet" hidden><span></span><button type="button" class="lg-go">ここへ行く</button></p><div class="lg-acts"><button type="button" class="lg-say" hidden>ひとことを残す</button><button type="button" class="lg-set" hidden>集まる時間を決める</button></div><p class="lg-msg" role="status" hidden></p><div class="lg-forms" hidden></div></div><ol id="cityLogList" class="lg-list" aria-live="polite"></ol><p class="lg-note">どこにいるかは表示しません。City に来た人の表示名が出ます。</p>';
+    box.innerHTML = '<button type="button" class="lg-pill" aria-expanded="false" aria-controls="cityLogList">ログ<span class="lg-n"></span><b aria-label="新しいお知らせ"></b></button><div class="lg-top"><p class="lg-here"></p><p class="lg-meet" hidden><span></span><button type="button" class="lg-go">ここへ行く</button></p><div class="lg-acts"><button type="button" class="lg-say" hidden>ひとことを残す</button><button type="button" class="lg-me" hidden>わたしの姿</button><button type="button" class="lg-set" hidden>集まる時間を決める</button></div><p class="lg-msg" role="status" hidden></p><div class="lg-forms" hidden></div></div><ol id="cityLogList" class="lg-list" aria-live="polite"></ol><p class="lg-note">どこにいるかは表示しません。City に来た人の表示名が出ます。</p>';
     document.body.appendChild(box); list = box.querySelector('ol'); pill = box.querySelector('.lg-pill');
     pill.onclick = function () { open = !open; if (open) pull(); draw(); };
-    box.querySelector('.lg-go').onclick = goMeet; box.querySelector('.lg-say').onclick = function () { openForm('say'); }; box.querySelector('.lg-set').onclick = function () { openForm('set'); };
+    box.querySelector('.lg-go').onclick = goMeet; box.querySelector('.lg-me').onclick = function () { openForm('me'); }; box.querySelector('.lg-say').onclick = function () { openForm('say'); }; box.querySelector('.lg-set').onclick = function () { openForm('set'); };
     var forms = box.querySelector('.lg-forms');
     forms.addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (b) post('note', { k: +b.dataset.k }, 'ひとことを残しました。'); else if (e.target.closest('.lg-stop') && confirm('集まりをやめます。よろしいですか？')) post('meet', { on: false }, '集まりをやめました。'); });
     forms.addEventListener('submit', function (e) { e.preventDefault(); var f = e.target.elements, d = f.weekday.value === 'date'; post('meet', { title: f.title.value, place: f.place.value, weekday: d ? null : +f.weekday.value, date: d ? f.date.value : '', time: f.time.value, minutes: +f.minutes.value }, '集まる時間を決めました。みんなの City に出ます。'); });
@@ -106,6 +107,8 @@
     /* 自分のしたこと（この画面の中だけ。サーバーには送らない） */
     mine: function (t) { local.push({ id: 'l' + Date.now() + local.length, kind: 'me', mine: true, local: true, text: String(t).slice(0, 80), at: Date.now() }); local = local.slice(-10); draw(); },
     pull: pull,
+    me: function () { open = true; if (form !== 'me') openForm('me'); draw(); },   // 「わたしの姿」を開く（city-peers.js から）
+    draw: draw,
     show: function () { open = true; pull(); draw(); if (pill) pill.focus(); },
     /* 冷蔵庫くん（reizo-agent.js）が読む。記録が読めない所では null */
     list: function () { return off ? null : all().map(function (i) { return Object.assign({}, i); }); }

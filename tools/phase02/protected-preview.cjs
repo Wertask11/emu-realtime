@@ -526,7 +526,7 @@ function createProtectedHandler(deps) {
     if (req.method === 'GET' && url === '/pass-orders') return html(res, PASS_ORDERS_PAGE);
     // City の中の機能（依頼・ログ・大階段・本と知恵）。中身は本番と同じ city-actions.cjs。記録はこの PC の試験用データベースだけ
     const cityOp = { 'POST /api/phase02/quests': 'quest', 'POST /api/phase02/quest': 'quest', 'GET /api/phase02/city/feed': 'feed', 'POST /api/phase02/city/cheer': 'cheer', 'GET /api/phase02/city/stage': 'stage', 'POST /api/phase02/city/stage': 'stage',
-      'GET /api/phase02/city/books': 'books', 'POST /api/phase02/city/books/try': 'book-try', 'POST /api/phase02/city/tree': 'tree-water', 'POST /api/phase02/city/note': 'note', 'POST /api/phase02/city/meet': 'meet' }[req.method + ' ' + url];
+      'GET /api/phase02/city/books': 'books', 'POST /api/phase02/city/books/try': 'book-try', 'POST /api/phase02/city/tree': 'tree-water', 'POST /api/phase02/city/note': 'note', 'POST /api/phase02/city/meet': 'meet', 'POST /api/phase02/city/avatar': 'avatar' }[req.method + ' ' + url];
     if (cityOp) {
       const session = sessionFrom(req);
       if (!session || session.expiresAt <= Date.now()) return json(res, 401, { error: 'login_required' });
@@ -748,7 +748,7 @@ function createProtectedHandler(deps) {
     }
     if ((url === '/city' || url === '/api/phase02/city/session' || url.startsWith('/city-app/')) && req.method === 'GET') {
       return cityRoute(req, res, authorize, {
-        integrationBuild: deps.integrationBuild, emuPort: deps.emuTest?.port, emuOrigin: deps.emuTest?.origin, live: Boolean(deps.live),
+        integrationBuild: deps.integrationBuild, emuPort: deps.emuTest?.port, emuOrigin: deps.emuTest?.origin, live: Boolean(deps.live), liveUrl: deps.cityLiveUrl || '',
         tutorialInfo: async (passportId) => {
           const info = deps.live ? await deps.live.tutorials.view(passportId) : tutorials.view(passportId);
           return { firstVisit: info.firstVisit, step: info.tutorialStep };

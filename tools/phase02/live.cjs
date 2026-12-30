@@ -140,7 +140,11 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
   }
 
   const tutorial = require('../../backend/phase02/tutorial').tutorialStore(db);
+  /* City のアバター。SCHOOLPARK_CITY_AVATARS=on のときだけ。1 秒ごとの通信なので、Vercel を通さず、このサーバーへ直接つなぐ */
+  const direct = env.RENDER_EXTERNAL_URL || (emulator ? `http://localhost:${env.PORT || 3000}` : ''), avatars = env.SCHOOLPARK_CITY_AVATARS === 'on' && /^https?:\/\/[\w.:-]+$/.test(direct), cityLiveUrl = avatars ? direct.replace(/^http/, 'ws') + '/city-live' : '';
+  require('./city-peers.cjs').configure({ on: avatars, url: cityLiveUrl, origin, holding: createLive.testHolding || (sale ? a => sale.holding(a) : null) });
   const handler = createProtectedHandler({
+    cityLiveUrl,
     /* パスポートの中のウォレット（住所だけ）と、鍵の無い住所（LINE・Google・パスキーの番号から計算しただけのもの。ここへ送ると取り出せない） */
     async passportWallet(uid, spid, addresses) {
       const low = a => String(a || '').toLowerCase(), own = (addresses || []).map(low), record = await identity.readIdentity(spid);

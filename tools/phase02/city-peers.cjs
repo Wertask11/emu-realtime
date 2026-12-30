@@ -1,0 +1,90 @@
+'use strict';
+const {createHash,randomBytes}=require('node:crypto');
+/* City のアバター（2026-12-30 創業者「公式パスをアバターにしよう」「1・2・3の順に」の 3）。
+   - 環境変数 SCHOOLPARK_CITY_AVATARS=on のときだけ動く。消せば、その場で誰も見えなくなる（City はそのまま）。
+   - 姿は公式パスの絵。第二弾は、つないであるウォレットに持っている番号だけ（サーバーが Polygon で確かめる）。第一弾・第三弾はどれを持っているかをサーバーが知らないので、本人が選ぶ。
+   - 位置は、近くの人の画面に出すためだけに使う。このサーバーのメモリに最後の 1 つだけを持ち、データベースにも記録にも書かない。離れたら消える。
+   - 「隠す」を選んだ人の位置は、だれにも送らない。相手に渡すのは、その場かぎりの番号・表示名・姿・位置だけ。
+   - つなぐには、City に入れる人だけが受け取る 1 回だけの券（30 秒）が要る。10 分ごとに切って、公式パスを確かめ直す。 */
+const DOC='phase02_city_avatar', FIRST=Array.from({length:12},(_,i)=>'p1-'+(i+1)), SECOND=n=>'p2-'+n, THIRD=['p3','p3x'], EMOTES=['wave','jump','nod'];
+const NEAR=60, MOST=20, LIMIT=80, TTL=10*60000;
+const bad=(m,s=400)=>Object.assign(Error(m),{status:s}), tag=spid=>createHash('sha256').update('city-avatar:'+spid).digest('base64url').slice(0,22);
+let conf={on:false,holding:null,url:'',origin:''};
+const configure=v=>{conf={...conf,...v};}, tickets=new Map(), held=new Map(), people=new Map();
+
+async function seconds(who) {   // 持っている第二弾の番号。読めないときは null
+  const me=tag(who.spid), k=held.get(me); if(k&&k.until>Date.now()) return k.ids;
+  if(!conf.holding) return null;
+  try {
+    const ids=new Set(), list=(who.addresses||[]).filter(a=>/^0x[0-9a-fA-F]{40}$/.test(a)).slice(0,10);
+    for(const got of await Promise.all(list.map(a=>conf.holding(a)))) for(const id of got) ids.add(Number(id));
+    const out=[...ids].sort((a,b)=>a-b); if(held.size>2000) held.clear(); held.set(me,{ids:out,until:Date.now()+5*60000}); return out;
+  } catch { return null; }
+}
+async function avatar(db,who,b) {
+  if(!conf.on) return {on:false};
+  const ref=db.collection(DOC).doc(tag(who.spid)), ids=await seconds(who); let v=(await ref.get()).data()||{};
+  const mine=(ids||[]).map(SECOND), can=[...mine,...FIRST,...THIRD];
+  if(b&&(b.skin!==undefined||b.hide!==undefined)) {
+    if(b.skin!==undefined&&!can.includes(b.skin)) throw bad('bad_skin');
+    if(b.hide!==undefined&&typeof b.hide!=='boolean') throw bad('bad_skin');
+    v={skin:b.skin!==undefined?b.skin:v.skin||'',hide:b.hide!==undefined?b.hide:!!v.hide,at:Date.now()}; await ref.set(v);
+  }
+  // 手放した第二弾の姿は使えない。確かめられないときは、前に選んだ姿のまま
+  let skin=v.skin||''; if(skin.startsWith('p2-')&&ids&&!mine.includes(skin)) skin=''; if(!skin&&mine.length) skin=mine[0];
+  const out={on:true,skin,hide:!!v.hide,skins:can};
+  for(const p of people.values()) if(p.tag===tag(who.spid)) { if(p.skin!==skin) { p.skin=skin; p.look=key(); } p.hide=out.hide; }
+  if(b&&b.join===true) {
+    for(const [t,x] of tickets) if(x.until<Date.now()) tickets.delete(t);
+    if(tickets.size>1000) tickets.clear();
+    const t=randomBytes(24).toString('base64url'); tickets.set(t,{tag:tag(who.spid),name:who.name||null,skin,hide:out.hide,until:Date.now()+30000}); out.ticket=t; out.url=conf.url;
+  }
+  return out;
+}
+const key=()=>{let s=''; while(s.length<9) s+=randomBytes(9).toString('base64').toLowerCase().replace(/[^a-z0-9]/g,''); return s.slice(0,9);};
+const num=(v,m)=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=m;
+
+function tell() {   // 1 秒ごと。それぞれの人に、近くの人だけを送る
+  const now=Date.now();
+  for(const [ws,p] of people) {
+    if(now-p.from>TTL||!conf.on) { ws.close(4001,'again'); continue; }
+    if(!p.p) continue;
+    const near=[]; for(const [o,q] of people) if(o!==ws&&q.tag!==p.tag&&q.p&&!q.hide&&q.skin) { const d=Math.hypot(q.p[0]-p.p[0],q.p[1]-p.p[1],q.p[2]-p.p[2]); if(d<=NEAR) near.push([d,q]); }
+    near.sort((a,b)=>a[0]-b[0]); near.length=Math.min(near.length,MOST);
+    if(!near.length&&!p.had) continue; p.had=near.length;
+    const s={}; for(const [,q] of near) if(!p.told.has(q.look)) { p.told.add(q.look); s[q.look]={n:q.name,s:q.skin}; } if(p.told.size>500) p.told.clear();
+    ws.send(JSON.stringify({l:near.map(([,q])=>({k:q.look,p:q.p,r:q.r,m:q.m,e:q.e,c:q.c})),...(Object.keys(s).length?{s}:{})}));
+  }
+}
+let timer=null, beat=null;
+function attach(server) {
+  if(!conf.on) return false;
+  const {WebSocketServer}=require('./deps.cjs').dep('ws'), wss=new WebSocketServer({noServer:true,maxPayload:512,perMessageDeflate:false});
+  server.on('upgrade',(req,socket,head)=>{
+    if(String(req.url).split('?')[0]!=='/city-live') return;   // ほかの通信（広場のチャット）には触らない
+    if(!conf.on||req.headers.origin!==conf.origin||people.size>=LIMIT) { socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return socket.destroy(); }
+    wss.handleUpgrade(req,socket,head,join);
+  });
+  timer=timer||setInterval(tell,1000); timer.unref();
+  beat=beat||setInterval(()=>{for(const [ws,p] of people) { if(!p.ok) { ws.terminate(); continue; } p.ok=false; ws.ping(); }},25000); beat.unref();
+  return true;
+}
+function join(ws) {
+  let p=null; const late=setTimeout(()=>{if(!p) ws.close(4003,'no_ticket');},5000);
+  ws.on('error',()=>{}); ws.on('close',()=>{clearTimeout(late); people.delete(ws);}); ws.on('pong',()=>{if(p) p.ok=true;});
+  let n=0,win=0;
+  ws.on('message',raw=>{
+    const now=Date.now(); if(now-win>1000) { win=now; n=0; } if(++n>10) return ws.close(4008,'too_fast');
+    let m; try { m=JSON.parse(raw); } catch { return ws.close(4000,'bad'); }
+    if(!p) {
+      const t=m&&typeof m.t==='string'?tickets.get(m.t):null; if(t) tickets.delete(m.t);
+      if(!t||t.until<now) return ws.close(4003,'no_ticket');
+      for(const [o,q] of people) if(q.tag===t.tag) { people.delete(o); o.close(4009,'moved'); }   // 同じ人は 1 つだけ（あとから開いた画面）
+      p={tag:t.tag,name:t.name,skin:t.skin,hide:t.hide,look:key(),p:null,r:0,m:0,e:'',c:0,from:now,ok:true,told:new Set(),had:0,last:0}; people.set(ws,p); return;
+    }
+    if(!m||typeof m!=='object') return;
+    if(Array.isArray(m.p)&&m.p.length===3&&m.p.every(v=>num(v,5000))&&num(m.r,3600)) { p.p=m.p.map(v=>Math.round(v*100)/100); p.r=Math.round(m.r); p.m=m.m?1:0; }
+    if(EMOTES.includes(m.e)&&now-p.last>1000) { p.last=now; p.e=m.e; p.c=(p.c+1)%1000; }
+  });
+}
+module.exports={configure,avatar,attach,FIRST,THIRD,_people:people,_conf:()=>conf};
