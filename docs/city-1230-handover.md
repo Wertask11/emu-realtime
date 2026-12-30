@@ -16,7 +16,7 @@
 | `tools/phase02/check-city-board.cjs`・この文書 | 試験と資料 |
 
 ## ほかの人の姿（City との約束）
-- City が書く: `document.documentElement` の `data-hub-me` = `{"p":[x,y,z],"r":向き,"m":0か1}`。入場後だけ、変わったときだけ、1 秒に 4 回まで。トイレの中では書かない（最後の値は入口の手前のまま残る）
+- City が書く: `document.documentElement` の `data-hub-me` = `{"p":[x,y,z],"r":向き,"m":0か1}`。入場後だけ、変わったときだけ、1 秒に 4 回まで。トイレの中では書かない作り（最後の値は入口の手前のまま残る。実際に中を歩く試験は未実施）
 - `hubPeerSkin(k, png)`: 幅 256×コマ数（1〜8）・高さ 320 の PNG。1 秒 8 コマでくり返す。受け取れない形は `false` を返す。`window.hubPeerFrames === true`
 - `hubPeers(json)`: 最大 20 人、5 秒来なければ全員消す。`c` は初めて届いた値を基準にし、増えたときだけ動く
 - `r`（ほかの人の向き）は受け取るが使わない。板がいつもカメラを向くため
