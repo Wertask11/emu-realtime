@@ -155,8 +155,8 @@
       else{await confirmNow();if(!frame||active!==id)return;if(!leaseLeft()){active=null;return;}}   // 確かめられないときは開かない（Unity が 5 秒で戻す）
       // The same Passport book as the entry flow (page 4 Wallet, page 5 Pay). It reads its own session.
       const view=SPCityHud.take(),page=m.target==='wallet'?4:m.target==='pay'?5:view.page;
-      const talk=!!(view.who&&m.target==='passport');panel.classList.toggle('talk',talk);
-      book=document.createElement('iframe');book.title=talk?'住民と話す':targets[m.target];panel.classList.remove('mh');if(talk)book.addEventListener('load',()=>{try{const b=book.contentDocument.body,up=()=>panel.classList.toggle('mh',b.classList.contains('w-mh'));up();new MutationObserver(up).observe(b,{attributes:true,attributeFilter:['class']});}catch(e){}});book.src='/entry/?bare=1&panel='+(m.target==='passport'?view.act:'')+(talk?'&talk=1#/36/'+view.who:'#/35/p'+page);
+      const board=view.who==='BOARD'&&m.target==='passport',talk=!!(view.who&&m.target==='passport'&&!board);panel.classList.toggle('talk',talk);
+      book=document.createElement('iframe');book.title=board?'依頼ボード':talk?'住民と話す':targets[m.target];panel.classList.remove('mh');if(talk)book.addEventListener('load',()=>{try{const b=book.contentDocument.body,up=()=>panel.classList.toggle('mh',b.classList.contains('w-mh'));up();new MutationObserver(up).observe(b,{attributes:true,attributeFilter:['class']});}catch(e){}});book.src='/entry/?bare=1&panel='+(m.target==='passport'?view.act:'')+(board?'#/37/open':talk?'&talk=1#/36/'+view.who:'#/35/p'+page);
       // パスポートの本には自分の「×」があるので、本が開いている間は City の「閉じる」を重ねない（入金などの画面では出す）
       panel.classList.remove('bk','pg');book.addEventListener('load',()=>{try{const b=book.contentDocument.body,own=()=>{const on=b.classList.contains('sp-passport-open');panel.classList.toggle('bk',on);panel.classList.toggle('pg',!on);};own();new MutationObserver(own).observe(b,{attributes:true,attributeFilter:['class']});}catch{/* keep the close button */}});
       document.getElementById('panel-content').replaceChildren(book);
