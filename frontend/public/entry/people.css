@@ -74,3 +74,6 @@
 /* 依頼ボード（仮の見た目。Claude Design の P03B_41 が届いたら差し替える） */
 .pe-board{display:grid;gap:20px}.pe-tabs4{grid-template-columns:repeat(4,1fr)}.pe-tabs4 button[disabled]{opacity:.5;cursor:default}.pe-board .pe-msg{position:sticky;top:8px;z-index:3}
 @media (max-width:600px){.pe-tabs4{grid-template-columns:repeat(2,1fr)}}
+/* 2026-12-30: 横向きのスマホなど低い画面でも、テンポの選択肢（9 つ）がスクロールなしで全部見えるように 2 列にする */
+@media (min-width:701px) and (max-height:560px){.pe-mh:has(.pe-chs li:nth-child(7)){grid-template-columns:104px minmax(0,1fr) minmax(350px,400px)}.pe-chs:has(li:nth-child(7)){grid-template-columns:1fr 1fr}}
+.pe-talk-mh .pe-say{word-break:auto-phrase}

@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (window.SPCityPeers) return;
-  var frame = null, ws = null, me = null, timer = 0, send = 0, wait = 0, tries = 0, sent = '', names = {}, near = 0, btn = null, asked = false, joining = false, off = false;
+  var frame = null, ws = null, me = null, timer = 0, send = 0, wait = 0, tries = 0, sent = '', names = {}, last = {}, near = 0, btn = null, asked = false, joining = false, off = false;
   var NAMES = { p3: '第三弾', p3x: '第三弾 premium' };
   function label(k) { var m = /^p([12])-(\d+)$/.exec(k); return m ? (m[1] === '1' ? '第一弾 ' + m[2] : '第二弾 No.' + m[2]) : NAMES[k] || k; }
   function win() { try { var w = frame && frame.contentWindow; return w && typeof w.hubPeers === 'function' && typeof w.hubPeerSkin === 'function' ? w : null; } catch (e) { return null; } }
@@ -25,7 +25,9 @@
   }
   function heard(e) {
     var j, u = win(); try { j = JSON.parse(e.data); } catch (x) { return; } if (!u || !Array.isArray(j.l)) return;
-    if (j.s) for (var k in j.s) if (/^[a-z0-9]{6,12}$/.test(k) && /^p(1-\d+|2-\d+|3x?)$/.test(j.s[k].s)) { names[k] = 1; art(k, j.s[k]); }
+    if (j.s) for (var k in j.s) if (/^[a-z0-9]{6,12}$/.test(k) && /^p(1-\d+|2-\d+|3x?)$/.test(j.s[k].s)) { names[k] = j.s[k]; last[k] = Date.now(); art(k, j.s[k]); }
+    /* City が覚えておく絵は 40 人分まで。しばらく離れていて戻った人には、もう一度渡す */
+    j.l.forEach(function (x) { if (names[x.k] && Date.now() - (last[x.k] || 0) > 6000) art(x.k, names[x.k]); last[x.k] = Date.now(); });
     near = j.l.length; try { u.hubPeers(JSON.stringify({ l: j.l })); } catch (x) { console.warn('PEERS_FAILED'); } wave();
   }
   function push() { if (!ws || ws.readyState !== 1) return; var v = pose(); if (!v || v === sent) return; try { var p = JSON.parse(v); ws.send(JSON.stringify({ p: p.p, r: p.r, m: p.m })); sent = v; } catch (e) { } }
@@ -63,7 +65,7 @@
   }
   window.SPCityPeers = {
     attach: function (f) { frame = f; off = false; asked = false; clearInterval(timer); timer = setInterval(tick, 1000); },
-    detach: function () { clearInterval(timer); shut(); frame = null; me = null; names = {}; if (tip) { tip.remove(); tip = null; } },
+    detach: function () { clearInterval(timer); shut(); frame = null; me = null; names = {}; last = {}; if (tip) { tip.remove(); tip = null; } },
     on: function () { return !!(me && me.on); }, form: form, near: function () { return near; }
   };
   document.addEventListener('visibilitychange', function () { if (document.hidden) shut(); });
