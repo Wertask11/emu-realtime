@@ -345,15 +345,20 @@ body:has(#city-panel:not([hidden])) .city-log{display:none}
 @media (max-width:700px),(pointer:coarse) and (max-height:520px){.cs-pill.lg-bar{top:140px;bottom:auto;left:8px;transform:none;max-width:calc(100vw - 70px);white-space:normal;text-align:left}}   /* スマホ: 動かす丸と重ねない */
 
 /* 2026-12-30: アバター（city-peers.js） */
-.cp-wave,.cp-ask{pointer-events:auto}
-.cp-wave{position:fixed;right:14px;top:42%;z-index:31;width:56px;height:56px;border:2px solid #2f2418;border-radius:50%;background:#FBF5E9;font-size:28px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}.cp-wave[hidden]{display:none}
-.cp-wave.is-on{animation:cpwave .7s}@keyframes cpwave{25%{transform:rotate(-18deg)}50%{transform:rotate(16deg)}75%{transform:rotate(-10deg)}}
-@media (prefers-reduced-motion:reduce){.cp-wave.is-on{animation:none}}
+.cp-dock,.cp-ask{pointer-events:auto}
+.cp-dock{position:fixed;right:12px;top:40%;z-index:31;display:grid;gap:8px}.cp-dock[hidden],.cp-dock [hidden]{display:none}
+.cp-me,.cp-act{width:56px;height:56px;padding:0;border:2px solid #2f2418;border-radius:50%;background:#FBF5E9;font-size:28px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);overflow:hidden;position:relative}
+.cp-me i{position:absolute;left:0;top:-2px;width:52px;height:65px;background:0 0/auto 65px no-repeat}.cp-me.is-off i{opacity:.35;filter:grayscale(1)}.cp-me.is-off::after{content:"";position:absolute;left:4px;right:4px;top:50%;height:4px;background:#A8441F;transform:rotate(-45deg)}
+.cp-tray{position:absolute;right:66px;top:0;display:grid;grid-template-columns:repeat(4,60px);gap:4px;padding:8px;border:2px solid #2f2418;border-radius:16px;background:#FBF5E9;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.cp-tray button{display:grid;justify-items:center;align-content:center;gap:2px;height:60px;padding:0;border:0;border-radius:12px;background:none;color:#2f2418;cursor:pointer}.cp-tray button:hover{background:#fde7c8}.cp-tray span{font-size:28px;line-height:1.1}.cp-tray small{font:600 .66rem/1.2 system-ui,sans-serif;white-space:nowrap}
+.cp-float{position:absolute;right:4px;top:64px;font-size:40px;line-height:1;pointer-events:none;animation:cpfloat 1.4s ease-out both}@keyframes cpfloat{0%{transform:translate(-60px,20px) scale(.6);opacity:0}20%{opacity:1;transform:translate(-70px,0) scale(1.2)}100%{transform:translate(-80px,-110px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.cp-float{animation-duration:.01s;animation-delay:1.2s;opacity:1;transform:translateX(-70px)}}
 .cp-ask{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:32;width:min(320px,calc(100vw - 32px));padding:12px 14px;border:2px solid #2f2418;border-radius:14px;background:#FBF5E9;color:#2f2418;font:600 .9rem/1.6 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3)}.cp-ask p{text-wrap:balance;margin:0 0 8px}
 .cp-ask button{min-height:44px;margin-right:8px;padding:6px 18px;border:1.5px solid #A8441F;border-radius:999px;background:#A8441F;color:#fff;font:inherit;cursor:pointer}.cp-ask button+button{background:#fff;color:#2f2418;border-color:#b89b6c}
 .cp-ask[hidden]{display:none}
 .cp-skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;margin-bottom:8px}
 .lg-top .cp-skins button{padding:4px;border-radius:12px;display:grid;justify-items:center;gap:2px;font-weight:600}.cp-skins i{display:block;width:72px;height:90px;background:0 0/auto 90px no-repeat}
 .cp-skins small{font-size:.68rem;line-height:1.2}.cp-skins button[aria-pressed=true]{border-color:#A8441F;border-width:3px;background:#fde7c8}
-body.w-talk .cp-wave,#cityEmuView:not([hidden])~.cp-wave{display:none}
-.cp-wave:focus-visible,.cp-ask button:focus-visible{outline:3px solid #1F5FBF;outline-offset:2px}
+body.w-talk .cp-dock,#cityEmuView:not([hidden])~.cp-dock,body:has(#city-panel:not([hidden])) .cp-dock,body:has(#cityMenu.open) .cp-dock{display:none}
+@media (max-width:700px){body:has(.city-log.open) .cp-dock{display:none}}   /* スマホの縦では、ログの窓に半分かくれるため */
+.cp-dock button:focus-visible,.cp-ask button:focus-visible{outline:3px solid #1F5FBF;outline-offset:2px}

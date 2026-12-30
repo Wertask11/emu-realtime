@@ -2,11 +2,13 @@
 const {createHash,randomBytes}=require('node:crypto');
 /* City のアバター（2026-12-30 創業者「公式パスをアバターにしよう」「1・2・3の順に」の 3）。
    - 環境変数 SCHOOLPARK_CITY_AVATARS=on のときだけ動く。消せば、その場で誰も見えなくなる（City はそのまま）。
-   - 姿は公式パスの絵。第二弾は、つないであるウォレットに持っている番号だけ（サーバーが Polygon で確かめる）。第一弾・第三弾はどれを持っているかをサーバーが知らないので、本人が選ぶ。
+   - 姿は公式パスの絵。第二弾は、つないであるウォレットに持っている番号だけ（サーバーが Polygon で確かめる）。第一弾・第三弾は HEXA が預かっていてチェーンで読めないので、運営が /pass-orders で登録した姿だけ（2026-12-31 創業者「持ってないのにこの姿になれるやん」）。
+     どれも無い人・選んでいない人は、住民の姿（p0）。入ったときから見える。
    - 位置は、近くの人の画面に出すためだけに使う。このサーバーのメモリに最後の 1 つだけを持ち、データベースにも記録にも書かない。離れたら消える。
    - 「隠す」を選んだ人の位置は、だれにも送らない。相手に渡すのは、その場かぎりの番号・表示名・姿・位置だけ。
    - つなぐには、City に入れる人だけが受け取る 1 回だけの券（30 秒）が要る。10 分ごとに切って、公式パスを確かめ直す。 */
-const DOC='phase02_city_avatar', FIRST=Array.from({length:12},(_,i)=>'p1-'+(i+1)), SECOND=n=>'p2-'+n, THIRD=['p3','p3x'], EMOTES=['wave','jump','nod'];
+const DOC='phase02_city_avatar', FIRST=Array.from({length:12},(_,i)=>'p1-'+(i+1)), SECOND=n=>'p2-'+n, THIRD=['p3','p3x'], PLAIN='p0', FIGURES='phase02_pass_figures',
+  EMOTES=['wave','jump','nod','clap','laugh','love','good','party','wow','bow'];
 const NEAR=60, MOST=20, LIMIT=80, TTL=10*60000;
 const bad=(m,s=400)=>Object.assign(Error(m),{status:s}), tag=spid=>createHash('sha256').update('city-avatar:'+spid).digest('base64url').slice(0,22);
 let conf={on:false,holding:null,url:'',origin:''};
@@ -21,10 +23,21 @@ async function seconds(who) {   // 持っている第二弾の番号。読めな
     const out=[...ids].sort((a,b)=>a-b); if(held.size>2000) held.clear(); held.set(me,{ids:out,at:Date.now(),until:Date.now()+5*60000}); return out;
   } catch { return null; }
 }
+/* 運営が登録した、第一弾・第三弾の姿。記録はウォレットごと。サーバーだけが読み書きする */
+const low=a=>String(a||'').toLowerCase();
+async function figuresOf(db,who) {
+  const list=[...new Set((who.addresses||[]).map(low).filter(a=>/^0x[0-9a-f]{40}$/.test(a)))].slice(0,10), out=new Set();
+  for(const d of await Promise.all(list.map(a=>db.collection(FIGURES).doc(a).get()))) for(const s of (d.data()||{}).skins||[]) if(FIRST.includes(s)||THIRD.includes(s)) out.add(s);
+  return [...FIRST,...THIRD].filter(s=>out.has(s));
+}
+async function setFigures(db,address,skins,by) {
+  const a=low(address); if(!/^0x[0-9a-f]{40}$/.test(a)||!Array.isArray(skins)||skins.length>14||skins.some(s=>!FIRST.includes(s)&&!THIRD.includes(s))) throw bad('invalid_request');
+  await db.collection(FIGURES).doc(a).set({skins:[...new Set(skins)],by:String(by||''),atMs:Date.now()});
+}
 async function avatar(db,who,b) {
   if(!conf.on) return {on:false};
-  const ref=db.collection(DOC).doc(tag(who.spid)), ids=await seconds(who); let v=(await ref.get()).data()||{};
-  const mine=(ids||[]).map(SECOND), can=[...mine,...FIRST,...THIRD];
+  const ref=db.collection(DOC).doc(tag(who.spid)), [ids,given]=await Promise.all([seconds(who),figuresOf(db,who)]); let v=(await ref.get()).data()||{};
+  const mine=(ids||[]).map(SECOND), can=[...mine,...given,PLAIN];
   if(b&&(b.skin!==undefined||b.hide!==undefined)) {
     if(b.skin!==undefined&&!can.includes(b.skin)) throw bad('bad_skin');
     if(b.hide!==undefined&&typeof b.hide!=='boolean') throw bad('bad_skin');
@@ -34,9 +47,9 @@ async function avatar(db,who,b) {
     await ref.set(v); hiding.set(tag(who.spid),v.hide);
   }
   // 手放した第二弾の姿は使えない。確かめられないときは、1 時間以内に持っていると確かめた姿だけをそのまま使い、それ以外は確かめられるまで出さない
-  let skin=v.skin||'', wait=false; if(sure.size>5000) sure.clear();
-  if(skin.startsWith('p2-')) { const k=tag(who.spid)+skin; if(ids) { if(mine.includes(skin)) sure.set(k,held.get(tag(who.spid))?.at||0); else { sure.delete(k); skin=''; } } else if(!(sure.get(k)>Date.now()-3600000)) { skin=''; wait=true; } } if(!skin&&mine.length) skin=mine[0];
-  const out={on:true,skin,hide:hiding.has(tag(who.spid))?hiding.get(tag(who.spid)):!!v.hide,skins:can,...(wait?{wait}:{})};
+  let skin=v.skin||'', wait=false; if(/^p[13]/.test(skin)&&!given.includes(skin)) skin=''; if(sure.size>5000) sure.clear();
+  if(skin.startsWith('p2-')) { const k=tag(who.spid)+skin; if(ids) { if(mine.includes(skin)) sure.set(k,held.get(tag(who.spid))?.at||0); else { sure.delete(k); skin=''; } } else if(!(sure.get(k)>Date.now()-3600000)) { skin=''; wait=true; } } if(!skin) skin=wait?PLAIN:mine[0]||given[0]||PLAIN;
+  const out={on:true,skin,hide:hiding.has(tag(who.spid))?hiding.get(tag(who.spid)):!!v.hide,skins:can,...(wait?{wait}:{}),...(v.at?{}:{first:true})};
   for(const p of people.values()) if(p.tag===tag(who.spid)) { if(p.skin!==skin) { p.skin=skin; p.look=key(); } p.hide=out.hide; }
   if(b&&b.join===true) {
     for(const [t,x] of tickets) if(x.until<Date.now()) tickets.delete(t);
@@ -96,4 +109,4 @@ function join(ws) {
     if(EMOTES.includes(m.e)&&now-p.last>1000) { p.last=now; p.e=m.e; p.c=(p.c+1)%1000; }
   });
 }
-module.exports={configure,avatar,attach,FIRST,THIRD,_people:people,_forget:()=>held.clear(),_conf:()=>conf};
+module.exports={configure,avatar,attach,setFigures,FIRST,THIRD,FIGURES,_people:people,_forget:()=>held.clear(),_conf:()=>conf};

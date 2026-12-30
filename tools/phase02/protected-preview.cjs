@@ -516,7 +516,7 @@ function createProtectedHandler(deps) {
       if (req.method === 'POST') {
         if (req.headers.origin !== (deps.publicOrigin || `https://${req.headers.host}`)) return json(res, 403, { error: 'wrong_origin' });
         let b = {}; try { b = await readBody(req, 1024); } catch { }
-        const k = ['release', 'restore'].find(x => /^0x[0-9a-fA-F]{40}$/.test(b[x] || '')); if (!k) return json(res, 400, { error: 'invalid_request' });
+        const adr = v => /^0x[0-9a-fA-F]{40}$/.test(v || ''), k = b.figures && adr(b.figures.address) && Array.isArray(b.figures.skins) ? 'figures' : ['release', 'restore'].find(x => adr(b[x])); if (!k) return json(res, 400, { error: 'invalid_request' });
         ask[k] = b[k]; ask.by = session.passportId;
       }
       try { return json(res, 200, await deps.staging.city('pass-holders', ask)); }
@@ -807,7 +807,7 @@ const PASS_ORDERS_PAGE = `<!doctype html><html lang="ja"><meta charset="utf-8"><
 <p id="say" role="status">読んでいます…</p>
 <div id="list" class="stack"></div>
 <div class="row"><button class="btn" id="again" type="button">届いたか確かめる</button></div>
-<details id="holders" class="card white stack"><summary>公式パスをいま持っている人</summary><p class="small">City に入れるのは、いま持っている人だけです。第二弾は Polygon で確かめて、手放した人を自動で外します。HEXA のパスは自動で確かめられないので、手放した人をここで外してください。</p><p id="hsay" role="status"></p><div id="hlist" class="stack"></div></details>
+<details id="holders" class="card white stack"><summary>公式パスをいま持っている人</summary><p class="small">City に入れるのは、いま持っている人だけです。第二弾は Polygon で確かめて、手放した人を自動で外します。HEXA のパスは自動で確かめられないので、手放した人をここで外してください。第一弾・第三弾の姿は、ここで登録した人だけが City で使えます。</p><p id="hsay" role="status"></p><div id="hlist" class="stack"></div></details>
 <script src="/pass-orders.js"></script></main></html>`;
 
 function homePage(url) {

@@ -87,7 +87,11 @@ function passHolders(db, { identity, now = Date.now } = {}) {
     for (const d of (await list.get()).docs) { const k = low(d.id), r = rows.get(k) || { address: k, pass2: false }; if (isPass2(d)) r.pass2 = true; rows.set(k, r); }
     const second = (await book.where('active', '==', true).get()).docs.map(d => d.data());
     const old = (await past.get()).docs.map(d => d.data()).filter(r => r.active);
-    return { ledger: [...rows.values()].filter(r => !r.pass2).map(r => r.address).sort(), second: second.map(r => ({ address: r.wallet, items: r.items })), released: old.map(r => ({ address: r.address, atMs: r.atMs })) };
+    const ledger = [...rows.values()].filter(r => !r.pass2).map(r => r.address).sort(), figures = {}, names = {};
+    for (const d of (await db.collection('phase02_pass_figures').get()).docs) figures[low(d.id)] = (d.data() || {}).skins || [];   // City で使える第一弾・第三弾の姿（運営が登録）
+    // だれのウォレットかがわかるように、Emu の表示名を添える（運営の画面だけ）
+    await Promise.all(ledger.flatMap(a => ['walletAddress', 'chesAddress'].map(async f => { const d = (await db.collection('ches_accounts').where(f, '==', a).limit(1).get()).docs[0], n = d && String((d.data() || {}).displayName || '').slice(0, 30); if (n) names[a] = names[a] || n; })));
+    return { ledger, names, figures: Object.fromEntries(ledger.filter(a => figures[a]?.length).map(a => [a, figures[a]])), second: second.map(r => ({ address: r.wallet, items: r.items })), released: old.map(r => ({ address: r.address, atMs: r.atMs })) };
   }
   // 手放した人を外す。元の記録は phase02_pass_released に残し、取り違えたら戻せる
   async function release(address, by) {
@@ -98,6 +102,7 @@ function passHolders(db, { identity, now = Date.now } = {}) {
       const cur = await Promise.all(docs.map(d => tx.get(list.doc(d.id))));
       tx.set(past.doc(a), { address: a, active: true, by: String(by || ''), atMs: now(), records: cur.filter(c => c.exists).map(c => ({ id: c.id, data: c.data() })) });
       cur.forEach(c => { if (c.exists) tx.delete(list.doc(c.id)); });
+      tx.delete(db.collection('phase02_pass_figures').doc(a));   // 手放した人は、その姿も使えない
     });
   }
   async function restore(address) {

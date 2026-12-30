@@ -27,7 +27,9 @@ test('a record the operator made is never touched by the automatic check', async
 });
 test('operator removes a past holder, both spellings, and can put it back', async () => {
   const { db, h, row } = make(), U = '0x' + 'CC'.repeat(20); await db.collection('paid_users').doc(H).set({ a: 1 }); await db.collection('paid_users').doc(U).set({ a: 2 });
+  await db.collection('phase02_pass_figures').doc(H).set({ skins: ['p1-1'] }); await db.collection('phase02_pass_figures').doc(W).set({ skins: ['p3'] }); assert.deepEqual((await h.all()).figures, { [H]: ['p1-1'] });
   assert.deepEqual((await h.all()).ledger, [H]); await h.release(H, 'SP-O'); assert.equal(await row(H), false); assert.equal(await row(U), false);
+  assert.equal((await db.collection('phase02_pass_figures').doc(H).get()).exists, false);   // 手放した人は姿も消える
   await h.restore(H); assert.deepEqual((await db.collection('paid_users').doc(U).get()).data(), { a: 2 }); await assert.rejects(h.release(W), /holder_not_found/);
 });
 test('existing Emu reads the list only; City asks Polygon; the sweep takes a moved pass off and clears what was remembered', async () => {

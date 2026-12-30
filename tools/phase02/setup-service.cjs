@@ -34,8 +34,11 @@ function createSetup({auth, db, identity, requests,chain,readBalances,trial,proo
   if (byHand) setInterval(()=>byHand.sweep().catch(()=>{}),60000).unref();
   // 公式パスを「いま持っている人」の一覧: 第二弾は Polygon で確かめ、手放した人は外す
   if (sale?.holding) { passHolders.useReader(db,sale.holding); const look=()=>holders.sweep().catch(()=>{}); setTimeout(look,5000).unref(); setInterval(look,300000).unref(); }
-  async function passHoldersPage({release,restore,by}) {
-    if (release) await holders.release(release,by); else if (restore) await holders.restore(restore);
+  async function passHoldersPage({release,restore,figures,by}) {
+    if (figures) {   // 第一弾・第三弾の姿。運営が登録した人（HEXA の分）だけ
+      if (!(await holders.all()).ledger.includes(String(figures.address).toLowerCase())) throw fault(404,'holder_not_found');
+      await require('./city-peers.cjs').setFigures(db,figures.address,figures.skins,by);
+    } else if (release) await holders.release(release,by); else if (restore) await holders.restore(restore);
     return holders.all();
   }
   // スマホ用の確認サイトだけ: 運営役がいないので、支払いから 20 秒たった注文を、テスト用の網で送ったことにする（testSend は本番の形には無い）
