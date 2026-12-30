@@ -51,9 +51,9 @@ function createSetup({auth, db, identity, requests,chain,readBalances,trial,proo
     }
     return {orders:rows,test:!!sale.testNetwork,contract:sale.info().pass,stock:await sale.stock()};
   }
-  async function establish(req,res,uid,spid,key=null,via=null) {
+  async function establish(req,res,uid,spid,key=null,via=null,issued=null) {   // issued: 前からの会員は、もとのログインの時刻を引き継ぐ
     const id=random(), now=Date.now();
-    await state.create('session',id,{uid,spid,key,via,issued:now,expires:now+STAY*1000});
+    await state.create('session',id,{uid,spid,key,via,issued:issued===null?now:issued,expires:now+STAY*1000});
     await state.remove('session',cookie(req,'sp_session'));
     res.setHeader('Set-Cookie', [setCookie('sp_session',id,STAY),setCookie('sp_challenge','',0)]);
   }
@@ -190,6 +190,14 @@ function createSetup({auth, db, identity, requests,chain,readBalances,trial,proo
       return {ok:true};
     }
     if(p.kind!=='proof-enter') throw fault(403,'invalid_proof');
+    // 前からの会員が、City 側でログイン中の本人のまま進む（/api/phase02/member/passport の券だけ）。新しいパスポートは作らない
+    if(proof.self===true) {
+      const record=owner?await identity.readIdentity(owner):null, issued=Number(proof.issued);
+      if(proof.member!==true || !owner || owner!==proof.spid || record?.status!=='active' || record.duplicateReview || (await auth.getUser(proof.uid)).disabled ||
+        !Number.isFinite(issued) || issued>Date.now()) throw fault(403,'identity_changed');
+      await establish(req,res,proof.uid,owner,null,null,issued);
+      return {ok:true};
+    }
     // ウォレット: 署名でつないだ人のパスポートへ（本人がつないだ記録 wallet-finish だけを見る）
     if(!owner&&proof.provider==='wallet') owner=await viaOwner(proof.uid);
     if(!owner) throw fault(403,'EXISTING_PASSPORT_REQUIRED');
@@ -314,7 +322,7 @@ function createSetup({auth, db, identity, requests,chain,readBalances,trial,proo
         const stock=await sale.stock(), shop=await shopLeft(s.spid), held=[...new Set([...await stable.held(),...shop.held])].filter(id=>stock[id]&&!shop.sold.includes(id)); for(const id of [...held,...shop.sold]) if(id in stock) stock[id]=0;   // すてぶるペイの振込待ちで取り置き中の子
         return {...sale.info(),wallet:mine,stock,held,stable:stable.ready,stableOrder:await stable.open(s.spid),...(byHand?{cardOrder:await byHand.mine(s.spid)}:{})};
       }
-      if(route==='stable-start'&&live?.saleOpen&&!live.saleOpen()) throw fault(409,'SALE_NOT_OPEN');   // 売り始める時刻の前
+      if(route==='stable-start'&&live?.saleOpen&&!live.saleOpen(s.spid)) throw fault(409,'SALE_NOT_OPEN');   // 売り始める時刻の前
       if(route==='stable-status') return {order:await stable.mine(s.spid,body.orderId)};
       if(!mine) throw fault(409,'inner_wallet_required');
       if(route==='stable-start') return {order:await stable.start({spid:s.spid,uid:s.uid,wallet:mine,item:Number(body.item)})};
@@ -389,7 +397,7 @@ function createSetup({auth, db, identity, requests,chain,readBalances,trial,proo
     await session(req);
     const saved=await db.collection('phase02_preferences').doc(s.spid).get(), linked=a=>wallet.addresses.includes(a)?a:null;
     const paymentSource=linked(saved.get('paymentSource'));
-    return {paymentSource,innerWallet:linked(saved.get('innerWallet')),trial:trial?await trial.state(s.uid,s.spid,paymentSource):null,assets,displayName:account.get('displayName')||null,avatar:pictureOf(account),adventure:adventure.exists?{done:adventure.get('done')===true}:null,schoolParkId:s.spid,methods:(record.links||[]).filter(l=>l.kind==='fb').map(l=>l.provider),joinedAt:record.createdAt,wallet,keys:list.docs.map(d=>({id:d.data().id,createdAt:d.data().createdAt})),
+    return {paymentSource,innerWallet:linked(saved.get('innerWallet')),trial:trial?await trial.state(s.uid,s.spid,paymentSource):null,assets,member:!/^passkey:/.test(s.uid),displayName:account.get('displayName')||null,avatar:pictureOf(account),adventure:adventure.exists?{done:adventure.get('done')===true}:null,schoolParkId:s.spid,methods:(record.links||[]).filter(l=>l.kind==='fb').map(l=>l.provider),joinedAt:record.createdAt,wallet,keys:list.docs.map(d=>({id:d.data().id,createdAt:d.data().createdAt})),
       requests:await requests.read(s.spid),pass:valid(pass)?pass.status:'unknown',kyc:valid(kyc)?kyc.status:'unknown',pay:'unconnected',balance:null,activities:null,credit:null};
   }
   async function http(req,res) {

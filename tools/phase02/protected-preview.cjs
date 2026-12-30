@@ -326,7 +326,7 @@ function createProtectedHandler(deps) {
     if (url === '/api/phase02/build') return json(res, 200, { commit: runningCommit, sourceSha256: runningSource, unityBuild: deps.integrationBuild?.id, unityManifestSha256: deps.integrationBuild?.manifestSha256 });
     if (url === '/api/phase02/auth-config' || url === '/api/phase02/line/start') deps.wakeLine?.();
     if (url === '/api/phase02/auth-config') return json(res, 200, {
-      wallet: Boolean(deps.readExisting), line: Boolean(deps.readExisting && deps.lineReady), googleLink: Boolean(deps.googleLink), sale: Boolean(deps.sale), ...(deps.saleIn > 0 ? { saleIn: deps.saleIn } : {}),
+      wallet: Boolean(deps.readExisting), line: Boolean(deps.readExisting && deps.lineReady), googleLink: Boolean(deps.googleLink), sale: Boolean(deps.sale) || Boolean(await deps.saleTo?.(req, sessionFrom(req)?.passportId)), ...(deps.saleIn > 0 ? { saleIn: deps.saleIn } : {}),
       missing: [...(deps.readExisting ? [] : ['GOOGLE_APPLICATION_CREDENTIALS (or FIREBASE_SERVICE_ACCOUNT)']), ...(deps.missingLine || [])]
     });
     if (url === '/webauthn.js' && req.method === 'GET') {
@@ -601,10 +601,26 @@ function createProtectedHandler(deps) {
         admission: pass ? pass.status : 'unknown',
         walletAddresses: session.addresses.filter(a => a && a !== session.chesAddress),
         providers: session.providers || [],
+        ...(deps.passportWallet ? await deps.passportWallet(session.uid, session.passportId, session.addresses).catch(() => ({})) : {}),
         permanent: false,
         embeddedAddress: embedded?.address || null,
         embeddedStore: embedded?.address ? 'crossmint-staging' : null
       });
+    }
+    /* 前からの会員が、同じ SchoolPark ID のまま、第二弾の購入とパスポートのウォレットへ進むための 1 回だけの券（2026-12-30）。
+       人はセッションからだけ決める。使えるのは、受け取りを始めた同じブラウザ（bind）だけ。ログインから 30 分を過ぎた人には、ウォレットを足すときにもう一度ログインを求める（issued） */
+    if (url === '/api/phase02/member/passport' && req.method === 'POST') {
+      const session = sessionFrom(req);
+      if (!session) return json(res, 401, { error: 'login_required' });
+      if (!deps.live || session.staging || !deps.readExisting || !deps.staging?.prove) return json(res, 503, { error: 'STAGING_UNAVAILABLE' });
+      let body; try { body = await readBody(req, 1024); } catch { return json(res, 400, { error: 'bad_request' }); }
+      if (typeof body?.bind !== 'string' || !/^[0-9a-f]{64}$/.test(body.bind)) return json(res, 400, { error: 'bad_request' });
+      try {
+        const account = await deps.readExisting(session.uid);
+        if (account.passportId !== session.passportId || sessionFrom(req) !== session) throw Error('IDENTITY_REVIEW_REQUIRED');
+        const at = Number(session.authTime) || 0, now = Date.now();
+        return json(res, 200, { proof: await deps.staging.prove({ uid: session.uid, provider: 'member', bind: body.bind, member: true, self: true, spid: session.passportId, issued: at <= now && now - at < 1800000 ? now : Math.min(at, now) }) });
+      } catch (error) { note('member/passport', error); return json(res, 503, { error: 'IDENTITY_UNAVAILABLE' }); }
     }
     // The existing Emu screens on the test database (emu-test/gateway.cjs). The browser names a screen, never a person.
     if (url === '/api/phase02/emu/open' && req.method === 'POST') {

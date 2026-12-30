@@ -152,7 +152,17 @@
     var r = after0(c, app), s = c.id + '/' + c.st;
     stableBack();
     if (s === '06/checking' && L.query('billing') === 'stable') { L.go(async function () { await L.back(); T.next = await stableLook(); }, function () { return T.next; }, function (x) { return x.message === 'STABLE_ENDED' ? '06/failed' : '06/pay'; }); return r; }
+    /* 前からの会員: 選ぶ画面に来たら、同じ ID のまま購入の受け口へ進む（買えるのは販売が始まってから） */
+    if (LIVE && R.who === 'member' && R.cfg && R.cfg.sale && (s === '04/p2' || s === '06/select' || s === '06/pay')) {
+      var bid = R.run; L.buyer().then(function (ok) { if (ok && bid === R.run && screen() === s) SP.walkReplace(s === '06/pay' ? '06/select' : s); }, function (e) {
+        var pay = document.getElementById('p2pay'); if (bid !== R.run || screen() !== s || !pay) return; pay.outerHTML = '<p class="small" role="alert">' + L.say(e) + '</p>' + SP.btn('もう一度確かめる', '06/select', 'primary block'); });
+      return r;
+    }
     if (R.who !== 'new' || LIVE && !(R.cfg && R.cfg.sale)) return r;
+    if (LIVE && s === '06/select' && R.me && !R.me.innerWallet) {   // 届け先が無いまま支払いへ進ませない
+      var np = document.getElementById('p2pay'); if (np) np.outerHTML = '<div class="card cream stack-sm" id="p2wal"><b>先に、受け取り先のウォレットをつくります</b><p class="small">公式パスは、あなたの SchoolParkパスポートの中のウォレットに届きます。この端末の指紋・顔・画面ロックでつくれます。つくったら、この画面に戻ってお支払いに進めます。</p><button type="button" class="btn primary block" data-bk="open:4">ウォレットをつくる</button></div>';
+      document.querySelectorAll('.addr').forEach(function (a) { a.textContent = 'まだつくっていません'; });
+    }
     if (s === '06/select') SP.pp.jpyc = Math.max(SP.pp.jpyc, 2000);
     if (s === '04/p2' || s === '06/select') api('sale-info').then(function (v) {   // 売れた子は、一覧の時点で選べないようにする（テスト用の網の在庫）
       J.info = v; if (document.body.getAttribute('data-screen') !== s) return;

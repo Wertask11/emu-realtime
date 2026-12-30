@@ -44,7 +44,9 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
   const stablePay = require('./stable-pay.cjs'), pass2 = require('../../backend/phase02/confirmed-pass-registry.json').assets.filter(a => /^second-/.test(a.id));
   const sale = env.SCHOOLPARK_PASS2_SALE === 'hand' ? saleFor({ ethers, provider, assets: pass2 }) : null;
   /* 第二弾を売ってよい時刻か（注文のたびに見るので、再起動は要らない）。SCHOOLPARK_ENTRY_FROM が無い・読めないときは売らない（/ の切り替えの「無ければすぐ」とは違う） */
-  const now = emulator && createLive.testNow || Date.now, saleFrom = require('../../frontend/entry-rules.cjs').when(env.SCHOOLPARK_ENTRY_FROM), saleOpen = () => Boolean(sale) && Number.isFinite(saleFrom) && now() >= saleFrom;
+  const now = emulator && createLive.testNow || Date.now, saleFrom = require('../../frontend/entry-rules.cjs').when(env.SCHOOLPARK_ENTRY_FROM), saleOpen = spid => Boolean(sale) && Number.isFinite(saleFrom) && (now() >= saleFrom || early.has(spid || buyer.getStore() || ''));
+  /* 公開の前に、運営が自分で買って確かめるための人（2026-12-30 創業者「公式パスを買えるか、今日確認する」）。SCHOOLPARK_PASS2_EARLY に SchoolPark ID を入れた人だけ。入れなければ誰もいない。本物のお支払いになる */
+  const early = new Set(String(env.SCHOOLPARK_PASS2_EARLY || '').split(/[\s,]+/).filter(v => /^SP-[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/.test(v))), buyer = new (require('node:async_hooks').AsyncLocalStorage)();
   if (sale && !Number.isFinite(saleFrom)) console.error('SCHOOLPARK_ENTRY_FROM が無いか読めないので、第二弾は売りません。2027-01-01T14:12:00+09:00 の形で入れてください');
   const setup = require('./setup-service.cjs').createSetup({ auth, db, identity, requests, chain, readBalances: member.readBalances, proofs, sale, live: { origin, saleOpen, stable: !sale ? null : emulator ? createLive.testStable || null : stablePay.liveClient(env) } });
   const shopRouter = shop ? shop(async (req, res, next) => {
@@ -70,16 +72,17 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
     if (s) {
       if (req.body?.productId !== undefined && typeof req.body.productId !== 'string') return send(res, 400, { error: 'bad_request' });
       if (!shopRouter) return send(res, 503, { error: 'shop_unavailable' });
-      if (s[1] === '/orders' && req.method === 'POST' && /pass2-no-/.test(String(req.body?.productId || '')) && !saleOpen()) return send(res, 409, { error: 'SALE_NOT_OPEN' });
+      const spid = early.size && now() < saleFrom ? await setup.session(req).then(v => v.spid, () => '') : '';
+      if (s[1] === '/orders' && req.method === 'POST' && /pass2-no-/.test(String(req.body?.productId || '')) && !saleOpen(spid)) return send(res, 409, { error: 'SALE_NOT_OPEN' });
       const item = s[1] === '/orders' && req.method === 'POST' && /^pass2-no-(\d{1,2})$/.exec(String(req.body?.productId || ''));
       if (item) { try { if (req.headers.origin !== origin) return send(res, 403, { error: 'wrong_origin' }); await setup.canBuy(req, Number(item[1])); } catch (e) { return send(res, e.status || 503, { error: e.status ? e.message : 'shop_unavailable' }); } }
       req.url = s[1]; res.setHeader('Cache-Control', 'no-store');
-      return shopRouter(req, res, () => { if (!res.headersSent) send(res, 404, { error: 'unknown_route' }); });
+      return buyer.run(spid, () => shopRouter(req, res, () => { if (!res.headersSent) send(res, 404, { error: 'unknown_route' }); }));
     }
     return send(res, 404, { error: 'unknown_route' });
   }
   Object.assign(staging, {
-    async prove(v) { const code = crypto.randomBytes(32).toString('base64url'); await store.create('entry-proof', code, { uid: v.uid, provider: v.provider, bind: v.bind, member: v.member === true, spid: v.spid || null, expires: Date.now() + 120000 }); return code; },
+    async prove(v) { const code = crypto.randomBytes(32).toString('base64url'); await store.create('entry-proof', code, { uid: v.uid, provider: v.provider, bind: v.bind, member: v.member === true, ...(v.self === true ? { self: true, issued: v.issued } : {}), spid: v.spid || null, expires: Date.now() + 120000 }); return code; },
     async city(op, data) { if (op === 'redeem') return setup.redeemCityTicket(data.ticket); if (op === 'pass') return setup.passOf(data.spid); if (op === 'pass-orders') return setup.passOrders('', data.delay); if (op === 'pass-holders') return setup.passHolders(data); throw Error('bad_city_op'); },
     async quest(spid, body, who, op, v) {
       try { return { state: await require('./city-actions.cjs').run(db, op, { ...who, spid }, body, { v: String(v || '').slice(0, 40) }) }; }
@@ -138,7 +141,15 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
 
   const tutorial = require('../../backend/phase02/tutorial').tutorialStore(db);
   const handler = createProtectedHandler({
-    ...member, readExisting: member.readExisting, firebaseConfig, publicOrigin: origin, entry: true, googleLink: true, staging, get sale() { return saleOpen(); }, get saleIn() { return sale && Number.isFinite(saleFrom) ? Math.max(0, saleFrom - now()) : null; }, emuTest: emu, get integrationBuild() { return integrationBuild(); },
+    /* パスポートの中のウォレット（住所だけ）と、鍵の無い住所（LINE・Google・パスキーの番号から計算しただけのもの。ここへ送ると取り出せない） */
+    async passportWallet(uid, spid, addresses) {
+      const low = a => String(a || '').toLowerCase(), own = (addresses || []).map(low), record = await identity.readIdentity(spid);
+      const inner = low((await db.collection('phase02_preferences').doc(spid).get()).get('innerWallet')), { deriveAddress } = require('../../backend/verified-platform');
+      const signed = new Set((record?.links || []).filter(l => l?.kind === 'wallet').map(l => low(l.subject)));
+      const keyless = (record?.links || []).filter(l => l?.kind === 'fb' && l.subject && !/^wallet:/.test(l.subject)).map(l => low(deriveAddress(l.subject))).filter(a => !signed.has(a));
+      return { innerWallet: inner && signed.has(inner) && !keyless.includes(inner) ? inner : null, keyless: own.filter(a => keyless.includes(a)) };
+    },
+    ...member, readExisting: member.readExisting, firebaseConfig, publicOrigin: origin, entry: true, googleLink: true, staging, get sale() { return saleOpen(); }, saleTo: async (req, spid) => early.size > 0 && (saleOpen(spid) || await setup.session(req).then(v => saleOpen(v.spid), () => false)), get saleIn() { return sale && Number.isFinite(saleFrom) ? Math.max(0, saleFrom - now()) : null; }, emuTest: emu, get integrationBuild() { return integrationBuild(); },
     library: null, ownerAddresses: ownerAddresses || OWNER_ADDRESSES,
     lineChannelId, lineRedirectUri, lineReady: Boolean(lineChannelId && lineRedirectUri && env.LINE_CHANNEL_SECRET),
     missingLine: lineRedirectUri ? [] : ['SCHOOLPARK_LINE_REDIRECT_URI'],
