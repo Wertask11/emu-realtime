@@ -35,11 +35,18 @@
   async function metamask(o, v, out) {
     var w = window.ethereum; if (w && w.providers) w = w.providers.filter(function (x) { return x.isMetaMask; })[0] || w; if (!w || !w.request) throw Error('このブラウザに MetaMask が見つかりません。MetaMask の入ったブラウザで開くか、OpenSea から送ってください。');
     if (!/^0x[0-9a-fA-F]{40}$/.test(o.to) || !/^0x[0-9a-fA-F]{40}$/.test(v.contract) || !(o.item > 0)) throw Error('送り先を確かめられません。もう一度開き直してください。');
-    out('MetaMask を確認してください…'); var from = (await w.request({ method: 'eth_requestAccounts' }))[0];
+    out('MetaMask を確認してください…'); var all = await w.request({ method: 'eth_requestAccounts' });
     if (await w.request({ method: 'eth_chainId' }) !== '0x89') await w.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x89' }] });
     if (await w.request({ method: 'eth_chainId' }) !== '0x89') throw Error('MetaMask のネットワークを Polygon に切り替えてください。');
-    var has = await w.request({ method: 'eth_call', params: [{ to: v.contract, data: '0x00fdd58e' + pad(from) + pad(o.item) }, 'latest'] });
-    if (!(BigInt(has) > 0n)) throw Error('つないだウォレット（' + from.slice(0, 6) + '…' + from.slice(-4) + '）に No.' + o.item + ' がありません。パスを持っているアカウントに MetaMask で切り替えて、もう一度押してください。');
+    // つないであるアカウントの中から、その番号を持っているものを使う。無ければ、MetaMask のアカウントを選ぶ画面を出す（2026-12-30）
+    async function holder(list) { for (var a of list) { if (BigInt(await w.request({ method: 'eth_call', params: [{ to: v.contract, data: '0x00fdd58e' + pad(a) + pad(o.item) }, 'latest'] })) > 0n) return a; } return null; }
+    var from = await holder(all);
+    if (!from) {
+      out('MetaMask で、公式パスを持っている運営のアカウントを選んでください…');
+      await w.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] });
+      all = await w.request({ method: 'eth_accounts' }); from = await holder(all);
+    }
+    if (!from) throw Error('つないだウォレット（' + all.map(function (a) { return a.slice(0, 6) + '…' + a.slice(-4); }).join('、') + '）に No.' + o.item + ' がありません。もう一度押して、パスを持っているアカウントを選んでください。');
     out('MetaMask で「確認」を押すと送ります。'); 
     var data = '0xf242432a' + pad(from) + pad(o.to) + pad(o.item) + pad(1) + pad(160) + pad(0);
     await w.request({ method: 'eth_sendTransaction', params: [{ from: from, to: v.contract, value: '0x0', data: data }] });
