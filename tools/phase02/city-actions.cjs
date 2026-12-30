@@ -1,8 +1,8 @@
 'use strict';
 /* City の中の機能（ログ・大階段・依頼・本と知恵）。確認用（3443 の試験用データベース）と本番の server.js が、同じこの 1 枚を使う。
    who は、呼ぶ側のサーバーが確かめた本人（spid・uid・addresses・name・owner）。ブラウザや Unity の申告は使わない。 */
-const world=require('./city-world.cjs'), stage=require('./city-stage.cjs'), books=require('./city-books.cjs');
-const OPS=['quest','feed','cheer','stage','stage-watch','books','book-try','tree-water'];
+const world=require('./city-world.cjs'), stage=require('./city-stage.cjs'), books=require('./city-books.cjs'), people=require('./city-people.cjs');
+const OPS=['quest','feed','cheer','stage','stage-watch','books','book-try','tree-water','note','meet'];
 // 朝・夜の依頼は日本時間で決める（本番のサーバーの時計は世界標準時）
 const japan=()=>{const h=new Date(Date.now()+9*3600000).getUTCHours();return {getHours:()=>h};};
 // 終えた依頼を、パスポートの「完走」の証明に残す。渡すのは server.js（旗が無いとき・確認用は null のまま）。何度呼んでも1件。
@@ -44,13 +44,15 @@ async function withWallets(db,who) {
 async function run(db,op,who,body,{mirror=null,v=''}={}) {
   who=await withWallets(db,who);
   if(op==='quest') return quest(db,who,body,mirror);
-  if(op==='feed') return world.feed(db,who);
+  if(op==='feed') { const here=people.here(who), [f,meet]=await Promise.all([world.feed(db,who),people.meeting(db,who)]); return {...f,here,meet,phrases:people.PHRASES}; }
+  if(op==='note') return people.note(db,who,body);
+  if(op==='meet') return people.setMeeting(db,who,body);
   if(op==='cheer') return world.cheer(db,who,body&&body.id);
   if(op==='stage') return body?stage.act(db,who,body):stage.view(db,who);
   if(op==='stage-watch') return stage.view(db,who,{watch:true});
   if(op==='books') return books.view(db,who,{mirror,v});
   if(op==='book-try') return books.tryIt(db,who,body,{mirror});
-  if(op==='tree-water') return books.water(db,who,body,{mirror});
+  if(op==='tree-water') { const r=await books.water(db,who,body,{mirror}); await people.logWater(db,who,r.watered).catch(()=>{}); return r; }
   throw Object.assign(Error('bad_action'),{status:400});
 }
 module.exports={run,OPS,hook};

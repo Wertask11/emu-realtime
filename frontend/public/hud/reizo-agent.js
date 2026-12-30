@@ -129,6 +129,8 @@
     request: function (q) { var r = route(q); if (r) { run(r[0], r[1]); return true; } return false; },
     people: people, context: context, chips: function (text) { return chips(find(text)); }, recommend: recommend, run: run,
     busy: function () { return !!job; },
+    /* 集まりの場所（city-log.js）へ移る。City にその場所が無いときは false */
+    goSpot: function (k) { var s = SPOTS.filter(function (x) { return x.k === k; })[0]; if (!U || !s || spotIndex(s) < 0) return false; U.go(spotIndex(s)); visited(k); return true; },
     goStage: function () { var s = SPOTS.filter(function (x) { return x.k === 'stage'; })[0]; if (U && spotIndex(s) >= 0) { U.go(spotIndex(s)); visited('stage'); } }
   };
 })();

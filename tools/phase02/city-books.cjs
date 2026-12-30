@@ -110,4 +110,4 @@ async function facts(db,who,{mirror=null}={}) {
     tried:Object.entries(w.tried||{}).map(([id,t])=>({id,k:t.k,line:t.line||'',at:Number(t.at)||0,book:by.get(id)||null})).filter(t=>t.book).sort((a,b)=>a.at-b.at),
     back:async()=>{const out=[];for(let i=0;i<mineIds.length&&i<600;i+=30)(await db.collection(TRIES).where('post','in',mineIds.slice(i,i+30)).get()).forEach(d=>{if(d.get('by')!==me)out.push({id:d.id,at:Number(d.get('at'))||0});});return out;}};
 }
-module.exports={view,tryIt,water,facts,createLibrary};
+module.exports={view,tryIt,water,facts,createLibrary,watch:feed,open};

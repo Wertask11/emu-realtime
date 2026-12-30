@@ -3,7 +3,7 @@ const {createHash}=require('node:crypto');
 // Test database (Firestore emulator) only. Two things for the City, decided by the server and never by the browser or Unity:
 //  1. Resident requests are proved from records of Emu for SchoolPark and the City made after the request was accepted (quest-rules PROOF).
 //  2. The City log (lower left): arrivals, Emu posts and finished requests, with reactions. No places are kept or shown.
-const LOG='phase02_city_log', CHEERS='phase02_city_cheers', ID=/^(?:in|quest|post)-[A-Za-z0-9_.:-]{1,160}$/;
+const LOG='phase02_city_log', CHEERS='phase02_city_cheers', ID=/^(?:in|quest|post|note|water)-[A-Za-z0-9_.:-]{1,160}$/;
 const tag=spid=>createHash('sha256').update('city-log:'+spid).digest('base64url').slice(0,22);   // ids never carry a SchoolPark ID
 const ms=v=>v&&typeof v.toMillis==='function'?v.toMillis():Number(v)||0;
 const mineOf=who=>[...new Set((who.addresses||[]).filter(a=>typeof a==='string'&&a).flatMap(a=>[a,a.toLowerCase()]))].slice(0,10);
@@ -107,16 +107,34 @@ async function logQuest(db,who,q) {
   await db.collection(LOG).doc(`quest-${tag(who.spid)}-${q.id}`).set({kind:'quest',spid:who.spid,name:who.name||null,resident:q.who.displayName,title:q.title,at});
 }
 
+/* 読み取りの節約（2026-12-30）: ログは 1 人 20 秒ごとに読みに来る。毎回データベースを読むと 1 人 1 時間で約 9000 件になり、数人いるだけで無料の枠（1 日 5 万件）を超える。
+   一覧は変わった分だけ読む形（onSnapshot）で全員が分け合い、拍手の数はこのサーバーが覚える（サーバーは 1 台。拍手はここでしか変わらない） */
+const shelves=new WeakMap(), came=new Set();
+function shelf(db) {
+  if(!shelves.has(db)) { const {watch,open}=require('./city-books.cjs'); shelves.set(db,{cheers:new Map(),
+    logs:watch(db.collection(LOG).orderBy('at','desc').limit(20),s=>s.docs),
+    posts:watch(db.collection('posts').orderBy('createdAt','desc').limit(20),s=>s.docs.filter(d=>open(d.data())).slice(0,10))}); }   // 公開していない知識・下書きの題名は出さない
+  return shelves.get(db);
+}
+// 書いたばかりの行が、一覧に届くまで少し待つ（長くても 1.5 秒。届かなくても続ける）
+async function settle(db,id,at) {
+  for(let i=0;i<30;i++) { if((await shelf(db).logs()).some(d=>d.id===id&&d.get('at')>=at)) return; await new Promise(r=>setTimeout(r,50)); }
+}
 async function feed(db,who) {
   const day=new Date(Date.now()+9*3600000).toISOString().slice(0,10).replace(/-/g,''), arrive=db.collection(LOG).doc(`in-${tag(who.spid)}-${day}`);
-  await db.runTransaction(async tx=>{ if(!(await tx.get(arrive)).exists) tx.set(arrive,{kind:'in',spid:who.spid,name:who.name||null,at:Date.now()}); });
-  const [logs,posts]=await Promise.all([db.collection(LOG).orderBy('at','desc').limit(20).get(),db.collection('posts').orderBy('createdAt','desc').limit(10).get()]);
+  if(!came.has(arrive.id)) {
+    await db.runTransaction(async tx=>{ if(!(await tx.get(arrive)).exists) tx.set(arrive,{kind:'in',spid:who.spid,name:who.name||null,at:Date.now()}); });
+    if(came.size>5000) came.clear(); came.add(arrive.id); await settle(db,arrive.id,0);
+  }
+  const s=shelf(db), [logs,posts]=await Promise.all([s.logs(),s.posts()]);
   const items=[];
-  logs.forEach(d=>{ const x=d.data(); items.push({id:d.id,kind:x.kind,mine:x.spid===who.spid,name:x.name||null,at:x.at,...(x.kind==='quest'?{resident:x.resident,title:x.title}:{})}); });
+  logs.forEach(d=>{ const x=d.data(); items.push({id:d.id,kind:x.kind,mine:x.spid===who.spid,name:x.name||null,at:x.at,...(x.kind==='quest'?{resident:x.resident,title:x.title}:x.kind==='note'?{text:x.text}:x.kind==='water'?{n:Number(x.n)||1}:{})}); });
   posts.forEach(d=>items.push({id:`post-${d.id}`,kind:'post',mine:own(who,d),name:d.get('displayName')||null,title:String(d.get('title')||'').slice(0,60),at:ms(d.get('createdAt'))}));
   items.sort((a,b)=>b.at-a.at); items.splice(20);
-  const cheers=items.length?await db.getAll(...items.map(i=>db.collection(CHEERS).doc(i.id))):[];
-  cheers.forEach((c,k)=>{ const by=c.exists?c.get('by')||[]:[]; items[k].cheers=by.length; items[k].cheered=by.includes(who.spid); });
+  const need=items.filter(i=>!s.cheers.has(i.id));
+  if(need.length) (await db.getAll(...need.map(i=>db.collection(CHEERS).doc(i.id)))).forEach((c,k)=>s.cheers.set(need[k].id,c.exists?c.get('by')||[]:[]));
+  if(s.cheers.size>500) for(const id of s.cheers.keys()) if(!items.some(i=>i.id===id)) s.cheers.delete(id);
+  items.forEach(i=>{ const by=s.cheers.get(i.id)||[]; i.cheers=by.length; i.cheered=by.includes(who.spid); });
   return {items};
 }
 
@@ -125,7 +143,7 @@ async function cheer(db,who,id) {
   const ref=db.collection(CHEERS).doc(id);
   return db.runTransaction(async tx=>{
     const by=((await tx.get(ref)).get?.('by'))||[], on=!by.includes(who.spid), next=on?[...by,who.spid].slice(-500):by.filter(s=>s!==who.spid);
-    tx.set(ref,{by:next}); return {id,cheers:next.length,cheered:on};
-  });
+    tx.set(ref,{by:next}); return {id,cheers:next.length,cheered:on,by:next};
+  }).then(({by,...v})=>{ shelf(db).cheers.set(id,by); return v; });
 }
-module.exports={proof,progress,logQuest,feed,cheer};
+module.exports={proof,progress,logQuest,feed,cheer,settle};
