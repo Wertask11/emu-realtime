@@ -18,7 +18,7 @@ async function seconds(who) {   // 持っている第二弾の番号。読めな
   try {
     const ids=new Set(), list=(who.addresses||[]).filter(a=>/^0x[0-9a-fA-F]{40}$/.test(a)).slice(0,10);
     for(const got of await Promise.all(list.map(a=>conf.holding(a)))) for(const id of got) ids.add(Number(id));
-    const out=[...ids].sort((a,b)=>a-b); if(held.size>2000) held.clear(); held.set(me,{ids:out,until:Date.now()+5*60000}); return out;
+    const out=[...ids].sort((a,b)=>a-b); if(held.size>2000) held.clear(); held.set(me,{ids:out,at:Date.now(),until:Date.now()+5*60000}); return out;
   } catch { return null; }
 }
 async function avatar(db,who,b) {
@@ -35,7 +35,7 @@ async function avatar(db,who,b) {
   }
   // 手放した第二弾の姿は使えない。確かめられないときは、1 時間以内に持っていると確かめた姿だけをそのまま使い、それ以外は確かめられるまで出さない
   let skin=v.skin||'', wait=false; if(sure.size>5000) sure.clear();
-  if(skin.startsWith('p2-')) { const k=tag(who.spid)+skin; if(ids) { if(mine.includes(skin)) sure.set(k,Date.now()); else { sure.delete(k); skin=''; } } else if(!(sure.get(k)>Date.now()-3600000)) { skin=''; wait=true; } } if(!skin&&mine.length) skin=mine[0];
+  if(skin.startsWith('p2-')) { const k=tag(who.spid)+skin; if(ids) { if(mine.includes(skin)) sure.set(k,held.get(tag(who.spid))?.at||0); else { sure.delete(k); skin=''; } } else if(!(sure.get(k)>Date.now()-3600000)) { skin=''; wait=true; } } if(!skin&&mine.length) skin=mine[0];
   const out={on:true,skin,hide:hiding.has(tag(who.spid))?hiding.get(tag(who.spid)):!!v.hide,skins:can,...(wait?{wait}:{})};
   for(const p of people.values()) if(p.tag===tag(who.spid)) { if(p.skin!==skin) { p.skin=skin; p.look=key(); } p.hide=out.hide; }
   if(b&&b.join===true) {

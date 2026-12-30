@@ -93,7 +93,7 @@ function makeFirestore(seed) {
   }
 
   /* 絞り込み。where を重ねられるようにする。 */
-  function makeQuery(name, conds) {
+  function makeQuery(name, conds, after) {
     const match = (data) => conds.every((c) => {
       const v = data ? data[c.field] : undefined;
       if (c.op === "==") return v === c.value;
@@ -108,13 +108,15 @@ function makeFirestore(seed) {
       throw new Error("fake-firestore: 知らない比べ方 " + c.op);
     });
     const run = (limit) => {
-      const all = docsOf(name, 0).docs.filter((d) => match(d.data()));
+      const every = docsOf(name, 0).docs, from = after ? every.findIndex((d) => d.id === after) + 1 : 0;
+      const all = every.slice(from).filter((d) => match(d.data()));
       const rows = limit ? all.slice(0, limit) : all;
       return { docs: rows, size: rows.length, empty: rows.length === 0,
         forEach: (fn) => rows.forEach(fn) };
     };
     return {
       where: (field, op, value) => makeQuery(name, conds.concat([{ field, op, value }])),
+      startAfter: (doc) => makeQuery(name, conds, doc.id),
       limit: (n) => ({ async get() { maybeFail(); return run(n); } }),
       /* 件数だけ数える。本物は索引から数えるので、
          何件あっても読み取りはごくわずかで済む。 */

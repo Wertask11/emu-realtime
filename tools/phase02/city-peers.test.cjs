@@ -23,6 +23,12 @@ test('前に選んだ第二弾は、1 時間以内に確かめたものだけ、
   const now=Date.now;Date.now=()=>now()+3700000;try{const j=await P.avatar(db,me,{});assert.equal(j.skin,'');assert.equal(j.wait,true);}finally{Date.now=now;}
   P._forget();P.configure({holding:async()=>[]});assert.equal((await P.avatar(db,me,{})).skin,'');   // 手放した
 });
+test('1 時間は、本当に Polygon に聞いた時刻から数える（覚えている答えを読み直しても延びない）',async()=>{
+  const me=who('hour',[W]),real=Date.now;let add=0;Date.now=()=>real()+add;try{
+    P._forget();P.configure({holding:async()=>['7']});await P.avatar(db,me,{skin:'p2-7'});add=4*60000;await P.avatar(db,me,{});
+    P.configure({holding:async()=>{throw Error('rpc');}});add=59*60000;assert.equal((await P.avatar(db,me,{})).skin,'p2-7');add=61*60000;assert.equal((await P.avatar(db,me,{})).skin,'');
+  }finally{Date.now=real;}
+});
 test('券を受け取ったあとに「隠す」を押したら、その券でつないでも見えない',async()=>{
   const a=await enter('see',[0,0,0],{skin:'p3'}),j=await P.avatar(db,who('shy'),{join:true,skin:'p3'});await P.avatar(db,who('shy'),{hide:true});
   const w=await open();w.send(JSON.stringify({t:j.ticket}));await wait(20);w.send('{"p":[1,0,0],"r":0}');await wait(1150);assert.ok(!a.got.some(m=>m.l&&m.l.length));

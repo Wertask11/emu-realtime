@@ -520,9 +520,14 @@ function createMitemiruRouter(deps) {
   async function sweepExpired(filter) {
     let q = db.collection(ORDERS).where("status", "==", "pending_payment");
     if (filter && filter.productId) q = q.where("productId", "==", filter.productId);
-    const snap = await q.limit(200).get();
-    const t = now();
-    for (const d of snap.docs) {
+    const t = now(), docs = [];
+    // 200 件ずつ、最後まで読む。決まらない注文が先に並んでいても、後ろの取り置きを外せる（2026-12-31 監査の再確認）
+    for (let page = q, i = 0; i < 25; i++) {
+      const snap = await page.limit(200).get(); docs.push(...snap.docs);
+      if (snap.size < 200) break;
+      page = q.startAfter(snap.docs[snap.docs.length - 1]);
+    }
+    for (const d of docs) {
       const o = d.data() || {};
       if (!(o.expiresAtMs < t)) continue;
       if (!await cardLetGo(d.id, o).catch(e => { console.error("取り置きの確かめに失敗（外さずに待ちます）:", String(e && (e.code || e.type || e.message) || e).slice(0, 80)); return false; })) continue;

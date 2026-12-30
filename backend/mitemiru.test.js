@@ -500,3 +500,11 @@ test("鎖の上で払い終えた EMUER の注文も、本人が確かめるま�
     t.chain.orders = {}; await t.m.sweepExpired(null); assert.equal(t.db._dump("mitemiru_orders")[id].status, "expired");
   } finally { t.close(); }
 });
+test("決まらない注文が200件より多く先に並んでいても、後ろの期限切れの取り置きを外す", async () => {
+  const seed = { mitemiru_orders: {} }; for (let i = 0; i < 401; i++) seed.mitemiru_orders["stuck" + i] = { status: "pending_payment", method: "jpy_card", stripeSessionId: "cs_none", productId: "other", expiresAtMs: 1 };
+  const t = setup({ seed }); try {
+    const pid = await makeProduct(t, { stock: 1 }), a = await t.call("bob", "POST", "/orders", { productId: pid, method: "jpy_cash" }), id = a.body.order.id;
+    t.advance(24 * 60 * 60 * 1000); await t.m.sweepExpired(null);
+    assert.equal(t.db._dump("mitemiru_orders")[id].status, "expired"); assert.equal(t.db._dump("mitemiru_orders").stuck0.status, "pending_payment");
+  } finally { t.close(); }
+});
