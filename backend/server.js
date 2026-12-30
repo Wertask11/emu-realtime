@@ -325,6 +325,11 @@ const mitemiru = require("./mitemiru").createMitemiruRouter({
     .some(address => SP_OWNER_ADDRESSES.includes(String(address || "").toLowerCase()))
 });
 billing.setExtraEventHandler(mitemiru.handleStripeEvent);
+/* 支払い画面を開いたまま離れた人の取り置きを外し、知らせが届かなかった入金を拾う（どちらもカード会社に聞いてから）。3 分ごと */
+if (db) {
+  let sweeping = false;
+  setInterval(() => { if (sweeping) return; sweeping = true; mitemiru.sweepExpired(null).catch(e => console.error("取り置きの見回りに失敗:", e.code || e.name)).finally(() => { sweeping = false; }); }, 3 * 60_000).unref();
+}
 const questCompletion = require("./quest-completion").createQuestCompletionRouter({
   db, requireOwner, requireFirebaseUser, env: process.env,
   emuerEnabled: () => emuerV2.isEnabled()

@@ -457,3 +457,46 @@ test("みてみるのコレクションは、包括ルールから外れてい�
   assert.match(rules, /!coll\.matches\('mitemiru_\.\*'\)/,
     "mitemiru_* が包括ルールの除外に入っていない（誰でも注文を支払い済みにできてしまう）");
 });
+
+/* 2026-12-31 第二回監査: 払い終わっているのに知らせだけおくれた品を、もう 1 人に売ってしまっていた */
+async function oneCard(o) {
+  const t = setup(o), pid = await makeProduct(t, { stock: 1, prices: { JPY: 2000 } });
+  const a = await t.call("bob", "POST", "/orders", { productId: pid, method: "jpy_card" });
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  const id = a.body.order.id, order = () => t.db._dump("mitemiru_orders")[id], product = () => t.db._dump("mitemiru_products")[pid];
+  return { t, pid, id, order, product, session: t.stripe.sessions[order().stripeSessionId], again: () => t.call("alice", "POST", "/orders", { productId: pid, method: "jpy_card" }) };
+}
+test("入金の知らせがおくれても、払い終わった品はほかの人に売らない。知らせがあとで来ても 1 回だけ数える", async () => {
+  const x = await oneCard(); try {
+    Object.assign(x.session, { payment_status: "paid", status: "complete", payment_intent: "pi_1" }); x.t.advance(36 * 60 * 1000);
+    assert.equal((await x.again()).body.error, "SOLD_OUT");
+    assert.equal(x.order().status, "paid"); assert.equal(x.order().paymentIntent, "pi_1"); assert.deepEqual([x.product().sold, x.product().reserved, x.product().oversold], [1, 0, undefined]);
+    await x.t.m.handleStripeEvent({ type: "checkout.session.completed", data: { object: x.session } });
+    assert.deepEqual([x.product().sold, x.product().reserved], [1, 0]);
+  } finally { x.t.close(); }
+});
+test("カード会社に聞けない・決まっていない間は、期限が過ぎても取り置きを外さない", async () => {
+  const x = await oneCard(); try {
+    const read = x.t.stripe.checkout.sessions.retrieve; x.t.advance(36 * 60 * 1000);
+    x.t.stripe.checkout.sessions.retrieve = async () => { throw new Error("down"); }; assert.equal((await x.again()).body.error, "SOLD_OUT"); assert.equal(x.order().status, "pending_payment");
+    x.t.stripe.checkout.sessions.retrieve = read; x.session.status = "complete"; assert.equal((await x.again()).body.error, "SOLD_OUT"); assert.equal(x.product().reserved, 1);
+  } finally { x.t.close(); }
+});
+test("開いたままの支払い画面は、閉じてから取り置きを外す。閉じる直前に払われていたら、その人のもの", async () => {
+  const x = await oneCard(); try {
+    x.t.advance(36 * 60 * 1000); assert.equal((await x.again()).status, 200); assert.equal(x.session.status, "expired"); assert.equal(x.order().status, "expired"); assert.equal(x.product().reserved, 1);
+  } finally { x.t.close(); }
+  const y = await oneCard(); try {
+    y.t.advance(36 * 60 * 1000); y.t.stripe.checkout.sessions.expire = async () => { Object.assign(y.session, { payment_status: "paid", status: "complete" }); throw new Error("already complete"); };
+    await y.t.m.sweepExpired(null); assert.equal(y.order().status, "paid"); assert.equal((await y.again()).body.error, "SOLD_OUT");
+  } finally { y.t.close(); }
+});
+test("鎖の上で払い終えた EMUER の注文も、本人が確かめるまで取り置きを外さない", async () => {
+  const t = setup(); try {
+    const pid = await makeProduct(t, { stock: 1 }), a = await t.call("alice", "POST", "/orders", { productId: pid, method: "emuer_chain" }), id = a.body.order.id;
+    assert.equal(a.status, 200, JSON.stringify(a.body));
+    const o = t.db._dump("mitemiru_orders")[id]; t.chain.orders[o.chainOrderId] = { buyer: ALICE, paid: BigInt(o.amountWei), productId: o.chainProductId, refunded: false };
+    t.advance(24 * 60 * 60 * 1000); await t.m.sweepExpired(null); assert.equal(t.db._dump("mitemiru_orders")[id].status, "pending_payment");
+    t.chain.orders = {}; await t.m.sweepExpired(null); assert.equal(t.db._dump("mitemiru_orders")[id].status, "expired");
+  } finally { t.close(); }
+});

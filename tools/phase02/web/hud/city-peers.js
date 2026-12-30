@@ -39,7 +39,7 @@
     try {
       me = await api({ join: true }); if (!me.on) { off = true; joining = false; shut(); return; }
       if (window.SPCityLog && window.SPCityLog.draw) window.SPCityLog.draw();
-      if (!me.skin && !me.hide && !asked) { asked = true; ask(); }
+      if (!me.skin && !me.wait && !me.hide && !asked) { asked = true; ask(); }
       var w = ws = new WebSocket(me.url), t = me.ticket; me.ticket = '';
       w.onopen = function () { tries = 0; w.send(JSON.stringify({ t: t })); sent = ''; clearInterval(send); send = setInterval(push, 300); };
       w.onmessage = heard;

@@ -75,6 +75,7 @@
     var s = copy(state), q, p;
     if (what === 'exchange') { var need = data.rewards.fragmentsPerTicket; if (s.pieces.length < need) throw Error('not_enough_pieces'); s.pieces.splice(0, need); s.tickets++; return s; }
     q = find(data, id); if (s.done[id]) throw Error('already_done');
+    if (what === 'accept' && s.on[id] && (s.on[id].base || !proof || typeof proof !== 'object')) return s;   // もう受けている。もう一度押しても、数え始めは動かさない
     if (what === 'accept') { if (q.only && q.only !== timeOfDay(now)) throw Error('wrong_time'); s.on[id] = proof && typeof proof === 'object' ? proof : true; return s; }
     if (what === 'cancel') { delete s.on[id]; return s; }
     if (what === 'finish') { if (!s.on[id]) throw Error('not_accepted'); if (!proof) throw Error('not_yet'); if (proof !== true) spend(s, id, proof); p = prize(data, q, level); delete s.on[id]; s.done[id] = p.kind + '×' + p.n; if (p.tickets) s.tickets += p.n; else for (var i = 0; i < p.n; i++) s.pieces.push(p.kind); return s; }

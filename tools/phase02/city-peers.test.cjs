@@ -17,6 +17,17 @@ test('第二弾は持っている番号だけ。確かめられないときは�
   await assert.rejects(P.avatar(db,who('hold',[W]),{hide:'yes'}),{message:'bad_skin'});
   P.configure({holding:async()=>{throw Error('rpc');}});const k=await P.avatar(db,who('down',[W]),{});assert.equal(k.skin,'');assert.ok(!k.skins.some(s=>s.startsWith('p2-')));
 });
+test('前に選んだ第二弾は、1 時間以内に確かめたものだけ、確かめられない間も使える',async()=>{
+  const me=who('keep',[W]);P.configure({holding:async()=>['7']});await P.avatar(db,me,{skin:'p2-7'});
+  P._forget();P.configure({holding:async()=>{throw Error('rpc');}});assert.equal((await P.avatar(db,me,{})).skin,'p2-7');
+  const now=Date.now;Date.now=()=>now()+3700000;try{const j=await P.avatar(db,me,{});assert.equal(j.skin,'');assert.equal(j.wait,true);}finally{Date.now=now;}
+  P._forget();P.configure({holding:async()=>[]});assert.equal((await P.avatar(db,me,{})).skin,'');   // 手放した
+});
+test('券を受け取ったあとに「隠す」を押したら、その券でつないでも見えない',async()=>{
+  const a=await enter('see',[0,0,0],{skin:'p3'}),j=await P.avatar(db,who('shy'),{join:true,skin:'p3'});await P.avatar(db,who('shy'),{hide:true});
+  const w=await open();w.send(JSON.stringify({t:j.ticket}));await wait(20);w.send('{"p":[1,0,0],"r":0}');await wait(1150);assert.ok(!a.got.some(m=>m.l&&m.l.length));
+  await P.avatar(db,who('shy'),{hide:false});await wait(1100);assert.equal(a.got.at(-1).l.length,1);a.close();w.close();await wait(60);
+});
 test('券が無い・別の場所・使い回しは入れない',async()=>{
   await assert.rejects(open('https://evil.test'));
   const a=await open();a.send('{"t":"x"}');await wait(60);assert.equal(a.code,4003);assert.deepEqual(a.got,[{x:4003}]);

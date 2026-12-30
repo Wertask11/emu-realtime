@@ -380,6 +380,7 @@ function createSetup({auth, db, identity, requests,chain,readBalances,trial,proo
       return {ok:true};
     }
     if(route==='quests'||route==='quest') {
+      if(live) { const p=await passOf(s.spid); if(p.status!=='verified') throw p.status==='unknown'?fault(503,'verification_unavailable'):fault(403,'pass_required'); }   // City の依頼は、City に入れる人だけ（/api/phase02/quests と同じ）
       try {return {state:await require('./city-actions.cjs').run(db,'quest',{uid:s.uid,spid:s.spid,addresses:(await ownerWallets(identity,s.spid)).addresses},route==='quest'?body:null,{mirror:shelf?shelf():null})};}
       catch(e) {throw e.status||!/^[a-z_]{3,40}$/.test(e.message||'')?e:fault(409,e.message);}
     }

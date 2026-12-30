@@ -494,6 +494,28 @@ function createMitemiruRouter(deps) {
     throw new Error("PICKUP_CODE_EXHAUSTED");
   }
 
+  /* 期限を過ぎたカードの注文を、カード会社に聞いてから決める（2026-12-31 第二回監査: 入金の知らせがおくれている間に取り置きを外すと、同じ品が 2 人に売れる）。
+     払われていた → 売れたにする。画面が閉じている・閉じられた → 外してよい。聞けない・決まっていない → 外さずに待つ（true のときだけ外す） */
+  async function cardLetGo(id, o) {
+    if (o.method === "emuer_chain" && chain) {   // 鎖の上で払い終えていれば、本人が「確かめる」まで外さない（取消と同じ決まり）
+      const paid = await chain.exchangeOrder(o.chainOrderId); return !paid.buyer || /^0x0+$/.test(paid.buyer);
+    }
+    if (o.method !== "jpy_card" || !o.stripeSessionId) return true;   // 支払い画面を渡していない注文は、払われることがない
+    if (!stripe) return false;
+    const read = () => stripe.checkout.sessions.retrieve(o.stripeSessionId);
+    let s = await read();
+    if (s && s.status === "open" && s.payment_status !== "paid") {
+      await stripe.checkout.sessions.expire(o.stripeSessionId).catch(() => {});   // ちょうど払われたときは閉じられない。もう一度読んで決める
+      s = await read();
+    }
+    if (!s || (s.metadata || {}).orderId !== id) return false;
+    if (s.payment_status === "paid") {
+      await markPaid(id, { paymentIntent: typeof s.payment_intent === "string" ? s.payment_intent : (s.payment_intent || {}).id || null });
+      return false;
+    }
+    return s.status === "expired";
+  }
+
   /* 期限を過ぎた取り置きを外す。 */
   async function sweepExpired(filter) {
     let q = db.collection(ORDERS).where("status", "==", "pending_payment");
@@ -503,6 +525,7 @@ function createMitemiruRouter(deps) {
     for (const d of snap.docs) {
       const o = d.data() || {};
       if (!(o.expiresAtMs < t)) continue;
+      if (!await cardLetGo(d.id, o).catch(e => { console.error("取り置きの確かめに失敗（外さずに待ちます）:", String(e && (e.code || e.type || e.message) || e).slice(0, 80)); return false; })) continue;
       await db.runTransaction(async tx => {
         const [os, ps] = await Promise.all([tx.get(orderRef(d.id)), tx.get(productRef(o.productId))]);
         const cur = os.exists ? os.data() || {} : {};

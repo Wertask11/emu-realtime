@@ -73,6 +73,7 @@ const status=async(u,o)=>(await fetch(origin+u,{redirect:'manual',...o})).status
     assert.notEqual((await get('/city')).status,200);ok('no official pass: the City does not open');
     // 発行した人のウォレットに公式パスの記録があれば、City に入れる
     let tk=(await post('/staging/api/setup/city-ticket')).ticket;await post('/api/phase02/city/enter-new',{ticket:tk});assert.notEqual((await get('/city')).status,200);ok('a one-time ticket alone does not open the City');
+    for(const [u,b] of [['quests',{}],['quest',{what:'accept',id:'MC-04:1'}]]){const q=await post('/staging/api/setup/'+u,b);assert.ok([403,503].includes(q.status),JSON.stringify(q));}ok('without a pass, the City requests cannot be read or accepted');
     await db.collection('paid_users').doc(me.innerWallet).set({address:me.innerWallet,test:true});made.push(['paid_users',me.innerWallet]);
     tk=(await post('/staging/api/setup/city-ticket')).ticket;let en=await post('/api/phase02/city/enter-new',{ticket:tk});assert.equal(en.status,200,JSON.stringify(en));assert.equal((await get('/api/phase02/me')).passportId,me.schoolParkId);assert.equal((await get('/city')).status,200);ok('new member with a pass: the City opens');
     // Inquiry OS（別の担当の画面。INQUIRY_HTML で渡す）との通し: パスキーの人が City に入り、「Emu」を押し、同じブラウザで開く
