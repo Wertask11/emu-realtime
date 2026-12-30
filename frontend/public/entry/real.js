@@ -319,7 +319,7 @@
         if (!ok || R.who !== 'new' || location.hash !== h0) return; P.issued = true; var le = sessionStorage.getItem('spEntryError'); if (le) { sessionStorage.removeItem('spEntryError'); R.note = say(Error(le)); }
         else if (mid && c.id === '33') R.note = 'ログイン方法の追加は完了していません。もう一度選ぶか、ほかの方法を選んでください。';
         SP.walkReplace(c.id + (c.st && !mid && c.st !== 'default' && c.st !== 'choose' ? '/' + c.st : '')); }); }
-    if (LIVE && !inCity && !R.who && !R.known && /^(03|04)$/.test(c.id)) { R.known = true; var h4 = location.hash; known().then(function (ok) { if (ok && location.hash === h4) SP.walkReplace(s); }); }
+    if (LIVE && !inCity && !R.who && !R.known && (/^(03|04)$/.test(c.id) || s === '33/choose')) { R.known = true; var h4 = location.hash; known().then(function (ok) { if (ok && location.hash === h4) SP.walkReplace(s); }); }
     if (c.id === '08' && /^(default|more|quick)$/.test(c.st)) look();
     // ブラウザの「戻る」でキャッシュから戻ったときも、同じように確かめ直す
     if (!R.showHook) { R.showHook = true; addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); }); }   // ページを開いた最初の 1 回だけ
