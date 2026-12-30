@@ -154,8 +154,9 @@
     if (s === '06/checking' && L.query('billing') === 'stable') { L.go(async function () { await L.back(); T.next = await stableLook(); }, function () { return T.next; }, function (x) { return x.message === 'STABLE_ENDED' ? '06/failed' : '06/pay'; }); return r; }
     /* 前からの会員: 選ぶ画面に来たら、同じ ID のまま購入の受け口へ進む（買えるのは販売が始まってから） */
     if (LIVE && R.who === 'member' && R.cfg && R.cfg.sale && (s === '04/p2' || s === '06/select' || s === '06/pay')) {
+      var p0 = document.getElementById('p2pay'); if (p0) p0.outerHTML = '<p class="small center" id="p2wait" role="status">お支払いの準備をしています。少しお待ちください…</p>';
       var bid = R.run; L.buyer().then(function (ok) { if (ok && bid === R.run && screen() === s) SP.walkReplace(s === '06/pay' ? '06/select' : s); }, function (e) {
-        var pay = document.getElementById('p2pay'); if (bid !== R.run || screen() !== s || !pay) return; pay.outerHTML = '<p class="small" role="alert">' + L.say(e) + '</p>' + SP.btn('もう一度確かめる', '06/select', 'primary block'); });
+        var pay = document.getElementById('p2wait'); if (bid !== R.run || screen() !== s || !pay) return; pay.outerHTML = '<p class="small" role="alert">' + L.say(e) + '</p>' + SP.btn('もう一度確かめる', '06/select', 'primary block'); });
       return r;
     }
     if (R.who !== 'new' || LIVE && !(R.cfg && R.cfg.sale)) return r;

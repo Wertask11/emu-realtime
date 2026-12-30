@@ -53,7 +53,10 @@
      別の人のパスポートになったら使わない */
   async function same(id) { var m = await api(NEW, 'me'); if (m.schoolParkId === id) return m; await api(NEW, 'logout', {}).catch(function () { }); throw Error('OTHER_PASSPORT'); }
   async function cross() { var id = R.id, b = await start('enter'), c = await api(OLD, 'member/passport', { bind: b.bind }); await api(NEW, 'proof-finish', { code: c.proof }); return same(id); }
-  async function buyer() { if (!LIVE || R.who !== 'member') return false; var m = await cross(); R.who = 'new'; took(m); P.issued = P.existing = true; mine(); return true; }
+  /* 同時に 2 回走らせない（一覧を開いてすぐ選ぶと、券を取り合って両方だめになっていた 2026-12-30） */
+  var buying = null;
+  function buyer() { if (!buying) { buying = crossing(); buying.then(function () { buying = null; }, function () { buying = null; }); } return buying; }
+  async function crossing() { if (!LIVE || R.who !== 'member') return false; var m = await cross(); R.who = 'new'; took(m); P.issued = P.existing = true; mine(); return true; }
   async function home() { if (!LIVE || R.who !== 'new' || !R.me || !R.me.member) return; var v = await api(OLD, 'me').catch(function () { return null; }); if (v && v.passportId === R.id) { R.who = 'member'; took(v); P.issued = P.existing = true; mine(); } }   // パスポートの本は、会員の記録で見せる
   /* 会員の本人確認。はじめてなら、この端末のパスキーを 1 つ登録する */
   async function sure() {
@@ -123,6 +126,7 @@
     }
     return false;
   }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-p2]')) R.want = true; }, true);   // ログインを思い出す前に「この子にする」を押した人を、買う画面へ戻す
   document.addEventListener('visibilitychange', function () { if (!document.hidden && /^#\/08(\/(default|more|quick|loading))?$/.test(location.hash)) look(); });   // 別のタブでログインが済んでいたとき
   /* 1 つのブラウザに、別の人のログインを残さない（覚える時間が長いので） */
   var only = function (w) { return LIVE ? api(w === 'new' ? OLD : NEW, 'logout', {}).catch(function () { }) : null; };
@@ -319,9 +323,9 @@
     if (LIVE && /^08\//.test(s)) (R.cfg ? Promise.resolve(R.cfg) : api(OLD, 'auth-config')).then(function (v) { R.cfg = v; if (!v.line) document.querySelectorAll('.auth-btn').forEach(function (b) { if (/LINE/.test(b.textContent)) { b.disabled = true; b.style.opacity = '.5'; b.title = 'LINE は準備中です'; } }); }, function () { });
     if (!LIVE && /^08\//.test(s) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.querySelectorAll('.auth-btn').forEach(function (b) { if (/LINE|Google/.test(b.textContent)) { b.disabled = true; b.style.opacity = '.5'; b.title = 'この確認用サイトでは使えません'; } });
     if (s === '08/default' || s === '08/linkpurchase' || s === '08/quick') firebase().catch(function () { });   // 押してすぐ Google の画面を開けるように先に読む
-    if (s === '06/select') cardReady().catch(function () { return 'none'; }).then(function (k) {   // カードが使えない環境では、JPYC を最初に選んでおく
+    if (s === '06/select' && !(LIVE && R.who === 'member' && R.cfg && R.cfg.sale)) cardReady().catch(function () { return new Promise(function (ok) { setTimeout(ok, 1500); }).then(cardReady).catch(function () { return 'err'; }); }).then(function (k) {   // カードが使えない環境では、JPYC を最初に選んでおく
       var ci = document.querySelector('input[name="p2how"][value="card"]'), ji = document.querySelector('input[name="p2how"][value="jpyc"]'); if (k === 'ready' || !ci || !ji || document.body.getAttribute('data-screen') !== s) return;
-      ci.disabled = true; ci.closest('label').style.opacity = '.55'; var sm = ci.parentNode.querySelector('.small'); if (sm) sm.textContent = k === 'taken' ? 'この子は、いまカードでは買えません（ほかの方が取り置き中か、お迎え済みです）。' : 'いまは使えません（カード払いの準備中です）。';
+      ci.disabled = true; ci.closest('label').style.opacity = '.55'; var sm = ci.parentNode.querySelector('.small'); if (sm) sm.textContent = k === 'taken' ? 'この子は、いまカードでは買えません（ほかの方が取り置き中か、お迎え済みです）。' : k === 'err' ? 'いま、カードを使えるか確かめられません。この画面を開き直してください。' : 'いまは使えません（カード払いの準備中です）。';
       if (ci.checked) { ji.checked = true; ji.dispatchEvent(new Event('change', { bubbles: true })); }
     });
     if (s === '06/pay' && SP.p2order.how === 'card') { C.state = ''; var cid = R.run; cardReady().catch(function (e) { return e.status === 401 ? 'login' : 'none'; }).then(function (k) { if (cid === R.run) { C.state = k; cardView(); } }); }
@@ -392,7 +396,7 @@
     if (LIVE && !(R.cfg && R.cfg.sale) && (R.cfg || c.id !== '06' || /^(select|pay)$/.test(c.st))) closed(c, app);   // 支払いから戻った人に、確かめ終わる前の「準備中」を見せない
     if (rb) { if (SAMPLE[c.id]) { rb.textContent = 'ここは見本です。お金とNFTは動きません'; rb.classList.add('rl-sample'); } else rb.remove(); }
     var note = function (at, kind) { if (R.note && at) { at.insertAdjacentHTML('afterbegin', '<div class="rl-note">' + SP.status(kind || 'warn', R.note, '') + '</div>'); R.note = ''; } };
-    if (s === '32/form') { if (!R.live) { R.live = 1; (LIVE && !inCity ? known() : session()).then(function (ok) { if (ok && /^#\/32(\/form)?$/.test(location.hash)) { R.live = 2; SP.walkReplace(R.who === 'member' ? '09/found' : '32'); } }); }
+    if (s === '32/form') { if (!R.live) { R.live = 1; (LIVE && !inCity ? known() : session()).then(function (ok) { if (ok && /^#\/32(\/form)?$/.test(location.hash)) { R.live = 2; var buy = R.want; R.want = false; SP.walkReplace(buy ? '06/select' : R.who === 'member' ? '09/found' : '32'); } }); }
       if (R.live === 2 && R.me && R.who === 'new') { var f = q('main .stack-lg'); while (f.children.length > 1) f.lastElementChild.remove(); f.insertAdjacentHTML('beforeend', '<div class="card white stack-sm rl-live"><b>この端末では、発行済みのパスポートを使っています</b><p class="mono">' + esc(R.id) + '</p><div class="row">' + SP.btn('このパスポートで続ける', '32/issued', 'primary') + '<button type="button" class="btn ghost" data-rl="new">別のパスポートを新しく発行する</button></div></div>'); } }
     if (s === '32/issued' && R.unmade && R.me && !R.me.innerWallet) { var iw = q('.pp-card'); if (iw) iw.insertAdjacentHTML('afterend', '<div class="rl-note">' + SP.status('warn', 'ウォレットの用意がまだです', 'パスポートは発行できています。パスポートの「ウォレット」の頁を開くと、続きから用意できます。') + '</div>'); }
     if (s === '33/used' && R.used) {   // どの ID につながっているかを見せて、そのまま入れるようにする
