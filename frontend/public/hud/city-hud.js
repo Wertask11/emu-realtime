@@ -12,22 +12,19 @@
   function pick(name, label, list) { return '<p class="emu-me-label" id="' + name + 'L">' + label + '</p><div class="emu-set-choices city-set-row" role="radiogroup" aria-labelledby="' + name + 'L">' + list.map(function (x) { return '<label class="emu-set-choice"><input type="radio" name="' + name + '" value="' + x[0] + '">' + x[1] + '</label>'; }).join('') + '</div>'; }
   h = add('<div id="spCityHud" hidden><i data-tour="city-map"></i><i data-tour="city-menu"></i>' +
     '<button type="button" class="service-tool" id="cityWeather" data-tour="city-weather" aria-label="天気と時間" aria-haspopup="dialog" aria-expanded="false">☀️</button>' +
-    '<button type="button" class="service-tool" id="cityEmu" data-tour="city-emu" aria-label="Emu forS に切り替える" title="Emu forS に切り替える">Emu</button>' +
+    '<button type="button" class="service-tool" id="cityHome" data-tour="city-home" aria-label="メイン画面にもどる" title="メイン画面にもどる">🌏</button>' +
     '<button type="button" class="service-tool service-profile" id="cityProfile" data-tour="city-profile" aria-label="プロフィール" aria-haspopup="menu" aria-expanded="false">👤</button>' +
     '<button type="button" class="service-tool" id="cityNoteSnd">♪</button>' +
     '<button type="button" class="service-tool" id="cityReizo" data-tour="city-reizo" aria-label="冷蔵庫くんのガイド・聞く・頼む" title="冷蔵庫くんのガイド・聞く・頼む"><img src="' + M + '" alt=""></button><button type="button" class="service-tool" id="cityBag" data-tour="city-bag" aria-label="カバンを開く" aria-haspopup="dialog">カバン</button>' +
-    '<div class="emu-account-menu" id="cityMenu" role="menu" aria-label="プロフィール"><div class="emu-account-head"><b id="cityName"></b></div>' + [['passport', 'SchoolParkパスポート'], ['effort', '探究・活動の記録'], ['calendar', 'カレンダー'], ['mission', 'ミッション'], ['library', '履歴'], ['mine', '自分が書いた知識'], ['set', '設定'], 0, ['cheer', '応援する'], ['contact', 'お問い合わせ']].map(function (x) { return x ? '<button type="button" role="menuitem" data-hud="' + x[0] + '"' + '>' + x[1] + '</button>' : '<div class="emu-account-sep"></div>'; }).join('') + '</div><div class="city-weather-panel" id="cityWeatherPanel" role="dialog" aria-label="天気と時間"><div class="cw-mode" role="group" aria-label="合わせ方"><button type="button" data-wx-mode="auto">リアルタイム</button><button type="button" data-wx-mode="own">カスタマイズ</button></div><div class="cw-place" role="group" aria-label="天気の場所">' + PL.map(function (p) { return '<button type="button" data-pl="' + p[0] + '">' + p[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="emu-account-menu" id="cityMenu" role="menu" aria-label="プロフィール"><div class="emu-account-head"><b id="cityName"></b></div>' + [['passport', 'SchoolParkパスポート'], ['effort', '探究・活動の記録'], ['library', '履歴'], ['mine', '自分が書いた知識'], ['set', '設定'], 0, ['home', 'メイン画面にもどる'], ['contact', 'お問い合わせ']].map(function (x) { return x ? '<button type="button" role="menuitem" data-hud="' + x[0] + '"' + '>' + x[1] + '</button>' : '<div class="emu-account-sep"></div>'; }).join('') + '</div><div class="city-weather-panel" id="cityWeatherPanel" role="dialog" aria-label="天気と時間"><div class="cw-mode" role="group" aria-label="合わせ方"><button type="button" data-wx-mode="auto">リアルタイム</button><button type="button" data-wx-mode="own">カスタマイズ</button></div><div class="cw-place" role="group" aria-label="天気の場所">' + PL.map(function (p) { return '<button type="button" data-pl="' + p[0] + '">' + p[1] + '</button>'; }).join('') + '</div>' +
     '<div class="cw-emoji" role="group" aria-label="天気">' + WX.map(function (w) { return '<button type="button" data-wx="' + w[0] + '" aria-label="' + w[2] + '" title="' + w[2] + '">' + w[1] + '</button>'; }).join('') + '</div><div class="cw-time" role="group" aria-label="時間">' + TM.map(function (t) { return '<button type="button" data-tm="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><p class="cw-note" id="cityWeatherNote" role="status"></p></div></div>');
   var sec = function (t, b) { return '<section class="sp-panel-section"><h3 class="sp-panel-section-title">' + t + '</h3>' + b + '</section>'; }, pb = function (k, t, c) { return '<button type="button" class="sp-panel-btn secondary' + (c || '') + '" data-hud="' + k + '">' + t + '</button>'; }, cu = function (k, t) { return '<button type="button" class="sp-panel-btn secondary" data-ui="' + k + '">' + t + '</button>'; }, pn = function (t) { return '<p class="sp-set-text">' + t + '</p>'; };
-  add('<div id="citySetSheet" class="emu-me-sheet sp-set" role="dialog" aria-modal="true" aria-labelledby="citySetTitle"><div class="sp-panel open"><div class="sp-panel-header"><h2 class="sp-panel-title" id="citySetTitle">⚙️ SchoolPark・Emu 設定</h2><button type="button" class="sp-panel-close" data-hud="close">✕ 閉じる</button></div><div class="sp-panel-body">' +
+  add('<div id="citySetSheet" class="emu-me-sheet sp-set" role="dialog" aria-modal="true" aria-labelledby="citySetTitle"><div class="sp-panel open"><div class="sp-panel-header"><h2 class="sp-panel-title" id="citySetTitle">⚙️ 設定</h2><button type="button" class="sp-panel-close" data-hud="close">✕ 閉じる</button></div><div class="sp-panel-body">' +
     '<section class="sp-panel-section"><p class="emu-me-label" id="emuHeadModeLabel">プロフィールボタンの表示</p><div class="emu-set-choices" role="radiogroup" aria-labelledby="emuHeadModeLabel"><label class="emu-set-choice"><input type="radio" name="emuHeadMode" value="name">名前</label><label class="emu-set-choice"><input type="radio" name="emuHeadMode" value="avatar">プロフィール画像</label></div>' +
     '<p class="emu-me-note" id="emuSettingsNoAvatar">プロフィール画像がまだ無いあいだは、名前を表示します。画像と名前はパスポートから変更できます。</p><p class="emu-me-msg" id="emuSettingsMsg" role="status"></p>' + pb('passport', 'パスポートで名前と写真を変更する') + '</section>' +
-    sec('🏞️ SchoolParkCity', pick('cityQ', '画質', [['a', '自動'], ['0', '軽量'], ['1', '標準'], ['2', '高画質']]) + pick('citySp', '歩く速度', [['0.6', 'ゆっくり'], ['1', 'ふつう'], ['1.35', 'はやい']]) + pick('cityPad', '画面の方向キー', [['l', '左下'], ['c', '真ん中'], ['r', '右下'], ['off', '出さない']]) + '<p class="emu-me-note">方向キーを長押しすると、好きな場所へ動かせます。</p>' + pick('cityBg', 'BGM', [['0', 'なし'], ['1', '小さめ'], ['2', 'ふつう'], ['3', '大きめ']]) + pick('citySe', '効果音', [['0', 'なし'], ['1', '小さめ'], ['2', 'ふつう'], ['3', '大きめ']]) + '<p class="emu-me-label">その他</p>' + cu('city', '目的から探す') + cu('help', '操作方法') + cu('sit', '座る・立つ') + pb('full', '全画面にする・戻す') + cu('hide', 'ボタンを隠す') + cu('tutor', 'チュートリアル')) +
-    sec('🔗 招待リンク', '<div class="sp-setting-row"><div><div class="sp-setting-label">SchoolParkを、誰かに届ける</div><div class="sp-setting-sub">このリンクから入った人がパスポートを作ると、一般クエスト #005 の完走になります</div></div><button type="button" class="sp-set-mini" data-hud="invite">リンクを出す</button></div>') +
+    sec('🏞️ SchoolParkCity', pick('cityQ', '画質', [['a', '自動'], ['0', '軽量'], ['1', '標準'], ['2', '高画質']]) + pick('citySp', '歩く速度', [['0.6', 'ゆっくり'], ['1', 'ふつう'], ['1.35', 'はやい']]) + pick('cityPad', '画面の方向キー', [['l', '左下'], ['c', '真ん中'], ['r', '右下'], ['off', '出さない']]) + '<p class="emu-me-note">方向キーを長押しすると、好きな場所へ動かせます。</p>' + pick('cityBg', 'BGM', [['0', 'なし'], ['1', '小さめ'], ['2', 'ふつう'], ['3', '大きめ']]) + pick('citySe', '効果音', [['0', 'なし'], ['1', '小さめ'], ['2', 'ふつう'], ['3', '大きめ']]) + '<div class="set-city"><p class="emu-me-label">その他</p>' + cu('city', '目的から探す') + cu('help', '操作方法') + cu('sit', '座る・立つ') + pb('full', '全画面にする・戻す') + cu('hide', 'ボタンを隠す') + cu('tutor', 'チュートリアル') + '</div>') +
     sec('🪪 SchoolPark ID', pn('あなた自身につく番号です。ログイン方法（LINE / Google / メール / ウォレット）を変えても、増やしても、この番号は変わりません。') + '<div class="sp-set-id" id="spSettingSpid"></div>' + pb('copyid', '📋 番号をコピー') + pb('passport', '🪪 パスポートを開く')) +
-    sec('🧭 はじめての冒険', pn('スキップした冒険は、保存された続きから体験できます。') + pb('adventure', '冒険を続きから体験する')) +
     sec('🗑️ SchoolPark キャッシュ', pn('この端末に残した City の設定（天気・画質・歩く速度）と、冷蔵庫くんが案内した場所の記録を消します。名前・写真・ノート・EMUER残高・ウォレットは消えません。') + pb('cache', '🗑️ キャッシュをクリア')) +
-    sec('🎟️ 交換履歴・チケット', pn('みてみるで交換・購入したものと、受け取りに使うチケット（QR）を確かめられます。') + pb('orders', '🎟️ 交換履歴とチケットを見る') + pb('guarantee', '「語り合える一人」保証')) +
     sec('📄 規約・法務', SPLegal.DOCS.map(function (d) { return '<button type="button" class="sp-panel-btn secondary" data-hud="legal" data-doc="' + d[0] + '">' + d[1] + '</button>'; }).join('')) +
     sec('👤 アカウント', pn('ログアウトすると入場ゲートに戻り、別のアカウント（LINE / Google など）で入り直せます。') + pb('logout', '🚪 ログアウト', ' danger')) +
     '<button type="button" class="sp-panel-btn" data-hud="close">✅ 閉じる</button></div></div></div>');
@@ -99,7 +96,6 @@
     }
     open('cityStSheet', null);
   }
-  sheet('cityGoSheet', '', '<p class="emu-me-note" id="goNote"></p><a class="emu-me-save go-link" id="goLink" target="_blank" rel="noopener">Emu forS へ進む</a>');
   var THEMES = ['経験', '失敗', '本', '出会い'], TPL = { four: ['【何があった？】', '【何をした？】', '【どうなった？】', '【次の人へひとこと】'], three: ['【どうしたの？（事実）】', '【どうしたいの？（願望）】', '【どうしようか？（行動）】'] };   // 既存の Emu の知識投稿（knowledge.html）と同じ
   add('<div id="cityNote" class="emu-me-sheet city-note" role="dialog" aria-modal="true" aria-labelledby="noteTitle"><div class="note-book"><div class="note-cover" aria-hidden="true"><span>📓</span><b>ノート</b></div><form class="note-page" id="noteForm" novalidate><div class="emu-me-head"><b id="noteTitle">体験を、誰かの知識へ。</b><button type="button" class="emu-me-close" data-hud="close" aria-label="閉じる">✕</button></div>' +
     '<p class="emu-me-label" id="noteThemeL">テーマ</p><div class="note-themes" role="radiogroup" aria-labelledby="noteThemeL">' + THEMES.map(function (t, i) { return '<label><input type="radio" name="noteTheme" value="' + t + '"' + (i ? '' : ' checked') + '><span>' + t + '</span></label>'; }).join('') + '</div>' +
@@ -139,7 +135,7 @@
   function heads(has, pic) { $('emuSettingsNoAvatar').hidden = has; document.getElementsByName('emuHeadMode').forEach(function (r) { r.checked = r.value === (has && pic ? 'avatar' : 'name'); r.disabled = !has; }); }
   /* パスポート・ウォレット・Pay は、Unity を通して開く（City の操作が止まり、閉じると元の場所へ戻る） */
   var VIEW = { passport: ['passport', 1, ''], wallet: ['wallet', 4, ''], pay: ['pay', 5, ''], library: ['passport', 3, 'library'] }, want = null;
-  function go(k) { want = { page: VIEW[k][1], act: VIEW[k][2] }; try { frame.contentWindow.hubHudOpen(VIEW[k][0]); } catch (e) { want = null; console.warn('HUD_OPEN_FAILED'); } }
+  function go(k) { if (!frame) { if (opt && opt.passport) opt.passport(VIEW[k][1], VIEW[k][2]); return; } want = { page: VIEW[k][1], act: VIEW[k][2] }; try { frame.contentWindow.hubHudOpen(VIEW[k][0]); } catch (e) { want = null; console.warn('HUD_OPEN_FAILED'); } }
   var meDone = null;
   async function editMe(field, done) {   // パスポートの写真・名前を押したとき（既存の openPassportIdentityEditor と同じ）
     if (!opt) return false; if (!frame) { var v = await opt.load(); me = { name: String(v.name || '').slice(0, 30), avatar: safe(v.avatar), mode: v.mode === 'name' || v.mode === 'avatar' ? v.mode : '' }; }
@@ -151,17 +147,13 @@
   addEventListener('blur', function () { if (document.activeElement === frame) menu(false); });   // City を押したら閉じる
   document.addEventListener('click', function (e) {
     var u = e.target.closest('[data-ui]'); if (u) { shut(false); try { frame.contentWindow.hubHudSet('ui', u.dataset.ui); frame.contentWindow.focus(); } catch (x) { console.warn('HUD_UI_FAILED'); } return; }
-    var b = e.target.closest('[data-hud]'); if (b) { menu(false); var k = b.dataset.hud; if (k !== 'close' && k !== 'copyid') shut(false); if (k === 'set') openSet(); else if (k === 'note') { if (!(opt && opt.emuPost && emuOpen('post', $('cityBag')))) openNote(); }   /* Emu で保存できる所（3443）だけ、Emu の投稿の窓。見本は City のノート */ else if (k === 'ring') openRing(); else if (k === 'mine') openWall(true); else if (VIEW[k]) go(k); else if (k === 'legal') { open('cityLegal', $('cityProfile')); legal(b.dataset.doc); } else if (k === 'contact') help(true); else if (EMU[k]) toEmu(k); else if (k === 'logout') opt.logout(); else if (k === 'copyid') copyId(b); else if (k === 'adventure') { if (!emuOpen('adventure', null)) ui('tutor'); } else if (k === 'cache') clearCache(); else if (k === 'full') full(); else shut(true); }
+    var b = e.target.closest('[data-hud]'); if (b) { menu(false); var k = b.dataset.hud; if (k !== 'close' && k !== 'copyid') shut(false); if (k === 'set') openSet(); else if (k === 'home') home(); else if (k === 'note') { if (!(opt && opt.emuPost && emuOpen('post', $('cityBag')))) openNote(); }   /* Emu で保存できる所（3443）だけ、Emu の投稿の窓。見本は City のノート */ else if (k === 'ring') openRing(); else if (k === 'mine') openWall(true); else if (VIEW[k]) go(k); else if (k === 'legal') { open('cityLegal', $('cityProfile')); legal(b.dataset.doc); } else if (k === 'contact') help(true); else if (k === 'effort') emuOpen(k, $('cityProfile')); else if (k === 'logout') opt.logout(); else if (k === 'copyid') copyId(b); else if (k === 'cache') clearCache(); else if (k === 'full') full(); else shut(true); }
     else if (e.target.classList.contains('emu-me-sheet') && e.target.id !== 'cityNote') shut(true);
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return; if (document.querySelector('.emu-me-sheet.open')) { e.stopPropagation(); shut(true); } else if (!$('spReizoModes').hidden) modes(false); else if ($('spReizoPanel').classList.contains('open')) chat(false); else if ($('emu-contact-panel').classList.contains('open')) help(false); else menu(false);
   });
   function ui(v) { try { frame.contentWindow.hubHudSet('ui', v); if (v !== 'bag') frame.contentWindow.focus(); } catch (e) { console.warn('HUD_UI_FAILED'); } }
-  /* 既存の Emu の中にあるもの。Emu の最初の画面を開くと先に伝える（2026-12-31 創業者指示: サブスクリプションは City から外した） */
-  var HOME = 'https://emu-for-schoolpark.vercel.app/', EMU = { calendar: ['カレンダー', '', 0], mission: ['ミッション', '', 0], cheer: ['応援する', '', 0], invite: ['招待リンク', '', 0], orders: ['交換履歴とチケット', '', 0], guarantee: ['「語り合える一人」保証', '', 0], post: ['知識の投稿', '', 0], effort: ['探究・活動の記録', '', 0] };
-  function toEmu(k) { if (({ calendar: 1, mission: 1, cheer: 1, post: 1, effort: 1 })[k] && emuOpen(k, $('cityProfile'))) return; var x = EMU[k]; $('cityGoSheetT').textContent = x[0]; $('goNote').textContent = x[2] || '「' + x[0] + '」は、Emu forS の中にあります。City からは、まだ直接開けません。新しいタブで Emu の最初の画面を開きます。'; $('goLink').href = HOME + x[1]; open('cityGoSheet', k === 'invite' ? null : $('cityProfile')); }
-  $('goLink').onclick = function () { shut(false); };
   var spid = ''; function copyId(b) { if (!spid) return; navigator.clipboard.writeText(spid).then(function () { b.textContent = 'コピーしました'; }, function () { b.textContent = 'コピーできませんでした'; }); setTimeout(function () { b.textContent = '📋 番号をコピー'; }, 1800); }
   function full() { var d = document; if (window.SPCityTurn) SPCityTurn.full(); else if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(function () { }); try { frame.contentWindow.focus(); } catch (e) { } }
   function clearCache() { if (!confirm('この端末に残した City の設定と、冷蔵庫くんが案内した場所の記録を消します。よろしいですか？')) return openSet(); try { localStorage.removeItem(LOOK); localStorage.removeItem(RING); localStorage.removeItem('sp_city_reizo_visit_v1'); } catch (e) { } look = {}; sent = {}; live = null; asked = 0; push(); ask4(); openSet(); msg('emuSettingsMsg', '消しました。', 'ok'); }
@@ -355,9 +347,9 @@
     var v = { weather: own() ? look.wx : live ? live.wx : 'clear', time: own() ? look.tm : 'auto', quality: look.qm ? look.q : TIER[tier][0], speed: look.sp, pad: pad() };
     for (var k in v) if (v[k] && v[k] !== sent[k]) { try { frame.contentWindow.hubHudSet(k, v[k]); sent[k] = v[k]; } catch (e) { return; } }
   }
-  function openSet() {
+  function openSet(from) {
     msg('emuSettingsMsg', ''); heads(!!me.avatar, me.mode !== 'name'); [['cityQ', look.qm ? look.q : 'a'], ['citySp', look.sp || now.sp], ['cityPad', pad()], ['cityBg', look.bg || '0'], ['citySe', look.se || '2']].forEach(function (x) { document.getElementsByName(x[0]).forEach(function (r) { r.checked = r.value === String(x[1]); }); });
-    $('spSettingSpid').textContent = spid || 'パスポートを開くと確認できます'; $('citySetSheet').querySelector('[data-hud=copyid]').disabled = !spid; open('citySetSheet', $('cityProfile')); $('citySetSheet').querySelector('.sp-panel').scrollTop = 0;
+    $('spSettingSpid').textContent = spid || 'パスポートを開くと確認できます'; $('citySetSheet').querySelector('[data-hud=copyid]').disabled = !spid; open('citySetSheet', from || $('cityProfile')); $('citySetSheet').querySelector('.sp-panel').scrollTop = 0;
   }
   /* ♪: 効果音を 1 回で消す・鳴らす（2026-12-26 創業者指示）。設定の「効果音」と同じ値。BGM は設定のまま */
   function drawNote() { var v = String(look.se) !== '0', b = $('cityNoteSnd'); b.setAttribute('aria-pressed', String(v)); b.setAttribute('aria-label', v ? '効果音: 鳴る（押すと消えます）' : '効果音: 消えている（押すと鳴ります）'); b.title = v ? '効果音を消す' : '効果音を鳴らす'; }
@@ -414,8 +406,9 @@
     if (b.dataset.pl) { if (b.dataset.pl !== place()) { look.pl = b.dataset.pl; live = null; asked = 0; } } else if (b.dataset.wxMode === 'auto') look.mode = 'auto'; else { look.mode = 'own'; look.wx = b.dataset.wx || (has(WX, look.wx) ? look.wx : cur.wx); look.tm = b.dataset.tm || (has(TM, look.tm) ? look.tm : cur.tm); }
     keepLook(); drawSky(); ask4();
   };
-  /* ---- Emu forS への切り替え（既存の Emu はそのまま開く） ---- */
-  $('cityEmu').onclick = function () { if (!emuOpen('home', this)) location.assign('https://emu-for-schoolpark.vercel.app/'); };
+  /* ---- メイン画面（地球儀。hud/city-hub.js）へもどる。2026-12-31 創業者「Emu forS の中にある Emu の機能いらない（切替ボタンから入れてた）」: Emu への切り替えボタンを外し、その場所に置いた ---- */
+  function home() { if (opt && opt.home && confirm('メイン画面にもどりますか？')) opt.home(); }
+  $('cityHome').onclick = home;
   /* ---- 今の Emu forS の画面を City の上に開く（opt.emu(画面名) が開くアドレスを返すときだけ）。City は裏で待っていて、もどると同じ場所から続く
      2026-12-21 創業者「ミッション・カレンダー・パスポートは City の上にそのまま」「Emu のボタンはロゴからでなく知識を読むから」「ノートの投稿は Emu と同じに」:
      ・窓だけの画面（PANEL）は、Emu の窓だけを City の上に出す（周りは City が見える）。Emu ボタンなどは、今までどおり全面に出す
@@ -424,11 +417,7 @@
   var EV = add('<div id="cityEmuView" role="dialog" aria-modal="true" aria-label="Emu forS" hidden><header><button type="button" class="ev-back">← City へもどる</button><small></small></header><div class="ev-body"><p role="status"></p></div></div>'), evKey = '', evAsk = '', evFrom = null, evTimer = 0, evUrl = '', evReady = false;
   function evSay(t) { EV.querySelector('p').textContent = t; EV.querySelector('p').hidden = !t; }
   function evFrame() { return EV.querySelector('iframe'); }
-  function emuShut() { if (EV.hidden) return; clearTimeout(evTimer); if (!EV.classList.contains('ev-panel')) { emuDrop(); emuWarm(1500); } EV.hidden = true; EV.classList.remove('ev-panel'); evKey = ''; evSay(''); SE.level(+(look.se || 2)); bgmTry(); if (evFrom && evFrom.offsetParent) evFrom.focus(); else try { frame.contentWindow.focus(); } catch (e) { } }
-  /* 2026-12-27 創業者「切り替えたときはすぐメイン画面」: City に入って落ち着いたら、Emu を裏で「知識を読む」まで用意しておく。全面で使ってもどったあとも用意し直す。
-     メモリの少ないスマホ・タブレットでは City が落ちるおそれがあるので、押したときに読む */
-  var evWarm = 0, evTry = 0; function roomy() { return !matchMedia('(pointer: coarse)').matches && !(navigator.deviceMemory && navigator.deviceMemory < 4); }
-  function emuWarm(ms) { clearTimeout(evWarm); if (!opt || !opt.emu || !roomy()) return; evWarm = setTimeout(function () { if (!opt || !frame || evFrame() || !EV.hidden) return; if (h.hidden || document.hidden) return emuWarm(3000); if (evTry++ > 40) return; emuLoad('home', true); }, ms); }
+  function emuShut() { if (EV.hidden) return; clearTimeout(evTimer); if (!EV.classList.contains('ev-panel')) emuDrop(); EV.hidden = true; EV.classList.remove('ev-panel'); evKey = ''; evSay(''); SE.level(+(look.se || 2)); bgmTry(); if (evFrom && evFrom.offsetParent) evFrom.focus(); else try { frame.contentWindow.focus(); } catch (e) { } }
   function emuLoad(k, quiet) {
     emuDrop(); var no = ++evNo;
     Promise.resolve().then(function () { return opt.emu(k); }).then(function (u) {
@@ -440,6 +429,7 @@
   var evNo = 0;
   function emuDrop() { var i = evFrame(); if (i) i.remove(); evReady = false; evUrl = ''; }   // 次は最初から開き直す（全面で使ったあとは、中で開いた窓が残るので必ず）
   function emuOpen(k, from) {
+    if (k === 'home') { openWall(false); return true; }   /* 知識は City の本棚で読む */ if (k === 'adventure') { ui('tutor'); return true; }
     if (!opt || !opt.emu) return false; menu(false); help(false); $('spReizoPanel').classList.remove('open'); shut(false);
     var panel = !!PANEL[k]; evFrom = from || null; evKey = k; EV.hidden = false; EV.classList.toggle('ev-panel', panel); EV.querySelector('small').textContent = opt.emuNote || '';
     evSay(panel ? '開いています…' : 'Emu forS を開いています'); (panel ? EV.querySelector('.ev-body') : EV.querySelector('.ev-back')).focus(); SE.level(panel ? +(look.se || 2) : 0); bgmTry();
@@ -536,7 +526,7 @@
     places: function () { return frame ? places() : []; }, say: say, card: card, wisdom: function () { return have(); },
     go: function (i) { try { frame.contentWindow.hubHudSet('go', String(i)); } catch (e) { console.warn('HUD_GO_FAILED'); } },
     tree: function () { $('spReizoPanel').classList.remove('open'); drawTree(); open('cityTreeSheet', $('cityReizo')); },
-    emu: function (k) { if (opt && opt.emu) emuOpen(k, $('cityReizo')); else $('cityEmu').click(); },
+    emu: function (k) { if (opt && opt.emu) emuOpen(k, $('cityReizo')); },
     sky: function () { return { wx: now.wx || '', tm: now.tm || '' }; },
     log: async function () { if (!window.SPCityLog || !window.SPCityLog.list) return null; await window.SPCityLog.pull(); return window.SPCityLog.list(); }
   });
@@ -576,7 +566,7 @@
       { target: '[data-tour=city-map]', label: '歩く・小さな地図', text: '行きたい床を押すと、白い輪の所まで歩きます。パソコンはWASDで移動、矢印キーで見回せます。左上の地図を押すと大きい地図が開き、行きたい場所を選べます。' },
       { target: '[data-tour=city-weather]', label: '天気と時間', text: 'いまの天気と時刻に合わせるか、好きな天気と、朝・昼・夕・夜を選べます。' },
       { target: '[data-tour=city-profile]', label: 'プロフィール', text: '自分で選んだ画像が出ます。押すと、パスポート・履歴・設定・お問い合わせを開けます。画質と歩く速度は「設定」の中です。' },
-      { target: '[data-tour=city-emu]', label: 'Emu', text: '押すと、Emu forS に切り替わります。' },
+      { target: '[data-tour=city-home]', label: 'メイン画面', text: '押すと、地球儀のメイン画面にもどります。' },
       { target: '[data-tour=city-reizo]', label: '冷蔵庫くん', text: '画面のガイド・質問・依頼は、いつでもここから開けます。' },
       { target: '[data-tour=city-bag]', label: 'カバン', text: 'パスポートとノートが入っています。ノートに書いた知識は、どこかの本棚に本になって現れます。' }
     ], { label: 'SchoolParkCity', brand: 'SchoolPark', auto: false });
@@ -601,7 +591,7 @@
     if (!on) { document.documentElement.classList.toggle('city-unity-panel', !!(d && d.pn)); menu(false); if (d && d.panel) { help(false); $('spReizoPanel').classList.remove('open'); window.EmuReizoFloat.closeRequest(); } return; }
     document.documentElement.classList.toggle('city-unity-panel', !!d.pn);   /* 2026-12-22 創業者「ログ被ってる」: City の地図・メニューなどが開いている間は、ログを出さない */
     box($('cityProfile'), d.profile, c, true); box($('cityReizo'), d.reizo, c, true); $('cityProfile').style.opacity = d.a; putNote(d, c);
-    if (d.weather) box($('cityWeather'), d.weather, c, true); if (d.emu) { box($('cityEmu'), d.emu, c); $('cityEmu').style.height = $('cityReizo').style.height; } SE.sky(d.wx, d.tm, d.air); now = { wx: d.wx, tm: d.tm, q: d.q, sp: d.sp }; if (!d.pad) padSeen = ''; else if (d.pad !== padSeen) { padSeen = d.pad; look.pad = sent.pad = d.pad; keepLook(); } push(); shelve(); ask4(); drawSky(); if (d.bk && d.bk !== bk) { bk = d.bk; tell(bk); }
+    if (d.weather) box($('cityWeather'), d.weather, c, true); $('cityHome').hidden = !(opt && opt.home); if (d.emu) { box($('cityHome'), d.emu, c); $('cityHome').style.height = $('cityReizo').style.height; } SE.sky(d.wx, d.tm, d.air); now = { wx: d.wx, tm: d.tm, q: d.q, sp: d.sp }; if (!d.pad) padSeen = ''; else if (d.pad !== padSeen) { padSeen = d.pad; look.pad = sent.pad = d.pad; keepLook(); } push(); shelve(); ask4(); drawSky(); if (d.bk && d.bk !== bk) { bk = d.bk; tell(bk); }
     if (d.menu) { box($('cityBag'), d.menu, c); $('cityBag').style.height = $('cityReizo').style.height; } $('cityBag').classList.toggle('is-next', !!d.hl); ['map', 'menu'].forEach(function (k) { if (d[k]) box(h.querySelector('[data-tour=city-' + k + ']'), d[k], c); });
     if ($('cityMenu').classList.contains('open')) placeMenu();
   }
@@ -612,9 +602,11 @@
     openBoard: openBoard, hasPlace: function (n) { return !!n && places().indexOf(n) >= 0; },
     goPlace: function (n) { whenFree(function () { var i = places().indexOf(n); if (i >= 0) try { frame.contentWindow.hubHudSet('go', String(i)); frame.contentWindow.focus(); } catch (e) { console.warn('HUD_GO_FAILED'); } }); },
     openCity: function (k) { menu(false); help(false); if (k === 'contact') help(true); else if (k === 'log') { if (window.SPCityLog && window.SPCityLog.show) window.SPCityLog.show(); } else if (k === 'tree') { drawTree(); open('cityTreeSheet', null); } else openWall(k === 'mybooks'); },   /* 住民の依頼から開く */
-    can: function () { return !!opt; }, openEmu: function (k, from) { return !!(opt && opt.emu) && emuOpen(k, from || null) !== false; }, effort: function () { return !!(opt && opt.emu); }, id: function (v) { spid = String(v || '').slice(0, 60); }, editMe: editMe, use: function (o) { opt = o; }, owner: function (on) { var L = $('cityBagSheet').querySelector('.bag-items'), a = L.querySelector('[data-owner]'); if (!on) { if (a) a.remove(); return; } if (a) return; a = node('a', ''); a.dataset.owner = '1'; a.href = '/pass-orders'; a.target = '_blank'; a.rel = 'noopener'; a.innerHTML = '<i aria-hidden="true">📮</i><b>送る公式パス</b><small>売れたパスを送る（運営だけに出ます）</small>'; L.appendChild(a); },
+    can: function () { return !!opt; }, openEmu: function (k, from) { return !!(opt && opt.emu) && emuOpen(k, from || null) !== false; }, effort: function () { return !!(opt && opt.emu); }, id: function (v) { spid = String(v || '').slice(0, 60); }, editMe: editMe, use: function (o) { opt = o; },
+    /* メイン画面（地球儀）から使う: 街を開く前に、名前と写真・設定・記録の窓だけを使えるようにする */
+    hub: function (o) { opt = o; return Promise.resolve().then(o.load).then(function (v) { v = v || {}; me = { name: String(v.name || '').slice(0, 30), avatar: safe(v.avatar), mode: v.mode === 'name' || v.mode === 'avatar' ? v.mode : '' }; return me; }); }, me: function () { return me; }, set: openSet, owner: function (on) { var L = $('cityBagSheet').querySelector('.bag-items'), a = L.querySelector('[data-owner]'); if (!on) { if (a) a.remove(); return; } if (a) return; a = node('a', ''); a.dataset.owner = '1'; a.href = '/pass-orders'; a.target = '_blank'; a.rel = 'noopener'; a.innerHTML = '<i aria-hidden="true">📮</i><b>送る公式パス</b><small>売れたパスを送る（運営だけに出ます）</small>'; L.appendChild(a); },
     /* o: { load(): {name,avatar,mode}, save(next), logout(), note } */
-    start: function (f, o) { frame = f; opt = o; tour = null; if (window.SPCityTour) window.SPCityTour.start(f); shared = null; pullShared(); if (window.SPCityStage) window.SPCityStage.attach(f, o); if (window.SPCityPeers && o && o.stage) window.SPCityPeers.attach(f); seen = ''; sent = {}; put = {}; wallSent = ''; try { bk = JSON.parse(f.contentDocument.documentElement.getAttribute('data-hub-hud')).bk || ''; } catch (e) { bk = ''; } guide(); paint(); ask4(); /* 読み込み中に天気を聞いておき、入った後に空が急に変わらないようにする */ clearInterval(timer); timer = setInterval(follow, 100); evTry = 0; emuWarm(9000); clearInterval(tick); tick = setInterval(function () { if (frame && !h.hidden) { ask4(); if (!document.hidden && Date.now() - sharedAt > 55e3) pullShared(); } }, 6e4); Promise.resolve().then(o.load).then(function (v) { v = v || {}; me = { name: String(v.name || '').slice(0, 30), avatar: safe(v.avatar), mode: v.mode === 'name' || v.mode === 'avatar' ? v.mode : '' }; spid = String(v.id || o.id && o.id() || '').slice(0, 60); paint(); }).catch(function () { /* 読めないときは 👤 のまま */ }); },
+    start: function (f, o) { frame = f; opt = o; tour = null; if (window.SPCityTour) window.SPCityTour.start(f); shared = null; pullShared(); if (window.SPCityStage) window.SPCityStage.attach(f, o); if (window.SPCityPeers && o && o.stage) window.SPCityPeers.attach(f); seen = ''; sent = {}; put = {}; wallSent = ''; try { bk = JSON.parse(f.contentDocument.documentElement.getAttribute('data-hub-hud')).bk || ''; } catch (e) { bk = ''; } guide(); paint(); ask4(); /* 読み込み中に天気を聞いておき、入った後に空が急に変わらないようにする */ clearInterval(timer); timer = setInterval(follow, 100); clearInterval(tick); tick = setInterval(function () { if (frame && !h.hidden) { ask4(); if (!document.hidden && Date.now() - sharedAt > 55e3) pullShared(); } }, 6e4); Promise.resolve().then(o.load).then(function (v) { v = v || {}; me = { name: String(v.name || '').slice(0, 30), avatar: safe(v.avatar), mode: v.mode === 'name' || v.mode === 'avatar' ? v.mode : '' }; spid = String(v.id || o.id && o.id() || '').slice(0, 60); paint(); }).catch(function () { /* 読めないときは 👤 のまま */ }); },
     bgm: function () { return { on: !!snd && !snd.paused && ctx.state === 'running', t: snd ? snd.currentTime : 0, d: snd ? snd.duration : 0, gain: vol ? vol.gain.value : 0 }; },
     stop: function () { if (window.SPCityTour) window.SPCityTour.stop(); tour = null; if (window.SPCityStage) window.SPCityStage.detach(); if (window.SPCityPeers) window.SPCityPeers.detach(); emuShut(); live2 = false; bgmTry(); SE.stop(); clearInterval(timer); clearInterval(tick); frame = null; h.hidden = true; menu(false); help(false); shut(false); $('spReizoPanel').classList.remove('open'); if (window.ReizoTour) window.ReizoTour.enter(null); if (window.EmuReizoFloat) window.EmuReizoFloat.closeRequest(); }
   };

@@ -366,12 +366,9 @@ function createEffortRouter({
     );
     return p;
   }
-  router.get(
-    "/mine",
-    requireFirebaseUser,
-    route(async (req) => {
-      const spid = owner(req),
-        records = [],
+  // 本人の記録と証明書の一覧。City の「実績」（tools/phase02/city-deeds.cjs）も同じものを読む
+  const mine = async (spid) => {
+      const records = [],
         certificates = [];
       const [external, legacy] = await Promise.all([
         col("records").where("spid", "==", spid).get(),
@@ -412,8 +409,9 @@ function createEffortRouter({
         records: records.sort((a, b) => b.receivedAt - a.receivedAt),
         certificates,
       };
-    }),
-  );
+  };
+  router.get("/mine", requireFirebaseUser, route(async (req) => mine(owner(req))));
+  router.mine = mine;
   // state … 本人や発行元が消したとき、取り消したとき。期限で消えるときは、本人が選んで残した分なので変えない
   async function erase(tx, doc, row, state) {
     const head = ref("heads", hash(row.spid));

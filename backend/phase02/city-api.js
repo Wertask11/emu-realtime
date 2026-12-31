@@ -4,7 +4,8 @@
    - 大階段で催しを始められるのは運営（オーナー）だけ（2026-12-25 創業者「当面俺だけ」）。
    - 読み込みに失敗しても、この受け口だけを止め、Emu は止めない。 */
 const ROUTES={'GET /city/feed':'feed','POST /city/cheer':'cheer','GET /city/stage':'stage','POST /city/stage':'stage','POST /quests':'quest','POST /quest':'quest',
-  'GET /city/books':'books','POST /city/books/try':'book-try','POST /city/tree':'tree-water','POST /city/note':'note','POST /city/meet':'meet','POST /city/avatar':'avatar'};
+  'GET /city/books':'books','POST /city/books/try':'book-try','POST /city/tree':'tree-water','POST /city/note':'note','POST /city/meet':'meet','POST /city/avatar':'avatar',
+  'GET /city/chat':'chat','POST /city/chat':'chat','GET /city/deeds':'deeds'};
 function createCityApi({db,authorize,person,rateLimit,load=()=>require('../../tools/phase02/city-actions.cjs'),log=console}) {
   const router=require('express').Router(), people=new Map(), pass=(q,r,n)=>n();
   const limits={GET:rateLimit?rateLimit({windowMs:60_000,max:90,key:'city-read'}):pass,POST:rateLimit?rateLimit({windowMs:60_000,max:60,key:'city-write'}):pass};

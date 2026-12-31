@@ -383,7 +383,7 @@ if (process.env.POE_ENABLED === "1" && process.env.POE_ALLOWED_CODES) {
      await req.app.locals.completeQuest?.({ spid, questKey, evidence }) とする */
   app.locals.completeQuest = effort.completeQuest;
   /* City の依頼（住民のクエスト）を終えたとき。渡し先は tools/phase02/city-actions.cjs の hook（City側の枝と合わせた後にある） */
-  try { require("../tools/phase02/city-actions.cjs").hook.completeQuest = effort.completeQuest; } catch (e) { console.error("City の完走の証明をつなげません（ほかは動きます）:", e.code || e.name); }
+  try { require("../tools/phase02/city-actions.cjs").hook.completeQuest = effort.completeQuest; require("../tools/phase02/city-actions.cjs").hook.proofs = effort.mine; } catch (e) { console.error("City の完走の証明をつなげません（ほかは動きます）:", e.code || e.name); }
 }
 /* Emu Inquiry OS に、パスポートで入る（backend/inquiry-link.js）。旗が1のときだけ */
 if (process.env.INQUIRY_LINK_ENABLED === "1") {

@@ -10,7 +10,7 @@ async function open() {
   if (auth.currentUser?.uid !== d.uid) { await signInWithCustomToken(auth, d.token); localStorage.setItem(MARK, d.uid); }
   localStorage.setItem('ches_uid', d.uid);   // 今の Emu の自動ログインが見る 2 つ
   localStorage.setItem('emu_auth', JSON.stringify({ type: 'chesFree', provider: d.provider, chesUid: d.uid }));
-  if (d.go) return location.replace(d.go);   // 契約の管理
+  if (d.go) return location.replace(d.go);   // 契約の管理・Emu Inquiry OS（あちらの「パスポートで入る」が、このログインを使う）
   document.cookie = window === parent ? 'sp_emu=1; Path=/; Max-Age=43200; SameSite=Lax; Secure' : 'sp_emu_f=1; Path=/; SameSite=Lax; Secure';   // / を開いても入口へ進めない印（frontend/entry-rules.cjs）
   sessionStorage.setItem('cityOpen', d.open); location.replace('/');
 }

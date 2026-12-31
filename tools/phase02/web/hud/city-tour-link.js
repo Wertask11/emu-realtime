@@ -15,7 +15,7 @@
     mascot: '/hud/mascot.jpg',
     targets: { joystick: '.ct-spot[data-spot=pad]', openBtn: '.ct-spot[data-spot=open]', map: '.ct-spot[data-spot=map]', mapMove: ['.ct-spot[data-spot=move]', '.ct-spot[data-spot=map]'], mapMark: ['.ct-spot[data-spot=mark]', '.ct-spot[data-spot=map]'],
       bag: '#cityBag', passport: ['#cityBagSheet.open [data-hud=passport]', '#cityBag'], reizo: '#cityReizo' },
-    avoid: ['.ct-spot[data-spot=panel]', '.ct-spot[data-spot=map]', '.ct-spot[data-spot=pad]', '.ct-spot[data-spot=open]', '#cityWeather', '#cityProfile', '#cityEmu', '#cityReizo', '#cityBag', '#cityNoteSnd', '#cityLog .lg-pill', '.cs-pill'],
+    avoid: ['.ct-spot[data-spot=panel]', '.ct-spot[data-spot=map]', '.ct-spot[data-spot=pad]', '.ct-spot[data-spot=open]', '#cityWeather', '#cityProfile', '#cityHome', '#cityReizo', '#cityBag', '#cityNoteSnd', '#cityLog .lg-pill', '.cs-pill'],
     cover: ['.ct-spot[data-spot=panel]', '#cityBagSheet.open > div'],   // 開いている地図・カバンの上には、大きい窓を乗せない
     onRecord: function (r) { if (r.chapter === 'skip') return; done[r.no] = 1; tell(); },
     onEnd: function (why) {
