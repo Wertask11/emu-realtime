@@ -57,10 +57,10 @@
 #spCityHud .emu-account-menu{max-height:calc(100dvh - 90px);overflow:auto}.emu-account-sep{height:1px;flex:none;background:#eee8df;margin:5px 4px}.emu-account-menu button.danger{color:#b3403a}
 #cityBag.is-next{outline:3px solid #f2cf91;outline-offset:3px}
 
-/* 天気と時間・Emu への切り替え・設定（2026-12-20 創業者指示） */
+/* 天気と時間・メイン画面・設定（2026-12-20 創業者指示） */
 #spCityHud #cityWeather{font-size:23px;line-height:1}
 #spCityHud #cityNoteSnd{font:700 22px/1 system-ui,sans-serif;color:#1a1840}#spCityHud #cityNoteSnd[aria-pressed=false]{color:#8a86a0}#spCityHud #cityNoteSnd[aria-pressed=false]::after{content:"";position:absolute;left:18%;right:18%;top:50%;height:2.5px;margin-top:-1px;border-radius:2px;background:#c4532a;transform:rotate(-45deg)}
-#spCityHud #cityEmu{font:800 17px/1 system-ui,sans-serif;letter-spacing:-.02em;color:#f08300}
+#spCityHud #cityHome{font:800 17px/1 system-ui,sans-serif;letter-spacing:-.02em;color:#f08300}
 #spCityHud .city-weather-panel{position:absolute;width:256px;background:#fff;border:1px solid #e6e2dc;border-radius:14px;box-shadow:0 14px 40px -12px rgba(26,24,64,.35);padding:12px;display:none;flex-direction:column;gap:10px;pointer-events:auto;max-height:calc(100dvh - 80px);overflow:auto}
 #spCityHud .city-weather-panel.open{display:flex}
 .city-weather-panel button{border:1.5px solid transparent;background:#f7f4ef;border-radius:10px;min-height:44px;cursor:pointer;color:#1a1840;font:700 13px/1.2 'Noto Sans JP',system-ui,sans-serif;padding:0}

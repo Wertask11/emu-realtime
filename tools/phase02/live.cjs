@@ -90,8 +90,8 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
     }
   });
 
-  /* 今の Emu を開けるのは、公式パスのある人だけ（閉める日時の前は、ログインした人みんな）。証明（passport・effort）と契約の管理（billing）は、パスポートのある人みんな */
-  const FREE_SCREENS = new Set(['passport', 'effort', 'billing']), personOfUid = (uid, spid) => { const provider = /^(wallet|line|passkey):/.exec(uid)?.[1] || 'google'; return { uid, spid, provider, address: provider === 'wallet' ? uid.slice(7) : undefined }; };
+  /* 今の Emu を開けるのは、公式パスのある人だけ（閉める日時の前は、ログインした人みんな）。証明（passport・effort）・契約の管理（billing）・Emu Inquiry OS（inquiry）は、パスポートのある人みんな */
+  const FREE_SCREENS = new Set(['passport', 'effort', 'billing', 'inquiry']), personOfUid = (uid, spid) => { const provider = /^(wallet|line|passkey):/.exec(uid)?.[1] || 'google'; return { uid, spid, provider, address: provider === 'wallet' ? uid.slice(7) : undefined }; };
   async function mayOpen(uid, screen) {
     if (FREE_SCREENS.has(screen)) return;
     const { usable } = await access(uid); if (usable === true) return;
@@ -136,7 +136,7 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
     if (url.pathname === '/city-emu/leave') return page(200, { leave: true, config }, 'ログアウトしています…');
     if (url.pathname !== '/city-emu/enter') return send(res, 404, { error: 'unknown_route' });
     const p = await store.consume('entry-emu', url.searchParams.get('t')); if (!p) return page(403, null, 'この入口は期限切れです。City に戻って、もう一度開いてください。');
-    return page(200, { token: await custom(p), uid: p.uid, spid: p.spid || '', provider: p.provider, open: p.screen, ...(p.screen === 'billing' ? { go: '/membership.html#plan' } : {}), config }, '開いています…');
+    return page(200, { token: await custom(p), uid: p.uid, spid: p.spid || '', provider: p.provider, open: p.screen, ...(p.screen === 'billing' ? { go: '/membership.html#plan' } : p.screen === 'inquiry' ? { go: 'https://emu-inquiry-os.onrender.com/' } : {}), config }, '開いています…');
   }
 
   const tutorial = require('../../backend/phase02/tutorial').tutorialStore(db);

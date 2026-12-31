@@ -70,14 +70,14 @@
     note('stop '+reason+(first.hidden?' after':' before')+' open');
     clearTimeout(timer);
     if(frame) send('exit',crypto.randomUUID(),{reason});
-    SPCityHud.stop();frame?.remove();frame=null;panel.hidden=true;active=null;book?.remove();book=null;
+    window.SPCityHub?.end();SPCityHud.stop();frame?.remove();frame=null;panel.hidden=true;active=null;book?.remove();book=null;
     const ended={
       expired:'ログインの有効期限が切れました。入口から再確認してください。',
       revoked:'City に入る資格を確認できませんでした。入口から再確認してください。',
       load:'City を読み込めませんでした。電波のよい所で、もう一度お試しください。'
     };
     clearInterval(watch);first.hidden=true;end.hidden=false;
-    if(reason==='load'||reason==='error'){const b=end.querySelector('button')||end.insertBefore(document.createElement('button'),end.querySelector('a'));b.type='button';b.className='btn primary';b.textContent='もう一度読み込む';b.onclick=()=>location.reload();}
+    if(reason==='load'||reason==='error'){const b=end.querySelector('button')||end.insertBefore(document.createElement('button'),end.querySelector('a'));b.type='button';b.className='btn primary';b.textContent='もう一度読み込む';b.onclick=()=>{location.hash='go';location.reload();};}
     status.textContent=ended[reason]||'接続を終了しました。入口から再確認してください。';
   }
   /* 閉じるときは、先にサーバーへ資格を聞き直す（通信仕様 P02_03「閉じるときは資格を再検証し、パネルを破棄してから closed、失効していれば exit」。2026-12-28 第1回監査 A1-004）。
@@ -167,16 +167,13 @@
   });
   addEventListener('online',()=>{if(frame&&first.hidden)confirmNow();});   // 切れている間は City（Unity）が「再接続を待っています」と出して操作を止める。つながったらすぐ確かめ直す
   try{
-    const s=await check();
+    let s=await check();
     if(s.state!=='entered'){stop('error');return;}
-    build=s.build;allowedStations=new Set(s.stationIds||[]);
-    frame=document.createElement('iframe');frame.title='SchoolParkCity';frame.src='/city-app/index.html';
-    document.getElementById('city').append(frame);
     // The picture stays on this page. Existing Emu data is read only here, so edits are kept in this browser.
     let mine='';
     const contact=live?async v=>{const r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...v,source:'schoolpark-city'})});const j=await r.json().catch(()=>({}));if(!r.ok||!j.success)throw Error('contact');}:null;
     const shared=async(path,body)=>{const r=await fetch('/api/phase02/city/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error('city'),{code:String(j.error||'')});return j;};
-    SPCityHud.start(frame,{contact,books:v=>shared('books'+(v?'?v='+encodeURIComponent(v):'')),tryBook:v=>shared('books/try',v),water:n=>shared('tree',{n}),emuNote:live?'':'試験用（本番の記録は出ません）',emuPost:true,stage:true,
+    const options={contact,books:v=>shared('books'+(v?'?v='+encodeURIComponent(v):'')),tryBook:v=>shared('books/try',v),water:n=>shared('tree',{n}),emuNote:live?'':'試験用（本番の記録は出ません）',emuPost:true,stage:true,
       // 冷蔵庫くん（今の Emu と同じ AI の会話）。失敗したときは種類だけ返し、HUD が既存と同じ言葉で答える
       async economy(method,path,body){const r=await fetch('/api/phase02/city/reizo/economy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,path,body})});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(String(j.error||'ECONOMY_UNAVAILABLE').slice(0,60));return j;},
       async reizo(body){const r=await fetch('/api/phase02/city/reizo',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error('reizo'),{category:String(j.category||j.error||'unavailable')});return j;},
@@ -185,11 +182,23 @@
       async load(){const r=await fetch('/api/phase02/profile',{cache:'no-store'});if(!r.ok)throw Error('profile');const p=await r.json();SPCityHud.owner(p.owner===true);mine='sp_city_me_'+p.key;
         try{return JSON.parse(localStorage.getItem(mine))||p;}catch{return p;}},
       async save(v){if(!mine)throw Error('profile');localStorage.setItem(mine,JSON.stringify(v));},
-      async logout(){for(const url of ['/api/phase02/logout','/staging/api/setup/logout'])await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{});stop('logout');location.replace(live?'/city-emu/leave':'/entry/');}});
+      async logout(){for(const url of ['/api/phase02/logout','/staging/api/setup/logout'])await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{});stop('logout');location.replace(live?'/city-emu/leave':'/entry/');},
+      home(){location.reload();}};   // メイン画面（地球儀）にもどる
+    // メイン画面（地球儀）。Emu forS が押されたら、先に受け取っている街のファイルを待ち、参加資格をもう一度確かめてから街を開く。#go は「もう一度読み込む」（メイン画面をとばす）
+    let got=0;const again=location.hash==='#go';if(again)history.replaceState(null,'',location.pathname);
+    if(!again&&window.SPCityHub){   // 入れ替え中の古い /city には、メイン画面の部品がまだ無い
+      const w=await SPCityHub.open(options);first.hidden=false;const u=first.querySelector('u'),num=first.querySelector('strong').firstChild;
+      let end=w.end,seen=-1,at=Date.now();w.done.then(()=>{end=true;});
+      while(!end&&Date.now()-at<20000){if(w.bytes!==seen){seen=w.bytes;at=Date.now();}got=Math.round(w.pct()*.6);u.style.width=got+'%';num.textContent=got;await new Promise(r=>setTimeout(r,150));}   // 20 秒まったく進まなければ、待たずに街に任せる
+      if(end&&w.bytes)got=60;s=await check();if(s.state!=='entered'){stop(['expired','revoked'].includes(s.state)?s.state:'error');return;}
+    }
+    build=s.build;allowedStations=new Set(s.stationIds||[]);
+    frame=document.createElement('iframe');frame.title='SchoolParkCity';frame.allow='fullscreen; autoplay';frame.src='/city-app/index.html';
+    document.getElementById('city').append(frame);SPCityHud.start(frame,options);
     {
       first.hidden=false;const bar=first.querySelector('u'),num=first.querySelector('strong');
-      // 入口で受け取り済みの分（0〜60%）の続きから数える。Unity の目盛りは 90% で止まり、そのあと組み立てに数秒かかるので、残りはゆっくり進める
-      let base=0,shown=0;try{base=Math.min(60,+sessionStorage.getItem('sp_city_pct')||0);sessionStorage.removeItem('sp_city_pct');}catch{/* 0 から */}shown=base;if(loadedBefore)first.querySelector('span').textContent='このままお待ちください';
+      // メイン画面で受け取り済みの分（0〜60%）の続きから数える。Unity の目盛りは 90% で止まり、そのあと組み立てに数秒かかるので、残りはゆっくり進める
+      const base=got;let shown=base;if(loadedBefore)first.querySelector('span').textContent='このままお待ちください';
       const tell=()=>{let p=0;try{p=parseFloat(frame.contentDocument.querySelector('#hub-load i').style.width)||0;}catch{/* not loaded yet */}
         const goal=base+(80-base)*Math.min(1,p/90);shown=p>=90&&shown>=79.5?shown+(99-shown)*.02:Math.max(shown,Math.min(goal,shown+Math.max(3,(goal-shown)*.4)));bar.style.width=shown+'%';num.firstChild.textContent=Math.floor(shown);};
       tell();watch=setInterval(tell,200);

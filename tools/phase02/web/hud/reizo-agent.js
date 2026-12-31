@@ -69,7 +69,7 @@
       await j.step('Emu に届いた新しい知識を調べているよ…'); var L = await U.log(); if (L === null) return j.done('この見本の画面では、届いた知識の記録が読めないんだ。3443 の確認用の画面なら調べられるよ。');
       var P = L.filter(function (i) { return i.kind === 'post'; }).slice(0, 3); if (!P.length) return j.done('いまは新しく届いた知識が見つからなかったよ。');
       var out = j.done('新しく届いた知識が ' + P.length + ' つあったよ。\n' + P.map(function (i) { return '・「' + i.title + '」（' + (i.mine ? 'あなた' : i.name ? i.name + ' さん' : 'SchoolPark の住民') + '）'; }).join('\n'));
-      var w = document.createElement('div'); w.className = 'sp-reizo-quick-wrap'; out.appendChild(w); if (U.emu) act(w, '📖 Emu の「知識を読む」を開く', function () { U.emu('home'); });
+      var w = document.createElement('div'); w.className = 'sp-reizo-quick-wrap'; out.appendChild(w); if (U.emu) act(w, '📖 City の本棚をひらく', function () { U.emu('home'); });
     },
     /* 知恵の樹へ行き、水やりの画面を開いて待つ（知恵を使うのは本人） */
     water: async function () {
