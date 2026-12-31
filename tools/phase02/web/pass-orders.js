@@ -92,7 +92,7 @@
       hl.appendChild(el('h3', 'h3', '第二弾（自動）　' + v.second.length + ' 件')); v.second.forEach(function (x) { hl.appendChild(line(x.address, x.items.map(function (n) { return 'No.' + n; }).join('・'))); });
       hl.appendChild(el('h3', 'h3', 'HEXA など、運営が登録した人　' + v.ledger.length + ' 件')); v.ledger.forEach(function (a) { hl.appendChild(line(a, (v.names || {})[a] || '', '手放したので外す', function () { holders({ release: a }); })); hl.appendChild(figures(a, (v.names || {})[a], (v.figures || {})[a] || [])); });
       if (v.released.length) { hl.appendChild(el('h3', 'h3', '外した人　' + v.released.length + ' 件')); v.released.forEach(function (x) { hl.appendChild(line(x.address, new Date(x.atMs).toLocaleDateString('ja-JP'), '元に戻す', function () { holders({ restore: x.address }); })); }); }
-    }, function () { hs.textContent = 'いまは読めません。少し待ってから、開き直してください。'; });
+    }, function () { hl.querySelectorAll('button:disabled').forEach(function (b) { b.disabled = false; }); hs.textContent = body ? '保存できませんでした。通信を確かめて、もう一度押してください。' : 'いまは読めません。少し待ってから、開き直してください。'; });
   }
   box.addEventListener('toggle', function () { if (box.open) holders(); });
 })();

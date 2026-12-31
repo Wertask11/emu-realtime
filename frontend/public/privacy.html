@@ -35,13 +35,14 @@
 
   <h1>プライバシーポリシー</h1>
   <p class="updated">
-    最終更新日: 2026年12月29日（2026年3月22日制定）｜運営: 合同会社型DAO SchoolPark（LLC.DAO School Park）<br>
+    最終更新日: 2026年12月31日（2026年3月22日制定）｜運営: 合同会社型DAO SchoolPark（LLC.DAO School Park）<br>
     個人情報保護法・電気通信事業法（2023年6月改正）に準拠
   </p>
 
   <!-- 何をいつ変えたのかが分かるようにする。「追加」タグのような作業跡は残さない。 -->
   <div style="border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:18px 0;background:#fff;">
     <p style="margin:0 0 8px;font-weight:700;font-size:14px;">改定のお知らせ</p>
+    <p style="margin:0 0 10px;font-size:13px;">2026年12月31日：3Dの街「SchoolParkCity」で、ほかの利用者に見える情報（表示名・アバターの姿・街の中での位置・リアクション・ログ）と、見えなくする方法を追記しました（第2条）。街の中の位置と動きは保存しません。</p>
     <p style="margin:0 0 10px;font-size:13px;">2026年12月29日：「Emu Inquiry OS」にSchoolParkパスポートで入り、個人で使うときの、保存する情報、受け渡す情報、消す時期を追記しました（第2条の2・第7条）。「SchoolPark Bridge」で確かめた証明を、パスポートで受け取るときの取り扱いも追記しました（第2条の3）。完走の証明を、本人が選んでブロックチェーンに残すときの取り扱いも追記しました（第2条の4）。これらの使い方は2027年1月以降、準備ができしだい始めます。始まるまで、追記した情報は集めません。また、月額プランの新しい申し込みを受け付けていない間は、ご利用状況をプランのご案内に利用しないことを書きました（第3条・第4条の2）。</p>
     <p style="margin:0 0 10px;font-size:13px;">2026年12月27日：サービス名を「Emu for SchoolPark」から「Emu forS」に変更しました。URL と個人情報の取り扱いの内容に変更はありません。</p>
     <p style="margin:0 0 10px;font-size:13px;">2026年12月27日：探究ノート「Emu Inquiry OS」で保存する情報、読める人、消す時期を追記しました（第2条の2）。ほかの情報の取り扱いに変更はありません。</p>
@@ -95,6 +96,12 @@
       <td>Good/Changeの履歴</td>
       <td>リアクション時</td>
       <td>Firebase Firestore</td>
+    </tr>
+    <tr>
+      <td>SchoolParkCity（3Dの街）で、ほかの利用者に見える情報</td>
+      <td>表示名・アバターの姿・街の中での位置と動き・リアクション。City に来たこと、終えた依頼、選んだひとこと、公開した投稿の題名は、ログに表示名と一緒に出ます。現実の位置情報（GPS）は取得しません。姿と位置は、「姿を隠す」でいつでも見えなくできます</td>
+      <td>City に入っている間</td>
+      <td>街の中の位置・動き・リアクションはサーバーのメモリだけで、保存しません。選んだ姿とログは Firebase Firestore</td>
     </tr>
     <tr>
       <td>エアドロ登録データ</td>
