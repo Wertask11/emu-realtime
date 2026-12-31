@@ -46,7 +46,7 @@ const EMU=Number(process.env.CHECK_EMU_PORT||3444),emu3444=require('./emu-test/g
   const frames0=await page.evaluate(()=>document.querySelectorAll('#cityEmuView iframe').length);
   [f,ms]=await open('#cityMenu [data-hud=mission]','mission');await f.waitForSelector('.emm-row');await panel(f,'mission');ok('missions over the City '+await f.locator('.emm-row').count()+' ('+ms+'ms, Emu kept, not reloaded)');assert.equal(await page.evaluate(()=>document.querySelectorAll('#cityEmuView iframe').length),frames0);await closeIn(f);
   await page.click('#cityProfile');await page.click('#cityMenu [data-hud=passport]');await page.waitForSelector('#city-panel iframe',{timeout:15000});assert.equal(await page.evaluate(()=>document.getElementById('cityEmuView').hidden),true);ok('menu passport: the City SchoolPark Passport book, over the City');await page.frameLocator('#city-panel iframe').locator('.spp-close').click();await page.waitForFunction(()=>(p=>p.hidden&&!p.dataset.closing)(document.getElementById('city-panel')));
-  [f]=await open('#cityMenu [data-hud=plan]','plan');ok('subscription');await back();
+  assert.equal(await page.locator('#cityMenu [data-hud=plan]').count(),0);ok('no subscription in the City menu');
   [f]=await open('#cityMenu [data-hud=cheer]','cheer');ok('cheer');await back();
   // エレベーター: 乗っている間だけ「学び」のボタンが出て、今の Emu の学びの画面が開き、クイズや訓練まで届く
   assert.equal(await page.evaluate(()=>{const e=document.getElementById('cityElevLearn');return !e||e.hidden;}),true);await page.evaluate(()=>window.SPCityElevator.on('in'));await page.waitForSelector('#cityElevLearn:not([hidden])');await shot('elev_btn');
