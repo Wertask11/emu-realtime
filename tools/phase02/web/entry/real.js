@@ -329,6 +329,7 @@
     if (s === '06/select' && !(LIVE && R.who === 'member' && R.cfg && R.cfg.sale)) cardReady().catch(function () { return new Promise(function (ok) { setTimeout(ok, 1500); }).then(cardReady).catch(function () { return 'err'; }); }).then(function (k) {   // カードが使えない環境では、JPYC を最初に選んでおく
       var ci = document.querySelector('input[name="p2how"][value="card"]'), ji = document.querySelector('input[name="p2how"][value="jpyc"]'); if (k === 'ready' || !ci || !ji || document.body.getAttribute('data-screen') !== s) return;
       ci.disabled = true; ci.closest('label').style.opacity = '.55'; var sm = ci.parentNode.querySelector('.small'); if (sm) sm.textContent = k === 'taken' ? 'この子は、いまカードでは買えません（ほかの方が取り置き中か、お迎え済みです）。' : k === 'err' ? 'いま、カードを使えるか確かめられません。この画面を開き直してください。' : 'いまは使えません（カード払いの準備中です）。';
+      if (LIVE) ji = document.querySelector('input[name="p2how"][value="stable"]') || ji;   // 本番では、JPYC の直接払いは準備中。選んでも進めないので、すてぶるペイを選んでおく
       if (ci.checked) { ji.checked = true; ji.dispatchEvent(new Event('change', { bubbles: true })); }
     });
     if (s === '06/pay' && SP.p2order.how === 'card') { C.state = ''; var cid = R.run; cardReady().catch(function (e) { return e.status === 401 ? 'login' : 'none'; }).then(function (k) { if (cid === R.run) { C.state = k; cardView(); } }); }
