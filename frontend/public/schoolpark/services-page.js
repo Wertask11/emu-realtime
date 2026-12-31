@@ -45,7 +45,11 @@
     reizoAsk: { label: '冷蔵庫くんに聞く', run: function () {
       leave(function (p) { if (p.ReizoMode && p.ReizoMode.open) p.ReizoMode.open('services'); else p.spReizoOpen(); });
     } },
-    reizoRequest: { label: '冷蔵庫くんに頼む', run: function () { leave(function (p) { p.openReizoRequest('services'); }); } }
+    reizoRequest: { label: '冷蔵庫くんに頼む', run: function () { leave(function (p) { p.openReizoRequest('services'); }); } },
+    district: { label: '中央地区を3Dで歩く', run: function () {
+      if (!P || typeof P.openSpDistrict !== 'function') return toast('Emu の中で開くと、この画面へ移れます。');
+      P.openSpDistrict();
+    } }
   };
 
   /* そのギルドを開く。新3ギルドの表示でないとき（旧5ギルドのまま）は、ギルドホールを開く */

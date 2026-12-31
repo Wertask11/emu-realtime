@@ -33,7 +33,7 @@
       service: ['bridge','quest','wil','craft','method','journey','lounge','moments','studio','space','festival',
                 'emuer','passport','wallet','dao','pay','partner','finance','reizo','ai-market','api','next','research',
                 'camellia','heartoo'],
-      entry: ['knowledgeLab','knowledgeText','questBoard','guildHall','city','calendar','passport','wallet','reizoAsk','reizoRequest']
+      entry: ['knowledgeLab','knowledgeText','questBoard','guildHall','city','calendar','passport','wallet','reizoAsk','reizoRequest','district']
     }
   };
   const get = (storage, key) => { try { return storage.getItem(key); } catch (_) { return null; } };

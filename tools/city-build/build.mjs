@@ -9,6 +9,10 @@ await build({ entryPoints:[here + 'three-entry.mjs'], outfile:out + 'city-three.
   bundle:true, minify:true, format:'esm', target:'es2022', legalComments:'inline',
   banner:{js:'/* Three.js 0.186.1, MIT. Rebuild: npm ci && npm run build in tools/city-build. */'} });
 await copyFile(here + 'node_modules/three/LICENSE', out + 'THREE-LICENSE.txt');
+// SchoolParkCity 中央地区（district.html）用。three 本体と addons（空・Bloom・視点操作・形の結合）
+await build({ entryPoints:[here + 'district-entry.mjs'], outfile:out + 'district-three.min.js',
+  bundle:true, minify:true, format:'esm', target:'es2022', legalComments:'inline',
+  banner:{js:'/* Three.js 0.186.1 + addons, MIT. Rebuild: npm ci && npm run build in tools/city-build. */'} });
 // The public walkthrough is deliberately read-only. It must never publish a
 // live merchant destination or fabricate a Passport/payment state.
 const require = createRequire(import.meta.url);
