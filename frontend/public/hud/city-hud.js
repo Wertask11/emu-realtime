@@ -22,7 +22,7 @@
   add('<div id="citySetSheet" class="emu-me-sheet sp-set" role="dialog" aria-modal="true" aria-labelledby="citySetTitle"><div class="sp-panel open"><div class="sp-panel-header"><h2 class="sp-panel-title" id="citySetTitle">⚙️ SchoolPark・Emu 設定</h2><button type="button" class="sp-panel-close" data-hud="close">✕ 閉じる</button></div><div class="sp-panel-body">' +
     '<section class="sp-panel-section"><p class="emu-me-label" id="emuHeadModeLabel">プロフィールボタンの表示</p><div class="emu-set-choices" role="radiogroup" aria-labelledby="emuHeadModeLabel"><label class="emu-set-choice"><input type="radio" name="emuHeadMode" value="name">名前</label><label class="emu-set-choice"><input type="radio" name="emuHeadMode" value="avatar">プロフィール画像</label></div>' +
     '<p class="emu-me-note" id="emuSettingsNoAvatar">プロフィール画像がまだ無いあいだは、名前を表示します。画像と名前はパスポートから変更できます。</p><p class="emu-me-msg" id="emuSettingsMsg" role="status"></p>' + pb('passport', 'パスポートで名前と写真を変更する') + '</section>' +
-    sec('🏞️ SchoolParkCity', pick('cityQ', '画質', [['a', '自動'], ['0', '軽量'], ['1', '標準'], ['2', '高画質']]) + pick('citySp', '歩く速度', [['0.6', 'ゆっくり'], ['1', 'ふつう'], ['1.35', 'はやい']]) + pick('cityPad', '画面の方向キー', [['c', '真ん中'], ['l', '左下'], ['r', '右下'], ['off', '出さない']]) + '<p class="emu-me-note">方向キーを長押しすると、好きな場所へ動かせます。</p>' + pick('cityBg', 'BGM', [['0', 'なし'], ['1', '小さめ'], ['2', 'ふつう'], ['3', '大きめ']]) + pick('citySe', '効果音', [['0', 'なし'], ['1', '小さめ'], ['2', 'ふつう'], ['3', '大きめ']]) + '<p class="emu-me-label">その他</p>' + cu('city', '目的から探す') + cu('help', '操作方法') + cu('sit', '座る・立つ') + pb('full', '全画面にする・戻す') + cu('hide', 'ボタンを隠す') + cu('tutor', 'チュートリアル')) +
+    sec('🏞️ SchoolParkCity', pick('cityQ', '画質', [['a', '自動'], ['0', '軽量'], ['1', '標準'], ['2', '高画質']]) + pick('citySp', '歩く速度', [['0.6', 'ゆっくり'], ['1', 'ふつう'], ['1.35', 'はやい']]) + pick('cityPad', '画面の方向キー', [['l', '左下'], ['c', '真ん中'], ['r', '右下'], ['off', '出さない']]) + '<p class="emu-me-note">方向キーを長押しすると、好きな場所へ動かせます。</p>' + pick('cityBg', 'BGM', [['0', 'なし'], ['1', '小さめ'], ['2', 'ふつう'], ['3', '大きめ']]) + pick('citySe', '効果音', [['0', 'なし'], ['1', '小さめ'], ['2', 'ふつう'], ['3', '大きめ']]) + '<p class="emu-me-label">その他</p>' + cu('city', '目的から探す') + cu('help', '操作方法') + cu('sit', '座る・立つ') + pb('full', '全画面にする・戻す') + cu('hide', 'ボタンを隠す') + cu('tutor', 'チュートリアル')) +
     sec('🔗 招待リンク', '<div class="sp-setting-row"><div><div class="sp-setting-label">SchoolParkを、誰かに届ける</div><div class="sp-setting-sub">このリンクから入った人がパスポートを作ると、一般クエスト #005 の完走になります</div></div><button type="button" class="sp-set-mini" data-hud="invite">リンクを出す</button></div>') +
     sec('🪪 SchoolPark ID', pn('あなた自身につく番号です。ログイン方法（LINE / Google / メール / ウォレット）を変えても、増やしても、この番号は変わりません。') + '<div class="sp-set-id" id="spSettingSpid"></div>' + pb('copyid', '📋 番号をコピー') + pb('passport', '🪪 パスポートを開く')) +
     sec('🧭 はじめての冒険', pn('スキップした冒険は、保存された続きから体験できます。') + pb('adventure', '冒険を続きから体験する')) +
@@ -349,8 +349,8 @@
     (function k() { n++; if (performance.now() - t0 < 3000) return requestAnimationFrame(k); var fps = n * 1000 / (performance.now() - t0); if (f !== frame || document.hidden || !EV.hidden) slow = 0; else slow = fps < 28 ? slow + 1 : 0; if (slow > 1 && !look.qm && tier < 4) { tier++; slow = 0; push(); sharp(); } setTimeout(watch, 2000); })();
   }
   setTimeout(watch, 3000);
-  /* 画面の方向キー（スティック）の場所: c 真ん中・l 左下・r 右下・off 出さない・「512.190」は長押しで動かした所（左下から千分のいくつ）。決めていなければ、スマホは真ん中、パソコンは出さない */
-  function pad() { var v = String(look.pad || ''); return /^(c|l|r|off|\d{1,3}\.\d{1,3})$/.test(v) ? v : matchMedia('(pointer: coarse)').matches ? 'c' : 'off'; }
+  /* 画面の方向キー（スティック）の場所: c 真ん中・l 左下・r 右下・off 出さない・「512.190」は長押しで動かした所（左下から千分のいくつ）。決めていなければ、スマホは左下（2026-12-31 創業者「写真がデフォルト」）、パソコンは出さない */
+  function pad() { var v = String(look.pad || ''); return /^(c|l|r|off|\d{1,3}\.\d{1,3})$/.test(v) ? v : matchMedia('(pointer: coarse)').matches ? 'l' : 'off'; }
   function push() {   // Unity に渡すのは、天気・時間・画質・速さ・方向キーの場所だけ
     var v = { weather: own() ? look.wx : live ? live.wx : 'clear', time: own() ? look.tm : 'auto', quality: look.qm ? look.q : TIER[tier][0], speed: look.sp, pad: pad() };
     for (var k in v) if (v[k] && v[k] !== sent[k]) { try { frame.contentWindow.hubHudSet(k, v[k]); sent[k] = v[k]; } catch (e) { return; } }
@@ -596,6 +596,7 @@
     try { d = JSON.parse(v); } catch (e) { /* まだ無い */ }
     var on = !!(d && d.on && c && d.profile && d.reizo); if (h.hidden === on) h.hidden = !on; tour = [d, c, on];
     if (on && !live2) { live2 = true; SE.level(+(look.se || 2)); SE.start(frame); try { bgmHear(frame.contentDocument); } catch (e) { } bgmTry(); }
+    if (!on && c && !live2 && sent.pad !== pad()) try { frame.contentWindow.hubHudSet('pad', pad()); sent.pad = pad(); } catch (e) { /* まだ受け取れない */ }   // 方向キーは、街が見える前から決めた場所に出す
     if (!on && !live2 && (live || own())) push();   // 入る前に、空を先に合わせておく
     if (!on) { document.documentElement.classList.toggle('city-unity-panel', !!(d && d.pn)); menu(false); if (d && d.panel) { help(false); $('spReizoPanel').classList.remove('open'); window.EmuReizoFloat.closeRequest(); } return; }
     document.documentElement.classList.toggle('city-unity-panel', !!d.pn);   /* 2026-12-22 創業者「ログ被ってる」: City の地図・メニューなどが開いている間は、ログを出さない */

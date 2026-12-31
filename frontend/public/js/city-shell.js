@@ -187,8 +187,12 @@
       async save(v){if(!mine)throw Error('profile');localStorage.setItem(mine,JSON.stringify(v));},
       async logout(){for(const url of ['/api/phase02/logout','/staging/api/setup/logout'])await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{});stop('logout');location.replace(live?'/city-emu/leave':'/entry/');}});
     {
-      first.hidden=false;const bar=first.querySelector('u');if(loadedBefore)first.querySelector('span').textContent='このままお待ちください';
-      watch=setInterval(()=>{try{bar.style.width=frame.contentDocument.querySelector('#hub-load i').style.width||'0';}catch{/* not loaded yet */}},200);
+      first.hidden=false;const bar=first.querySelector('u'),num=first.querySelector('strong');
+      // 入口で受け取り済みの分（0〜60%）の続きから数える。Unity の目盛りは 90% で止まり、そのあと組み立てに数秒かかるので、残りはゆっくり進める
+      let base=0,shown=0;try{base=Math.min(60,+sessionStorage.getItem('sp_city_pct')||0);sessionStorage.removeItem('sp_city_pct');}catch{/* 0 から */}shown=base;if(loadedBefore)first.querySelector('span').textContent='このままお待ちください';
+      const tell=()=>{let p=0;try{p=parseFloat(frame.contentDocument.querySelector('#hub-load i').style.width)||0;}catch{/* not loaded yet */}
+        const goal=base+(80-base)*Math.min(1,p/90);shown=p>=90&&shown>=79.5?shown+(99-shown)*.02:Math.max(shown,Math.min(goal,shown+Math.max(3,(goal-shown)*.4)));bar.style.width=shown+'%';num.firstChild.textContent=Math.floor(shown);};
+      tell();watch=setInterval(tell,200);
     }
     // The fixture child answers ready immediately. The official embed is about 35MB.
     // 遅い回線では 60MB あまりに数分かかる。読み込みが進んでいる間は待ち、8 分まったく進まないときだけ終える（目盛りは大きなファイルの途中では動かない。長くても 15 分）

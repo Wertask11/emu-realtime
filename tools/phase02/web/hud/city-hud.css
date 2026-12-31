@@ -365,3 +365,14 @@ body.w-talk .cp-dock,body:has(#cityEmuView:not([hidden])) .cp-dock,body:has(#cit
 .cp-dock button:focus-visible,.cp-ask button:focus-visible{outline:3px solid #1F5FBF;outline-offset:2px}
 /* スマホはいつも横画面（city-turn.js）。高さが少ないので、お問い合わせの窓は横に広げ、上下のすき間をつめる */
 @media (pointer:coarse) and (max-height:520px){#emu-contact-panel{left:8px;bottom:8px;width:min(620px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}#emu-contact-panel .w-header{padding:8px 16px 0}#emu-contact-panel .w-header-top{margin-bottom:2px}#emu-contact-panel .w-progress{margin:4px 0}#emu-contact-panel .w-body{padding-top:10px}#emu-contact-panel .w-footer{padding:8px 16px;margin-top:0}}
+/* 2026-12-31 創業者「冷蔵庫くんは窮屈」: スマホの横画面（高さ 360 ほど）では、ログ・わたしの姿と、冷蔵庫くんとの会話の窓を、上から下まで使う */
+@media (pointer:coarse) and (max-height:520px) and (orientation:landscape){
+.city-log.open{top:8px;left:8px;bottom:8px;z-index:60;width:min(620px,calc(100vw - 16px));max-height:none;box-sizing:border-box;padding:10px 12px;border:2px solid #2f2418;border-radius:16px;background:#FBF5E9;box-shadow:0 8px 28px rgba(0,0,0,.4);overscroll-behavior:contain;pointer-events:auto}
+.city-log.open .lg-pill{position:sticky;float:right;top:0;z-index:2;margin:0 0 0 8px;min-height:40px;font-size:0;gap:0}.city-log.open .lg-pill>*{display:none}.city-log.open .lg-pill::after{content:"× 閉じる";font-size:.9rem}
+.city-log.open .lg-top{margin:0;padding:0;background:none;box-shadow:none}.city-log.open .lg-here{min-height:40px;margin:0;display:flex;align-items:center}.city-log.open .lg-acts{clear:both;margin-top:6px}
+.city-log.open .lg-forms{max-height:none;overflow:visible}.city-log.open .lg-forms p{font-size:.78rem;line-height:1.5}.city-log.open .lg-list{max-height:none;overflow:visible}
+.cp-skins{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}.cp-skins i{width:64px;height:80px;background-size:auto 80px}
+.lg-meetform{grid-template-columns:1fr 1fr 1fr}.lg-meetform div{grid-column:1/-1}
+body:has(.city-log.open) .cp-dock{display:none}
+.sp-reizo-panel{top:8px;right:8px;bottom:8px;width:min(560px,calc(100vw - 16px));min-height:0;max-height:none}.sp-reizo-header{padding:6px 10px}.sp-reizo-input-area{padding:6px 10px}.sp-reizo-msgs{padding:10px 12px;gap:8px}.sp-reizo-bubble{max-width:94%;padding:8px 12px;line-height:1.55}.sp-reizo-bubble:has(.sp-reizo-quick-wrap){width:94%}.sp-reizo-quick-wrap{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+}

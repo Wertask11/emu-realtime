@@ -7,6 +7,7 @@ html,body{background:#0b1a2e}
 #city-first[hidden],#city-end[hidden]{display:none}
 #city-first,#city-end{font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
 #city-first b{font-size:20px}#city-first span{font-size:14px;opacity:.85}
+#city-first strong{font:700 44px/1 ui-rounded,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#f2cf91}#city-first strong small{font-size:20px;margin-left:2px}
 #city-first i{width:220px;height:6px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.15)}
 #city-first u{display:block;width:0;height:100%;background:#f2cf91}
 #city-end p{margin:0;font-size:16px;line-height:1.8}
