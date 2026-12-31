@@ -9,20 +9,29 @@
   var passOf = function (w, v) { return w === 'new' ? v.pass : v.admission; };
 
   /* ---- ログインと公式パスの確認（2 つのログインを同時に聞く） ---- */
+  /* 無料のサーバーは 15 分だれも使わないと眠り、起きるまで 1 分ほどかかる。その間は「確かめられません」とせず、起きるまで聞く（2026-12-31） */
+  var PATIENCE = 90000;
   function one(w) {
-    return Promise.race([L.api(w === 'new' ? L.NEW : OLD, 'me'), new Promise(function (ok, no) { setTimeout(function () { no(Error('late')); }, 15000); })])
-      .then(function (v) { return { w: w, v: v }; }, function (e) { return { w: w, down: e.status !== 401 && e.status !== 403 }; });
+    var from = Date.now();
+    return (function ask() {
+      return Promise.race([L.api(w === 'new' ? L.NEW : OLD, 'me'), new Promise(function (ok, no) { setTimeout(function () { no(Error('late')); }, 30000); })])
+        .then(function (v) { return { w: w, v: v }; }, function (e) {
+          if (e.status && e.status < 500) return { w: w, down: e.status !== 401 && e.status !== 403 };
+          return Date.now() - from > PATIENCE ? { w: w, down: true } : sleep(1500).then(ask);
+        });
+    })();
   }
   async function look() {
-    B.state = 'wait';
+    B.state = 'wait'; B.slow = false; var slow = setTimeout(function () { if (B.state !== 'wait') return; B.slow = true; paint(); if (document.querySelector('.bt-hold')) hold.apply(null, WAKE); }, 5000);
     var last = ''; try { last = (JSON.parse(localStorage.getItem('sp_entry_kind')) || {}).who; } catch (e) { }
-    var rows = await Promise.all((last === 'member' ? ['member', 'new'] : ['new', 'member']).map(one));
+    var rows = await Promise.all((last === 'member' ? ['member', 'new'] : ['new', 'member']).map(one)); clearTimeout(slow);
     if (R.who) return;   // 待っている間に、自分でログインした
     var inn = rows.filter(function (r) { return r.v; }), hit = inn.find(function (r) { return passOf(r.w, r.v) === 'verified'; }) || inn[0];
     if (hit) L.adopt(hit.w, hit.v);
     B.state = hit ? '' : rows.some(function (r) { return r.down; }) ? 'down' : 'out';
     if (state() === 'ok') prepare();
   }
+  function known() { try { return !!(JSON.parse(localStorage.getItem('sp_entry_kind')) || {}).who; } catch (e) { return false; } }
   function state() {
     if (!R.who || !R.me) return B.state || 'out';
     return passOf(R.who, R.me) === 'verified' ? 'ok' : 'none';   // 会員に公式パスの記録が無いときも、サーバーの答えは「まだ確認できない（unknown）」
@@ -39,13 +48,14 @@
   }
 
   /* ---- 本が開き終わったあと ---- */
+  var WAKE = ['SchoolPark を起こしています', '少しだけお待ちください。はじめは 1 分ほどかかることがあります'];
   function hold(title, text) {
     document.getElementById('app').innerHTML = '<div class="scr bt-hold" data-screen-root role="status"><img src="' + SP.A + 'reizo-happy.webp" alt="" width="120" height="120"><b>' + title + '</b><span>' + text + '</span><i><u></u></i></div>';
   }
   function sleep(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
   B.next = async function () {
     var here = function () { return screen() === '01/book'; };
-    if (state() === 'wait') { hold('ログインを確かめています', '少しだけお待ちください'); for (var i = 0; i < 25 && state() === 'wait'; i++) await sleep(200); }
+    if (state() === 'wait') { if (B.slow) hold.apply(null, WAKE); else hold('ログインを確かめています', '少しだけお待ちください'); var from = Date.now(), long = known() ? PATIENCE + 5000 : 5000; while (state() === 'wait' && Date.now() - from < long) await sleep(200); }   // 前に入ったことのある端末は起きるまで待つ。はじめての人には、先に購入画面を見せる
     if (!here()) return;
     if (state() !== 'ok') return SP.walkReplace(PASS);
     if (here()) SP.walkReplace('12');
@@ -56,7 +66,7 @@
     var s = state(), b = function (k, t, c) { return '<button type="button" class="btn ' + (c || '') + '" data-boot="' + k + '">' + t + '</button>'; }, t;
     if (waiting) t = ['公式パスのお届けを待っています', 'お支払いは確認済みです。第二弾 No.' + waiting + ' が届くと、SchoolParkCity に入れます。もう一度買う必要はありません。', b('order', 'お届けの状況を見る', 'primary')];
     else t = {
-      wait: ['ログインを確かめています', '公式パスを持っている方は、このままお待ちください。', b('login', 'ログインする')],
+      wait: [B.slow ? 'SchoolPark を起こしています' : 'ログインを確かめています', (B.slow ? 'はじめは 1 分ほどかかることがあります。' : '') + '公式パスを持っている方は、このままお待ちください。', b('login', 'ログインする')],
       out: ['公式パスを持っている方', '買い直す必要はありません。ログインすると SchoolPark に入れます。', b('login', 'ログインして入る', 'primary') + b('make', 'はじめての方：パスポートを作る')],
       down: ['ログインを確かめられませんでした', '通信が不安定なようです。公式パスを持っている方は、もう一度確かめるか、ログインしてください。', b('again', 'もう一度確かめる', 'primary') + b('login', 'ログインする')],
       none: ['このログインでは、公式パスをまだ確認できていません', 'まだの方は、この下から選べます。もう持っている方は、買い直さずに、買ったときの方法でログインしてください。', b('other', '別の方法でログイン', 'primary') + (R.who === 'new' ? b('hexa', 'HEXA で買ったパスをつなぐ') : '') + b('check', 'もう一度確かめる')],

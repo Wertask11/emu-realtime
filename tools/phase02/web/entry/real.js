@@ -382,15 +382,17 @@
   /* 登録できる方法は、サーバーの設定が決める。読めないうちは出さない */
   /* 第二弾が売り始める時刻になったら、開いたままの画面も、読み込み直さずに買えるようにする（売ってよいかは、注文のたびにサーバーが決める） */
   function saleWait(v) { if (LIVE && !v.sale && v.saleIn > 0) setTimeout(function () { api(OLD, 'auth-config').then(function (w) { R.cfg = w; var s = document.body.getAttribute('data-screen') || ''; if (w.sale && /^(04|06|07)\//.test(s)) SP.walkReplace(s); else saleWait(w); }, function () { saleWait({ saleIn: 5000 }); }); }, Math.min(v.saleIn + 300, 2e9)); }
-  api(OLD, 'auth-config').then(function (v) { R.cfg = v; saleWait(v); var s = document.body.getAttribute('data-screen') || ''; if (s === '33/choose') SP.walkReplace('33'); else if (LIVE && v.sale && /^(03|04|07|34)\/|^06\/(select|pay)$/.test(s)) SP.walkReplace(s); }   /* 設定が届く前に開いた画面が「販売準備中」のままにならないように */, function () { });
+  (function config(n) { api(OLD, 'auth-config').then(function (v) { var late = R.unsure; R.unsure = false; R.cfg = v; saleWait(v); var s = document.body.getAttribute('data-screen') || ''; if (s === '33/choose') SP.walkReplace('33'); else if (LIVE && (v.sale || late) && /^(03|04|07|34)\/|^06\/(select|pay)$/.test(s)) SP.walkReplace(s); }   /* 設定が届く前に開いた画面が「販売準備中」のままにならないように */, function () { if (LIVE && n < 40) setTimeout(function () { config(n + 1); }, 2500); }); })(0);   // サーバーが眠っていたときは、起きるまで聞く
 
   /* ---- 画面に本物の値を入れる ---- */
   R.lib = { adopt: function (w, v) { R.who = w; took(v); P.issued = true; P.existing = w === 'member' || !!v.member; mine(); remember({ who: w }); }, api: api, again: again, confirm: confirm, who: who, go: go, say: say, esc: esc, NEW: NEW, I: I, card: C, query: query, leave: leave, back: async function () { clean(); come(); R.who = 'new'; await who(); P.existing = !!R.me.member; P.issued = true; mine(); }, buyer: buyer };   // 第二弾の購入（pass2-real.js）が使う
   var SAMPLE = { '03': 1, '04': 1, '05': 1, '07': 1, '34': 1 };   // 06（第二弾の購入）は隔離環境のテスト用の網で本当に進む（pass2-real.js）
   /* 本番で、第二弾の販売用の設定がまだ無いとき: 買う操作を出さない（見本の購入を本番に見せない） */
   function closed(c, app) {
-    app.querySelectorAll('[data-p2],[data-go^="06/"],[data-go="06"],#p2pay').forEach(function (b) { if (!('disabled' in b)) { b.removeAttribute('data-go'); b.removeAttribute('href'); return; } b.disabled = true; b.removeAttribute('data-go'); b.textContent = '販売準備中'; });
+    var wait = !R.cfg; if (wait) R.unsure = true;   // まだ聞けていない間は「準備中」と言い切らない
+    app.querySelectorAll('[data-p2],[data-go^="06/"],[data-go="06"],#p2pay').forEach(function (b) { if (!('disabled' in b)) { b.removeAttribute('data-go'); b.removeAttribute('href'); return; } b.disabled = true; b.removeAttribute('data-go'); b.textContent = wait ? '確かめています…' : '販売準備中'; });
     var m = app.querySelector('main .stack-lg') || app.querySelector('main');
+    if (wait) { if (/^(06|34|07)$/.test(c.id) && m) m.innerHTML = SP.status('info', '確かめています', 'このままお待ちください。はじめは 1 分ほどかかることがあります。'); return; }
     if (c.id === '06' && m) m.innerHTML = SP.status('info', '第二弾の販売は準備中です', '始まりましたら、この画面から購入できるようになります。いまは購入もお支払いもできません。') + '<div class="row">' + SP.btn('公式パスを見る', '03', 'primary') + SP.btn('ログインする', '08') + '</div>';
     if (c.id === '34' && m) m.innerHTML = SP.status('info', '入金は準備中です', 'パスポートのウォレットへの入金の案内は、準備ができるまでお待ちください。') + '<div class="row">' + SP.btn('パスポートへ戻る', '35', 'primary') + '</div>';
     if (c.id === '07' && m) m.innerHTML = SP.status('info', '購入の記録はまだありません', '第二弾の販売は準備中です。HEXA で購入した公式パスは、ログインすると確かめられます。') + '<div class="row">' + SP.btn('ログインする', '08', 'primary') + '</div>';

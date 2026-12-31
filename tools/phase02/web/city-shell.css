@@ -3,13 +3,14 @@
 @media(max-width:767px),(max-height:500px) and (pointer:coarse){#city-panel{width:100%}}
 /* 参加資格の確認中は文字を出さず、Unity の起動画面と同じ色でつなぐ。文字は、初めての読み込みと、入れなかったときだけ */
 html,body{background:#0b1a2e}
-#city-first,#city-end{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#f4efe6;background:#0b1a2e;z-index:10}
+#city-first,#city-end,#city-wake{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#f4efe6;background:#0b1a2e;z-index:10}
 #city-first[hidden],#city-end[hidden]{display:none}
-#city-first,#city-end{font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
-#city-first b{font-size:20px}#city-first span{font-size:14px;opacity:.85}
+#city-first,#city-end,#city-wake{font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+#city-first b,#city-wake b{font-size:20px}#city-first span,#city-wake span{font-size:14px;opacity:.85}
 #city-first strong{font:700 44px/1 ui-rounded,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#f2cf91}#city-first strong small{font-size:20px;margin-left:2px}
-#city-first i{width:220px;height:6px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.15)}
+#city-first i,#city-wake i{width:220px;height:6px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.15)}
 #city-first u{display:block;width:0;height:100%;background:#f2cf91}
+#city-wake{z-index:30}#city-wake u{display:block;width:40%;height:100%;background:#f2cf91;animation:cityWake 1.4s ease-in-out infinite}@keyframes cityWake{from{transform:translateX(-100%)}to{transform:translateX(250%)}}@media (prefers-reduced-motion:reduce){#city-wake u{animation:none;width:100%;opacity:.5}}
 #city-end p{margin:0;font-size:16px;line-height:1.8}
 /* パネルの中は本のパスポート（閉じるボタンは本の中にもある） */
 #city-panel{inset:0;width:100%;padding:0;border:0;border-radius:0;overflow:hidden;background:#f3e6c8}#panel-title{display:none}#panel-content,#panel-content iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#close-panel{position:absolute;left:12px;bottom:12px;z-index:1}
@@ -30,3 +31,4 @@ html,body{background:#0b1a2e}
 html.city-outer,html.city-outer body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#0b1a2e}
 #city-wide{position:fixed;top:0;left:0;width:100%;height:100%;border:0;background:#0b1a2e}
 .city-tall #city-wide{left:100%;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
+#city-again{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;color:#f4efe6;background:#0b1a2e;font:16px/1.8 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}#city-again p{margin:0}#city-again button{min-height:48px;padding:0 24px;border:0;border-radius:999px;font:inherit;font-weight:700;color:#0b1a2e;background:#f2cf91}

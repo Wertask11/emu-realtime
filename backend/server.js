@@ -64,11 +64,9 @@ app.use((req, res, next) => {
   if (go.mark) res.append("Set-Cookie", rules.MARK);
   next();
 });
-app.use(
-  express.static(
-    path.join(__dirname, "..", "frontend", "public")
-  )
-);
+// 入口と街の最初のページは、Vercel から出すための写しが frontend/public にある。このサーバーでは、今までどおり下の live が本物を出す
+const publicFiles = express.static(path.join(__dirname, "..", "frontend", "public"));
+app.use((req, res, next) => /^\/(?:entry|city)\/?$/.test(req.path) ? next() : publicFiles(req, res, next));
 
 // =====================
 // Firebase Admin 初期化

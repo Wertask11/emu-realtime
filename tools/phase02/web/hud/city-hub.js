@@ -3,7 +3,7 @@
    街（約 41MB）は、この画面を見ている間に先に受け取る */
 window.SPCityHub = (function () {
   'use strict';
-  var INQ = 'https://emu-inquiry-os.onrender.com/', hub = null, globe = null, pass = null, H = null, clock = 0, tip = 0, back = null, shutTell = null;
+  var hub = null, globe = null, pass = null, H = null, clock = 0, tip = 0, back = null, shutTell = null;
   var PINS = [
     { k: 'city', name: 'Emu forS', sub: '押して入る', lat: 9, lon: 160, cls: 'is-go is-big' },
     { k: 'inquiry', name: 'Emu Inquiry OS', sub: '探究ノートをひらく', lat: -19, lon: 143, cls: 'is-go' },
@@ -51,12 +51,8 @@ window.SPCityHub = (function () {
   function shutPass() { if (!pass) return; pass.remove(); pass = null; card(); var b = q('.hub-card'); if (b) b.focus(); }
   function heard(e) { if (pass && e.origin === location.origin && e.source === pass.querySelector('iframe').contentWindow && e.data && e.data.type === 'sp-panel-close') shutPass(); }
 
-  /* ---- Emu Inquiry OS は別のタブで開く。あちらの「パスポートで入る」は、この端末の Emu のログインを使うので、同じ人のままログインを済ませてから進む（live.cjs の inquiry）。だめでも、そのまま開く ---- */
-  function inquiry(opt) {
-    var t = window.open('', '_blank'); say(t ? '別のタブで開きます。はじめは1分ほどかかることがあります' : '新しいタブを開けませんでした。ブラウザの設定を確かめてください'); if (!t) return;
-    try { t.opener = null; t.document.title = 'Emu Inquiry OS'; t.document.body.textContent = 'Emu Inquiry OS を開いています…'; } catch (e) { }
-    Promise.resolve().then(function () { return opt.emu('inquiry'); }).catch(function () { return INQ; }).then(function (u) { t.location.replace(u); });
-  }
+  /* ---- Emu Inquiry OS は別のタブで開く。開いたタブ（/entry/inquiry.html）が、眠っているサーバーが起きるのを待ち、同じ人のままログインを済ませてから進む ---- */
+  function inquiry() { var t = window.open('/entry/inquiry.html', '_blank'); say(t ? '別のタブで開きます。はじめは1分ほどかかることがあります' : '新しいタブを開けませんでした。ブラウザの設定を確かめてください'); }
 
   /* ---- 実績 ---- */
   function day(t) { return t ? new Date(t).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' }) : ''; }
@@ -114,7 +110,7 @@ window.SPCityHub = (function () {
         q('.hub-pins').addEventListener('click', function (e) {
           var b = e.target.closest('.hub-pin'); if (!b) return; if (e.detail && globe.dragged()) { e.preventDefault(); return; }   // 回したときは、押したことにしない
           var p = PINS.find(function (x) { return x.k === b.dataset.pin; });
-          if (p.k === 'city') { end(); ok(w); } else if (p.k === 'inquiry') inquiry(opt); else { globe.to(p.lon, p.lat); say(p.name + ' は準備中です'); }
+          if (p.k === 'city') { end(); ok(w); } else if (p.k === 'inquiry') inquiry(); else { globe.to(p.lon, p.lat); say(p.name + ' は準備中です'); }
         });
       });
     }, end: end

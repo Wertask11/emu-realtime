@@ -4,6 +4,7 @@
    LIVE_ROOT=<npm ci した写し> を渡すと、その中のサーバーを使う（本番と同じく、部品は backend/node_modules だけ・NODE_PATH なし） */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{fork}=require('node:child_process'),{randomBytes}=require('node:crypto');
 const mobile=process.argv[2]==='mobile',out=process.argv[3],root=process.env.LIVE_ROOT||path.resolve(__dirname,'../..'),port=mobile?3496:3495,origin='http://localhost:'+port,PROJECT='demo-schoolpark-phase02',backend=process.env.FRONT?port+100:port;
+const DOOR=process.env.FRONT?'/api/phase02/city/session':'/city';   // 街に入れるかを決める所。Vercel が前にあるときは、/city は枠だけのページで、だれにでも出る（2026-12-31）
 process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8171';process.env.FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099';
 const {chromium}=require('playwright-core'),{initializeApp}=require('firebase-admin/app'),{getFirestore,Timestamp}=require('firebase-admin/firestore'),{getAuth}=require('firebase-admin/auth'),ethers=require('ethers');
 const app=initializeApp({projectId:PROJECT},'live-entry'),db=getFirestore(app);
@@ -23,7 +24,7 @@ const status=async(u,o)=>(await fetch(origin+u,{redirect:'manual',...o})).status
     {const r=await fetch('http://127.0.0.1:8171/emulator/v1/projects/'+PROJECT+':securityRules',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({rules:{files:[{name:'security.rules',content:fs.readFileSync(path.join(root,'firestore.rules'),'utf8')}]}})});if(!r.ok)throw Error('RULES_REFUSED '+(await r.text()).slice(0,300));}
     // FRONT=1: 本番と同じく、前に Vercel の代わりを置いて通す（自分のファイル → 転送）。先に static-files.cjs でファイルを置いておく
     if(process.env.FRONT)await require('./vercel-front.cjs').front({root,port,backend});
-    await start(false);assert.equal(await status('/entry/'),404);assert.equal(await status('/staging/api/setup/me'),404);assert.equal(await status('/city-emu/enter'),404);
+    await start(false);assert.equal(await status('/entry/'),process.env.FRONT?200:404);assert.equal(await status('/staging/api/setup/me'),404);assert.equal(await status('/city-emu/enter'),404);
     const plain=await (await fetch(origin+'/')).text();assert.match(plain,/logoScreen/);await stop();ok('switched off: no entry, the existing Emu as it is');
     // --- 入れたとき
     await start(true);assert.equal(await (await fetch(origin+'/',{headers:{'sec-fetch-dest':'iframe'}})).text(),plain);{const r=await fetch(origin+'/',{redirect:'manual',headers:{'sec-fetch-dest':'document','sec-fetch-site':'none'}});assert.equal(r.status,307);assert.equal(r.headers.get('location'),origin+'/entry/');}ok('switched on: the address opens the new entry; inside the City frame the existing Emu page is byte for byte the same');
@@ -33,7 +34,7 @@ const status=async(u,o)=>(await fetch(origin+u,{redirect:'manual',...o})).status
     {const rule=require(path.join(root,'frontend/vercel.phase02.json')).rewrites.find(r=>r.source==='/api/contact');assert.equal(rule.destination,'https://emu-realtime.onrender.com/api/contact');const mark='check '+randomBytes(8).toString('hex'),r=await fetch(origin+new URL(rule.destination).pathname,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'nft',email:'check@example.invalid',name:'試験',message:mark})}),v=await r.json();assert.equal(r.status,200,JSON.stringify(v));assert.equal(v.success,true);
      const rows=(await db.collection('contact_submissions').get()).docs.filter(d=>JSON.stringify(d.data()).includes(mark));assert.equal(rows.length,1);await rows[0].ref.delete();ok('a contact form sent through the published address is saved once and can be read back');}
     assert.equal(await status('/api/phase02/wallet/nonce',{method:'POST',headers:{'content-type':'application/json',origin:'https://evil.example'},body:JSON.stringify({address})}),403);ok('another site cannot start a login');
-    assert.ok([401,403].includes(await status('/city')));assert.equal(await status('/api/phase02/emu/open',{method:'POST',headers:{'content-type':'application/json',origin},body:'{"screen":"home"}'}),401);ok('not logged in: City and Emu refused');
+    assert.ok([401,403].includes(await status(DOOR)));assert.equal(await status('/api/phase02/emu/open',{method:'POST',headers:{'content-type':'application/json',origin},body:'{"screen":"home"}'}),401);ok('not logged in: City and Emu refused');
     const cfg=await (await fetch(origin+'/api/phase02/auth-config')).json();assert.equal(cfg.line,false);assert.equal(cfg.sale,false);ok('LINE and the sale stay closed until their settings exist');
 
     browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',env:{...process.env,__NV_PRIME_RENDER_OFFLOAD:'1',__GLX_VENDOR_LIBRARY_NAME:'nvidia'},args:['--ignore-gpu-blocklist','--enable-gpu-rasterization','--use-angle=gl','--mute-audio']});
@@ -70,12 +71,12 @@ const status=async(u,o)=>(await fetch(origin+u,{redirect:'manual',...o})).status
     await go('32/form');await on('32/form');await page.locator('#ppName').fill('はなこ');await page.locator('#ppGo').click();await on('32/issued');
     const me=await get('/staging/api/setup/me');assert.match(me.schoolParkId,/^SP-/);assert.equal(me.displayName,'はなこ');assert.match(me.innerWallet,/^0x[0-9a-f]{40}$/);ok('a Passport and its own wallet are issued');
     const link=(await db.collection('sp_identities').doc(me.schoolParkId).get());assert.ok(link.exists,'identity record');ok('the Passport is in the same identity records as the existing Emu');
-    assert.notEqual((await get('/city')).status,200);ok('no official pass: the City does not open');
+    assert.notEqual((await get(DOOR)).status,200);ok('no official pass: the City does not open');
     // 発行した人のウォレットに公式パスの記録があれば、City に入れる
-    let tk=(await post('/staging/api/setup/city-ticket')).ticket;await post('/api/phase02/city/enter-new',{ticket:tk});assert.notEqual((await get('/city')).status,200);ok('a one-time ticket alone does not open the City');
+    let tk=(await post('/staging/api/setup/city-ticket')).ticket;await post('/api/phase02/city/enter-new',{ticket:tk});assert.notEqual((await get(DOOR)).status,200);ok('a one-time ticket alone does not open the City');
     for(const [u,b] of [['quests',{}],['quest',{what:'accept',id:'MC-04:1'}]]){const q=await post('/staging/api/setup/'+u,b);assert.ok([403,503].includes(q.status),JSON.stringify(q));}ok('without a pass, the City requests cannot be read or accepted');
     await db.collection('paid_users').doc(me.innerWallet).set({address:me.innerWallet,test:true});made.push(['paid_users',me.innerWallet]);
-    tk=(await post('/staging/api/setup/city-ticket')).ticket;let en=await post('/api/phase02/city/enter-new',{ticket:tk});assert.equal(en.status,200,JSON.stringify(en));assert.equal((await get('/api/phase02/me')).passportId,me.schoolParkId);assert.equal((await get('/city')).status,200);ok('new member with a pass: the City opens');
+    tk=(await post('/staging/api/setup/city-ticket')).ticket;let en=await post('/api/phase02/city/enter-new',{ticket:tk});assert.equal(en.status,200,JSON.stringify(en));assert.equal((await get('/api/phase02/me')).passportId,me.schoolParkId);assert.equal((await get(DOOR)).status,200);ok('new member with a pass: the City opens');
     // Inquiry OS（別の担当の画面。INQUIRY_HTML で渡す）との通し: パスキーの人が City に入り、「Emu」を押し、同じブラウザで開く
     if(process.env.INQUIRY_HTML){const html=toLocal(fs.readFileSync(process.env.INQUIRY_HTML,'utf8'),origin),open=async()=>{const q=await ctx.newPage();await q.route('**/inquiry-connect.html',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:html}));await q.goto(origin+'/inquiry-connect.html#state='+'a'.repeat(43));return q;};
       let q=await open();await q.getByText('先に、Emu forSにログインしてください').waitFor();assert.equal(await q.locator('#go').isVisible(),false);await q.close();ok('Inquiry OS page before Emu was opened: asks to log in');
@@ -125,7 +126,7 @@ const status=async(u,o)=>(await fetch(origin+u,{redirect:'manual',...o})).status
       await openClose(async()=>{await page.route('**/api/phase02/city/session',x=>x.fulfill({status:403,json:{allowed:false,state:'revoked',roles:[],reason:'pass_none'}}));await page.evaluate(()=>{__sent.length=0;});});const sent=await page.evaluate(()=>__sent);assert.ok(sent.some(x=>x.startsWith('exit:')),sent.join());assert.ok(!sent.includes('closed'),sent.join());assert.equal(await page.locator('#city iframe').count(),0);await page.unroute('**/api/phase02/city/session');ok('the pass was given up while a panel was open: the City ends ('+sent.join()+'), it never says closed');
     }
     const bad=await (await fetch(origin+'/city-emu/enter?t=xxxxxxxxxxxxxxxxxxxxxxxx&open=home'));assert.equal(bad.status,403);ok('a made-up ticket does not open the Emu');
-    await post('/api/phase02/logout');assert.notEqual((await get('/city')).status,200);ok('logged out: the City is closed again');
+    await post('/api/phase02/logout');assert.notEqual((await get(DOOR)).status,200);ok('logged out: the City is closed again');
     assert.deepEqual(errors.filter(x=>!/net::|Failed to fetch|NetworkError/.test(x)),[]);ok('no page errors');
     console.log('LIVE_ENTRY_DONE '+n);
   }catch(x){if(process.env.SHOW_OUTSIDE)console.log('OUTSIDE\n'+[...new Set(outsideAll())].join('\n'));console.log('NG '+String(x.stack||x)  .slice(0,1500)+'\n'+last()+'\n'+err.slice(-900));process.exitCode=1;}

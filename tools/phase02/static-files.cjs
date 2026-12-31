@@ -14,6 +14,10 @@ function staticFiles(root) {
   all.set('/webauthn.js', require('./deps.cjs').file('@simplewebauthn/browser').replace(/([\\/]@simplewebauthn[\\/]browser)[\\/].*$/, '$1/dist/bundle/index.umd.min.js'));
   return all;
 }
+/* 最初のページも Vercel から出す（2026-12-31 創業者）。無料の Render は 15 分で眠り、起きるまで黒い画面が見えるため。
+   入れる人だけの物は入っていない。入ってよいかは、今までどおりサーバーが、ページの中からの問い合わせで決める */
+const PAGES = { '/entry/index.html': 'tools/phase02/web/entry/index.html', '/city/index.html': 'tools/phase02/city-shell.html', '/entry/inquiry.html': 'tools/phase02/web/entry/inquiry.html' };
+const page = (root, url) => { const t = fs.readFileSync(path.join(root, PAGES[url]), 'utf8'); return url === '/entry/inquiry.html' ? t : t.replace(/<html\b/, '<html data-live="1"'); };
 function place(root) {
   let n = 0, bytes = 0; const pub = path.join(root, 'frontend/public');
   for (const [url, from] of staticFiles(root)) {
@@ -21,7 +25,8 @@ function place(root) {
     if (fs.existsSync(to) && !fs.readFileSync(to).equals(body)) throw Error('今ある違うファイルとぶつかる: ' + url);
     fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, body); n++; bytes += body.length;
   }
+  for (const url of Object.keys(PAGES)) { const to = path.join(pub, url), body = page(root, url); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, body); n++; bytes += Buffer.byteLength(body); }
   return { n, bytes };
 }
-module.exports = { staticFiles, place };
+module.exports = { staticFiles, place, PAGES, page };
 if (require.main === module) { const r = place(path.resolve(process.argv[2])); console.log('STATIC ' + r.n + ' 件 ' + (r.bytes / 1e6).toFixed(1) + 'MB'); }
