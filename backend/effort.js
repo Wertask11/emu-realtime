@@ -343,6 +343,23 @@ function createEffortRouter({
       throw e;
     }
   };
+  /* Emuの中で、本人が試して、やったことを文で残した記録（City の本・冷蔵庫くんと進める実践）。画面からは呼べない。
+     確かめるのは「記録があること」だけなので、完走ではなく「試した」。POE_ALLOWED_CODES の emu に tested が無いときは、何もしない */
+  router.recordTest = async ({ spid, testKey, evidence }) => {
+    check(typeof spid === "string" && spid && typeof testKey === "string" && testKey && evidence !== undefined);
+    if (!permitted("emu", "action", "tested")) return { off: true };
+    try {
+      return await write({
+        source: "emu", bySubject: true, key: spid, spid,
+        eventId: "test-" + hash(JSON.stringify([spid, testKey])),
+        kind: "action", code: "tested",
+        digest: hash(JSON.stringify([testKey, evidence])),
+      });
+    } catch (e) {
+      if (e.http === 409) return { kept: true }; // 前に残した分がある。または、本人が消した。書きかえない
+      throw e;
+    }
+  };
   function validate(row, id) {
     const p = JSON.parse(row.receipt),
       jwk = keys().get(p.kid);

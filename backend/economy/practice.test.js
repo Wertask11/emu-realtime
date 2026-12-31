@@ -349,3 +349,37 @@ test("posting checks are private owner choices and unknown checks are rejected",
     /INVALID_INPUT/,
   );
 });
+test("a finished practice with what was done and the result goes to the Passport once; anything less does not", async (t) => {
+  const { hook } = require("./practice"),
+    f = fixture(),
+    got = [];
+  let fail = true;
+  t.after(() => { hook.recordTest = null; });
+  t.mock.method(console, "error", () => {});
+  hook.recordTest = async (x) => {
+    if (fail) throw Error("down");
+    got.push(x);
+  };
+  const s = await f.start();
+  let v = await f.p.edit(f.a, s.id, {
+    revision: 1, requestId: "check-request-01",
+    checklistItems: s.checklistItems.map((c) => ({ id: c.id, state: "done", note: "" })),
+  });
+  v = await f.p.edit(f.a, s.id, { revision: 2, requestId: "complete-done-01", status: "completed" });
+  assert.equal(v.status, "completed");
+  fail = false;
+  await f.p.view(f.a, s.id);
+  assert.equal(got.length, 0); // 完了だけで、何も書いていない
+  fail = true;
+  v = await f.p.edit(f.a, s.id, {
+    revision: 3, requestId: "write-request-01",
+    observations: { actions: "近所の三つの公園を朝と夕方に歩いた", result: "朝のほうが人が多いことがわかった" },
+  });
+  assert.equal(v.status, "completed"); // 残せなくても、実践は保存される
+  fail = false;
+  await f.p.view(f.a, s.id);
+  await f.p.view(f.a, s.id);
+  assert.equal(got.length, 1);
+  assert.equal(got[0].spid, "school-id");
+  assert.equal(got[0].testKey, "practice-" + s.id);
+});

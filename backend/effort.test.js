@@ -349,3 +349,27 @@ test("teacher-only pilot blocks other kinds and issuers", async (t) => {
   await call("/grants", { source: "bridge", kind: "action" }, "alice", 400);
   await call(issue, e, i, 400);
 });
+test("recordTest: a written try is one signed record, only when allowed, and a deleted one never comes back", async (t) => {
+  const f = await fixture(t),
+    router = createEffortRouter({ db: f.db, env: f.env, requireFirebaseUser: (_q, _r, n) => n(), now: () => 1000000 });
+  const x = { spid: "alice", testKey: "city-book-1", evidence: { line: "駅まで歩いて数えた" } };
+  f.env.POE_ALLOWED_CODES = '{"emu":["quest_completed"]}';
+  assert.deepEqual(await router.recordTest(x), { off: true });
+  f.env.POE_ALLOWED_CODES = "{}";
+  assert.deepEqual(await router.recordTest(x), { off: true });
+  assert.equal((await router.mine("alice")).records.length, 0);
+  f.env.POE_ALLOWED_CODES = '{"emu":["quest_completed","tested"]}';
+  const first = await router.recordTest(x);
+  assert.equal(first.replay, false);
+  assert.equal((await router.recordTest(x)).replay, true);
+  assert.deepEqual(await router.recordTest({ ...x, evidence: { line: "書きかえた" } }), { kept: true });
+  const { records } = await router.mine("alice");
+  assert.equal(records.length, 1);
+  assert.deepEqual([records[0].source, records[0].kind, records[0].code, records[0].pending], ["emu", "action", "tested", false]);
+  assert.ok(!JSON.stringify(records).includes("駅まで"));
+  assert.equal((await router.mine("bob")).records.length, 0);
+  await assert.rejects(router.recordTest({ spid: "", testKey: "a", evidence: 1 }));
+  await f.call("/records/" + first.id + "/delete", {}, "alice");
+  assert.deepEqual(await router.recordTest(x), { kept: true });
+  assert.equal((await router.mine("alice")).records.length, 0);
+});
