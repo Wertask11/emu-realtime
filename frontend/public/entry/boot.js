@@ -1,4 +1,5 @@
-/* 入口の流れ（2026-12-31 創業者指示）: ロゴ → SchoolPark の文字と本 → 公式パスを持っている人はメイン画面（地球儀。/city）へ、持っていない人は公式パスの購入画面へ。
+/* 入口の流れ（2026-12-31 創業者指示）: ロゴ → SchoolPark の文字と本 → ログインしている人はメイン画面（地球儀。/city）へ、ログインしていない人は公式パスの購入画面へ。
+   公式パスがない人もメイン画面は開ける（Emu Inquiry OS は公式パスがいらないため）。街に入れるのは公式パスのある人だけ。
    ログインと公式パスの確認は、ロゴと本が出ている間に済ませる。確かめられなかったときも購入画面を出し、そこからログインして入れる。
    入ってよいかを決めるのはサーバー。ここは行き先を選ぶだけ。本番の入口（SP_LIVE）だけで動く */
 (function (SP) {
@@ -22,6 +23,7 @@
     })();
   }
   async function look() {
+    since = Date.now(); top = 0;
     B.state = 'wait'; B.slow = false; var slow = setTimeout(function () { if (B.state !== 'wait') return; B.slow = true; paint(); if (document.querySelector('.bt-hold')) hold.apply(null, WAKE); }, 5000);
     var last = ''; try { last = (JSON.parse(localStorage.getItem('sp_entry_kind')) || {}).who; } catch (e) { }
     var rows = await Promise.all((last === 'member' ? ['member', 'new'] : ['new', 'member']).map(one)); clearTimeout(slow);
@@ -29,13 +31,15 @@
     var inn = rows.filter(function (r) { return r.v; }), hit = inn.find(function (r) { return passOf(r.w, r.v) === 'verified'; }) || inn[0];
     if (hit) L.adopt(hit.w, hit.v);
     B.state = hit ? '' : rows.some(function (r) { return r.down; }) ? 'down' : 'out';
-    if (state() === 'ok') prepare();
+    if (inside()) prepare();
   }
   function known() { try { return !!(JSON.parse(localStorage.getItem('sp_entry_kind')) || {}).who; } catch (e) { return false; } }
   function state() {
     if (!R.who || !R.me) return B.state || 'out';
     return passOf(R.who, R.me) === 'verified' ? 'ok' : 'none';   // 会員に公式パスの記録が無いときも、サーバーの答えは「まだ確認できない（unknown）」
   }
+
+  function inside() { return state() === 'ok' || state() === 'none'; }   // ログインしている人
 
   /* ---- メイン画面（/city）の準備: 入場の確認を済ませ、使うファイルを先に読む。街の大きなファイル（41MB）は、メイン画面が出ている間に受け取る（hud/city-hub.js） ---- */
   function prepare() {
@@ -50,14 +54,19 @@
   /* ---- 本が開き終わったあと ---- */
   var WAKE = ['SchoolPark を起こしています', '少しだけお待ちください。はじめは 1 分ほどかかることがあります'];
   function hold(title, text) {
-    document.getElementById('app').innerHTML = '<div class="scr bt-hold" data-screen-root role="status"><img src="' + SP.A + 'reizo-happy.webp" alt="" width="120" height="120"><b>' + title + '</b><span>' + text + '</span><i><u></u></i></div>';
+    document.getElementById('app').innerHTML = '<div class="scr bt-hold" data-screen-root role="status"><img src="' + SP.A + 'reizo-happy.webp" alt="" width="120" height="120"><b>' + title + '</b><span>' + text + '</span><strong><span class="bt-pct"></span><small>%</small></strong><i><u></u></i></div>'; count(); clearInterval(ticking); ticking = setInterval(count, 250);
   }
+  /* 起きるまでの時間はサーバーから分からないので、％ はかかった時間からの目安（99 で止まり、確かめ終わったら次へ進む） */
+  var since = Date.now(), ticking = 0;
+  function pct() { return Math.min(99, Math.floor(100 * (1 - Math.exp(-(Date.now() - since) / (B.slow ? 22000 : 12000))))); }
+  var top = 0;
+  function count() { var n = document.querySelectorAll('.bt-pct'), u = document.querySelector('.bt-hold u'); if (!n.length) return clearInterval(ticking); top = Math.max(top, pct()); n.forEach(function (e) { e.textContent = top; }); if (u) u.style.width = top + '%'; }
   function sleep(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
   B.next = async function () {
     var here = function () { return screen() === '01/book'; };
     if (state() === 'wait') { if (B.slow) hold.apply(null, WAKE); else hold('ログインを確かめています', '少しだけお待ちください'); var from = Date.now(), long = known() ? PATIENCE + 5000 : 5000; while (state() === 'wait' && Date.now() - from < long) await sleep(200); }   // 前に入ったことのある端末は起きるまで待つ。はじめての人には、先に購入画面を見せる
     if (!here()) return;
-    if (state() !== 'ok') return SP.walkReplace(PASS);
+    if (!inside()) return SP.walkReplace(PASS);
     if (here()) SP.walkReplace('12');
   };
 
@@ -66,10 +75,10 @@
     var s = state(), b = function (k, t, c) { return '<button type="button" class="btn ' + (c || '') + '" data-boot="' + k + '">' + t + '</button>'; }, t;
     if (waiting) t = ['公式パスのお届けを待っています', 'お支払いは確認済みです。第二弾 No.' + waiting + ' が届くと、SchoolParkCity に入れます。もう一度買う必要はありません。', b('order', 'お届けの状況を見る', 'primary')];
     else t = {
-      wait: [B.slow ? 'SchoolPark を起こしています' : 'ログインを確かめています', (B.slow ? 'はじめは 1 分ほどかかることがあります。' : '') + '公式パスを持っている方は、このままお待ちください。', b('login', 'ログインする')],
-      out: ['公式パスを持っている方', '買い直す必要はありません。ログインすると SchoolPark に入れます。', b('login', 'ログインして入る', 'primary') + b('make', 'はじめての方：パスポートを作る')],
+      wait: [(B.slow ? 'SchoolPark を起こしています' : 'ログインを確かめています') + ' <span class="bt-pct">' + top + '</span>%', (B.slow ? 'はじめは 1 分ほどかかることがあります。' : '') + '公式パスを持っている方は、このままお待ちください。', b('login', 'ログインする')],
+      out: ['公式パスを持っている方', '買い直す必要はありません。公式パスがまだの方も、パスポートを作ると、メイン画面と Emu Inquiry OS を使えます。', b('login', 'ログインして入る', 'primary') + b('make', 'はじめての方：パスポートを作る')],
       down: ['ログインを確かめられませんでした', '通信が不安定なようです。公式パスを持っている方は、もう一度確かめるか、ログインしてください。', b('again', 'もう一度確かめる', 'primary') + b('login', 'ログインする')],
-      none: ['このログインでは、公式パスをまだ確認できていません', 'まだの方は、この下から選べます。もう持っている方は、買い直さずに、買ったときの方法でログインしてください。', b('other', '別の方法でログイン', 'primary') + (R.who === 'new' ? b('hexa', 'HEXA で買ったパスをつなぐ') : '') + b('check', 'もう一度確かめる')],
+      none: ['このログインでは、公式パスをまだ確認できていません', 'まだの方は、この下から選べます。もう持っている方は、買い直さずに、買ったときの方法でログインしてください。Emu Inquiry OS は、公式パスがなくても使えます。', b('enter', 'メイン画面へ', 'primary') + b('other', '別の方法でログイン') + (R.who === 'new' ? b('hexa', 'HEXA で買ったパスをつなぐ') : '') + b('check', 'もう一度確かめる')],
       ok: ['公式パスを確認できました', 'メイン画面へ進めます。', b('enter', 'メイン画面へ', 'primary')]
     }[s];
     return '<b>' + t[0] + '</b><p class="small">' + t[1] + '</p>' + (R.who && R.id && s === 'none' && !waiting ? '<p class="small">いまのログイン: <span class="mono">' + L.esc(R.id) + '</span></p>' : '') + '<div class="row">' + t[2] + '</div>' + (s === 'none' && document.querySelector('.rl-door') ? '<button type="button" class="btn sm ghost" data-boot="door">Emu・証明・契約の管理はこちら ↓</button>' : '');
@@ -90,7 +99,7 @@
     if (stock && Date.now() - stockAt < 60000) return show();
     L.api(L.NEW, 'left').then(function (v) { stock = v; stockAt = Date.now(); show(); }, function () { });
   }
-  function paint() { var e = document.querySelector('.bt-card'); if (e) e.innerHTML = card(); }
+  function paint() { var e = document.querySelector('.bt-card'); if (e) { e.innerHTML = card(); if (state() === 'wait') { clearInterval(ticking); ticking = setInterval(count, 250); } } }
   R.waits = function (no) { waiting = no; paint(); };   // 支払い済みでお届け待ち（pass2-real.js が知らせる）
   var old = R.decorate;
   R.decorate = function (c, app) {
@@ -108,5 +117,5 @@
   ['pointerdown', 'keydown', 'wheel'].forEach(function (n) { addEventListener(n, function () { if (/^0[34]\//.test(screen())) touched = true; }, { capture: true, passive: true }); });
   /* 購入画面を出したあとで分かったとき: まだ何もさわっていなければ、そのまま City へ */
   function settle() { if (!/^0[34]\//.test(screen())) return; if (state() === 'ok' && !touched) SP.walkReplace('12'); else if (R.who) SP.walkReplace(screen()); else paint(); }
-  if (/^(#\/?(01.*)?)?$/.test(location.hash) && !/[?&](proof|ng|line|billing|code|error)=/.test(location.search)) look().then(settle);
+  if (/^(#\/?(01.*|04\/p2)?)?$/.test(location.hash) && !/[?&](proof|ng|line|billing|code|error)=/.test(location.search)) look().then(settle);
 })(window.SP);

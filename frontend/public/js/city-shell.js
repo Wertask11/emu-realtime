@@ -21,15 +21,17 @@
   /* 最初の確認。無料のサーバーは 15 分だれも使わないと眠り、起きるまで 1 分ほどかかる。その間は、こちらの画面で待つ（2026-12-31） */
   const rest=ms=>new Promise(r=>setTimeout(r,ms));
   let played=false;   // 一度でも街を開こうとしたか
+  /* 起きるまでの時間はサーバーから分からないので、％ はかかった時間からの目安（99 で止まり、起きたら次へ進む） */
+  const guess=since=>Math.min(99,Math.floor(100*(1-Math.exp(-(Date.now()-since)/22000))));
   async function admit(){
-    const since=Date.now();let box=null,bad=0;
-    const tell=setTimeout(()=>{box=document.createElement('div');box.id='city-wake';box.setAttribute('role','status');box.innerHTML='<b>SchoolPark を起こしています</b><span>少しだけお待ちください。はじめは 1 分ほどかかることがあります</span><i><u></u></i>';document.body.append(box);},1500);
+    const since=Date.now();let box=null,bad=0,count=0;
+    const tell=setTimeout(()=>{box=document.createElement('div');box.id='city-wake';box.setAttribute('role','status');box.innerHTML='<b>SchoolPark を起こしています</b><span>少しだけお待ちください。はじめは 1 分ほどかかることがあります</span><strong><b></b><small>%</small></strong><i><u></u></i>';const go=()=>{const p=guess(since);box.querySelector('strong b').textContent=p;box.querySelector('u').style.width=p+'%';};go();count=setInterval(go,250);document.body.append(box);},1500);
     try{for(;;){
       let s=null;try{s=await check();}catch{/* まだ起きていない・通信が切れた */}
-      if(s?.state&&(s.state!=='error'||++bad>2))return s;
+      if(s?.state&&(s.state!=='error'||/^pass_/.test(s.reason||'')||++bad>2))return s;
       if(Date.now()-since>100000)return {state:'error'};
       await rest(2000);
-    }}finally{clearTimeout(tell);box?.remove();}
+    }}finally{clearTimeout(tell);clearInterval(count);box?.remove();}
   }
   // 2026-12-27: 通信が短く切れただけで City を終わらせない。資格を確かめられない間は、Unity が操作を止める（資格の基準は変えない）。
   // サーバーが「資格がない・期限切れ」と答えたときだけ終える。つながらないままなら 10 分で終える
@@ -186,7 +188,10 @@
   }
   try{
     const s0=await admit();
-    if(s0.state!=='entered'){
+    /* ログインしていて、公式パスがまだない人・確かめられなかった人も、メイン画面までは開く（Emu Inquiry OS は公式パスがいらない。2026-12-31 創業者）。街に入れるかは、押したときにサーバーがもう一度決める */
+    const passless=s=>['pass_absent','pass_revoked','pass_unknown'].includes(s?.reason)?'none':s?.reason==='verification_unavailable'?'unsure':'';
+    const guest=s0.state!=='entered'&&window.SPCityHub?passless(s0):'';
+    if(s0.state!=='entered'&&!guest){
       // ログインしていない・資格が確かめられない人は、入口へ。続けて 2 回は送らない（行ったり来たりしない）
       let sent=0;try{sent=+sessionStorage.getItem('sp_city_out')||0;}catch{/* storage unavailable */}
       if(live&&['expired','revoked'].includes(s0.state)&&Date.now()-sent>60000){try{sessionStorage.setItem('sp_city_out',String(Date.now()));}catch{/* storage unavailable */}(window.SPCityTurn?parent:window).location.replace('/entry/');return;}
@@ -196,7 +201,7 @@
     let mine='';
     const contact=live?async v=>{const r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...v,source:'schoolpark-city'})});const j=await r.json().catch(()=>({}));if(!r.ok||!j.success)throw Error('contact');}:null;
     const shared=async(path,body)=>{const r=await fetch('/api/phase02/city/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error('city'),{code:String(j.error||'')});return j;};
-    const options={contact,books:v=>shared('books'+(v?'?v='+encodeURIComponent(v):'')),tryBook:v=>shared('books/try',v),water:n=>shared('tree',{n}),emuNote:live?'':'試験用（本番の記録は出ません）',emuPost:true,stage:true,
+    const options={guest,async again(){let s=null;try{s=await check();}catch{/* つながらない */}return s?.state==='entered'?'':passless(s)||'unsure';},contact,books:v=>shared('books'+(v?'?v='+encodeURIComponent(v):'')),tryBook:v=>shared('books/try',v),water:n=>shared('tree',{n}),emuNote:live?'':'試験用（本番の記録は出ません）',emuPost:true,stage:true,
       // 冷蔵庫くん（今の Emu と同じ AI の会話）。失敗したときは種類だけ返し、HUD が既存と同じ言葉で答える
       async economy(method,path,body){const r=await fetch('/api/phase02/city/reizo/economy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,path,body})});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(String(j.error||'ECONOMY_UNAVAILABLE').slice(0,60));return j;},
       async reizo(body){const r=await fetch('/api/phase02/city/reizo',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error('reizo'),{category:String(j.category||j.error||'unavailable')});return j;},

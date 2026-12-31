@@ -31,6 +31,6 @@ test('実績: 場所ごとにまとめる。読めないときは 0 と言わな
   const db=fake();await db.collection('phase02_member_quests').doc('SP-Q').set({at:0,done:{'MC-04:1':1}});
   const rec=(source,code,chain)=>({source,code,receivedAt:5,chain});
   const v=await deeds.view(db,who('Q'),async()=>({records:[rec('inquiry','program_completed',{tokenId:'1'}),rec('bridge','participated',null)],certificates:[{title:'証明書',receivedAt:3}]}));
-  assert.deepEqual([v.emu.length,v.inquiry[0].title,v.inquiry[0].chain,v.event[0].title,v.partial],[2,'最後まで完走',true,'参加した',false]);
-  const w=await deeds.view(db,who('Z'),async()=>{throw Error('x');});assert.deepEqual([w.emu,w.inquiry,w.event,w.partial],[[],null,null,true]);
+  assert.deepEqual([v.emu.length,v.old[0].title,v.inquiry[0].title,v.inquiry[0].chain,v.event[0].title,v.partial],[1,'証明書','最後まで完走',true,'参加した',false]);
+  const w=await deeds.view(db,who('Z'),async()=>{throw Error('x');});assert.deepEqual([w.emu,w.old,w.inquiry,w.event,w.partial],[[],null,null,null,true]);
 });

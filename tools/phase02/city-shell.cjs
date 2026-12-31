@@ -41,7 +41,7 @@ async function cityRoute(req,res,authorize,adapters) {
       firstVisit:info?.firstVisit===true,...(info?.step?{tutorialStep:info.step}:{}),build:build.id,stationIds:build.stationIds||[]}));
   }
   if(req.url==='/city') return send(200,'text/html; charset=utf-8',(t=>adapters.live?t.replace('<html ','<html data-live="1" '):t)(readFileSync(path.join(__dirname,'city-shell.html'),'utf8')),
-    {csp:`default-src 'self'; connect-src 'self' https://wttr.in${adapters.liveUrl?' '+new URL(adapters.liveUrl).origin:''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self' ${adapters.live?'':`${adapters.emuOrigin||'https://localhost:'+(Number(adapters.emuPort)||3444)} `}https://www.youtube-nocookie.com; frame-ancestors 'self'; object-src 'none'; base-uri 'none'`});
+    {csp:`default-src 'self'; connect-src 'self' https://wttr.in https://emu-inquiry-os.onrender.com${adapters.liveUrl?' '+new URL(adapters.liveUrl).origin:''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self' ${adapters.live?'':`${adapters.emuOrigin||'https://localhost:'+(Number(adapters.emuPort)||3444)} `}https://www.youtube-nocookie.com; frame-ancestors 'self'; object-src 'none'; base-uri 'none'`});
   if(!asset) return send(404,'text/plain','Not found');
   if(req.url==='/city-app/index.html' && req.headers['sec-fetch-dest']!=='iframe' && !asset.serveDirect)
     return send(403,'text/plain; charset=utf-8','SchoolParkの入口から開いてください。');

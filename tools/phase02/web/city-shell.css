@@ -7,10 +7,10 @@ html,body{background:#0b1a2e}
 #city-first[hidden],#city-end[hidden]{display:none}
 #city-first,#city-end,#city-wake{font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
 #city-first b,#city-wake b{font-size:20px}#city-first span,#city-wake span{font-size:14px;opacity:.85}
-#city-first strong{font:700 44px/1 ui-rounded,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#f2cf91}#city-first strong small{font-size:20px;margin-left:2px}
+#city-first strong,#city-wake strong{font:700 44px/1 ui-rounded,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#f2cf91}#city-wake strong b{font-size:inherit}#city-first strong small,#city-wake strong small{font-size:20px;margin-left:2px}
 #city-first i,#city-wake i{width:220px;height:6px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.15)}
-#city-first u{display:block;width:0;height:100%;background:#f2cf91}
-#city-wake{z-index:30}#city-wake u{display:block;width:40%;height:100%;background:#f2cf91;animation:cityWake 1.4s ease-in-out infinite}@keyframes cityWake{from{transform:translateX(-100%)}to{transform:translateX(250%)}}@media (prefers-reduced-motion:reduce){#city-wake u{animation:none;width:100%;opacity:.5}}
+#city-first u,#city-wake u{display:block;width:0;height:100%;background:#f2cf91}
+#city-wake{z-index:30}
 #city-end p{margin:0;font-size:16px;line-height:1.8}
 /* パネルの中は本のパスポート（閉じるボタンは本の中にもある） */
 #city-panel{inset:0;width:100%;padding:0;border:0;border-radius:0;overflow:hidden;background:#f3e6c8}#panel-title{display:none}#panel-content,#panel-content iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#close-panel{position:absolute;left:12px;bottom:12px;z-index:1}
