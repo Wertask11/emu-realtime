@@ -359,6 +359,7 @@ body:has(#city-panel:not([hidden])) .city-log{display:none}
 .cp-skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;margin-bottom:8px}
 .lg-top .cp-skins button{padding:4px;border-radius:12px;display:grid;justify-items:center;gap:2px;font-weight:600}.cp-skins i{display:block;width:72px;height:90px;background:0 0/auto 90px no-repeat}
 .cp-skins small{font-size:.68rem;line-height:1.2}.cp-skins button[aria-pressed=true]{border-color:#A8441F;border-width:3px;background:#fde7c8}
-body.w-talk .cp-dock,#cityEmuView:not([hidden])~.cp-dock,body:has(#city-panel:not([hidden])) .cp-dock,body:has(#cityMenu.open) .cp-dock{display:none}
+body.w-talk .cp-dock,body:has(#cityEmuView:not([hidden])) .cp-dock,body:has(#city-panel:not([hidden])) .cp-dock,body:has(#cityMenu.open) .cp-dock{display:none}
+@media (max-width:359px){.cp-tray{grid-template-columns:repeat(4,52px)}}
 @media (max-width:700px){body:has(.city-log.open) .cp-dock{display:none}}   /* スマホの縦では、ログの窓に半分かくれるため */
 .cp-dock button:focus-visible,.cp-ask button:focus-visible{outline:3px solid #1F5FBF;outline-offset:2px}
