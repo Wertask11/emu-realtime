@@ -13,7 +13,8 @@ async function view(db,who,proofs) {
   const by=src=>mine&&mine.records.filter(r=>r.source===src&&r.code!=='quest_completed').map(r=>({title:KIND[r.code]||'記録',note:'パスポートに届いた証明',at:r.receivedAt,chain:!!r.chain}));
   const certs=mine&&mine.certificates.map(c=>({title:c.title||'クエスト',note:'クエストの証明書',at:c.receivedAt}));
   const both=(a,b)=>a===null&&b===null?null:[...(a||[]),...(b||[])];
-  const v={emu:both(quests,mine&&[...certs,...by('emu')]),inquiry:by('inquiry'),event:by('bridge'),partial:quests===null||mine===null};
+  // emu ＝ Emu forS（City・Sol と eS）。old ＝ 今までの Emu のクエスト（創業者「Emu forS は今作ってる。今までの Emu がない」）
+  const v={emu:both(quests,by('emu')),old:certs,inquiry:by('inquiry'),event:by('bridge'),partial:quests===null||mine===null};
   if(kept.size>2000) kept.clear(); if(!v.partial) kept.set(who.spid,{v,until:Date.now()+30000});
   return v;
 }

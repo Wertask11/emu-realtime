@@ -532,7 +532,8 @@ function createProtectedHandler(deps) {
       const session = sessionFrom(req);
       if (!session || session.expiresAt <= Date.now()) return json(res, 401, { error: 'login_required' });
       if (!deps.staging?.quest) return json(res, 503, { error: 'STAGING_UNAVAILABLE' });
-      if (deps.live) { const g = await cityGate(req, 'city'); if (!g.allowed) return json(res, g.reason === 'login_required' || g.reason === 'session_changed' ? 401 : g.reason === 'verification_unavailable' ? 503 : 403, { error: g.reason }); }
+      if (deps.live && cityOp !== 'deeds') { const g = await cityGate(req, 'city');   // 実績は、自分の記録を読むだけなので、公式パスがない人も開ける（メイン画面）
+        if (!g.allowed) return json(res, g.reason === 'login_required' || g.reason === 'session_changed' ? 401 : g.reason === 'verification_unavailable' ? 503 : 403, { error: g.reason }); }
       let body = null;
       if (req.method === 'POST' && url !== '/api/phase02/quests') { try { body = await readBody(req, 4096); } catch { return json(res, 400, { error: 'invalid_request' }); } if (!body || typeof body !== 'object') return json(res, 400, { error: 'invalid_request' }); }
       if (session.cityName === undefined) {   // ログに出す表示名（2026-12-25 創業者「ログに出しても良い」）。読めないときは名前なし
@@ -640,11 +641,6 @@ function createProtectedHandler(deps) {
     if (url === '/api/phase02/emu/access' && req.method === 'GET' && deps.emuTest?.access) {
       const session = sessionFrom(req); if (!session) return json(res, 401, { error: 'login_required' });
       return json(res, 200, { usable: await deps.emuTest.access(uidOf(session)).catch(() => null) });
-    }
-    // Emu Inquiry OS が起きたかどうか（入口の inquiry.html が待つ間に聞く）
-    if (url === '/api/phase02/inquiry-awake' && req.method === 'GET' && deps.emuTest?.awake) {
-      if (!sessionFrom(req)) return json(res, 401, { error: 'login_required' });
-      return json(res, 200, { awake: await deps.emuTest.awake() });
     }
     if (url === '/api/phase02/pass/approve' && req.method === 'POST') {
       return json(res, 403, { error: 'EXISTING_QUALIFICATIONS_READONLY' });

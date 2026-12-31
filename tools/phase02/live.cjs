@@ -109,7 +109,6 @@ function createLive({ db, firebaseAdmin, identity, ethers, env = process.env, ow
   }
   const emu = {
     access: async uid => (await access(uid)).usable,
-    awake: () => fetch('https://emu-inquiry-os.onrender.com/healthz', { signal: AbortSignal.timeout(25000), redirect: 'error' }).then(r => r.ok, () => false),   // Emu Inquiry OS が起きているか。眠っていれば、これで起きる
     async open(person, screen) {
       if (!SCREENS.has(screen) && !FREE_SCREENS.has(screen)) throw Error('BAD_SCREEN');
       await mayOpen(person.uid, screen);

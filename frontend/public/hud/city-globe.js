@@ -71,7 +71,7 @@ window.SPGlobe = function (canvas, ball, pins, home) {
   canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); canvas.classList.add('is-flat'); });
   init(); size(); raf = requestAnimationFrame(loop);
   var api = {
-    to: function (a, b) { goal = { lon: a, lat: Math.max(-40, Math.min(45, b)) }; vLon = vLat = 0; if (calm) { lon = a; lat = goal.lat; goal = null; dirty = true; } }, spin: function (a, b) { goal = { lon: lon + a, lat: Math.max(-60, Math.min(60, lat + b)), slow: true }; vLon = vLat = 0; },
+    to: function (a, b) { goal = { lon: a, lat: Math.max(-40, Math.min(45, b)) }; vLon = vLat = 0; if (calm) { lon = a; lat = goal.lat; goal = null; dirty = true; } },
     dragged: function () { return moved >= 6; }, at: function () { return [wrap(lon), lat]; },
     /* 街（3D）を開く前に、この絵の分のメモリを返す */
     end: function () { dead = true; cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (gl) { var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } }

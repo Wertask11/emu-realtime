@@ -1,15 +1,18 @@
-/* メイン画面（2026-12-31 創業者の手書きの図）: 左に地球儀、右に SchoolParkパスポート、左下に 設定・コメント・実績。
+/* メイン画面（2026-12-31 創業者の手書きの図）: 左に地球儀、右に開いた SchoolParkパスポート、左下に 設定・コメント・実績。
+   ログインした人なら、公式パスがなくても開ける（Emu Inquiry OS は公式パスがいらないため）。Emu forS の街だけは、公式パスのある人が入れる。
    地球儀の場所を押すと、そのまま入る（「スタートは、やっぱいらない」）。入ってよいかは /city のサーバーが先に確かめていて、街を開くときにもう一度確かめる。
    街（約 41MB）は、この画面を見ている間に先に受け取る */
 window.SPCityHub = (function () {
   'use strict';
-  var hub = null, globe = null, pass = null, H = null, clock = 0, tip = 0, back = null, shutTell = null;
+  var INQ = 'https://emu-inquiry-os.onrender.com/', PASS = '/entry/#/04/p2';
+  var guest = '', hub = null, globe = null, pass = null, H = null, clock = 0, tip = 0, back = null, shutTell = null, load = null, asking = false;
   var PINS = [
-    { k: 'city', name: 'Emu forS', sub: '押して入る', lat: 9, lon: 160, cls: 'is-go is-big' },
+    { k: 'city', name: 'Emu forS', sub: 'City・Sol と eS', lat: 4, lon: 160, cls: 'is-go is-big' },
     { k: 'inquiry', name: 'Emu Inquiry OS', sub: '探究ノートをひらく', lat: -19, lon: 143, cls: 'is-go' },
-    { k: 'fukuoka', name: '国土省の福岡', lat: 33.6, lon: 130.4, cls: 'is-left' },
+    { k: 'emu', name: 'Emu', sub: '今までの Emu', lat: 26, lon: 162, cls: 'is-go' },
+    { k: 'fukuoka', name: 'FukuokaCity', lat: 33.6, lon: 130.4, cls: 'is-left' },
     { k: 'wa', name: '和', lat: 45, lon: 143 },
-    { k: 'chu', name: '中', lat: 6, lon: 101, cls: 'is-left' },
+    { k: 'chu', name: '中', lat: 6, lon: 101 },
     { k: 'yo', name: '洋', lat: 47, lon: 8 }
   ];
   var ICON = {
@@ -37,7 +40,7 @@ window.SPCityHub = (function () {
     return w;
   }
 
-  function say(t) { var p = q('.hub-tip'); p.textContent = t; p.classList.add('is-say'); clearTimeout(tip); tip = setTimeout(function () { if (hub) { p.textContent = p.dataset.t; p.classList.remove('is-say'); } }, 4500); }
+  function say(t) { var p = q('.hub-tip'); p.textContent = t; clearTimeout(tip); tip = setTimeout(function () { if (hub) p.textContent = ''; }, 4500); }
   function card() {
     var m = H.me(), a = q('.hub-face'); q('.hub-name').textContent = m.name || '名前はまだありません'; a.textContent = m.avatar ? '' : [...(m.name || '人')][0]; a.style.backgroundImage = m.avatar ? 'url("' + m.avatar + '")' : '';
   }
@@ -48,11 +51,30 @@ window.SPCityHub = (function () {
     f.addEventListener('load', function () { try { var b = f.contentDocument.body, own = function () { if (pass) pass.classList.toggle('is-book', b.classList.contains('sp-passport-open')); }; own(); new MutationObserver(own).observe(b, { attributes: true, attributeFilter: ['class'] }); f.focus(); } catch (e) { } });
     pass.insertBefore(f, pass.firstChild); hub.appendChild(pass);
   }
-  function shutPass() { if (!pass) return; pass.remove(); pass = null; card(); var b = q('.hub-card'); if (b) b.focus(); }
+  function shutPass() { if (!pass) return; pass.remove(); pass = null; card(); var b = q('.hub-card button'); if (b) b.focus(); }
   function heard(e) { if (pass && e.origin === location.origin && e.source === pass.querySelector('iframe').contentWindow && e.data && e.data.type === 'sp-panel-close') shutPass(); }
 
-  /* ---- Emu Inquiry OS は別のタブで開く。開いたタブ（/entry/inquiry.html）が、眠っているサーバーが起きるのを待ち、同じ人のままログインを済ませてから進む ---- */
-  function inquiry() { var t = window.open('/entry/inquiry.html', '_blank'); say(t ? '別のタブで開きます。はじめは1分ほどかかることがあります' : '新しいタブを開けませんでした。ブラウザの設定を確かめてください'); }
+  /* 開いた本の左のページ。だれか・公式パスがあるかは、サーバーの答えだけを出す */
+  function facts() {
+    var put = function (k, t, c) { var e = hub && q('[data-f=' + k + ']'); if (e) { e.textContent = t; e.className = c || ''; } };
+    var passed = function (v) { put('pass', v === 'verified' ? '確認済み' : v === 'wait' ? 'お届け待ち' : guest === 'unsure' ? '確かめられません' : 'まだありません', v === 'verified' ? 'is-ok' : 'is-no'); };
+    passed(guest ? '' : 'verified');
+    fetch('/api/phase02/me', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw Error('me'); return r.json(); }).then(function (v) {
+      if (!hub) return; q('.hub-id').textContent = v.passportId || ''; if (v.passportId) H.id(v.passportId);
+      put('way', (v.providers || []).filter(function (x) { return !/ウォレット/.test(x); }).join('・') || ((v.walletAddresses || []).length ? 'ウォレット' : '記録なし')); put('wal', (v.walletAddresses || []).length ? 'つながっています' : 'まだありません');
+    }, function () { put('way', '取得できません'); put('wal', '取得できません'); });
+    if (guest) fetch('/staging/api/setup/sale-info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (v) { if (hub && guest && (v.cardOrder || v.stableOrder && v.stableOrder.status === 'paid')) passed('wait'); }, function () { });
+  }
+
+  /* ---- Emu Inquiry OS と、今までの Emu は別のタブで開く。開いたタブ（/entry/inquiry.html）が、眠っているサーバーが起きるのを待ち、同じ人のままログインを済ませてから進む ---- */
+  function tab(url) { if (!window.open(url, '_blank')) say('新しいタブを開けませんでした。ブラウザの設定を確かめてください'); }
+
+  /* ---- 公式パスがない人が Emu forS を押したとき。もう一度サーバーに聞き、それでも入れなければ、次にできることを出す ---- */
+  function door(state) {
+    var from = q('[data-pin=city]'), no = state === 'none', w = el('<div class="oc-win" role="dialog" aria-modal="true" aria-label="Emu forS に入るには"><div class="oc-card hub-door"><header><b>' + (no ? 'Emu forS に入るには、公式パスが必要です' : '公式パスを確かめられませんでした') + '</b><button type="button" class="oc-x" aria-label="閉じる">×</button></header><p>' + (no ? 'もう持っている方は、買ったときの方法でログインしてください。買い直す必要はありません。Emu Inquiry OS は、公式パスがなくても使えます。' : '少し待ってから、もう一度 Emu forS を押してください。') + '</p><footer>' + (no ? '<a href="' + PASS + '">公式パスを見る</a><a class="is-sub" href="/entry/#/08/more">別の方法でログイン</a>' : '<button type="button">閉じる</button>') + '</footer></div></div>');
+    var close = function () { w.remove(); from.focus(); }; w.onclick = function (e) { if (e.target === w || e.target.tagName === 'BUTTON') close(); }; w.onkeydown = function (e) { if (e.key === 'Escape') close(); };
+    hub.appendChild(w); w.querySelector('.oc-x').focus();
+  }
 
   /* ---- 実績 ---- */
   function day(t) { return t ? new Date(t).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' }) : ''; }
@@ -71,46 +93,50 @@ window.SPCityHub = (function () {
     (function read() {
       fetch('/api/phase02/city/deeds', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw Error('x'); return r.json(); }).then(function (d) {
         box.textContent = '';
-        [['Emu forS', d.emu, '住民の依頼を終えると、ここに残ります。'], ['Emu Inquiry OS', d.inquiry, '探究を最後まで終えて受け取ると、ここに残ります。'], ['イベント・SchoolPark Bridge', d.event, 'イベントや協力先の探究に参加すると、ここに残ります。'], ['国土省の福岡'], ['和'], ['洋'], ['中']].forEach(function (x) { box.appendChild(block(x[0], x[1], x[2])); });
+        [['Emu forS', d.emu, '街の住民の依頼を終えると、ここに残ります。'], ['Emu', d.old || null, '今までの Emu のクエストを終えると、ここに残ります。'], ['Emu Inquiry OS', d.inquiry, '探究を最後まで終えて受け取ると、ここに残ります。'], ['イベント・SchoolPark Bridge', d.event, 'イベントや協力先の探究に参加すると、ここに残ります。'], ['FukuokaCity'], ['和'], ['洋'], ['中']].forEach(function (x) { box.appendChild(block(x[0], x[1], x[2])); });
       }, function () { box.textContent = ''; box.appendChild(n('p', '', '読み込めませんでした。')); var b = n('button', '', 'もう一度読み込む'); b.type = 'button'; b.onclick = function () { box.innerHTML = '<p role="status">読み込んでいます…</p>'; read(); }; box.appendChild(b); });
     })();
   }
 
-  function draw(w) {
+  function draw() {
     hub = el('<main id="city-hub"><canvas aria-hidden="true"></canvas><div class="hub-ball"></div><nav class="hub-pins" aria-label="地球儀の場所"></nav>' +
       '<h1>SchoolPark</h1><p class="hub-tip" role="status"></p>' +
-      '<button type="button" class="hub-card"><span class="hub-kick">SCHOOLPARK PASSPORT</span><span class="hub-who"><i class="hub-face" aria-hidden="true"></i><span><b class="hub-name">読み込んでいます…</b></span></span><small class="hub-id"></small><span class="hub-pass-ok">公式パス 確認済み</span><span class="hub-open">パスポートをひらく</span></button>' +
-      '<div class="hub-btns">' + [['set', '設定'], ['chat', 'コメント'], ['deeds', '実績']].map(function (x) { return '<button type="button" data-hub="' + x[0] + '"><i><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[x[0]] + '</svg><em hidden></em></i>' + x[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="hub-turn"><button type="button" aria-label="地球儀を左へ回す">‹</button><button type="button" aria-label="地球儀を右へ回す">›</button></div></main>');
-    var t = q('.hub-tip'); t.dataset.t = t.textContent = '地球儀を回して、行きたい場所を押してください';
+      '<section class="hub-card" aria-label="SchoolParkパスポート"><button type="button" class="hub-l" data-page="1"><b class="hub-kick">私は誰なのか</b><span class="hub-who"><i class="hub-face" aria-hidden="true"></i><b class="hub-name">読み込んでいます…</b></span><span class="hub-no"><small>SCHOOLPARK ID</small><b class="hub-id"></b></span>' +
+      '<span class="hub-f">入り方<b data-f="way">…</b></span><span class="hub-f">公式パス<b data-f="pass">…</b></span><span class="hub-f">ウォレット<b data-f="wal">…</b></span></button>' +
+      '<div class="hub-r"><b class="hub-kick">SchoolParkパスポート</b>' + ['私は何をしてきたのか', '私はどんな価値を渡してきたのか', '私のウォレット', '私の支払い'].map(function (t, i) { return '<button type="button" data-page="' + (i + 2) + '"><i>' + (i + 2) + '</i>' + t + '</button>'; }).join('') + (guest ? '<a href="' + PASS + '">公式パスを見る</a>' : '') + '</div></section>' +
+      '<div class="hub-btns">' + [['set', '設定'], ['chat', 'コメント'], ['deeds', '実績']].map(function (x) { return '<button type="button" data-hub="' + x[0] + '"><i><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[x[0]] + '</svg><em hidden></em></i>' + x[1] + '</button>'; }).join('') + '</div></main>');
     PINS.forEach(function (p) {
       var a = document.createElement('button'); a.type = 'button';
       a.className = 'hub-pin ' + (p.cls || ''); a.dataset.pin = p.k; a.innerHTML = '<i></i><span><b>' + p.name + '</b><small>' + (p.sub || '準備中') + '</small></span>'; p.el = a; q('.hub-pins').appendChild(a);
     });
     document.body.appendChild(hub); document.documentElement.classList.add('hub-on');
-    globe = window.SPGlobe(q('canvas'), q('.hub-ball'), PINS, [141, 14]);
-    var turns = hub.querySelectorAll('.hub-turn button'); turns[0].onclick = function () { globe.spin(-60, 0); }; turns[1].onclick = function () { globe.spin(60, 0); };
-    q('.hub-card').onclick = function () { passport(1, ''); };
-    q('[data-hub=set]').onclick = function () { H.set(this); }; q('[data-hub=chat]').onclick = function () { this.querySelector('em').hidden = true; window.SPCityChat.open(this); }; q('[data-hub=deeds]').onclick = function () { deeds(this); };
+    globe = window.SPGlobe(q('canvas'), q('.hub-ball'), PINS, [150, 8]);
+    q('.hub-card').onclick = function (e) { var b = e.target.closest('[data-page]'); if (b) passport(+b.dataset.page, ''); };
+    facts(); fetch(INQ + 'icon.svg', { mode: 'no-cors', cache: 'no-store' }).catch(function () { });   // 絵の形で読むと、起きるまでページの読み込みが終わらない。 Emu Inquiry OS を先に起こしておく。サーバーどうしの合図では起きなかった（2026-12-31 22:20 の記録）ので、ブラウザから
+    q('[data-hub=set]').onclick = function () { H.set(this); }; q('[data-hub=chat]').onclick = function () { if (guest) return say('コメントは、公式パスを持っている人が使えます'); this.querySelector('em').hidden = true; window.SPCityChat.open(this); }; q('[data-hub=deeds]').onclick = function () { deeds(this); };
     addEventListener('message', heard);
-    fetch('/api/setup/me', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (v) { if (hub && v.schoolParkId) { q('.hub-id').textContent = v.schoolParkId; H.id(v.schoolParkId); } }, function () { });
-    var look = function () { if (document.hidden || !hub) return; window.SPCityChat.fresh().then(function (c) { if (!hub) return; var e = q('[data-hub=chat] em'); e.hidden = !c || document.body.classList.contains('oc-open'); e.textContent = c > 99 ? '99+' : c; }); };
+    var look = function () { if (document.hidden || !hub || guest) return; window.SPCityChat.fresh().then(function (c) { if (!hub) return; var e = q('[data-hub=chat] em'); e.hidden = !c || document.body.classList.contains('oc-open'); e.textContent = c > 99 ? '99+' : c; }); };
     look(); var slow = setInterval(look, 30000);
-    var go = q('[data-pin=city] small'); clock = setInterval(function () { var s = w.end || !w.all ? PINS[0].sub : '読み込み ' + w.pct() + '%'; if (go.textContent !== s) go.textContent = s; }, 250);
+    var go = q('[data-pin=city] small'); clock = setInterval(function () { var w = load, s = asking ? '確かめています…' : !w || w.end || !w.all ? PINS[0].sub : '読み込み ' + w.pct() + '%'; if (go.textContent !== s) go.textContent = s; }, 250);
     shutTell = function () { clearInterval(slow); clearInterval(clock); clearTimeout(tip); removeEventListener('message', heard); };
   }
   function end() { if (!hub) return; shutTell(); globe.end(); window.SPCityChat.close(); hub.remove(); hub = globe = pass = null; document.documentElement.classList.remove('hub-on'); }
 
   return {
-    /* 街に入る場所が押されるまで待つ。戻り値は、先に受け取っている街のファイルの進み具合 */
+    /* 街に入る場所が押され、入ってよいと分かるまで待つ。戻り値は、先に受け取っている街のファイルの進み具合。
+       opt.guest: '' ＝ 入れる人、'none' ＝ 公式パスがない人、'unsure' ＝ 公式パスを確かめられなかった人 */
     open: function (opt) {
-      H = window.SPCityHud; opt.passport = passport; var w = warm(); draw(w);
+      H = window.SPCityHud; opt.passport = passport; guest = opt.guest || ''; asking = false; load = guest ? null : warm(); draw();
       H.hub(opt).then(function () { if (hub) card(); }, function () { if (hub) q('.hub-name').textContent = '名前を読み込めませんでした'; });
       return new Promise(function (ok) {
+        async function enter() {
+          if (guest) { if (asking) return; asking = true; var s = await opt.again(); asking = false; if (!hub) return; if (s) return door(s); guest = opt.guest = ''; load = warm(); }
+          var w = load; end(); ok(w);
+        }
         q('.hub-pins').addEventListener('click', function (e) {
           var b = e.target.closest('.hub-pin'); if (!b) return; if (e.detail && globe.dragged()) { e.preventDefault(); return; }   // 回したときは、押したことにしない
           var p = PINS.find(function (x) { return x.k === b.dataset.pin; });
-          if (p.k === 'city') { end(); ok(w); } else if (p.k === 'inquiry') inquiry(); else { globe.to(p.lon, p.lat); say(p.name + ' は準備中です'); }
+          if (p.k === 'city') enter(); else if (p.k === 'inquiry') tab('/entry/inquiry.html'); else if (p.k === 'emu') tab('/entry/inquiry.html?to=emu'); else { globe.to(p.lon, p.lat); say(p.name + ' は準備中です'); }
         });
       });
     }, end: end
