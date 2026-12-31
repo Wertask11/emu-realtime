@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html data-live="1" lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Emu forS</title>
+<script src="real-flag.js"></script>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="ss/sp-start-select.css">
+<link rel="stylesheet" href="emu/intro.css">
+<link rel="stylesheet" href="emu/passport.css">
+<link rel="stylesheet" href="records.css">
+<link rel="stylesheet" href="walk.css">
+<link rel="stylesheet" href="people.css">
+<link rel="stylesheet" href="logo.css">
+<link rel="stylesheet" href="/hud/legal.css">
+<style>
+/* ビューア（画面カタログ）だけのスタイル。製品UIではない */
+body.viewer{background:#e9e1cf;font-family:var(--sp-ui);font-size:14px;line-height:1.5}
+.vw{display:grid;grid-template-columns:270px minmax(0,1fr);height:100vh}
+.vw-side{overflow:auto;background:#3a2a20;color:#fbf3df;padding:14px 10px 30px}
+.vw-brand{display:flex;flex-direction:column;gap:2px;padding:4px 8px 12px;border-bottom:1px solid rgba(251,243,223,.2)}
+.vw-brand b{font-family:var(--sp-head);font-weight:500;font-size:1rem}
+.vw-brand span{font-size:.72rem;opacity:.75}
+.vw-g{margin:14px 8px 4px;font-size:.7rem;letter-spacing:.14em;opacity:.7}
+.vw-side button{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:4px 8px;background:none;border:0;border-radius:6px;color:inherit;text-align:left;font-size:.82rem}
+.vw-side button:hover{background:rgba(251,243,223,.1)}
+.vw-side button[aria-current="true"]{background:#c4532a}
+.vw-id{flex:none;width:24px;font:600 .74rem/1 var(--sp-mono);opacity:.8}
+.vw-n{margin-left:auto;font-size:.68rem;opacity:.6}
+.vw-main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.vw-tool{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;background:#fbf3df;border-bottom:2px solid #3a2a20}
+.vw-tool select,.vw-tool button{min-height:32px;border:1.5px solid #3a2a20;border-radius:6px;background:#fff;padding:2px 8px}
+.vw-tool a{margin-left:auto;color:#a8441f}
+#vwFlowNav{display:inline-flex;gap:6px;align-items:center}
+.vw-states{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 16px;background:#f3ead6;border-bottom:1px solid #d9c7a4}
+.vw-states b{font-family:var(--sp-head);font-weight:500;margin-right:6px}
+.vw-states button{min-height:30px;padding:2px 10px;border:1.5px solid #3a2a20;border-radius:999px;background:#fff;font-size:.78rem}
+.vw-states button[aria-pressed="true"]{background:#c4532a;color:#fff}
+.vw-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:12px}
+.vw-frame{position:relative;overflow:hidden;box-shadow:0 8px 30px rgba(58,42,32,.35);border-radius:6px;background:#fff}
+.vw-frame iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#fff}
+.vw-foot{padding:6px 16px;font-size:.72rem;color:#6f5a46;background:#f3ead6;border-top:1px solid #d9c7a4}
+@media (max-width:900px){.vw{grid-template-columns:1fr;grid-template-rows:auto 1fr}.vw-side{max-height:34vh}}
+</style>
+</head>
+<body>
+<a class="sr-only" href="#main">本文へ</a>
+<div id="app"></div>
+<div id="live" class="sr-only" aria-live="polite"></div>
+<script src="js/pass-data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/screens-entry.js"></script>
+<script src="js/screens-city.js"></script>
+<script src="js/screens-kyc.js"></script>
+<script src="/hud/legal.js"></script>
+<script src="pass2-data.js"></script>
+<script src="qrcode.js"></script>
+<script src="passport.js"></script>
+<script src="records.js"></script>
+<script src="book.js"></script>
+<script src="quest-rules.js"></script>
+<script src="logo.js"></script>
+<script src="sound-note.js"></script>
+<script src="people-data.js"></script>
+<script src="people-lines.js"></script>
+<script src="people.js"></script>
+<script src="pass2.js"></script>
+<script src="/webauthn.js"></script>
+<script src="/wallet-choice.js"></script>
+<script src="inner-wallet.js"></script>
+<script src="real.js"></script>
+<script src="pass2-real.js"></script>
+<script src="boot.js"></script>
+<script src="js/app.js"></script>
+<script src="ss/sp-start-select.js"></script>
+<script src="emu/intro.js"></script>
+<script src="walk.js"></script>
+</body>
+</html>

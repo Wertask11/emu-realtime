@@ -18,6 +18,19 @@
     if(s&&s.state==='entered'){admission=s;admissionAt=Date.now();}
     return s;
   }
+  /* 最初の確認。無料のサーバーは 15 分だれも使わないと眠り、起きるまで 1 分ほどかかる。その間は、こちらの画面で待つ（2026-12-31） */
+  const rest=ms=>new Promise(r=>setTimeout(r,ms));
+  let played=false;   // 一度でも街を開こうとしたか
+  async function admit(){
+    const since=Date.now();let box=null,bad=0;
+    const tell=setTimeout(()=>{box=document.createElement('div');box.id='city-wake';box.setAttribute('role','status');box.innerHTML='<b>SchoolPark を起こしています</b><span>少しだけお待ちください。はじめは 1 分ほどかかることがあります</span><i><u></u></i>';document.body.append(box);},1500);
+    try{for(;;){
+      let s=null;try{s=await check();}catch{/* まだ起きていない・通信が切れた */}
+      if(s?.state&&(s.state!=='error'||++bad>2))return s;
+      if(Date.now()-since>100000)return {state:'error'};
+      await rest(2000);
+    }}finally{clearTimeout(tell);box?.remove();}
+  }
   // 2026-12-27: 通信が短く切れただけで City を終わらせない。資格を確かめられない間は、Unity が操作を止める（資格の基準は変えない）。
   // サーバーが「資格がない・期限切れ」と答えたときだけ終える。つながらないままなら 10 分で終える
   let failing=0,cut=false,confirming=null,waiting='',waitingAt=0;
@@ -77,7 +90,7 @@
       load:'City を読み込めませんでした。電波のよい所で、もう一度お試しください。'
     };
     clearInterval(watch);first.hidden=true;end.hidden=false;
-    if(reason==='load'||reason==='error'){const b=end.querySelector('button')||end.insertBefore(document.createElement('button'),end.querySelector('a'));b.type='button';b.className='btn primary';b.textContent='もう一度読み込む';b.onclick=()=>{location.hash='go';location.reload();};}
+    if(reason==='load'||reason==='error'){const b=end.querySelector('button')||end.insertBefore(document.createElement('button'),end.querySelector('a'));b.type='button';b.className='btn primary';b.textContent='もう一度読み込む';b.onclick=()=>{if(played)location.hash='go';location.reload();};}
     status.textContent=ended[reason]||'接続を終了しました。入口から再確認してください。';
   }
   /* 閉じるときは、先にサーバーへ資格を聞き直す（通信仕様 P02_03「閉じるときは資格を再検証し、パネルを破棄してから closed、失効していれば exit」。2026-12-28 第1回監査 A1-004）。
@@ -166,9 +179,19 @@
     }catch{stop('error');}
   });
   addEventListener('online',()=>{if(frame&&first.hidden)confirmNow();});   // 切れている間は City（Unity）が「再接続を待っています」と出して操作を止める。つながったらすぐ確かめ直す
+  /* 街だけを片づけて、開く前の状態にもどす */
+  function leave(){
+    clearTimeout(timer);clearInterval(watch);active=null;SPCityHud.stop();frame?.remove();frame=null;panel.hidden=true;book?.remove();book=null;first.hidden=true;
+    last=0;seq=0;ready=false;seen.clear();waiting='';failing=0;cut=false;tutorialLast=Promise.resolve();
+  }
   try{
-    let s=await check();
-    if(s.state!=='entered'){stop('error');return;}
+    const s0=await admit();
+    if(s0.state!=='entered'){
+      // ログインしていない・資格が確かめられない人は、入口へ。続けて 2 回は送らない（行ったり来たりしない）
+      let sent=0;try{sent=+sessionStorage.getItem('sp_city_out')||0;}catch{/* storage unavailable */}
+      if(live&&['expired','revoked'].includes(s0.state)&&Date.now()-sent>60000){try{sessionStorage.setItem('sp_city_out',String(Date.now()));}catch{/* storage unavailable */}(window.SPCityTurn?parent:window).location.replace('/entry/');return;}
+      stop(['expired','revoked'].includes(s0.state)?s0.state:'load');return;
+    }
     // The picture stays on this page. Existing Emu data is read only here, so edits are kept in this browser.
     let mine='';
     const contact=live?async v=>{const r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...v,source:'schoolpark-city'})});const j=await r.json().catch(()=>({}));if(!r.ok||!j.success)throw Error('contact');}:null;
@@ -183,16 +206,18 @@
         try{return JSON.parse(localStorage.getItem(mine))||p;}catch{return p;}},
       async save(v){if(!mine)throw Error('profile');localStorage.setItem(mine,JSON.stringify(v));},
       async logout(){for(const url of ['/api/phase02/logout','/staging/api/setup/logout'])await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{});stop('logout');location.replace(live?'/city-emu/leave':'/entry/');},
-      home(){location.reload();}};   // メイン画面（地球儀）にもどる
+      home(){leave();play().catch(()=>stop('error'));}};   // メイン画面（地球儀）にもどる。ページは読み直さない（2026-12-31 創業者のスマホで、読み直しの途中で止まった）
     // メイン画面（地球儀）。Emu forS が押されたら、先に受け取っている街のファイルを待ち、参加資格をもう一度確かめてから街を開く。#go は「もう一度読み込む」（メイン画面をとばす）
-    let got=0;const again=location.hash==='#go';if(again)history.replaceState(null,'',location.pathname);
-    if(!again&&window.SPCityHub){   // 入れ替え中の古い /city には、メイン画面の部品がまだ無い
+    let again=location.hash==='#go';if(again)history.replaceState(null,'',location.pathname);
+    async function play(){
+    let got=0,s=admission;const skip=again;again=false;
+    if(!skip&&window.SPCityHub){   // 入れ替え中の古い /city には、メイン画面の部品がまだ無い
       const w=await SPCityHub.open(options);first.hidden=false;const u=first.querySelector('u'),num=first.querySelector('strong').firstChild;
       let end=w.end,seen=-1,at=Date.now();w.done.then(()=>{end=true;});
       while(!end&&Date.now()-at<20000){if(w.bytes!==seen){seen=w.bytes;at=Date.now();}got=Math.round(w.pct()*.6);u.style.width=got+'%';num.textContent=got;await new Promise(r=>setTimeout(r,150));}   // 20 秒まったく進まなければ、待たずに街に任せる
       if(end&&w.bytes)got=60;s=await check();if(s.state!=='entered'){stop(['expired','revoked'].includes(s.state)?s.state:'error');return;}
     }
-    build=s.build;allowedStations=new Set(s.stationIds||[]);
+    played=true;build=s.build;allowedStations=new Set(s.stationIds||[]);
     frame=document.createElement('iframe');frame.title='SchoolParkCity';frame.allow='fullscreen; autoplay';frame.src='/city-app/index.html';
     document.getElementById('city').append(frame);SPCityHud.start(frame,options);
     {
@@ -211,5 +236,7 @@
       if(Date.now()-began>60000&&!first.hidden&&!frame?.contentWindow.hubRetry)first.querySelector('span').textContent='回線がゆっくりなため、時間がかかっています。読み込みは続いています';
       if(Date.now()-moved>=quiet||Date.now()-began>900000)return stop('error');timer=setTimeout(wait,1000);};
     timer=setTimeout(wait,1000);
+    }
+    await play();
   }catch{stop('error');}
 })();

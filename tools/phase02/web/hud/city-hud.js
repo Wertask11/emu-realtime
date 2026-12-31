@@ -407,7 +407,7 @@
     keepLook(); drawSky(); ask4();
   };
   /* ---- メイン画面（地球儀。hud/city-hub.js）へもどる。2026-12-31 創業者「Emu forS の中にある Emu の機能いらない（切替ボタンから入れてた）」: Emu への切り替えボタンを外し、その場所に置いた ---- */
-  function home() { if (opt && opt.home && confirm('メイン画面にもどりますか？')) opt.home(); }
+  function home() { if (opt && opt.home) opt.home(); }   /* 押したら、聞かずにすぐもどる（2026-12-31 創業者「いちいち聞かないで」） */
   $('cityHome').onclick = home;
   /* ---- 今の Emu forS の画面を City の上に開く（opt.emu(画面名) が開くアドレスを返すときだけ）。City は裏で待っていて、もどると同じ場所から続く
      2026-12-21 創業者「ミッション・カレンダー・パスポートは City の上にそのまま」「Emu のボタンはロゴからでなく知識を読むから」「ノートの投稿は Emu と同じに」:
@@ -608,6 +608,6 @@
     /* o: { load(): {name,avatar,mode}, save(next), logout(), note } */
     start: function (f, o) { frame = f; opt = o; tour = null; if (window.SPCityTour) window.SPCityTour.start(f); shared = null; pullShared(); if (window.SPCityStage) window.SPCityStage.attach(f, o); if (window.SPCityPeers && o && o.stage) window.SPCityPeers.attach(f); seen = ''; sent = {}; put = {}; wallSent = ''; try { bk = JSON.parse(f.contentDocument.documentElement.getAttribute('data-hub-hud')).bk || ''; } catch (e) { bk = ''; } guide(); paint(); ask4(); /* 読み込み中に天気を聞いておき、入った後に空が急に変わらないようにする */ clearInterval(timer); timer = setInterval(follow, 100); clearInterval(tick); tick = setInterval(function () { if (frame && !h.hidden) { ask4(); if (!document.hidden && Date.now() - sharedAt > 55e3) pullShared(); } }, 6e4); Promise.resolve().then(o.load).then(function (v) { v = v || {}; me = { name: String(v.name || '').slice(0, 30), avatar: safe(v.avatar), mode: v.mode === 'name' || v.mode === 'avatar' ? v.mode : '' }; spid = String(v.id || o.id && o.id() || '').slice(0, 60); paint(); }).catch(function () { /* 読めないときは 👤 のまま */ }); },
     bgm: function () { return { on: !!snd && !snd.paused && ctx.state === 'running', t: snd ? snd.currentTime : 0, d: snd ? snd.duration : 0, gain: vol ? vol.gain.value : 0 }; },
-    stop: function () { if (window.SPCityTour) window.SPCityTour.stop(); tour = null; if (window.SPCityStage) window.SPCityStage.detach(); if (window.SPCityPeers) window.SPCityPeers.detach(); emuShut(); live2 = false; bgmTry(); SE.stop(); clearInterval(timer); clearInterval(tick); frame = null; h.hidden = true; menu(false); help(false); shut(false); $('spReizoPanel').classList.remove('open'); if (window.ReizoTour) window.ReizoTour.enter(null); if (window.EmuReizoFloat) window.EmuReizoFloat.closeRequest(); }
+    stop: function () { if (window.SPCityTour) window.SPCityTour.stop(); tour = null; if (window.SPCityStage) window.SPCityStage.detach(); if (window.SPCityPeers) window.SPCityPeers.detach(); emuShut(); emuDrop(); live2 = false; bgmTry(); SE.stop(); clearInterval(timer); clearInterval(tick); frame = null; h.hidden = true; menu(false); help(false); shut(false); $('spReizoPanel').classList.remove('open'); if (window.ReizoTour) window.ReizoTour.enter(null); if (window.EmuReizoFloat) window.EmuReizoFloat.closeRequest(); }
   };
 })();

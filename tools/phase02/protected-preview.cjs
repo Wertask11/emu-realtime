@@ -641,6 +641,11 @@ function createProtectedHandler(deps) {
       const session = sessionFrom(req); if (!session) return json(res, 401, { error: 'login_required' });
       return json(res, 200, { usable: await deps.emuTest.access(uidOf(session)).catch(() => null) });
     }
+    // Emu Inquiry OS が起きたかどうか（入口の inquiry.html が待つ間に聞く）
+    if (url === '/api/phase02/inquiry-awake' && req.method === 'GET' && deps.emuTest?.awake) {
+      if (!sessionFrom(req)) return json(res, 401, { error: 'login_required' });
+      return json(res, 200, { awake: await deps.emuTest.awake() });
+    }
     if (url === '/api/phase02/pass/approve' && req.method === 'POST') {
       return json(res, 403, { error: 'EXISTING_QUALIFICATIONS_READONLY' });
     }

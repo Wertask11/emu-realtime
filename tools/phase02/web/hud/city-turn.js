@@ -39,8 +39,15 @@ window.SPCityTurn = (function () {
   addEventListener('resize', soon); addEventListener('pageshow', soon);
   setTimeout(function () {
     d.body.textContent = ''; f = d.createElement('iframe'); f.id = 'city-wide'; f.title = 'SchoolParkCity'; f.allow = 'fullscreen; clipboard-write; autoplay';
-    f.addEventListener('load', function () { try { var l = f.contentWindow.location; if (l.origin === location.origin && l.pathname !== '/city') location.replace(l.href); else f.contentWindow.focus(); } catch (e) { } });
-    f.src = '/city'; d.body.appendChild(f);
+    /* 読み込みが途中で止まったとき・ブラウザの「アクセスできません」になったときは、暗い画面のままにせず、押せるボタンを出す（2026-12-31 創業者のスマホ） */
+    var late = 0, again = null;
+    var stuck = function () { if (again) return; again = d.createElement('div'); again.id = 'city-again'; again.setAttribute('role', 'alert'); again.innerHTML = '<p>つながりにくいようです。電波を確かめて、もう一度お試しください。</p><button type="button">もう一度読み込む</button>'; again.lastChild.onclick = load; d.body.appendChild(again); };
+    var load = function () { if (again) { again.remove(); again = null; } clearTimeout(late); late = setTimeout(stuck, 30000); f.src = '/city'; };
+    f.addEventListener('load', function () {
+      clearTimeout(late);
+      try { var l = f.contentWindow.location; if (l.href === 'about:blank') return; if (l.origin === location.origin && l.pathname.replace(/\/$/, '') !== '/city') return location.replace(l.href); if (again) { again.remove(); again = null; } f.contentWindow.focus(); } catch (e) { stuck(); }
+    });
+    d.body.appendChild(f); load();
   }, 0);
   return { outer: true, tap: tap, full: full };
 })();

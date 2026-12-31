@@ -20,7 +20,7 @@ function front({ root, port, backend }) {
       if (r && !r.headers.get('x-middleware-next')) { res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(); }
       if (r) res.setHeader('Set-Cookie', r.headers.get('set-cookie'));
     }
-    const p = decodeURIComponent(req.url.split('?')[0]), file = path.join(pub, p.endsWith('/') ? p + 'index.html' : p);
+    const p = decodeURIComponent(req.url.split('?')[0]), plain = path.join(pub, p), file = fs.existsSync(plain) && fs.statSync(plain).isDirectory() ? path.join(plain, 'index.html') : plain;
     if (/^(GET|HEAD)$/.test(req.method) && file.startsWith(pub) && fs.existsSync(file) && fs.statSync(file).isFile()) {
       count(res, 'vercel', p); let body = fs.readFileSync(file); const tag = etags.get(file) || '"' + createHash('md5').update(body).digest('hex') + '"'; etags.set(file, tag);
       const h = { 'content-type': TYPES[path.extname(file).slice(1)] || 'application/octet-stream', etag: tag, 'accept-ranges': 'bytes', ...extra(p) };
