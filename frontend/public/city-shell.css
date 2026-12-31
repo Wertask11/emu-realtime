@@ -24,3 +24,8 @@ html,body{background:#0b1a2e}
 #city-panel.bk #close-panel{display:none}
 /* 2026-12-27 創業者「パスポートも City の上に」: ノートと同じように、City をぼかして後ろに見せる */
 #city-panel.bk,#city-panel:not(.talk):not(.pg){background:rgba(20,16,12,.38);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+
+/* いつも横画面（hud/city-turn.js）。本体が縦の間は、枠ごと右へ 90 度まわす */
+html.city-outer,html.city-outer body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#0b1a2e}
+#city-wide{position:fixed;top:0;left:0;width:100%;height:100%;border:0;background:#0b1a2e}
+.city-tall #city-wide{left:100%;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
