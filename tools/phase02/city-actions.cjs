@@ -7,15 +7,32 @@ const OPS=['quest','feed','cheer','stage','stage-watch','books','book-try','tree
 const japan=()=>{const h=new Date(Date.now()+9*3600000).getUTCHours();return {getHours:()=>h};};
 // 終えた依頼を、パスポートの「完走」の証明に残す。渡すのは server.js（旗が無いとき・確認用は null のまま）。何度呼んでも1件。
 // 残せなかった分は、次に依頼を見たときに残す。証明が残せなくても、依頼と報酬は止めない
-const hook={completeQuest:null,proofs:null},   // proofs = その人のパスポートに届いた証明の一覧（実績で使う）
+const hook={completeQuest:null,recordTest:null,proofs:null},   // proofs = その人のパスポートに届いた証明の一覧（実績で使う）
    proved=new Set();
 async function prove(who,state) {
   if(!hook.completeQuest) return;
   for(const id of Object.keys(state.done||{})) {
     const key=who.spid+'|'+id; if(proved.has(key)) continue;
-    try { await hook.completeQuest({spid:who.spid,questKey:'city-'+id,evidence:{id,reward:state.done[id]}}); if(proved.size>20000) proved.clear(); proved.add(key); }
+    try { await hook.completeQuest({spid:who.spid,questKey:'city-'+id,evidence:{id,reward:state.done[id]}}); if(proved.size>20000) proved.clear(); proved.add(key); deeds.forget(who.spid); }
     catch(e) { console.error('完走の証明:',e.http||e.code||e.name); return; }
   }
+}
+/* 本を「やってみた」記録のうち、ひとこと（10文字以上）を書いたものを「試した」の証明に残す。気持ちのボタンだけ・自分の本は、知恵にはなるが証明にはしない。1日3つまで（日本時間） */
+const jstDay=t=>new Date(t+9*3600000).toISOString().slice(0,10);
+function testsOf(f) {
+  const days={};
+  return f.tried.filter(t=>[...t.line].length>=10&&!f.isMine(t.book)).filter(t=>(days[jstDay(t.at)]=(days[jstDay(t.at)]||0)+1)<=3);
+}
+async function proveTests(db,who,mirror) {
+  if(!hook.recordTest) return;
+  try {
+    for(const t of testsOf(await books.facts(db,who,{mirror}))) {
+      const key=who.spid+'|book|'+t.id; if(proved.has(key)) continue;
+      const r=await hook.recordTest({spid:who.spid,testKey:'city-book-'+t.id,evidence:{book:t.id,k:t.k,line:t.line,at:t.at}});
+      if(r&&r.off) return;
+      if(proved.size>20000) proved.clear(); proved.add(key); deeds.forget(who.spid);
+    }
+  } catch(e) { console.error('試した証明:',e.http||e.code||e.name); }
 }
 async function quest(db,who,body,mirror) {
   const rules=require('./web/entry/quest-rules.js'), data=require('./web/entry/people/characters.json'), ref=db.collection('phase02_member_quests').doc(who.spid);
@@ -48,14 +65,14 @@ async function run(db,op,who,body,{mirror=null,v=''}={}) {
   if(op==='feed') { const here=people.here(who), [f,meet]=await Promise.all([world.feed(db,who),people.meeting(db,who)]); return {...f,here,meet,phrases:people.PHRASES}; }
   if(op==='note') return people.note(db,who,body);
   if(op==='chat') return body?chat.act(db,who,body):chat.view(db,who,v);
-  if(op==='deeds') return deeds.view(db,who,hook.proofs);
+  if(op==='deeds') { await proveTests(db,who,mirror); return deeds.view(db,who,hook.proofs); }
   if(op==='avatar') return peers.avatar(db,who,body);
   if(op==='meet') return people.setMeeting(db,who,body);
   if(op==='cheer') return world.cheer(db,who,body&&body.id);
   if(op==='stage') return body?stage.act(db,who,body):stage.view(db,who);
   if(op==='stage-watch') return stage.view(db,who,{watch:true});
   if(op==='books') return books.view(db,who,{mirror,v});
-  if(op==='book-try') return books.tryIt(db,who,body,{mirror});
+  if(op==='book-try') { const r=await books.tryIt(db,who,body,{mirror}); await proveTests(db,who,mirror); return r; }
   if(op==='tree-water') { const r=await books.water(db,who,body,{mirror}); await people.logWater(db,who,r.watered).catch(()=>{}); return r; }
   throw Object.assign(Error('bad_action'),{status:400});
 }

@@ -67,6 +67,30 @@ function draft(s) {
     missing,
   };
 }
+/* パスポートの「試した」の証明にしてよい実践: 全部の項目を終えて完了し、やったことと結果を本人が書いたもの */
+const proofReady = (s) =>
+  s.status === "completed" &&
+  s.progress.total > 0 &&
+  s.progress.done === s.progress.total &&
+  (s.observations.actions || s.reflections.actual).length >= 10 &&
+  s.observations.result.length >= 10;
+/* 渡し先は server.js（旗が無いときは null のまま）。残せなくても、実践の記録は止めない。次に開いたときに、もう一度残す */
+const hook = { recordTest: null },
+  proved = new Set();
+async function prove(id, s) {
+  if (!hook.recordTest || proved.has(id) || !proofReady(s)) return;
+  try {
+    await hook.recordTest({
+      spid: s.spid,
+      testKey: "practice-" + id,
+      evidence: { id, completedAt: s.completedAt, observations: s.observations },
+    });
+    if (proved.size > 20000) proved.clear();
+    proved.add(id);
+  } catch (e) {
+    console.error("実践の証明:", e.http || e.code || e.name);
+  }
+}
 function createPractice({ db, ref, artifacts, requireAccess, env, now }) {
   const verifyArtifact = artifacts.viewAfterQualification || artifacts.view;
   const index = (uid) =>
@@ -206,7 +230,9 @@ function createPractice({ db, ref, artifacts, requireAccess, env, now }) {
   }
   async function view(a, id) {
     await access(a);
-    return present(a, id, await owned(a, id));
+    const s = await owned(a, id);
+    await prove(id, s);
+    return present(a, id, s);
   }
   async function list(a) {
     await access(a);
@@ -360,6 +386,7 @@ function createPractice({ db, ref, artifacts, requireAccess, env, now }) {
       };
       tx.set(target, value);
     });
+    await prove(id, value);
     return present(a, id, value, sourceView);
   }
   async function purge() {
@@ -379,4 +406,4 @@ function createPractice({ db, ref, artifacts, requireAccess, env, now }) {
   }
   return { start, view, list, edit, purge };
 }
-module.exports = { createPractice, settings, draft, OBSERVATIONS, REFLECTIONS };
+module.exports = { hook, createPractice, settings, draft, OBSERVATIONS, REFLECTIONS };

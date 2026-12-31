@@ -38,7 +38,11 @@
       names[p.source],
       types[p.kind],
       codes[p.code] +
-        (p.kind === "completion" ? "（" + checkedBy[p.source] + "）" : ""),
+        (p.kind === "completion"
+          ? "（" + checkedBy[p.source] + "）"
+          : p.source === "emu"
+            ? "（本人が書いた記録）"
+            : ""),
       "受信 " +
         new Date(p.receivedAt).toLocaleString("ja-JP", {
           timeZone: "Asia/Tokyo",

@@ -17,4 +17,5 @@ async function view(db,who,proofs) {
   if(kept.size>2000) kept.clear(); if(!v.partial) kept.set(who.spid,{v,until:Date.now()+30000});
   return v;
 }
-module.exports={view,KIND};
+const forget=spid=>kept.delete(spid);   // 証明が増えたとき
+module.exports={view,forget,KIND};
