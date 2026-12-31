@@ -408,7 +408,7 @@ function createSetup({auth, db, identity, requests,chain,readBalances,trial,proo
     try {
       if(!live && req.headers.host!=='localhost:3036') throw fault(403,'wrong_host');
       const route=req.url.slice('/api/setup/'.length);
-      if(req.method!==(route==='me'?'GET':'POST')) throw fault(405,'wrong_method');
+      if(req.method!==(route==='me'||route==='left'?'GET':'POST')) throw fault(405,'wrong_method');
       let body={};
       if(req.method==='POST') {
         if(req.headers.origin!==origin || req.headers['content-type']!=='application/json') throw fault(403,'wrong_origin');
@@ -421,7 +421,7 @@ function createSetup({auth, db, identity, requests,chain,readBalances,trial,proo
           body=JSON.parse(Buffer.concat(chunks).toString());
         }
       }
-      const result=await handle(req,res,route,body);
+      const result=route==='left'?await leftNow():await handle(req,res,route,body);
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(result));
     } catch(e) {
       res.writeHead(e.status||400,{'Content-Type':'application/json','Cache-Control':'no-store'});
@@ -440,6 +440,19 @@ function createSetup({auth, db, identity, requests,chain,readBalances,trial,proo
     for(const d of (await db.collection('mitemiru_products').where(live?'entryOnly':'phase02TestCardGoods','==',true).get()).docs){const m=/^pass2-no-(\d+)$/.exec(d.id),p=d.data(); if(!m) continue;
       if(Number(p.sold||0)>=Number(p.stock)) out.sold.push(Number(m[1])); else if(Number(p.sold||0)+Number(p.reserved||0)>=Number(p.stock)&&!own.has(d.id)) out.held.push(Number(m[1]));}
     return out;
+  }
+  /* ログインしていない人にも見せる、第二弾の残り（2026-12-31）。番号だけを返し、人のことは返さない。5 分に 1 回だけ調べる。買えるかどうかは、これまでどおり買うときに確かめる */
+  let left={at:0,value:null,run:null};
+  function leftNow() {
+    if(!sale) return Promise.resolve({left:null,held:[]});
+    if(Date.now()-left.at<300000) return Promise.resolve(left.value);
+    return left.run||(left.run=(async()=>{
+      try { const stock=await sale.stock(),shop=await shopLeft(''),wait=new Set([...(stable?await stable.held():[]),...shop.held]),here=Object.keys(stock).map(Number).filter(id=>stock[id]&&!shop.sold.includes(id));
+        left.value={left:here.filter(id=>!wait.has(id)),held:here.filter(id=>wait.has(id))}; left.at=Date.now(); }
+      catch { left.value={left:null,held:[]}; left.at=Date.now()-240000; }   // 読めなかったとき: 1 分後にもう一度。画面は前もって書いた数のまま
+      finally { left.run=null; }
+      return left.value;
+    })());
   }
   const markSold=id=>db.runTransaction(async tx=>{const ref=db.collection('mitemiru_products').doc('pass2-no-'+id),p=(await tx.get(ref)).data(); if(p&&Number(p.sold||0)<Number(p.stock)) tx.set(ref,{sold:Number(p.sold||0)+1},{merge:true});});
   async function restoreSales() {

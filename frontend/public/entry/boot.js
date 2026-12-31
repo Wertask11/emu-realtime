@@ -76,6 +76,22 @@
     }[s];
     return '<b>' + t[0] + '</b><p class="small">' + t[1] + '</p>' + (R.who && R.id && s === 'none' && !waiting ? '<p class="small">いまのログイン: <span class="mono">' + L.esc(R.id) + '</span></p>' : '') + '<div class="row">' + t[2] + '</div>' + (s === 'none' && document.querySelector('.rl-door') ? '<button type="button" class="btn sm ghost" data-boot="door">Emu・証明・契約の管理はこちら ↓</button>' : '');
   }
+  /* 残りの数と、もう選べない子（だれでも見られる番号だけ）。買うパスポートで入っている人には、pass2-real.js が本人の分も含めて出す */
+  var stock = null, stockAt = 0;
+  function left(s) {
+    if (R.who === 'new' && R.cfg && R.cfg.sale) return;
+    var show = function () {
+      if (!stock || !stock.left || screen() !== s) return;
+      var n = document.querySelector(s === '04/p2' ? '.p2-sum .num' : '.pass-card:has([data-go="04/p2"]) .stock .num'); if (n) n.textContent = stock.left.length;
+      if (s === '04/p2') document.querySelectorAll('[data-p2]').forEach(function (b) {
+        var id = +b.dataset.p2, held = stock.held.indexOf(id) >= 0; if (stock.left.indexOf(id) >= 0) return;
+        b.disabled = true; b.removeAttribute('data-go'); b.textContent = held ? '取り置き中' : 'お迎え済み';
+        var a = b.closest('.pass-card'), art = a && a.querySelector('.art'); if (art && !held && !a.classList.contains('is-sold')) { a.classList.add('is-sold'); art.insertAdjacentHTML('beforeend', '<span class="sold-band">SOLD OUT</span>'); }
+      });
+    };
+    if (stock && Date.now() - stockAt < 60000) return show();
+    L.api(L.NEW, 'left').then(function (v) { stock = v; stockAt = Date.now(); show(); }, function () { });
+  }
   function paint() { var e = document.querySelector('.bt-card'); if (e) e.innerHTML = card(); }
   R.waits = function (no) { waiting = no; paint(); };   // 支払い済みでお届け待ち（pass2-real.js が知らせる）
   var old = R.decorate;
@@ -83,6 +99,7 @@
     old(c, app); if (c.id !== '03' && c.id !== '04') return;
     var m = app.querySelector('main > .stack-lg') || app.querySelector('main'); if (!m) return;
     var e = document.createElement('section'); e.className = 'card white stack-sm bt-card'; e.setAttribute('role', 'status'); m.insertAdjacentElement('afterbegin', e); paint();
+    if (c.id === '03' || c.st === 'p2') left(c.id + '/' + c.st);
     if (c.id === '03') m.querySelectorAll('.card.cream').forEach(function (x) { if (x.querySelector('[data-go="08"]')) x.remove(); });   // 同じ案内を 2 回出さない
   };
   document.addEventListener('click', function (e) {
