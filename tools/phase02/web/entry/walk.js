@@ -10,13 +10,15 @@
   var log = function (s) { console.log('WALK ' + s); };
 
   /* ---- はじめから・つづきから ---- */
+  var cont = function () { fresh = false; SP.ppReset(); SP.pp.issued = SP.pp.existing = true; if (SP.ppPend) { SP.pp.link = 'pending'; SP.pp.hexa = SP.ppPend.hexa; } SP.goto(SP.ppLast() && !SP.ppPend ? '08/quick' : '08'); };
+  SP.walkLogin = cont;
   SPStartSelect.config({
     onStart: function () { fresh = true; SP.ppReset(); SP.goto('02'); },
-    onContinue: function () { fresh = false; SP.ppReset(); SP.pp.issued = SP.pp.existing = true; if (SP.ppPend) { SP.pp.link = 'pending'; SP.pp.hexa = SP.ppPend.hexa; } SP.goto(SP.ppLast() && !SP.ppPend ? '08/quick' : '08'); },
+    onContinue: cont,
     onBack: function () { booked = false; SP.goto('01/' + sky()); }
   });
   function sky() { return SP.sky(); } // 現行 Emu の起動画面と同じ区切り（quest-rules.js の 1 か所で決める）
-  function select(instant) { clearTimeout(timer); booked = true; SPSoundNote.bgm(true); SPStartSelect.open(instant ? { instant: true, focus: fresh ? 'start' : 'cont' } : {}); }
+  function select(instant) { clearTimeout(timer); booked = !SP.boot; SPSoundNote.bgm(true); if (SP.boot) { SP.boot.next(); return; } SPStartSelect.open(instant ? { instant: true, focus: fresh ? 'start' : 'cont' } : {}); }
 
   /* 扉の白い光の中から、同じ本の見開きが現れる（演出の白をそのまま受け取って、ゆっくり消す） */
   function arrive() { var w = document.createElement('div'); w.className = 'w-light'; B.appendChild(w); w.addEventListener('animationend', function () { w.remove(); }); setTimeout(function () { w.remove(); }, 2500); select(false); }

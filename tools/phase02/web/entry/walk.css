@@ -142,3 +142,11 @@ html.in-city:has(body.sp-passport-open),html.in-city body.sp-passport-open,html.
 .bk-effort{display:block;width:100%;min-height:44px;margin:0 0 10px;font-size:14px}
 .rl-door-frame [hidden]{display:none}
 .bk-over .bk-effort{margin-top:10px;color:#2b2420;border-color:#2b2420;opacity:1}   /* 価値プロフィールなどの「もう一度」 */
+
+/* 入口の流れ（boot.js）: 本のあとの待ち画面と、購入画面の上の案内 */
+.bt-hold{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#fffdf6}
+.bt-hold b{font-family:var(--sp-head);font-weight:500;font-size:1.2rem}.bt-hold span{font-size:.9rem;color:var(--sp-muted)}
+.bt-hold i{width:200px;height:6px;border-radius:3px;overflow:hidden;background:rgba(58,42,32,.14)}.bt-hold u{display:block;width:40%;height:100%;border-radius:3px;background:#c4532a;animation:btGo 1.4s ease-in-out infinite}
+@keyframes btGo{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion:reduce){.bt-hold u{animation:none;width:100%;opacity:.5}}
+.bt-card{border:2.5px solid var(--sp-vermilion,#c4532a)}.bt-card .row{flex-wrap:wrap}
