@@ -174,3 +174,16 @@ html.in-city:has(body.sp-passport-open),html.in-city body.sp-passport-open,html.
 #spPassport.spp-ehon .spp-page .spp-star:not(.spp-value){padding:8px 14px;margin:4px 0 0;min-height:0;height:auto}#spPassport.spp-ehon .spp-star small{font-size:.76rem;line-height:1.4}#spPassport.spp-ehon .bk-effort{margin-top:0;min-height:44px}
 .bk-doors{gap:8px;margin:8px 0 2px}.bk-doors button{grid-template-columns:30px minmax(0,1fr);column-gap:8px;padding:8px 10px;min-height:52px}.bk-doors img{width:30px;height:30px}.bk-doors b{font-size:.88rem;white-space:nowrap}.bk-doors small{font-size:.7rem;line-height:1.3}
 }
+
+.bk-number{margin-top:12px;font-size:.82rem;color:var(--pp-muted)}.bk-number summary{min-height:32px;cursor:pointer;text-decoration:underline;text-underline-offset:4px}.bk-number p{margin:4px 0}.bk-number code{display:block;margin-bottom:6px;font-size:.8rem;word-break:break-all;color:var(--pp-ink)}
+/* メイン画面の本の中（card）: 紙と表紙はメイン画面が描くので、ここは中身だけ。スマホの横画面は、上の大きな形のまま */
+@media not all and (pointer:coarse) and (max-height:520px) and (orientation:landscape){
+html.bk-card #spPassport.spp-ehon{padding:0}html.bk-card #spPassport.spp-ehon .spp-card{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none;overflow:hidden;display:flex;flex-direction:column}
+html.bk-card #spPassport.spp-ehon :is(.spp-head,.spp-tabs,.spp-page-label,.spp-leaf-head){display:none}html.bk-card #spPassport.spp-ehon #sppBody{position:static;height:100%}
+html.bk-card #spPassport.spp-ehon .spp-page{padding:26px 30px 4px}html.bk-card #spPassport.spp-ehon .spp-page>.spp-page-title{margin:0 0 12px}html.bk-card #spPassport.spp-ehon .spp-pages::after{display:none}
+html.bk-card #spPassport.spp-ehon .spp-leaf{padding:0 28px 6px 0}html.bk-card #spPassport.spp-ehon .spp-leaf-b{padding:0 0 6px 28px;border-left:0}
+html.bk-card #spPassport.spp-ehon .spp-page:is(.spp-out,.spp-out-back,.spp-in,.spp-in-back) .spp-leaf{background:#fdf8ea}
+html.bk-card #spPassport.spp-ehon .spp-nav{margin:0;padding:8px 26px 14px;border:0;background:none;gap:10px}
+html.bk-card #spPassport.spp-ehon .spp-nav-btn{min-height:40px;padding:6px 16px;font-size:.84rem}
+}
+html.bk-card #spPassport.spp-ehon .spp-dots{display:flex;gap:7px}html.bk-card #spPassport.spp-ehon .spp-dots button{width:32px;height:32px;padding:0;border:1.5px solid var(--pp-ink);border-radius:50%;background:#fffdf7;color:var(--pp-ink);font-size:.8rem;cursor:pointer}html.bk-card #spPassport.spp-ehon .spp-dots button.on{background:var(--pp-shu);border-color:var(--pp-shu);color:#fff}

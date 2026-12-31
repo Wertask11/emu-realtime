@@ -7,7 +7,7 @@
   const { chip, status, callout, reizo, btn, rows, A, data } = SP;
   const K = ['説明', '個人情報', '書類・年齢', '開始', '確認'];
   const provider = '本人確認サービス（事業者は選定中）';
-  const keyNoKyc = () => callout('key', '<b>本人確認は、ウォレットの秘密鍵の復旧を保証するものではありません。</b>秘密鍵・シードフレーズは、本人確認の中でも求めません。', 'pop-net-key.webp');
+  const keyNoKyc = () => callout('key', '<b>本人確認は、お財布の秘密鍵の復旧を保証するものではありません。</b>秘密鍵・シードフレーズは、本人確認の中でも求めません。', 'pop-net-key.webp');
 
   SP.def('31', '本人確認（KYC）', '認証・ID', [
     { k: 'intro', l: '本人確認の説明' },
@@ -26,7 +26,7 @@
     const S = {
       intro: `${SP.steps(K, 0)}
         <div class="card stack">${reizo('reizo-wave.webp', 'SchoolParkCity に入る前に、<br>ご本人であることを一度だけ確かめさせてね。')}
-          <p class="lead">2027年1月1日の公開では、City に入る条件に独自の本人確認は含みません。公式パスの保有と、アカウントおよびウォレットの確認は必要です。本人確認は、将来マイナウォレットを第一候補として足します。未確認を確認済みとは表示しません。</p></div>
+          <p class="lead">2027年1月1日の公開では、City に入る条件に独自の本人確認は含みません。公式パスの保有と、アカウントおよびお財布の確認は必要です。本人確認は、将来マイナお財布を第一候補として足します。未確認を確認済みとは表示しません。</p></div>
         <div class="grid2">
           <section class="card stack-sm"><h2 class="h3">本人確認でわかること</h2><ul class="rule-list"><li class="yes">ご本人であること（ひとりで複数の ID を使っていないこと）</li><li class="yes">参加できる年齢の条件を満たしていること</li></ul></section>
           <section class="card stack-sm"><h2 class="h3">公開されないこと</h2><ul class="rule-list"><li class="no">本名・住所・生年月日・書類の内容は、ほかの利用者に表示しません</li><li>City やパスポートでは「本人確認済み」の印だけが表示されます</li></ul></section>

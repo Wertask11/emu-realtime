@@ -13,7 +13,7 @@
   var AGAIN = '<button type="button" class="spp-star-claim bk-effort" data-bk="again">もう一度</button>', why = function (d) { return { slow: '記録を読むのに時間がかかっています。このまま待つか、もう一度お試しください。', offline: '通信が切れていて、記録を読めませんでした。', login: 'ログインの時間が切れたので、記録を読めませんでした。もう一度押しても出ないときは、ログインし直してください。', other: 'ログインしている人が変わりました。もう一度押すと、いまの人のパスポートを開きます。' }[d.recWhy] || '記録を読み込めませんでした。少し待ってから、もう一度お試しください。'; };
   R.photo = function (d) { return d.avatar ? '<img src="' + esc(d.avatar) + '" alt="">' : ''; };
   R.joined = function (d) { return d.joined ? esc(d.joined) : d.rec && d.rec.joined ? day(d.rec.joined) : ''; };
-  R.holder = function (d) { var r = d.rec; if (!r) return ''; return row('区分', r.tier ? esc(r.tier) + (d.pass === 'verified' ? '（公式パスあり）' : '') : UNREAD) + (r.camelliaId ? row('Camellia ID', esc(r.camelliaId)) : '') + (r.internal ? row('内部アドレス', esc(r.internal)) : ''); };
+  R.holder = function (d) { var r = d.rec; if (!r) return ''; return row('区分', r.tier ? esc(r.tier) + (d.pass === 'verified' ? '（公式パスあり）' : '') : UNREAD) + (r.camelliaId ? row('Camellia ID', esc(r.camelliaId)) : ''); };
 
   /* 2 ページ目: SchoolPark の記録 */
   R.list = function (d) {

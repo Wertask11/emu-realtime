@@ -92,14 +92,14 @@
     var p = document.querySelector('.status p'), h = document.querySelector('.status b'), pr = J.info ? (+J.info.price).toLocaleString() : '2,000';
     var t = { ready: ['2,000 JPYC を支払う（テスト用の網）', 'テスト用 JPYC です。パスキーで本人確認すると、支払いと受け取りが 1 回で進みます。残高 ' + (J.bal || 0).toLocaleString() + ' JPYC'],
       short: ['確認用の JPYC を受け取る', 'テスト用 JPYC が足りません（残高 ' + (J.bal || 0).toLocaleString() + ' / ' + pr + ' JPYC）。確認用の JPYC とガス代を、1 回だけ受け取れます。'],
-      nowallet: ['支払いへ進めません', 'パスポートのウォレットがまだありません。パスポートの「ウォレット」で用意してから戻ってください。'],
+      nowallet: ['支払いへ進めません', 'パスポートのお財布がまだありません。パスポートの「私の持ちもの」で用意してから戻ってください。'],
       taken: ['この子は選べません', 'ほかの方が先に購入しました。別の子を選んでください。'],
       paused: ['JPYC での支払いは準備中です', 'JPYC をお持ちの方は、すてぶるペイで支払えます。'],
       login: ['支払いへ進めません', '先にパスポートを発行するか、ログインしてください。'] }[J.state] || ['支払いへ進めません', J.err || 'いま、販売の準備を確認できません。'];
     after(J.state === 'ready' ? (J.bal - J.info.price).toLocaleString() + ' JPYC' : J.state === 'short' ? '残高が足りません（いま ' + J.bal.toLocaleString() + ' JPYC）' : J.state === 'taken' ? '—' : '取得できません');
     if (h) h.textContent = J.state === 'ready' ? '金額と支払い先を確かめてください' : t[0]; if (p) p.textContent = t[1];
     b.textContent = t[0]; b.disabled = !(J.state === 'ready' || J.state === 'short'); b.dataset.rl = J.state === 'short' ? 'faucet' : 'jpyc'; if (!J.state) L.again(b);
-    if (J.state === 'ready' && J.rec && J.rec.kind === 'pw' && !document.getElementById('p2pw')) b.closest('.row').insertAdjacentHTML('beforebegin', '<label class="field"><span>パスポートのウォレットの合言葉</span><input id="p2pw" type="password" autocomplete="current-password"></label>');
+    if (J.state === 'ready' && J.rec && J.rec.kind === 'pw' && !document.getElementById('p2pw')) b.closest('.row').insertAdjacentHTML('beforebegin', '<label class="field"><span>パスポートのお財布の合言葉</span><input id="p2pw" type="password" autocomplete="current-password"></label>');
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-rl="faucet"],[data-rl="jpyc"]'); if (!b || screen() !== '06/pay') return;
@@ -142,7 +142,7 @@
     var b = document.querySelector('[data-go="06/checking"]'), h = document.querySelector('.status b'), p = document.querySelector('.status p'); if (!b || screen() !== '06/pay') return;
     var mine = v && v.stableOrder, k = err ? [L.say(err), ''] : !v.stable ? ['すてぶるペイは準備中です', '利用の準備が終わると、ここから支払えます。いまはカードをお使いください。'] :
       mine && mine.item !== O.item ? ['お支払い待ちの注文があります', '二重に払わないよう、先に No.' + mine.item + ' のお支払いを終えてください。'] : !v.stock[O.item] && !mine ? ['この子は選べません', 'ほかの方が取り置き中か、購入済みです。別の子を選んでください。'] : null;
-    if (h) h.textContent = k ? k[0] : LIVE ? 'すてぶるペイの画面に移ります' : 'すてぶるペイの試験用の画面に移ります'; if (p) p.textContent = k ? k[1] : (LIVE ? 'お支払いのあと、運営が公式パスを送ります。お支払いを確認した当日中に送ります。' : '本物のお金は動きません。') + '戻るときは、ブラウザの左上の「←」を押してください。タブを閉じても、支払いが確かめられるとパスポートのウォレットに届きます。SchoolPark を開き直すと、結果を見られます。';
+    if (h) h.textContent = k ? k[0] : LIVE ? 'すてぶるペイの画面に移ります' : 'すてぶるペイの試験用の画面に移ります'; if (p) p.textContent = k ? k[1] : (LIVE ? 'お支払いのあと、運営が公式パスを送ります。お支払いを確認した当日中に送ります。' : '本物のお金は動きません。') + '戻るときは、ブラウザの左上の「←」を押してください。タブを閉じても、支払いが確かめられるとパスポートに届きます。SchoolPark を開き直すと、結果を見られます。';
     b.disabled = !!k; b.textContent = k ? '支払いへ進めません' : '2,000円を支払う' + (LIVE ? '' : '（試験用）'); b.dataset.rl = 'stable'; if (err && err.status !== 401) L.again(b);
   }
   document.addEventListener('click', function (e) { if (screen() === '06/pay' && e.target.closest && e.target.closest('[data-rl="stable"]')) T.go = true; }, true);
@@ -161,7 +161,7 @@
     }
     if (R.who !== 'new' || LIVE && !(R.cfg && R.cfg.sale)) return r;
     if (LIVE && s === '06/select' && R.me && !R.me.innerWallet) {   // 届け先が無いまま支払いへ進ませない
-      var np = document.getElementById('p2pay'); if (np) np.outerHTML = '<div class="card cream stack-sm" id="p2wal"><b>先に、受け取り先のウォレットをつくります</b><p class="small">公式パスは、あなたの SchoolParkパスポートの中のウォレットに届きます。この端末の指紋・顔・画面ロックでつくれます。つくったら、この画面に戻ってお支払いに進めます。</p><button type="button" class="btn primary block" data-bk="open:4">ウォレットをつくる</button></div>';
+      var np = document.getElementById('p2pay'); if (np) np.outerHTML = '<div class="card cream stack-sm" id="p2wal"><b>先に、受け取る場所を用意します</b><p class="small">公式パスは、あなたの SchoolParkパスポートの中のお財布に届きます。この端末の指紋・顔・画面ロックでつくれます。つくったら、この画面に戻ってお支払いに進めます。</p><button type="button" class="btn primary block" data-bk="open:4">お財布をつくる</button></div>';
       document.querySelectorAll('.addr').forEach(function (a) { a.textContent = 'まだつくっていません'; });
     }
     if (s === '06/select') SP.pp.jpyc = Math.max(SP.pp.jpyc, 2000);
@@ -200,7 +200,7 @@
     dec0(c, app); if (R.who !== 'new' || c.id !== '06') return;
     var s = c.id + '/' + c.st, q = function (x) { return app.querySelector(x); }, main = q('main .stack-lg');
     if (!LIVE && main && !q('.rl-test')) main.insertAdjacentHTML('afterbegin', '<p class="small rl-test">確認用の環境です。テスト用の網・テスト用 JPYC・Stripe のテスト決済・すてぶるペイの試験用環境で進みます。本物のお金と公式パスは動きません。</p>');
-    if (s === '06/select') app.querySelectorAll('.radio-card input[value="jpyc"] + div .small').forEach(function (n) { n.textContent = '先に、MetaMask などの外のウォレットから、SchoolParkパスポートの中のウォレットへ JPYC を送ります。入った JPYC で支払います。残高は次の画面で確かめます。'; });
+    if (s === '06/select') app.querySelectorAll('.radio-card input[value="jpyc"] + div .small').forEach(function (n) { n.textContent = '先に、MetaMask などの外のお財布から、SchoolParkパスポートの中のお財布へ JPYC を送ります。入った JPYC で支払います。残高は次の画面で確かめます。'; });
     if (s === '06/pay' && O.how === 'jpyc') { var b = q('[data-go="06/checking"]'); b.disabled = true; b.textContent = '確認しています…'; if (q('.p2after')) q('.p2after').textContent = '確認しています…'; app.querySelectorAll('.rows .addr, .addr').forEach(function (a) { if (R.me && R.me.innerWallet) a.textContent = R.me.innerWallet.slice(0, 6) + '…' + R.me.innerWallet.slice(-4); }); }
     if (s === '06/pay' && O.how === 'stable') { var tb = q('[data-go="06/checking"]'); tb.disabled = true; tb.textContent = '確認しています…'; }
     var mine = R.me && R.me.innerWallet; if (mine) app.querySelectorAll('.addr').forEach(function (a) { a.textContent = mine.slice(0, 6) + '…' + mine.slice(-4); });   // 届け先は本人のウォレット
@@ -210,7 +210,7 @@
     if (s === '06/recover') { var rb = q('[data-go="06/received"]'); if (rb) { rb.setAttribute('data-go', '06/deliver'); rb.textContent = '受け取りをやり直す'; } }
     if (s === '06/received' && J.got && R.me) {
       var ad = R.me.innerWallet || ''; app.querySelectorAll('.addr').forEach(function (a) { a.textContent = ad.slice(0, 6) + '…' + ad.slice(-4); });
-      main.insertAdjacentHTML('beforeend', '<p class="small center rl-got">' + (R.me.pass === 'verified' ? LIVE ? '公式パスの保有を、Polygon で確かめました。' : '公式パスの保有を、テスト用の網で確かめました。' : '受け取りを確かめています。少し待ってから「公式パスを確認」を押してください。') + (J.got.tx ? '<br><span class="mono">' + esc(J.got.tx.slice(0, 18)) + '…</span>' : '') + '</p>');
+      main.insertAdjacentHTML('beforeend', '<p class="small center rl-got">' + (R.me.pass === 'verified' ? LIVE ? '公式パスの保有を、確かめました。' : '公式パスの保有を、テスト用の網で確かめました。' : '受け取りを確かめています。少し待ってから「公式パスを確認」を押してください。') + (J.got.tx ? '<br><span class="mono">' + esc(J.got.tx.slice(0, 18)) + '…</span>' : '') + '</p>');
     }
   };
 })(window.SP);
