@@ -1,8 +1,8 @@
 {
  "kind": "embed",
- "buildId": "p02-embed-20261230-1717",
+ "buildId": "p02-embed-20261231-0914",
  "contract": "P02_03 v1",
- "gitSha": "940ffc403800144753f6edc738abb0f88720cd10",
+ "gitSha": "68738a80f0fb2e3508fbc73500d7113c4635d213",
  "gitDirtyUnitySources": true,
  "branch": "centralhub/phase03b-uiux",
  "unity": "6000.7.0f1",
@@ -29,9 +29,9 @@
  "files": [
   {
    "path": "city-app/Build/web_city_embed.data.unityweb",
-   "length": 33747401,
-   "sha1": "d56b7bcacf7cb81051c09a8684ec9716f444b357",
-   "sha256": "41e56afee7e10536b76893651fa9a3e28660e0a9be71703f1a04c61d64620cab"
+   "length": 33688267,
+   "sha1": "76aae7281a676f8fed541c63641a337ae1dd89b7",
+   "sha256": "180a2dff0807a4d4018f3b028339ac947a002c0d29b982b5e8a865d2be6e5f59"
   },
   {
    "path": "city-app/Build/web_city_embed.framework.js.unityweb",
@@ -42,20 +42,20 @@
   {
    "path": "city-app/Build/web_city_embed.loader.js",
    "length": 119084,
-   "sha1": "b10fd7e602d353f928b559359c58d51ba2b8df5d",
-   "sha256": "a197cb218ddf4b6dd552b7a1250bbffa18c4dfb173bf6b5dd8648cd63225b736"
+   "sha1": "1b63d7a5bbca21dd6deb5b7a6e1e6b702c6a37ca",
+   "sha256": "19235b3309db2d5fd30e82789699331aaac9ca302f93f9250266b9d12e640a20"
   },
   {
    "path": "city-app/Build/web_city_embed.wasm.unityweb",
-   "length": 7511027,
-   "sha1": "40496b5d4950f0777c3fa6392093b1ca3e4fcdf2",
-   "sha256": "6b7a813a629fd9b48fb8ee232a31c0c62c9aef0093a99013b4ab21e0fd0c6314"
+   "length": 7512953,
+   "sha1": "0c0e80e336b29fdea0f079d62ae4878eaa666c11",
+   "sha256": "9d6452bc7b7775c7be0d9b75e4fa0dcd43c07888cedfba35a4172d3b5c83e862"
   },
   {
    "path": "city-app/index.html",
    "length": 7644,
-   "sha1": "68075ce20f8af5174f4cb16c8f7369ca9d01ba06",
-   "sha256": "8686bf5cf9598f14b0bdb2ff9470553b4af814ae1ff25cebad957570816459d9"
+   "sha1": "c05ce84d2600968ba44681cb33ddfafe464bda7b",
+   "sha256": "e4797cb0129a0149a4e39919f2c4fedc2f2f10ef3b255869049c695c35f77f18"
   },
   {
    "path": "headers.json",
