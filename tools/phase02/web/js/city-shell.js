@@ -1,5 +1,6 @@
 'use strict';
 (async()=>{
+  if(window.SPCityTurn?.outer)return;   // スマホの外側の画面。City は中の枠で動く（hud/city-turn.js）
   const live=document.documentElement.dataset.live==='1';   // 本番のサーバー（live.cjs）が出した画面
   const status=document.getElementById('city-status'), panel=document.getElementById('city-panel');
   const first=document.getElementById('city-first'), end=document.getElementById('city-end');

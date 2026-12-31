@@ -163,7 +163,7 @@
   function toEmu(k) { if (({ calendar: 1, mission: 1, cheer: 1, post: 1, effort: 1 })[k] && emuOpen(k, $('cityProfile'))) return; var x = EMU[k]; $('cityGoSheetT').textContent = x[0]; $('goNote').textContent = x[2] || '「' + x[0] + '」は、Emu forS の中にあります。City からは、まだ直接開けません。新しいタブで Emu の最初の画面を開きます。'; $('goLink').href = HOME + x[1]; open('cityGoSheet', k === 'invite' ? null : $('cityProfile')); }
   $('goLink').onclick = function () { shut(false); };
   var spid = ''; function copyId(b) { if (!spid) return; navigator.clipboard.writeText(spid).then(function () { b.textContent = 'コピーしました'; }, function () { b.textContent = 'コピーできませんでした'; }); setTimeout(function () { b.textContent = '📋 番号をコピー'; }, 1800); }
-  function full() { var d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(function () { }); try { frame.contentWindow.focus(); } catch (e) { } }
+  function full() { var d = document; if (window.SPCityTurn) SPCityTurn.full(); else if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(function () { }); try { frame.contentWindow.focus(); } catch (e) { } }
   function clearCache() { if (!confirm('この端末に残した City の設定と、冷蔵庫くんが案内した場所の記録を消します。よろしいですか？')) return openSet(); try { localStorage.removeItem(LOOK); localStorage.removeItem(RING); localStorage.removeItem('sp_city_reizo_visit_v1'); } catch (e) { } look = {}; sent = {}; live = null; asked = 0; push(); ask4(); openSet(); msg('emuSettingsMsg', '消しました。', 'ok'); }
 
   /* ---- カバンを開く ---- */

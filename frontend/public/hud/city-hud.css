@@ -363,3 +363,5 @@ body.w-talk .cp-dock,body:has(#cityEmuView:not([hidden])) .cp-dock,body:has(#cit
 @media (max-width:359px){.cp-tray{grid-template-columns:repeat(4,52px)}}
 @media (max-width:700px){body:has(.city-log.open) .cp-dock{display:none}}   /* スマホの縦では、ログの窓に半分かくれるため */
 .cp-dock button:focus-visible,.cp-ask button:focus-visible{outline:3px solid #1F5FBF;outline-offset:2px}
+/* スマホはいつも横画面（city-turn.js）。高さが少ないので、お問い合わせの窓は横に広げ、上下のすき間をつめる */
+@media (pointer:coarse) and (max-height:520px){#emu-contact-panel{left:8px;bottom:8px;width:min(620px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}#emu-contact-panel .w-header{padding:8px 16px 0}#emu-contact-panel .w-header-top{margin-bottom:2px}#emu-contact-panel .w-progress{margin:4px 0}#emu-contact-panel .w-body{padding-top:10px}#emu-contact-panel .w-footer{padding:8px 16px;margin-top:0}}
