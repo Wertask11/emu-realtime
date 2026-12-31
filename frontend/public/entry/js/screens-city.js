@@ -19,10 +19,10 @@
         <div><p class="tiny">SCHOOLPARK ID</p><p class="mono" style="font-size:.95rem">${data.user.id}</p><button class="btn xs" type="button">番号をコピー</button></div></div>
       ${rows([['名前', data.user.name], ['入った日', data.user.joined], ['入り方', chip('plain', 'Google')], ['公式パス', `${chip('ok', '保有を確認中の期間')} <span class="small">第三弾</span>`]])}
       <hr class="divider"><p class="kicker">VERIFICATION</p><h3 class="h3">本人であること</h3>
-      ${rows([['連携ログイン方法', `${chip('plain', 'Google')} ${chip('plain', 'LINE')}`], ['連携ウォレット', `${chip('ok', '署名で確認済み')} <span class="addr">${data.addr.ext}</span>`],
+      ${rows([['連携ログイン方法', `${chip('plain', 'Google')} ${chip('plain', 'LINE')}`], ['連携お財布', `${chip('ok', '署名で確認済み')} <span class="addr">${data.addr.ext}</span>`],
         ['本人確認', `${chip('ok', '本人確認済み')}<span class="tiny">本名・住所は表示しません</span>`]])}
       ${st === 'kyc' ? `<div class="card dashed stack-sm"><p class="h3">本人確認の表示（4つの状態）</p>${rows([['まだ', chip('off', 'まだ') + ' ' + btn('はじめる', '31/intro', 'xs')], ['確認中', chip('wait', '確認中')], ['本人確認済み', chip('ok', '本人確認済み')], ['確認できず', chip('err', '確認できず') + ' ' + btn('再申請', '31/reapply', 'xs')]])}<p class="tiny">ほかの利用者に見えるのは「本人確認済み」の印だけです。本名・住所・生年月日・書類の内容は、本人にもこの画面では表示しません（本人確認サービスで管理）。本人確認は秘密鍵の復旧を保証しません。</p></div>` : ''}
-      <div class="row">${btn('ログイン方法を追加', '18/links', 'sm')}${btn('ウォレットを連携', '21', 'sm')}</div>
+      <div class="row">${btn('ログイン方法を追加', '18/links', 'sm')}${btn('お財布を連携', '21', 'sm')}</div>
       <p class="small">追加したログイン方法は、どれで入っても同じパスポートになります。</p>
       <hr class="divider"><p class="kicker">つながる場所</p>
       <div class="grid2">${btn('<img src="' + A + 'pop-money-wallet.webp" alt="" width="28"> Wallet で資産を見る', '19', 'block')}${btn('<img src="' + A + 'pop-money-coin.webp" alt="" width="28"> Pay の履歴を見る', '24/history', 'block')}</div>
@@ -36,7 +36,7 @@
       : st === 'empty' ? `<div class="center stack-sm">${reizo('reizo-wave.webp', 'まだ星はないけど、最初のひとつはすぐそこだよ。')}${btn('中央広場の掲示板を見る', '14', 'sm')}</div>`
       : st === 'error' ? status('unk', '記録を読み込めませんでした', '記録が消えたわけではありません。', `<div class="row" style="margin-top:8px">${btn('再読み込み', '16', 'sm')}</div>`)
       : `${rows([['投票した議題', '<span class="num">3</span>件'], ['完走したクエスト', '<span class="num">17</span>件']])}
-        <article class="card white" style="padding:14px">${sample()}<div class="row">${chip('info', 'WORK', 'plain')}<span class="tiny">2026年10月11日</span></div><p class="h3" style="margin:6px 0">#002-5 実践 教材1単元（授業3回分＋確認テスト）</p><p class="tiny" style="color:var(--sp-ok)">✓ 証明書NFTを受け取り済み</p></article>`;
+        <article class="card white" style="padding:14px">${sample()}<div class="row">${chip('info', 'WORK', 'plain')}<span class="tiny">2026年10月11日</span></div><p class="h3" style="margin:6px 0">#002-5 実践 教材1単元（授業3回分＋確認テスト）</p><p class="tiny" style="color:var(--sp-ok)">✓ 証明書公式パスを受け取り済み</p></article>`;
     return ppCity(2, `<div class="stack"><p class="kicker">PAGE 2 · JOURNEY</p><h2 class="h2">私は何をしてきたのか</h2>
       <p class="lead">SchoolPark で歩いてきた記録は、星空に残っています。ひとつの行動が、ひとつの星になります。</p>
       <button class="card" style="width:100%;text-align:left;min-height:120px;background:var(--sp-navy) url(${A}header-guild-web3.webp) 100% 34%/auto 150% no-repeat;color:#fbf3df" type="button"><b class="h3" style="color:#fbf3df">星空を見る</b><br><span class="small" style="color:#e9dfc6">Quest・探究・制作・貢献・実績</span></button>
@@ -54,35 +54,35 @@
     { k: 'default', l: '公開範囲・本人情報' }, { k: 'links', l: 'ログイン方法の連携' }, { k: 'logout', l: 'ログアウトの確認' }
   ], (st) => {
     let body;
-    if (st === 'links') body = `<h2 class="h2">ログイン方法</h2>${rows([['Google', chip('ok', '連携済み')], ['LINE', chip('ok', '連携済み')], ['メール', btn('追加', '08', 'xs')], ['ウォレット', `<span class="addr">${data.addr.ext}</span> ${btn('管理', '21', 'xs')}`]])}
+    if (st === 'links') body = `<h2 class="h2">ログイン方法</h2>${rows([['Google', chip('ok', '連携済み')], ['LINE', chip('ok', '連携済み')], ['メール', btn('追加', '08', 'xs')], ['お財布', `<span class="addr">${data.addr.ext}</span> ${btn('管理', '21', 'xs')}`]])}
       <p class="small">追加するときは、追加する方法でもう一度ご本人であることを確かめます。ほかの人の ID とはつながりません。</p>${btn('アカウントの復旧について', '10', 'sm ghost')}`;
     else if (st === 'logout') body = `<div class="stack">${status('info', 'ログアウトしますか？', 'City から退場し、この端末から本人の情報を消します。記録と資産はそのままです。')}<div class="row">${btn('やめる', '18', 'ghost')}${btn('ログアウトする', '02', 'primary')}</div></div>`;
     else body = `<h2 class="h2">公開範囲</h2>
       <div class="stack-sm" role="radiogroup" aria-label="プロフィールの公開範囲">
         <label class="radio-card"><input type="radio" name="v18" checked><div><b class="h3">City の住人に公開</b><p class="small">名前・アバター・完走したクエストの数</p></div></label>
         <label class="radio-card"><input type="radio" name="v18"><div><b class="h3">自分だけ</b><p class="small">ほかの人には名前だけが見えます</p></div></label></div>
-      <p class="tiny">残高・ウォレットアドレス・本人情報は、設定にかかわらず共有空間に表示しません。</p>
+      <p class="tiny">残高・お財布アドレス・本人情報は、設定にかかわらず共有空間に表示しません。</p>
       <hr class="divider"><h2 class="h3">本人情報</h2>${rows([['表示名', `${data.user.name} ${btn('変更', '', 'xs')}`], ['プロフィール画像', btn('変更', '', 'xs')], ['本人確認', `${chip('ok', '本人確認済み')} ${btn('詳しく', '31/verified', 'xs')}`]])}<p class="tiny">本人確認で提出した本名・住所などは公開範囲の設定にかかわらず、ほかの利用者に表示しません。</p>
       <hr class="divider"><div class="stack-sm">${btn('ログイン方法の連携', '18/links', 'block')}${btn('既存契約の確認', '30', 'block')}${btn('表示の設定（文字・動き）', '29/a11y', 'block')}${btn('ログアウト', '18/logout', 'block ghost')}</div>`;
     return ppCity(4, `<div class="stack">${body}</div>`);
   });
 
   /* ===== Wallet（19〜21） ===== */
-  const wHead = SP.panelHead('SchoolPark Wallet', 'あなたが管理するウォレットの資産');
+  const wHead = SP.panelHead('SchoolPark Wallet', 'あなたが管理するお財布の資産');
   const wCity = (body, foot) => SP.city({ panel: 'wallet', head: wHead, body, foot });
-  const walletBar = (sel = 'ext') => `<div class="walletbar"><label class="sr-only" for="wsel">表示するウォレット</label>
+  const walletBar = (sel = 'ext') => `<div class="walletbar"><label class="sr-only" for="wsel">表示するお財布</label>
     <select id="wsel"><option ${sel === 'ext' ? 'selected' : ''}>MetaMask ${data.addr.ext}</option><option>WalletConnect ${data.addr.ext2}</option></select>
     ${chip('ok', '本人の署名で確認済み')}<span class="tiny">Polygon</span></div>`;
   SP.def('19', 'Wallet 概要', 'Wallet', [
-    { k: 'default', l: '資産あり（見本）' }, { k: 'partial', l: '一部取得できない（不明）' }, { k: 'nowallet', l: 'ウォレット未連携' }, { k: 'unsupported', l: '非対応のチェーン' }, { k: 'outside', l: 'City外の本人資産管理（入場資格なしでも利用可）' }
+    { k: 'default', l: '資産あり（見本）' }, { k: 'partial', l: '一部取得できない（不明）' }, { k: 'nowallet', l: 'お財布未連携' }, { k: 'unsupported', l: '非対応のチェーン' }, { k: 'outside', l: 'City外の本人資産管理（入場資格なしでも利用可）' }
   ], (st) => {
     if (st === 'outside') return SP.page(`<div class="stack-lg">
       <div class="stack-sm"><p class="kicker">My assets</p><h1 class="h1">資産の確認と管理</h1></div>
       ${status('info', 'City に入れなくても、ご本人の資産はここで確認・管理できます', '公式パスの返却・資格の喪失・本人確認がまだの場合も使えます。City への入場資格と、資産へのアクセスは別々に扱います。')}
-      <section class="card stack-sm">${sample()}<div class="row between"><h2 class="h3">つながっているウォレット</h2>${chip('info', '複数つなげます')}</div>
+      <section class="card stack-sm">${sample()}<div class="row between"><h2 class="h3">つながっているお財布</h2>${chip('info', '複数つなげます')}</div>
         ${rows([['MetaMask', `<span class="addr">${data.addr.ext}</span> ${chip('ok', '本人の署名で確認済み')}`], ['WalletConnect', `<span class="addr">${data.addr.ext2}</span> ${chip('ok', '本人の署名で確認済み')}`]])}
-        <div class="row">${btn('ウォレットを追加（本人の署名）', '', 'sm')}${btn('連携を解除', '', 'sm ghost')}</div>
-        <p class="tiny">連携の追加・解除は City 内の Wallet（21）と同じ処理です。解除しても資産はウォレットに残ります。</p></section>
+        <div class="row">${btn('お財布を追加（本人の署名）', '', 'sm')}${btn('連携を解除', '', 'sm ghost')}</div>
+        <p class="tiny">連携の追加・解除は City 内の Wallet（21）と同じ処理です。解除しても資産はお財布に残ります。</p></section>
       <section class="card stack-sm">${sample()}<h2 class="h3">資産（Polygon・チェーンから取得）</h2>
         <div><div class="asset"><span class="ic"><img src="${A}pop-money-coin.webp" alt=""></span><span><span class="nm">EMUER</span><br><span class="meta">EMUERv2</span></span><span class="amt">1,240<small>EMUER</small></span></div>
         <div class="asset"><span class="ic">JPYC</span><span><span class="nm">JPYC</span><br><span class="meta">対応トークンのみ</span></span><span class="amt">3,500<small>JPYC</small></span></div>
@@ -90,16 +90,16 @@
         <div class="asset is-claim"><span class="ic"><img src="${A}pop-money-gift.webp" alt=""></span><span><span class="nm">受け取れる報酬</span><br><span class="meta">受取資格（残高とは別）</span></span><span class="amt">120<small>受取資格</small></span></div></div>
         <p class="tiny">取得できない資産は「取得できません」と表示し、0 にしません。</p></section>
       <section class="card stack-sm"><h2 class="h3">復旧・書き出し（エクスポート）</h2>
-        <ul class="rule-list"><li class="yes">外部ウォレット：書き出し・復旧は、そのウォレットの機能でご本人が行います</li>
-        <li class="yes">組み込みウォレット：ご本人が書き出し・復旧できる方式だけを採用します（方式は選定中）</li>
+        <ul class="rule-list"><li class="yes">アプリ（MetaMask など）：書き出し・復旧は、そのお財布の機能でご本人が行います</li>
+        <li class="yes">お財布：ご本人が書き出し・復旧できる方式だけを採用します（方式は選定中）</li>
         <li class="no">運営は秘密鍵を管理せず、資産を動かしたり、強制的に復旧したりしません</li>
         <li>本人確認（KYC）は秘密鍵の復旧を保証しません</li></ul>
-        <div class="row"><button class="btn sm" disabled>組み込みウォレットを書き出す（準備中）</button>${btn('記録の照合を問い合わせる', '30/contact', 'sm ghost')}</div></section>
+        <div class="row"><button class="btn sm" disabled>お財布を書き出す（準備中）</button>${btn('記録の照合を問い合わせる', '30/contact', 'sm ghost')}</div></section>
       <div class="row">${btn('EMUER 移行の申請', '25', '')}${btn('既存契約の確認', '30', 'ghost')}</div>
       ${SP.keyNote()}</div>`, { w: 'mid', back: '13/limited', backLabel: '戻る' });
-    if (st === 'nowallet') return wCity(`<div class="stack center">${reizo('reizo-think.webp', 'まだウォレットがつながっていないよ。<br>入場や Passport はこのままでも使えるよ。')}
-      ${btn('ウォレットをつなぐ', '21', 'primary')}${callout('key', 'ログイン方法から計算された「CHES アドレス」は表示用です。入金先として使わないでください。')}</div>`);
-    if (st === 'unsupported') return wCity(`<div class="stack">${walletBar()}${status('warn', 'ウォレットが対応していないネットワークにつながっています', '現在のネットワーク：Ethereum（見本）。SchoolPark Wallet は Polygon の資産だけを表示します。ほかのネットワークの残高を合計しません。')}${btn('ネットワークの切り替え方', '21', 'sm')}</div>`);
+    if (st === 'nowallet') return wCity(`<div class="stack center">${reizo('reizo-think.webp', 'まだお財布がつながっていないよ。<br>入場や Passport はこのままでも使えるよ。')}
+      ${btn('お財布をつなぐ', '21', 'primary')}${callout('key', 'ログイン方法から計算された「CHES アドレス」は表示用です。入金先として使わないでください。')}</div>`);
+    if (st === 'unsupported') return wCity(`<div class="stack">${walletBar()}${status('warn', 'お財布が対応していないネットワークにつながっています', '現在のネットワーク：Ethereum（見本）。SchoolPark Wallet は Polygon の資産だけを表示します。ほかのネットワークの残高を合計しません。')}${btn('ネットワークの切り替え方', '21', 'sm')}</div>`);
     const unk = st === 'partial';
     return wCity(`<div class="stack">${walletBar()}
       ${unk ? status('unk', 'EMUER の残高を取得できませんでした', '「0」ではありません。通信が戻ったら更新してください。') : ''}
@@ -107,48 +107,48 @@
         <button class="asset ${unk ? 'is-unk' : ''}" data-go="20/emuer"><span class="ic"><img src="${A}pop-money-coin.webp" alt=""></span><span><span class="nm">EMUER</span><br><span class="meta">Polygon・EMUERv2</span></span><span class="amt">${unk ? '取得できません' : '1,240<small>EMUER</small>'}</span></button>
         <button class="asset" data-go="20/jpyc"><span class="ic">JPYC</span><span><span class="nm">JPYC</span><br><span class="meta">Polygon・対応トークンのみ</span></span><span class="amt">3,500<small>JPYC</small></span></button>
         <button class="asset" data-go="20/nft"><span class="ic"><img src="${A}pop-blue-map.webp" alt=""></span><span><span class="nm">公式パス</span><br><span class="meta">NFT・第三弾</span></span><span class="amt">1<small>枚</small></span></button>
-        <button class="asset is-claim" data-go="20/claim"><span class="ic"><img src="${A}pop-money-gift.webp" alt=""></span><span><span class="nm">受け取れる報酬</span><br><span class="meta">まだウォレットに入っていません</span></span><span class="amt">120<small>受取資格</small></span></button>
+        <button class="asset is-claim" data-go="20/claim"><span class="ic"><img src="${A}pop-money-gift.webp" alt=""></span><span><span class="nm">受け取れる報酬</span><br><span class="meta">まだお財布に入っていません</span></span><span class="amt">120<small>受取資格</small></span></button>
       </div>
       <div class="row between"><span class="tiny">最終更新 14:12（見本）・チェーンから取得</span>${btn('更新', '19', 'xs')}</div>
       <hr class="divider"><h3 class="h3">最近の動き</h3>
       <ul class="hist"><li><span class="t">Pay：City商店（見本）</span><span class="a">−300 EMUER</span><span class="d">2027/01/01・確定</span></li><li><span class="t">報酬の受け取り</span><span class="a">+120 EMUER</span><span class="d">2026/12/20・確定</span></li></ul>
       <p class="tiny">送金・交換の機能はありません（EMUER の現行の仕組みに合わせています）。</p></div>`,
-      `${btn('ウォレットの管理', '21', 'sm')}${btn('支払い履歴', '24/history', 'sm ghost')}`);
+      `${btn('お財布の管理', '21', 'sm')}${btn('支払い履歴', '24/history', 'sm ghost')}`);
   });
 
   SP.def('20', 'Wallet 資産詳細', 'Wallet', [
-    { k: 'emuer', l: 'EMUER' }, { k: 'jpyc', l: 'JPYC' }, { k: 'nft', l: '公式パスNFT' }, { k: 'claim', l: '受け取れる報酬（受取資格）' }, { k: 'error', l: '取得エラー' }, { k: 'rejected', l: '署名を拒否した' }
+    { k: 'emuer', l: 'EMUER' }, { k: 'jpyc', l: 'JPYC' }, { k: 'nft', l: '公式パス' }, { k: 'claim', l: '受け取れる報酬（受取資格）' }, { k: 'error', l: '取得エラー' }, { k: 'rejected', l: '署名を拒否した' }
   ], (st) => {
     const back = `${btn('← 概要', '19', 'sm')}`;
     const m = {
-      emuer: `<p class="kicker">EMUER</p><p class="big-amount">1,240<small>EMUER</small></p>${sample()}${rows([['ネットワーク', 'Polygon'], ['トークン', 'EMUERv2（現行コントラクト）'], ['ウォレット', `<span class="addr">${data.addr.ext}</span>`], ['できること', 'Pay での支払い・既存の交換'], ['できないこと', '自由な送金・取引所での交換']])}${callout('info', '受け取れる報酬（受取資格）は、この残高に含めていません。')}`,
-      jpyc: `<p class="kicker">JPYC</p><p class="big-amount">3,500<small>JPYC</small></p>${sample()}${rows([['ネットワーク', 'Polygon'], ['トークン', '対応している JPYC のみ（旧トークンは対象外）'], ['ウォレット', `<span class="addr">${data.addr.ext}</span>`]])}<p class="small">JPYC での支払いは、ご自身のウォレットで署名して行います。</p>`,
+      emuer: `<p class="kicker">EMUER</p><p class="big-amount">1,240<small>EMUER</small></p>${sample()}${rows([['ネットワーク', 'Polygon'], ['トークン', 'EMUERv2（現行コントラクト）'], ['お財布', `<span class="addr">${data.addr.ext}</span>`], ['できること', 'Pay での支払い・既存の交換'], ['できないこと', '自由な送金・取引所での交換']])}${callout('info', '受け取れる報酬（受取資格）は、この残高に含めていません。')}`,
+      jpyc: `<p class="kicker">JPYC</p><p class="big-amount">3,500<small>JPYC</small></p>${sample()}${rows([['ネットワーク', 'Polygon'], ['トークン', '対応している JPYC のみ（旧トークンは対象外）'], ['お財布', `<span class="addr">${data.addr.ext}</span>`]])}<p class="small">JPYC での支払いは、ご自身のお財布で署名して行います。</p>`,
       nft: `<p class="kicker">公式パス</p><h2 class="h2">SchoolPark 公式パス 第三弾</h2>${sample()}${rows([['保有の確認', chip('ok', '確認済み')], ['ネットワーク', 'Polygon'], ['コントラクト', '<span class="mono" style="font-size:.8rem">第一弾・第三弾：HEXA NFT MATIC 0xC333…2Dab／第二弾：0x20a3…c2db</span>'], ['Token ID', '<span class="mono">保有確認時にチェーンから取得（見本では表示しない）</span>'], ['入場資格', chip('ok', '有効')]])}${btn('返却について', '27', 'sm ghost')}`,
-      claim: `<p class="kicker">受け取れる報酬</p><p class="big-amount">120<small>受取資格</small></p>${status('info', 'まだウォレットに入っていない報酬です', '受け取り手続きをするとウォレットの EMUER になります。受け取るまでは残高として数えません。')}${rows([['受け取り期限', '表示は現行の仕組みに従う（見本）'], ['受け取り手数料', 'ガス代の扱いを確認中']])}<button class="btn" disabled>受け取る（第三工程で接続）</button>`,
+      claim: `<p class="kicker">受け取れる報酬</p><p class="big-amount">120<small>受取資格</small></p>${status('info', 'まだお財布に入っていない報酬です', '受け取り手続きをするとお財布の EMUER になります。受け取るまでは残高として数えません。')}${rows([['受け取り期限', '表示は現行の仕組みに従う（見本）'], ['受け取り手数料', 'ガス代の扱いを確認中']])}<button class="btn" disabled>受け取る（第三工程で接続）</button>`,
       error: status('unk', '資産を取得できませんでした', 'ネットワークの応答がありません。残高が 0 になったわけではありません。', `<div class="row" style="margin-top:8px">${btn('もう一度取得', '20/emuer', 'sm')}</div>`),
-      rejected: status('info', '署名がキャンセルされました', 'ウォレットで「拒否」が選ばれたため、何も変更していません。', `<div class="row" style="margin-top:8px">${btn('もう一度署名する', '21/sign', 'sm')}${btn('やめる', '19', 'sm ghost')}</div>`)
+      rejected: status('info', '署名がキャンセルされました', 'お財布で「拒否」が選ばれたため、何も変更していません。', `<div class="row" style="margin-top:8px">${btn('もう一度署名する', '21/sign', 'sm')}${btn('やめる', '19', 'sm ghost')}</div>`)
     }[st];
     return wCity(`<div class="stack">${m}</div>`, `${back}${btn('更新', '20/' + st, 'sm ghost')}`);
   });
 
   SP.def('21', 'Wallet 連携・管理', 'Wallet', [
-    { k: 'default', l: 'ウォレットの選択' }, { k: 'sign', l: '所有確認の署名' }, { k: 'linked', l: '連携できた' }, { k: 'unlink', l: '連携の解除' }, { k: 'ches', l: '表示用アドレスの注意' }
+    { k: 'default', l: 'お財布の選択' }, { k: 'sign', l: '所有確認の署名' }, { k: 'linked', l: '連携できた' }, { k: 'unlink', l: '連携の解除' }, { k: 'ches', l: '表示用アドレスの注意' }
   ], (st) => {
     const m = {
-      default: `<h2 class="h2">ウォレットをつなぐ</h2>${SP.keyNote()}
+      default: `<h2 class="h2">お財布をつなぐ</h2>${SP.keyNote()}
         <div class="stack-sm">
           <button class="asset" data-go="21/sign"><span class="ic" style="background:#f6851b;color:#fff">M</span><span><span class="nm">MetaMask</span><br><span class="meta">ブラウザ拡張・アプリ</span></span><span class="amt">${chip('ok', '対応')}</span></button>
-          <button class="asset" data-go="21/sign"><span class="ic" style="background:#3b99fc;color:#fff">W</span><span><span class="nm">WalletConnect</span><br><span class="meta">スマホのウォレットアプリ</span></span><span class="amt">${chip('ok', '対応')}</span></button>
-          <div class="asset is-unk" aria-disabled="true"><span class="ic">内</span><span><span class="nm">組み込みウォレット</span><br><span class="meta">本人だけが署名・復旧できる方式を技術選定中</span></span><span class="amt">${chip('off', '準備中')}</span></div></div>
-        <p class="tiny">複数のウォレットをつなげます。つながっているウォレット：${data.addr.ext}・${data.addr.ext2}（見本）</p>
+          <button class="asset" data-go="21/sign"><span class="ic" style="background:#3b99fc;color:#fff">W</span><span><span class="nm">WalletConnect</span><br><span class="meta">スマホのお財布アプリ</span></span><span class="amt">${chip('ok', '対応')}</span></button>
+          <div class="asset is-unk" aria-disabled="true"><span class="ic">内</span><span><span class="nm">お財布</span><br><span class="meta">本人だけが署名・復旧できる方式を技術選定中</span></span><span class="amt">${chip('off', '準備中')}</span></div></div>
+        <p class="tiny">複数のお財布をつなげます。つながっているお財布：${data.addr.ext}・${data.addr.ext2}（見本）</p>
         <div class="row">${btn('連携を解除する', '21/unlink', 'sm ghost')}${btn('表示用アドレスについて', '21/ches', 'sm ghost')}</div>`,
       sign: `<h2 class="h2">所有を確かめる署名</h2>
-        <div class="quote"><dl>${[['署名の目的', 'SchoolPark ID とこのウォレットをつなぐ'], ['サイト', 'schoolpark（正規ドメイン・TBD）'], ['ネットワーク', 'Polygon'], ['有効期限', '5分（見本）'], ['手数料', 'かかりません']].map(([a, b]) => `<div class="qrow"><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>
-        ${status('wait', 'ウォレットの画面で署名してください', '送金や承認（approve）ではありません。表示された文と上の内容が同じか確かめてください。')}
+        <div class="quote"><dl>${[['署名の目的', 'SchoolPark ID とこのお財布をつなぐ'], ['サイト', 'schoolpark（正規ドメイン・TBD）'], ['ネットワーク', 'Polygon'], ['有効期限', '5分（見本）'], ['手数料', 'かかりません']].map(([a, b]) => `<div class="qrow"><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>
+        ${status('wait', 'お財布の画面で署名してください', '送金や承認（approve）ではありません。表示された文と上の内容が同じか確かめてください。')}
         <div class="row">${btn('署名した（見本）', '21/linked', 'primary')}${btn('拒否した（見本）', '20/rejected', 'ghost')}</div>`,
-      linked: `${status('ok', 'ウォレットをつなぎました', `${data.addr.ext} を本人のウォレットとして確認しました。`)}${btn('公式パスを確認する', '11/checking', 'primary')}${btn('Wallet を見る', '19')}`,
-      unlink: `${status('warn', `${data.addr.ext2} の連携を解除しますか？`, 'このウォレットの資産は Wallet に表示されなくなります。資産そのものはウォレットに残ります。このウォレットの公式パスで入場していた場合、ほかに有効なパスがなければ City から退場します。')}<div class="row">${btn('やめる', '21', 'ghost')}${btn('解除する', '21', 'primary')}</div>`,
-      ches: `${status('warn', '表示用アドレスは入金先ではありません', 'ログイン方法から計算された「CHES アドレス」には、署名できる鍵がありません。ここに資産を送ると取り出せない可能性があります。')}${rows([['表示用（CHES）', `<span class="addr">${data.addr.ches}</span> ${chip('err', '入金不可')}`], ['本人のウォレット', `<span class="addr">${data.addr.ext}</span> ${chip('ok', '署名可')}`]])}`
+      linked: `${status('ok', 'お財布をつなぎました', `${data.addr.ext} を本人のお財布として確認しました。`)}${btn('公式パスを確認する', '11/checking', 'primary')}${btn('Wallet を見る', '19')}`,
+      unlink: `${status('warn', `${data.addr.ext2} の連携を解除しますか？`, 'このお財布の資産は Wallet に表示されなくなります。資産そのものはお財布に残ります。このお財布の公式パスで入場していた場合、ほかに有効なパスがなければ City から退場します。')}<div class="row">${btn('やめる', '21', 'ghost')}${btn('解除する', '21', 'primary')}</div>`,
+      ches: `${status('warn', '表示用アドレスは入金先ではありません', 'ログイン方法から計算された「CHES アドレス」には、署名できる鍵がありません。ここに資産を送ると取り出せない可能性があります。')}${rows([['表示用（CHES）', `<span class="addr">${data.addr.ches}</span> ${chip('err', '入金不可')}`], ['本人のお財布', `<span class="addr">${data.addr.ext}</span> ${chip('ok', '署名可')}`]])}`
     }[st];
     return wCity(`<div class="stack">${m}</div>`, `${btn('← 概要', '19', 'sm')}<span class="panel-esc">Esc／もう一度タブで閉じる</span>`);
   });
@@ -166,8 +166,8 @@
     return pCity(`<div class="stack">${product}
       <h2 class="h3">支払い方法</h2>
       <div class="stack-sm" role="radiogroup" aria-label="支払い方法">
-        <label class="radio-card ${ins ? 'is-off' : ''}"><input type="radio" name="p22" ${ins ? 'disabled' : 'checked'}><div><b class="h3">EMUER　<span class="num">300</span> EMUER</b><p class="small">${ins ? '残高が足りません（あと 60 EMUER）' : 'ウォレット残高 1,240 EMUER・Polygon'}</p></div></label>
-        ${lim ? '' : `<label class="radio-card"><input type="radio" name="p22" ${ins ? 'checked' : ''}><div><b class="h3">JPYC　<span class="num">330</span> JPYC</b><p class="small">ご自身のウォレットで署名・Polygon</p></div></label>
+        <label class="radio-card ${ins ? 'is-off' : ''}"><input type="radio" name="p22" ${ins ? 'disabled' : 'checked'}><div><b class="h3">EMUER　<span class="num">300</span> EMUER</b><p class="small">${ins ? '残高が足りません（あと 60 EMUER）' : 'お財布残高 1,240 EMUER・Polygon'}</p></div></label>
+        ${lim ? '' : `<label class="radio-card"><input type="radio" name="p22" ${ins ? 'checked' : ''}><div><b class="h3">JPYC　<span class="num">330</span> JPYC</b><p class="small">ご自身のお財布で署名・Polygon</p></div></label>
         <label class="radio-card"><input type="radio" name="p22"><div><b class="h3">日本円　<span class="num">330</span> 円</b><p class="small">決済事業者の画面でカード払い（カード情報は保存しません）</p></div></label>`}
       </div>
       ${lim ? callout('info', 'この商品は EMUER でのみ支払えます。使えない方法は表示していません。') : ''}
@@ -179,9 +179,9 @@
   SP.def('23', 'Pay 決済確認', 'Pay', [
     { k: 'default', l: '内容の確認・本人承認' }, { k: 'sign', l: '署名を待っている' }, { k: 'expired', l: '見積もりの期限切れ' }
   ], (st) => {
-    const q = `<div class="quote"><dl>${[['商品', 'City 商店：ノート ×1'], ['支払う資産', 'EMUER'], ['ネットワーク', 'Polygon'], ['支払先', 'SchoolPark 運営（コントラクトの交換機能）'], ['手数料', '0 EMUER'], ['ガス代', '約 0.01 POL（ウォレットで表示・見本）'], ['注文番号', 'ORD-SAMPLE-0002']].map(([a, b]) => `<div class="qrow"><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><div class="qtotal">お支払い<b>300 EMUER</b></div></div>`;
+    const q = `<div class="quote"><dl>${[['商品', 'City 商店：ノート ×1'], ['支払う資産', 'EMUER'], ['ネットワーク', 'Polygon'], ['支払先', 'SchoolPark 運営（コントラクトの交換機能）'], ['手数料', '0 EMUER'], ['ガス代', '約 0.01 POL（お財布で表示・見本）'], ['注文番号', 'ORD-SAMPLE-0002']].map(([a, b]) => `<div class="qrow"><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><div class="qtotal">お支払い<b>300 EMUER</b></div></div>`;
     if (st === 'expired') return pCity(`<div class="stack">${status('warn', '見積もりの期限が切れました', 'まだ支払いは行われていません。新しい見積もりを作り直します。')}${btn('見積もりを作り直す', '23', 'primary')}</div>`);
-    if (st === 'sign') return pCity(`<div class="stack">${q}${status('wait', 'ウォレットで署名してください', '署名すると支払いが始まります。この画面を閉じても、同じ注文の状況をあとで確認できます。')}
+    if (st === 'sign') return pCity(`<div class="stack">${q}${status('wait', 'お財布で署名してください', '署名すると支払いが始まります。この画面を閉じても、同じ注文の状況をあとで確認できます。')}
       <div class="row">${btn('署名した（見本）', '24/processing', 'primary')}${btn('拒否した（見本）', '24/canceled', 'ghost')}</div></div>`, `${btn('状況を確認', '24/processing', 'sm ghost')}`);
     return pCity(`<div class="stack">${steps(['方法', '確認', '署名', '完了'], 1)}${q}
       <div class="row between"><span class="timer">あと 4:32 有効</span><span class="tiny">見本</span></div>
@@ -215,10 +215,10 @@
   SP.def('25', 'EMUER移行のお知らせ', '移行・返却', [{ k: 'default', l: '告知・おわび' }, { k: 'faq', l: 'よくある質問' }], (st) => SP.page(`<div class="stack-lg">
       <div class="stack-sm"><p class="kicker">お知らせ（案・未公表）</p><h1 class="h1">EMUER の表示と受け取り方が変わります</h1></div>
       <div class="card stack">${reizo('reizo-trouble.webp', 'ご不便をおかけして、ほんとうにごめんなさい。')}
-        <p class="lead">これまで Emu forS の中で表示していた EMUER（オフチェーンの記録）は、新しい SchoolPark では使えなくなります。お持ちの記録は消しません。運営の記録と照合し、ご本人が管理するウォレットへ移す手続きをご案内します。</p></div>
+        <p class="lead">これまで Emu forS の中で表示していた EMUER（オフチェーンの記録）は、新しい SchoolPark では使えなくなります。お持ちの記録は消しません。運営の記録と照合し、ご本人が管理するお財布へ移す手続きをご案内します。</p></div>
       ${st === 'faq' ? `<section class="card stack-sm"><h2 class="h3">よくある質問</h2>${rows([['公式パスがなくても申請できますか', 'はい、できます'], ['証拠の画像は必要ですか', '運営の記録で確認できれば不要です'], ['申請期間はいつまで？', '30日間です（開始日はお知らせします）。配布はその後も続きます'], ['期限を過ぎたら？', '事情がある遅れは個別に確認します'], ['手数料はかかりますか', '移行・配布の手数料（ガス代）は原則運営が負担します'], ['秘密鍵を送る必要は？', 'ありません。絶対に送らないでください']])}</section>` : ''}
       <div class="grid2">
-        <section class="card stack-sm"><h2 class="h3">対象になる方</h2><ul class="rule-list"><li>Emu forS でオフチェーンの EMUER の記録がある方</li><li class="yes">公式パスをお持ちでない方も申請できます</li><li>すでにウォレットにある EMUER（オンチェーン）はそのままです</li></ul></section>
+        <section class="card stack-sm"><h2 class="h3">対象になる方</h2><ul class="rule-list"><li>Emu forS でオフチェーンの EMUER の記録がある方</li><li class="yes">公式パスをお持ちでない方も申請できます</li><li>すでにお財布にある EMUER（オンチェーン）はそのままです</li></ul></section>
         <section class="card stack-sm"><h2 class="h3">移行の決まり</h2>${rows([['申請期間', `30日間 ${chip('info', '決定')}<span class="tiny">開始日は未確定</span>`], ['配布が終わる時期', `申請期間とは別 ${chip('unk', '未確定')}`], ['移行の比率', `原則 1:1 ${chip('info', '原資の確認が条件')}`], ['手数料（ガス代）', `原則 運営が負担 ${chip('info', '決定')}`]])}<p class="tiny">申請期間（30日間）が終わってからも、配布は順番に続きます。配布できる量に月ごとの上限があるため、時期が分かれる場合があります。勝手に減らすことはしません。</p></section>
       </div>
       ${SP.keyNote()}
@@ -239,23 +239,23 @@
     const S = {
       target: `${SP.steps(mSteps, 0)}${status('info', '申請の前に、対象を確かめます', 'ログイン中の SchoolPark ID の記録を確認します。')}${rows([['SchoolPark ID', `<span class="mono">${data.user.id}</span>`], ['公式パス', '申請には不要です']])}<div class="row end">${btn('記録を照合する', '26/balance', 'primary')}</div>`,
       balance: `${SP.steps(mSteps, 1)}<div class="card white stack-sm">${sample()}<p class="kicker">運営の記録</p><p class="big-amount">2,480<small>EMUER（旧・オフチェーン）</small></p>
-        ${rows([['まだ変換していない分', '2,480'], ['すでに変換した分', '600（対象外・ウォレットに反映済み）'], ['旧トークン（チェーン上）', '別扱い・自動では含めません'], ['移行の見込み', `2,480 EMUER ${chip('info', '原則1:1・原資の確認後に確定')}`]])}</div>
+        ${rows([['まだ変換していない分', '2,480'], ['すでに変換した分', '600（対象外・お財布に反映済み）'], ['旧トークン（チェーン上）', '別扱い・自動では含めません'], ['移行の見込み', `2,480 EMUER ${chip('info', '原則1:1・原資の確認後に確定')}`]])}</div>
         <div class="row end">${btn('記録が違う', '26/s-appeal', 'ghost')}${btn('この内容で進む', '26/identity', 'primary')}</div>`,
       'balance-unk': `${SP.steps(mSteps, 1)}${status('unk', '旧残高をいまは取得できません', '「0」ではありません。記録の照合ができ次第お知らせします。この状態でも申請の受付はできます。')}<div class="row">${btn('もう一度照合する', '26/balance', 'sm')}${btn('照合待ちで申請する', '26/identity', 'primary sm')}</div>`,
       'balance-zero': `${SP.steps(mSteps, 1)}${status('info', '運営の記録では、移行の対象になる残高は 0 です', '記録を確認できたうえでの 0 です。お持ちの記録と違う場合は、異議を申し立てられます。')}<div class="row">${btn('記録と違う（異議・証拠の提出）', '26/s-appeal', 'primary sm')}${btn('終わる', '02', 'sm ghost')}</div>`,
       identity: `${SP.steps(mSteps, 2)}${status('ok', 'ログインでご本人を確認しました', 'Google（見本）でログイン中の ID と、記録の ID が一致しています。')}<p class="small">本人確認書類の提出はありません。秘密鍵・シードフレーズは求めません。</p><div class="row end">${btn('戻る', '26/balance', 'ghost')}${btn('次へ', '26/receiver', 'primary')}</div>`,
-      receiver: `${SP.steps(mSteps, 3)}<h2 class="h3">受け取るウォレット</h2><label class="radio-card"><input type="radio" checked><div><b class="h3">MetaMask <span class="addr">${data.addr.ext}</span></b><p class="small">${chip('ok', '署名で所有を確認済み')}</p></div></label>
-        ${callout('key', '表示用の CHES アドレスは選べません。受け取りには、ご自身が署名できるウォレットが必要です。')}<div class="row end">${btn('別のウォレットをつなぐ', '21', 'ghost')}${btn('次へ', '26/submit', 'primary')}</div>`,
+      receiver: `${SP.steps(mSteps, 3)}<h2 class="h3">受け取るお財布</h2><label class="radio-card"><input type="radio" checked><div><b class="h3">MetaMask <span class="addr">${data.addr.ext}</span></b><p class="small">${chip('ok', '署名で所有を確認済み')}</p></div></label>
+        ${callout('key', '表示用の CHES アドレスは選べません。受け取りには、ご自身が署名できるお財布が必要です。')}<div class="row end">${btn('別のお財布をつなぐ', '21', 'ghost')}${btn('次へ', '26/submit', 'primary')}</div>`,
       submit: `${SP.steps(mSteps, 4)}<div class="quote"><dl>${[['ID', data.user.id], ['対象の記録', '2,480 EMUER（旧）'], ['移行の見込み', '2,480 EMUER（原則1:1・原資確認後に確定）'], ['受け取り先', data.addr.ext], ['手数料（ガス代）', '原則 運営負担'], ['配布', '申請期間後も順番に配布・上限により分けて配布する場合あり']].map(([a, b]) => `<div class="qrow"><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>
         <label class="check"><input type="checkbox" data-enables="mig-go">比率は原資の確認後に確定すること、配布は申請期間と別に順番に行われ、分けて配布される場合があることを確認しました</label>
         <div class="row end">${btn('戻る', '26/receiver', 'ghost')}<button class="btn primary" id="mig-go" data-go="26/s-accepted" disabled>申請する</button></div>`,
       's-accepted': `${status('ok', '申請を受け付けました', '申請番号 MIG-SAMPLE-0001。同じ記録で二重に申請はできません。')}${statusTL(0)}`,
       's-review': `${status('wait', '運営の記録と照合しています', '通常、追加の提出は不要です。')}${statusTL(1)}`,
       's-info': `${status('warn', '追加の情報をお願いします', '記録の一部（2026年5月分）が運営の記録と一致しませんでした。お手元の画面の画像など、わかるものがあれば添付してください。')}<label class="field"><span>補足の画像（任意）</span><input type="text" value="ファイルを選ぶ（見本）" readonly></label>${btn('送る', '26/s-review', 'primary')}`,
-      's-returned': `${status('err', '申請を差し戻しました', '受け取り先のウォレットの署名が確認できませんでした。受け取り先をつなぎ直して、もう一度送ってください。')}${btn('受け取り先をつなぎ直す', '26/receiver', 'primary')}`,
+      's-returned': `${status('err', '申請を差し戻しました', '受け取り先のお財布の署名が確認できませんでした。受け取り先をつなぎ直して、もう一度送ってください。')}${btn('受け取り先をつなぎ直す', '26/receiver', 'primary')}`,
       's-appeal': `<h2 class="h3">異議申立て</h2><p class="small">運営の記録とお手元の記録が違う場合にお送りください。期限を過ぎていても、事情があれば個別に確認します。</p><label class="field"><span>違うと思う内容</span><textarea rows="3"></textarea></label><label class="field"><span>証拠（任意・運営の記録で確認できない場合のみ）</span><input type="text" value="ファイルを選ぶ（見本）" readonly></label>${SP.keyNote()}${btn('送る', '26/s-review', 'primary')}`,
       's-waiting': `${status('wait', '配布を待っています', '今月の配布上限に達したため、来月に残りを配布します（見本）。減らすことはしません。')}${rows([['配布済み', '1,200 EMUER'], ['配布待ち', '1,280 EMUER']])}${statusTL(2)}`,
-      's-done': `<div class="center">${reizo('reizo-happy.webp', '移行が終わったよ。待たせてごめんね。')}</div>${status('ok', '移行が完了しました', '2,480 EMUER をウォレットで確認できます。')}${statusTL(5)}${btn('Wallet で見る', '19', 'primary')}`
+      's-done': `<div class="center">${reizo('reizo-happy.webp', '移行が終わったよ。待たせてごめんね。')}</div>${status('ok', '移行が完了しました', '2,480 EMUER をお財布で確認できます。')}${statusTL(5)}${btn('Wallet で見る', '19', 'primary')}`
     }[st];
     return SP.page(`<div class="stack-lg"><div class="stack-sm"><p class="kicker">EMUER Migration</p><h1 class="h1">EMUER 移行の申請</h1></div><div class="stack">${S}</div></div>`, { w: 'narrow', back: '25', backLabel: 'お知らせ' });
   });
@@ -276,7 +276,7 @@
         <li>返却先・費用（ガス代）：${chip('unk', '確定後に表示')}</li>
         <li>返却後も、ご本人の資産は City 外の「資産の確認と管理」（19/outside）で確認・書き出しできます</li>
         <li>第一弾の HEXA 販売ページには「転売禁止」の記載があります（2026-12-13 確認）。運営への返却との関係は法務確認中です</li></ul></div>${btn('理解して次へ', '27/confirm', 'primary')}</div>`,
-      confirm: `${SP.steps(rs, 2)}<div class="design-only stack" style="padding-top:14px"><div class="quote"><dl>${[['返却するパス', '公式パス 第一弾'], ['返却先', 'SchoolPark 運営のウォレット（TBD）'], ['ネットワーク', 'Polygon'], ['ガス代', '確定後に表示']].map(([a, b]) => `<div class="qrow"><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>
+      confirm: `${SP.steps(rs, 2)}<div class="design-only stack" style="padding-top:14px"><div class="quote"><dl>${[['返却するパス', '公式パス 第一弾'], ['返却先', 'SchoolPark 運営のお財布（TBD）'], ['ネットワーク', 'Polygon'], ['ガス代', '確定後に表示']].map(([a, b]) => `<div class="qrow"><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>
         <label class="check"><input type="checkbox" data-enables="ret-go">入場資格がなくなること、返金がないことを確認しました</label><button class="btn primary" id="ret-go" data-go="27/processing" disabled>署名して返却する</button></div>`,
       processing: `${SP.steps(rs, 3)}${status('wait', '返却を処理しています', '署名前なら取り消せます。ネットワークに送ったあとは取り消せません。')}${SP.timeline([['done', '申請'], ['done', '署名'], ['now', 'ネットワークで確定待ち'], ['', '資格の更新']])}`,
       done: `${SP.steps(rs, 4)}${status('ok', '返却が完了しました', '入場資格を更新しました。ほかに有効なパスがないため、City には入れません。記録と資産はそのままです。')}<div class="row">${btn('資産の確認と管理', '19/outside', 'primary')}${btn('Passport を見る（限定表示）', '13/revoked')}${btn('EMUER 移行の申請', '25', 'ghost')}</div>`
@@ -296,7 +296,7 @@
     ['テレポートする', '地図の場所を選ぶと、すぐに移動できるよ。', { r: 1, t: 1, w: 9, h: 9 }, 'reizo-happy.webp'],
     ['歩行案内を使う', '行き先を選ぶと、足あとが道を教えてくれるよ。', { l: 30, t: 55, w: 40, h: 25 }, 'reizo-wave.webp'],
     ['Passport を開く', '光っている「Passport」を押してみよう。あなたの記録帳だよ。もう一度押すと閉じるよ。', 'passport', 'reizo-happy.webp'],
-    ['Wallet を開く', '「Wallet」を押してみよう。あなたのウォレットの資産を見られるよ。練習では本物の資産は使わないよ。', 'wallet', 'reizo-think.webp'],
+    ['Wallet を開く', '「Wallet」を押してみよう。あなたのお財布の資産を見られるよ。練習では本物の資産は使わないよ。', 'wallet', 'reizo-think.webp'],
     ['Pay を開く', '「Pay」を押してみよう。お店での支払いの画面だよ。練習なので支払いはしないよ。', 'pay', 'reizo-wave.webp'],
     ['プロフィール（必要なら）', '名前や画像はあとで Passport から変えられるよ。いまはしなくても大丈夫。', null, 'reizo-think.webp'],
     ['自由に探検しよう', 'これで案内はおしまい。メニューの「チュートリアル」からいつでも見直せるよ。', null, 'reizo-happy.webp']

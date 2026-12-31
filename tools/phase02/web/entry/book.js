@@ -5,7 +5,7 @@
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
   var short = function (a) { return a.length > 14 ? a.slice(0, 6) + '…' + a.slice(-4) : a; }, REAL = !!window.SP_REAL && !window.SP_LIVE, E = 'emu/ehon/common/';
   var B = SP.book = { from: '', page: 1, d: null, note: null, busy: '', ask: '', buy: '', words: '', seq: 0 }, turning = false;
-  var G = SP.records, PAGES = [['私は誰なのか', 'IDENTITY'], ['私は何をしてきたのか', 'JOURNEY'], ['私はどんな価値を渡してきたのか', 'VALUE PROFILE'], ['私のウォレット', 'WALLET'], ['私の支払い', 'PAY']];
+  var G = SP.records, PAGES = [['私は誰なのか', 'IDENTITY'], ['私は何をしてきたのか', 'JOURNEY'], ['私はどんな価値を渡してきたのか', 'VALUE PROFILE'], ['私の持ちもの', 'BELONGINGS'], ['私の支払い', 'PAY']];
   var row = function (k, v) { return '<div class="spp-row"><dt>' + k + '</dt><dd>' + v + '</dd></div>'; }, tag = function (k, t) { return '<span class="spp-state ' + k + '">' + t + '</span>'; };
   var act = function (a, t, main) { return '<button type="button" class="' + (main ? 'spp-cta' : 'spp-copy') + '" data-bk="' + a + '"' + (B.busy ? ' disabled' : '') + '>' + t + '</button>'; };
   var STATUS = { pending_payment: 'お支払い待ち', paid: 'お支払い済み', fulfilled: 'お渡し済み', cancelled: '取り消し', refunded: '返金済み', expired: '期限切れ' }, HOW = { emuer_ledger: 'EMUER', emuer_chain: 'EMUER', jpyc: 'JPYC', jpy_card: 'カード', jpy_cash: '会場で現金' };
@@ -15,7 +15,7 @@
   B.src = {
     load: async function () {
       var p = SP.pp, u = SP.data.user, me = {}; try { me = JSON.parse(localStorage.getItem('sp_walk_me')) || {}; } catch (e) { } return { id: u.id, name: me.name ? esc(me.name) : u.name, plain: me.name || u.name, avatar: me.avatar || '', rec: p.existing ? G.sample : false, joined: u.joined || '今日', ways: p.ways.length ? p.ways.map(function (w) { return SP.ppNames[w]; }) : ['パスキー'], pass: p.done || p.existing ? 'verified' : 'unknown',
-        inner: { address: SP.ppInner, here: true, backup: X.backup }, others: p.existing || p.ways.indexOf('ext') >= 0 ? [SP.data.addr.ext] : [], balances: { EMUER: p.existing ? '1,240' : '0', JPYC: SP.yen(p.jpyc), pass: p.done || p.existing ? '1' : '0' }, trial: { given: X.given, amount: X.given ? String(X.amount) : null }, goods: GOODS, orders: X.orders, where: '見本の画面です。お金・NFT は動きません。' }; },
+        inner: { address: SP.ppInner, here: true, backup: X.backup }, others: p.existing || p.ways.indexOf('ext') >= 0 ? [SP.data.addr.ext] : [], balances: { EMUER: p.existing ? '1,240' : '0', JPYC: SP.yen(p.jpyc), pass: p.done || p.existing ? '1' : '0' }, trial: { given: X.given, amount: X.given ? String(X.amount) : null }, goods: GOODS, orders: X.orders, where: '見本の画面です。お金や公式パスは動きません。' }; },
     trial: async function () { X.given = true; }, backup: async function () { return '見本 では 控え の 言葉 は 表示 しません'; }, backed: async function () { X.backup = true; },
     pay: async function (g) { if (X.amount < g.price) throw Error('EMUER が足りません。'); X.amount -= g.price; X.orders.unshift({ name: g.name, status: 'paid', method: 'emuer_ledger', amount: g.price }); }
   };
@@ -28,10 +28,10 @@
   function p1(d) {
     var can = hud();
     return leafs('Holder', '<div class="spp-num">' + (can ? '<button type="button" class="spp-photo" data-bk="me:photo" aria-label="パスポートの写真を変更" title="写真を変更">' + G.photo(d) + '</button>' : '<div class="spp-photo">' + G.photo(d) + '</div>') + '<div class="spp-num-main"><div class="spp-num-label">SCHOOLPARK ID</div><div class="spp-num-val">' + esc(d.id) + '</div>' + act('copy:' + esc(d.id), '番号をコピー') + '</div><div class="spp-stamp" aria-hidden="true">School<br>Park<br>入門</div></div>' +
-      (can ? row('名前', '<button type="button" class="spp-name-edit" data-bk="me:name" aria-label="パスポートの名前を変更" title="名前を変更">' + (d.name || '名前を設定') + '</button>') : d.name ? row('名前', d.name) : '') + (G.joined(d) ? row('入った日', G.joined(d)) : '') + row('入り方', d.ways.map(esc).join('・') || '記録なし') + G.holder(d) + row('公式パス', d.pass === 'verified' ? tag('ok', '保有') : tag('off', '未確認')),
-      'Verification', sub('本人であること') + row('ウォレット', d.inner && d.inner.address ? tag('ok', '内蔵ウォレット') : d.others.length ? tag('ok', '連携済み') : tag('off', 'まだありません')) + row('本人確認（KYC）', tag('soon', '準備中')) + row('World ID', tag('soon', '準備中')) +
+      (can ? row('名前', '<button type="button" class="spp-name-edit" data-bk="me:name" aria-label="パスポートの名前を変更" title="名前を変更">' + (d.name || '名前を設定') + '</button>') : d.name ? row('名前', d.name) : '') + (G.joined(d) ? row('入った日', G.joined(d)) : '') + row('入り方', d.ways.map(function (w) { return /ウォレット/.test(w) ? 'アプリ（MetaMask など）' : esc(w); }).filter(function (w, i, l) { return l.indexOf(w) === i; }).join('・') || '記録なし') + G.holder(d) + row('公式パス', d.pass === 'verified' ? tag('ok', '保有') : tag('off', '未確認')),
+      'Verification', sub('本人であること') + row('本人確認', tag('soon', '準備中')) +
       note('この番号は、あなた自身につく番号です。ログイン方法を変えても、増やしても、番号は変わりません。') +
-      '<div class="bk-doors"><button type="button" data-bk="go:4"><img src="' + 'assets/ehon/pop-money-wallet.webp" alt=""><b>ウォレット</b><small>資産を見る</small></button><button type="button" data-bk="go:5"><img src="assets/ehon/pop-money-coin.webp" alt=""><b>Pay</b><small>支払う・履歴を見る</small></button></div>');
+      '<div class="bk-doors"><button type="button" data-bk="go:4"><img src="' + 'assets/ehon/pop-money-wallet.webp" alt=""><b>持ちもの</b><small>公式パスなどを見る</small></button><button type="button" data-bk="go:5"><img src="assets/ehon/pop-money-coin.webp" alt=""><b>Pay</b><small>支払う・履歴を見る</small></button></div>');
   }
   /* 今の Emu の「探究・活動の記録」（証明の一覧・受取コード・共有・削除）を、この本の上に重ねて開く。City の中では City の窓、入口では real.js の窓 */
   function canEffort() { var h = hud(); return h && h.effort ? h.effort() : !!B.effort; }
@@ -43,33 +43,35 @@
     return leafs('Value', note('星空が「何をしてきたか」なら、ここは「その行動が、誰にどう届いたか」です。投稿の数ではなく、誰かの役に立ち、改善され、学びになった分だけが残ります。') + G.valueDoor(),
       'How it travels', sub('価値が渡っていく道すじ') + '<ol class="spp-chain"><li><b>知識を届けた</b>投稿・募集への回答</li><li><b>誰かの役に立った</b>役に立った人／役に立った回数</li><li><b>改善された</b>改善に参加／採用された改善</li><li><b>学びにつながった</b>受け取った学び／学びへ昇華</li></ol>');
   }
+  /* 長い番号は、ふだんは見せない。お問い合わせや、公式パスを送ってもらうときだけ使う */
+  function number(a) { return '<details class="bk-number"><summary>受け取り番号</summary><p>公式パスを送ってもらうときに使う番号です。</p><code>' + esc(a) + '</code>' + act('copy:' + esc(a), '番号をコピー') + '</details>'; }
   function p4(d) {
     var i = d.inner, a, has = i && i.address, amt = function (k, u) { var v = d.balances && d.balances[k]; return v == null ? '<span class="bk-unk">' + (d.balances === undefined ? '確認しています…' : '取得できません') + '</span>' : '<b class="bk-amt">' + esc(v) + '</b> ' + u; };
-    if (B.words) a = sub('控えの言葉') + '<ol class="bk-words">' + B.words.split(' ').map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ol>' + note('紙に書いて、人に見せずにしまってください。この言葉があれば、別の端末でも同じウォレットに戻せます。なくすと、SchoolPark でも戻せません。') + act('backed', '書きとめました', true);
-    else if (B.ask) a = sub(B.ask === 'restore' ? '控えから戻す' : B.ask === 'make' ? '合言葉を決める' : '合言葉を入れる') + (B.ask === 'restore' ? '<label class="bk-in">控えの言葉（12語）<textarea id="bkWords" rows="3" autocomplete="off" spellcheck="false"></textarea></label>' : '') + (B.needPw ? '<label class="bk-in">合言葉（8文字以上）<input type="password" id="bkPw" autocomplete="' + (B.ask === 'backup' ? 'current-password' : 'new-password') + '"></label>' + note('この端末のパスキーでは鍵を守れないため、合言葉を使います。忘れると、控えの言葉でしか戻せません。') : '') + '<div class="bk-acts">' + act('do:' + B.ask, '進む', true) + act('cancel', 'やめる') + '</div>';
-    else if (d.noInner) a = sub('内蔵ウォレット') + note(d.noInner);
-    else if (d.inCity) a = sub('内蔵ウォレット') + (has ? row('アドレス', esc(short(i.address))) + row('ネットワーク', 'Polygon') : note('まだつくっていません。')) + note('ウォレットの操作は、City の外のパスポートで行います。') + '<div class="bk-acts"><a class="spp-cta" target="_top" href="/entry/?bare=1#/35/p4">City を出て、ウォレットを開く</a></div>';
-    else if (has) a = '<div class="spp-num bk-wallet"><img src="assets/ehon/pop-money-wallet.webp" alt=""><div class="spp-num-main"><div class="spp-num-label">内蔵ウォレット</div><div class="spp-num-val">' + esc(short(i.address)) + '</div>' + act('copy:' + esc(i.address), 'アドレスをコピー') + '</div></div>' + row('ネットワーク', 'Polygon') +
-      row('鍵', i.here ? tag('ok', 'この端末にあります') : tag('soon', 'この端末にはありません')) + (i.here ? row('控え', i.backup ? tag('ok', '書きとめ済み') : act('backup', '控えをとる')) : row('控え', act('restore', '控えから戻す'))) + note('鍵を持っているのは、あなただけです。SchoolPark は鍵を預からず、代わりに動かすこともできません。') + (B.from === '06/select' ? '<div class="bk-acts">' + act('close', 'お支払いに戻る', true) + '</div>' : '');
-    else a = sub('内蔵ウォレット') + note(i && i.here ? 'ウォレットの準備が途中で止まっています。もう一度押すと、続きから進みます。' : 'パスポートの中に、あなただけのウォレットをつくります。この端末の指紋・顔・画面ロックで守ります。') + '<div class="bk-acts">' + act('make', i && i.here ? '続きを進める' : 'ウォレットをつくる', true) + (i && i.here ? '' : act('restore', '控えから戻す')) + '</div>';
-    return leafs('Built-in wallet', a, 'Assets', sub('持っているもの') + row('EMUER', amt('EMUER', 'EMUER')) + row('JPYC', amt('JPYC', 'JPYC')) + row('公式パス', amt('pass', '枚')) + (d.passes || []).map(function (x) { return row('<small>・' + esc(x.name) + '</small>', '<small>' + esc(x.amount) + ' 枚</small>'); }).join('') + (d.testNet ? note('JPYC と公式パスは、確認用の「テスト用の網」にある数です（本物の Polygon ではありません）。') : '') + (d.others.length ? row('つないだウォレット', d.others.map(function (x) { return '<span class="spp-state ok">' + esc(short(x)) + '</span>'; }).join(' ')) : '') + '<div class="bk-acts">' + act('refresh', '更新') + (d.member ? '' : act(has ? 'to:34/send' : 'to:34', 'JPYCを入金する')) + '</div>' + note((d.others.length && has ? '金額は、内蔵ウォレットとつないだウォレットの合計です。' : '') + '取得できなかったものを、0 とは表示しません。' + (REAL && has ? '<br><b>確認用のウォレットです。本物の EMUER・JPYC・NFT は、まだ送らないでください。</b>' : '')));
+    if (B.words) a = sub('控えの言葉') + '<ol class="bk-words">' + B.words.split(' ').map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ol>' + note('紙に書いて、人に見せずにしまってください。この言葉があれば、別の端末でも同じお財布に戻せます。なくすと、SchoolPark でも戻せません。') + act('backed', '書きとめました', true);
+    else if (B.ask) a = sub(B.ask === 'restore' ? '控えから戻す' : B.ask === 'make' ? '合言葉を決める' : '合言葉を入れる') + (B.ask === 'restore' ? '<label class="bk-in">控えの言葉（12語）<textarea id="bkWords" rows="3" autocomplete="off" spellcheck="false"></textarea></label>' : '') + (B.needPw ? '<label class="bk-in">合言葉（8文字以上）<input type="password" id="bkPw" autocomplete="' + (B.ask === 'backup' ? 'current-password' : 'new-password') + '"></label>' + note('この端末のパスキーではお財布を守れないため、合言葉を使います。忘れると、控えの言葉でしか戻せません。') : '') + '<div class="bk-acts">' + act('do:' + B.ask, '進む', true) + act('cancel', 'やめる') + '</div>';
+    else if (d.noInner) a = sub('お財布') + note(d.noInner);
+    else if (d.inCity) a = sub('お財布') + (has ? row('お財布', tag('ok', '用意できています')) + number(i.address) : note('まだつくっていません。')) + note('お財布の控えなどは、街の外のパスポートで行います。') + '<div class="bk-acts"><a class="spp-cta" target="_top" href="/entry/?bare=1#/35/p4">お財布を開く</a></div>';
+    else if (has) a = '<div class="spp-num bk-wallet"><img src="assets/ehon/pop-money-wallet.webp" alt=""><div class="spp-num-main"><div class="spp-num-label">SCHOOLPARK</div><div class="spp-page-title">あなたのお財布</div></div></div>' +
+      row('この端末', i.here ? tag('ok', '使えます') : tag('soon', 'まだ使えません')) + (i.here ? row('控え', i.backup ? tag('ok', '書きとめ済み') : act('backup', '控えをとる')) : row('控え', act('restore', '控えから戻す'))) + note('公式パスなどを入れておく場所です。動かせるのは、あなただけです。') + number(i.address) + (B.from === '06/select' ? '<div class="bk-acts">' + act('close', 'お支払いに戻る', true) + '</div>' : '');
+    else a = sub('お財布') + note(i && i.here ? 'お財布の準備が途中で止まっています。もう一度押すと、続きから進みます。' : 'パスポートの中に、公式パスなどを入れておく、あなただけのお財布をつくります。この端末の指紋・顔・画面ロックで守ります。') + '<div class="bk-acts">' + act('make', i && i.here ? '続きを進める' : 'お財布をつくる', true) + (i && i.here ? '' : act('restore', '控えから戻す')) + '</div>';
+    return leafs('Wallet', a, 'Belongings', sub('持っているもの') + row('公式パス', amt('pass', '枚')) + (d.passes || []).map(function (x) { return row('<small>・' + esc(x.name) + '</small>', '<small>' + esc(x.amount) + ' 枚</small>'); }).join('') + row('EMUER', amt('EMUER', 'EMUER')) + (d.balances && d.balances.JPYC && d.balances.JPYC !== '0' ? row('JPYC', amt('JPYC', 'JPYC')) : '') + (d.testNet ? note('JPYC と公式パスは、確認用の「テスト用の網」にある数です（本物の Polygon ではありません）。') : '') + (d.others.length ? row('つないだアプリ', d.others.length + '件') : '') + '<div class="bk-acts">' + act('refresh', '更新') + (d.member || window.SP_LIVE ? '' : act(has ? 'to:34/send' : 'to:34', 'JPYCを入金する')) + '</div>' + note((d.others.length && has ? 'パスポートのお財布と、つないだアプリの合計です。' : '') + '取得できなかったものを、0 とは表示しません。' + (REAL && has ? '<br><b>確認用のお財布です。本物の EMUER・JPYC・NFT は、まだ送らないでください。</b>' : '')));
   }
   function p5(d) {
     var t = d.trial, pg = d.payGood, can = function (m) { return !!(pg && pg.methods.indexOf(m) >= 0); }, a, g = B.buy && !B.how && d.goods.find(function (x) { return x.id === B.buy; });
     if (B.how && pg) {
       var jp = B.how === 'jpyc', price = jp ? pg.prices.JPYC + ' JPYC' : pg.prices.JPY + ' 円';
       a = sub('お支払いの確認') + row('商品', esc(pg.name)) + row('支払う額', '<b class="bk-amt">' + price + '</b>') + row('支払い方法', jp ? 'JPYC（パスポートに入れて支払う）' : 'カード（Stripe のテスト決済）') + note(jp ? '確認用の JPYC で支払います。足りないときは、1 回だけ自動で受け取ります。本人の確認のあと、この金額だけを送ります。' : '次に出るボタンで、Stripe の支払い画面を別のタブに開きます。テスト用のカード番号だけを使ってください。実際の請求はありません。') +
-        (jp && B.needPw ? '<label class="bk-in">ウォレットの合言葉<input type="password" id="bkPw" autocomplete="current-password"></label>' : '') + '<div class="bk-acts">' + act(jp ? 'payjpyc' : 'paycard', jp ? price + ' を支払う' : 'カードで支払う', true) + act('cancel', 'やめる') + '</div>';
+        (jp && B.needPw ? '<label class="bk-in">お財布の合言葉<input type="password" id="bkPw" autocomplete="current-password"></label>' : '') + '<div class="bk-acts">' + act(jp ? 'payjpyc' : 'paycard', jp ? price + ' を支払う' : 'カードで支払う', true) + act('cancel', 'やめる') + '</div>';
       g = null;
     } else
-    if (g) a = sub('お支払いの確認') + row('商品', esc(g.name)) + row('支払う額', '<b class="bk-amt">' + g.price + '</b> EMUER') + row('支払い元', d.inner && d.inner.address ? 'パスポートのウォレット' : '支払い元のウォレット') + row('支払い後', Math.max(0, t.amount - g.price) + ' EMUER') + note('確認用の EMUER で支払います。本物のお金・EMUER は動きません。') + '<div class="bk-acts">' + act('pay', g.price + ' EMUER を支払う', true) + act('cancel', 'やめる') + '</div>';
+    if (g) a = sub('お支払いの確認') + row('商品', esc(g.name)) + row('支払う額', '<b class="bk-amt">' + g.price + '</b> EMUER') + row('支払い元', d.inner && d.inner.address ? 'パスポートのお財布' : '支払い元のお財布') + row('支払い後', Math.max(0, t.amount - g.price) + ' EMUER') + note('確認用の EMUER で支払います。本物のお金・EMUER は動きません。') + '<div class="bk-acts">' + act('pay', g.price + ' EMUER を支払う', true) + act('cancel', 'やめる') + '</div>';
     else if (!t) a = sub('支払い') + note('City のお店で「Pay で払う」を選ぶと、ここで支払えるようになります。いまは履歴の表示だけです。');
-    else if (t.amount == null && !t.given) a = sub('Pay を使ってみる') + note(d.inner && d.inner.address || d.others.length ? '確認用の EMUER を 30 受け取って、みてみるの商品で支払いを試せます。' : '先に、パスポートのウォレットをつくってください。') + (d.inner && d.inner.address || d.others.length ? act('trial', '確認用の 30 EMUER を受け取る', true) : act('go:4', 'ウォレットのページへ', true));
+    else if (t.amount == null && !t.given) a = sub('Pay を使ってみる') + note(d.inner && d.inner.address || d.others.length ? '確認用の EMUER を 30 受け取って、みてみるの商品で支払いを試せます。' : '先に、パスポートのお財布をつくってください。') + (d.inner && d.inner.address || d.others.length ? act('trial', '確認用の 30 EMUER を受け取る', true) : act('go:4', '持ちもののページへ', true));
     else if (!t.given) a = sub('Pay を使ってみる') + note('確認用の EMUER を 30 受け取って、みてみるの商品で支払いを試せます。') + act('trial', '確認用の 30 EMUER を受け取る', true);
     else a = '<div class="bk-pay"><span>使える EMUER（確認用）</span><b>' + esc(t.amount == null ? '取得できません' : t.amount) + '</b></div>' + d.goods.slice(0, 5).map(function (x) { var no = t.amount == null || +t.amount < x.price; return '<div class="bk-good"><span aria-hidden="true">' + esc(x.emoji || '🎁') + '</span><b>' + esc(x.name) + '</b><button type="button" class="spp-copy" data-bk="buy:' + esc(x.id) + '"' + (no || B.busy ? ' disabled' : '') + '>' + x.price + ' EMUER</button></div>'; }).join('');
     if (pg && !B.how && !g) a += '<div class="bk-gap"></div>' + sub('JPYC・カードを試す') + '<div class="bk-good"><span aria-hidden="true">' + esc(pg.emoji || '🧪') + '</span><b>' + esc(pg.name) + '</b></div><div class="bk-acts">' + (can('jpyc') && d.inner && d.inner.address ? act('how:jpyc', pg.prices.JPYC + ' JPYC で払う') : '') + (can('jpy_card') ? act('how:card', pg.prices.JPY + ' 円をカードで払う') : '') + '</div>';
     return leafs('Pay', a, 'History', sub('支払いの記録') + (d.orders == null ? note('いまは履歴を取得できません。記録がないという意味ではありません。') : d.orders.length ? d.orders.slice(0, 8).map(function (o) { return '<div class="spp-row"><dt>' + esc(o.name) + '</dt><dd>' + (o.amount ? esc(o.amount) + ' ' : '') + esc(HOW[o.method] || o.method) + '<br>' + tag(o.status === 'paid' || o.status === 'fulfilled' ? 'ok' : 'off', STATUS[o.status] || esc(o.status)) + '</dd></div>' + (o.mine && o.status === 'pending_payment' ? '<div class="bk-acts">' + (/^https:\/\/checkout\.stripe\.com\//.test(o.stripeUrl || '') ? '<a class="spp-cta" target="_blank" rel="noopener" href="' + esc(o.stripeUrl) + '">Stripe で支払う ↗</a>' : '') + act('paycheck:' + esc(o.id), '支払いを確かめる') + act('paycancel:' + esc(o.id), '取り消す') + '</div>' : ''); }).join('') : note('まだありません。')) +
-      '<div class="bk-gap"></div>' + sub('使える方法') + row('EMUER', d.trial ? tag('ok', '確認用で使えます') : tag('soon', '準備中')) + row('JPYC', can('jpyc') ? tag('ok', '確認用で使えます') : tag('soon', '準備中')) + row('カード', can('jpy_card') ? tag('ok', 'テスト決済で使えます') : tag('soon', '準備中')));
+      (window.SP_LIVE ? note('公式パスのお支払い方法は、買う画面で選べます。') : '<div class="bk-gap"></div>' + sub('使える方法') + row('EMUER', d.trial ? tag('ok', '確認用で使えます') : tag('soon', '準備中')) + row('JPYC', can('jpyc') ? tag('ok', '確認用で使えます') : tag('soon', '準備中')) + row('カード', can('jpy_card') ? tag('ok', 'テスト決済で使えます') : tag('soon', '準備中'))));
   }
 
   var $ = function (q) { return document.querySelector('#spPassport ' + q); }, all = function (q) { return Array.from(document.querySelectorAll('#spPassport ' + q)); };
@@ -82,25 +84,30 @@
     body.innerHTML = '<div class="spp-tabs" role="tablist" aria-label="パスポートのページ">' + PAGES.map(function (p, i) { return '<button type="button" class="spp-tab" role="tab" id="sppTab' + (i + 1) + '" aria-controls="sppPage' + (i + 1) + '" data-bk="go:' + (i + 1) + '"><b>' + (i + 1) + '</b><span>' + p[0] + '</span></button>'; }).join('') + '</div>' +
       '<div class="bk-msg" role="status">' + (B.busy ? '<p class="bk-busy">' + esc(B.busy) + '</p>' : B.note ? '<p class="' + (B.note.ok ? 'bk-ok' : 'bk-ng') + '">' + esc(B.note.t) + (B.note.login ? '<br><a class="spp-cta" target="_top" href="/entry/?bare=1&again=1#/08/default">もう一度ログイン</a>' : '') + '</p>' : '') + '</div>' +
       '<div class="spp-pages">' + PAGES.map(function (p, i) { return '<div class="spp-page" id="sppPage' + (i + 1) + '" role="tabpanel" aria-labelledby="sppTab' + (i + 1) + '" hidden><p class="spp-page-label">PAGE ' + (i + 1) + ' · ' + p[1] + '</p><div class="spp-page-title">' + p[0] + '</div>' + P[i](d) + (d.where ? '<p class="bk-where">' + d.where + '</p>' : '') + '</div>'; }).join('') + '</div>' +
-      '<div class="spp-nav"><button type="button" class="spp-nav-btn" id="sppPrev" data-bk="prev"></button><div class="spp-dots" aria-hidden="true">' + PAGES.map(function () { return '<i></i>'; }).join('') + '</div><button type="button" class="spp-nav-btn primary" id="sppNext" data-bk="next"></button></div>';
+      '<div class="spp-nav"><button type="button" class="spp-nav-btn" id="sppPrev" data-bk="prev"></button><div class="spp-dots"' + (B.card ? '' : ' aria-hidden="true"') + '>' + PAGES.map(function (p, i) { return B.card ? '<button type="button" data-bk="go:' + (i + 1) + '" aria-label="' + p[0] + '">' + (i + 1) + '</button>' : '<i></i>'; }).join('') + '</div><button type="button" class="spp-nav-btn primary" id="sppNext" data-bk="next"></button></div>';
     G.paint(body); all('.spp-dot').forEach(function (i) { i.style.background = i.dataset.c; });
     show(B.page); $('.spp-page:not([hidden])').scrollTop = y;
   }
   /* スマホの横画面: 1 ページをまるごと見せる（2026-12-31 創業者「スクロールでしたみるより全体に表示して」）。入りきらない分だけ、中身を少し縮める */
   var wide = matchMedia('(pointer: coarse) and (max-height: 520px) and (orientation: landscape)');
   function fit() {
-    var p = $('.spp-page:not([hidden])'); if (!p) return; var s = p.querySelector('.spp-spread'); if (!s) return; s.style.zoom = ''; if (!wide.matches || !p.clientHeight) return;
+    var p = $('.spp-page:not([hidden])'); if (!p) return; var s = p.querySelector('.spp-spread'); if (!s) return; s.style.zoom = ''; if (!(wide.matches || B.card) || !p.clientHeight) return;
     for (var z = 1; z > .7 && p.scrollHeight > p.clientHeight; z -= .02) s.style.zoom = z.toFixed(2);
     if (p.scrollHeight > p.clientHeight) s.style.zoom = .86;   // 記録がとても多いときは、小さくしすぎず、続きはスクロールで
   }
   addEventListener('resize', function () { setTimeout(fit, 60); }); document.addEventListener('load', function (e) { if (e.target.closest && e.target.closest('#spPassport')) fit(); }, true); if (document.fonts) document.fonts.ready.then(fit);
+  /* card: メイン画面の本の中（2026-12-31）。見出しの帯は出さず、下に「もくじ」とページの番号を置く。中身は begin() で呼ばれたときに初めて読む */
+  B.begin = function (n, then) { B.begun = true; if (then) B.then = then; B.page = n; if (!B.d || Date.now() - B.at > 12e4) { B.d = null; B.note = null; paint(); reload(); } else { show(n); if (B.then) { var t = B.then; B.then = ''; G[t](B.d); } } land(all('.spp-page')[n - 1], 'spp-in'); };
+  function land(e, c) { if (!e) return; e.scrollTop = 0; e.classList.add(c); setTimeout(function () { e.classList.remove(c); }, 400); }
+  function away() { var e = $('.spp-page:not([hidden])'); if (!e || matchMedia('(prefers-reduced-motion: reduce)').matches) return B.out(); if (turning) return; turning = true; e.classList.add('spp-out-back'); setTimeout(function () { B.out(); setTimeout(function () { e.classList.remove('spp-out-back'); turning = false; }, 60); }, 400); }
   function show(n) {
-    B.page = n; all('.spp-page').forEach(function (e, i) { e.hidden = i !== n - 1; }); all('.spp-tab').forEach(function (e, i) { e.setAttribute('aria-selected', i === n - 1); }); all('.spp-dots i').forEach(function (e, i) { e.classList.toggle('on', i === n - 1); });
-    var a = $('#sppPrev'), b = $('#sppNext'); a.hidden = n === 1; b.hidden = n === PAGES.length; a.textContent = n > 1 ? '← ' + PAGES[n - 2][0] : ''; b.textContent = n < PAGES.length ? PAGES[n][0] + ' →' : '';
+    B.page = n; all('.spp-page').forEach(function (e, i) { e.hidden = i !== n - 1; }); all('.spp-tab').forEach(function (e, i) { e.setAttribute('aria-selected', i === n - 1); }); all('.spp-dots>*').forEach(function (e, i) { e.classList.toggle('on', i === n - 1); });
+    var a = $('#sppPrev'), b = $('#sppNext'); a.hidden = n === 1; b.hidden = n === PAGES.length; a.textContent = n > 1 ? '← ' + PAGES[n - 2][0] : ''; b.textContent = n < PAGES.length ? PAGES[n][0] + ' →' : ''; if (B.card) { a.hidden = false; a.textContent = '← もくじ'; a.dataset.bk = 'close'; }
     history.replaceState(null, '', location.pathname + location.search + '#/35/p' + n); document.body.setAttribute('data-screen', '35/p' + n); fit();
   }
   /* めくり: 既存の spPassportGoPage と同じ動き（前半 0.4 秒で紙が離れ、後半で次の紙が降りる） */
   function turn(n) {
+    if (B.card && n < 1 && !turning) return away();
     if (turning || n === B.page || n < 1 || n > PAGES.length) return; B.note = null; $('.bk-msg').textContent = ''; var f = n > B.page, e = all('.spp-page'), go = e[B.page - 1], next = e[n - 1];
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { show(n); return; }
     turning = true; go.classList.add(f ? 'spp-out' : 'spp-out-back');
@@ -115,11 +122,11 @@
   document.addEventListener('touchcancel', function () { sw = null; }, { passive: true });
 
   /* City のパネルの中で開いているとき（?panel）は、閉じるのは City 側 */
-  function leave() { if (B.out) B.out(); else SP.goto(B.from || '01'); }
+  function leave() { if (B.card) away(); else if (B.out) B.out(); else SP.goto(B.from || '01'); }
   B.paint = paint;
   /* あとから届くもの（記録・残高）は、本人の情報より先に届くこともある。先に届いた分は early に置き、本人の情報がそろったら合わせる（2026-12-29: 先に届いた記録を捨てていて、「読み込んでいます…」のままだった）。
      読み直し・ほかの画面へ移ったあとに届いたもの（前の人の分など）は、seq が違うので入れない */
-  async function reload() { var id = ++B.seq, early = {}, here = null, slow = setTimeout(function () { if (id === B.seq && !B.d) { B.note = { t: '時間がかかっています。このまま待つか、もう一度お試しください。', slow: 1 }; paint(); } }, 20000); try { var d = await B.src.load(function (later) { if (id !== B.seq) return; if (!here) { Object.assign(early, later); return; } Object.assign(here, later); paint(); G.late(here); }); if (id === B.seq) { clearTimeout(slow); if (B.note && B.note.slow) B.note = null; B.d = here = Object.assign(d, early); G.late(here); var h = hud(); if (h) h.id(d.id); paint(); if (B.then) { var t = B.then; B.then = ''; G[t](d); } } } catch (e) { clearTimeout(slow); if (id === B.seq) { B.d = null; B.note = { t: B.say ? B.say(e) : '読み込めませんでした。' }; paint(); } } }
+  async function reload() { var id = ++B.seq, early = {}, here = null, slow = setTimeout(function () { if (id === B.seq && !B.d) { B.note = { t: '時間がかかっています。このまま待つか、もう一度お試しください。', slow: 1 }; paint(); } }, 20000); try { var d = await B.src.load(function (later) { if (id !== B.seq) return; if (!here) { Object.assign(early, later); return; } Object.assign(here, later); paint(); G.late(here); }); if (id === B.seq) { clearTimeout(slow); if (B.note && B.note.slow) B.note = null; B.d = here = Object.assign(d, early); B.at = Date.now(); G.late(here); var h = hud(); if (h) h.id(d.id); paint(); if (B.then) { var t = B.then; B.then = ''; G[t](d); } } } catch (e) { clearTimeout(slow); if (id === B.seq) { B.d = null; B.note = { t: B.say ? B.say(e) : '読み込めませんでした。' }; paint(); } } }
   function run(msg, fn, done) {
     if (B.busy) return; B.busy = msg; B.note = null; paint();
     Promise.resolve().then(fn).then(function () { B.note = done ? { ok: 1, t: done } : null; }, function (e) { B.note = { t: B.say ? B.say(e) : e.message, login: e.message === 'recent_login_required' }; }).then(function () { B.busy = ''; return document.getElementById('sppBody') ? reload() : null; });
@@ -159,14 +166,14 @@
   });
   document.addEventListener('keydown', function (e) { if (!document.getElementById('spPassport')) return; if (e.key === 'Escape') leave(); else if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; else if (e.key === 'ArrowRight') turn(B.page + 1); else if (e.key === 'ArrowLeft') turn(B.page - 1); });
 
-  SP.def('35', 'SchoolParkパスポート（ウォレット・Pay つき）', 'Passport', PAGES.map(function (p, i) { return { k: 'p' + (i + 1), l: (i + 1) + '　' + p[0] }; }), function () {
+  SP.def('35', 'SchoolParkパスポート（お財布・Pay つき）', 'Passport', PAGES.map(function (p, i) { return { k: 'p' + (i + 1), l: (i + 1) + '　' + p[0] }; }), function () {
     return '<div data-screen-root class="bk-desk"><div id="spPassport" class="spp-ehon" role="dialog" aria-modal="true" aria-labelledby="sppTitle"><div class="spp-veil"></div><div class="spp-card"><div class="spp-head"><div class="spp-crest" aria-hidden="true">SP</div><div class="spp-head-text"><div class="spp-kicker">SCHOOLPARK PASSPORT</div><div class="spp-title" id="sppTitle">SchoolPark パスポート</div></div><button type="button" class="spp-close" data-bk="close" aria-label="閉じる">×</button><img class="spp-peek" src="' + E + 'reizo-wave.webp" alt=""></div><div id="sppBody"></div></div></div></div>';
   });
   SP.order.splice(SP.order.indexOf('35'), 1); SP.order.splice(SP.order.indexOf('34'), 0, '35');
-  B.doors = '<div class="bk-doors"><button type="button" data-bk="open:4"><img src="assets/ehon/pop-money-wallet.webp" alt=""><b>ウォレット</b><small>資産を見る</small></button><button type="button" data-bk="open:5"><img src="assets/ehon/pop-money-coin.webp" alt=""><b>Pay</b><small>支払う・履歴を見る</small></button></div>';
+  B.doors = '<div class="bk-doors"><button type="button" data-bk="open:4"><img src="assets/ehon/pop-money-wallet.webp" alt=""><b>持ちもの</b><small>公式パスなどを見る</small></button><button type="button" data-bk="open:5"><img src="assets/ehon/pop-money-coin.webp" alt=""><b>Pay</b><small>支払う・履歴を見る</small></button></div>';
   B.after = function (c, app) {
     var on = c.id === '35'; document.body.classList.toggle('sp-passport-open', on);
-    if (on) { B.page = +c.st.slice(1); B.d = null; B.note = null; B.busy = B.ask = B.buy = B.how = B.words = ''; B.needPw = turning = false; paint(); reload(); return; }
+    if (on) { B.page = +c.st.slice(1); B.d = null; B.note = null; B.busy = B.ask = B.buy = B.how = B.words = ''; B.needPw = turning = false; paint(); if (!B.card || B.begun) reload(); return; }
     B.seq++; B.words = ''; B.d = null; G.close();
     if (['32/issued', '09/found', '34/choose', '34/ready', '11/unknown', '33/choose', '06/received', '06/select'].indexOf(c.id + '/' + c.st) >= 0) B.from = c.id + '/' + c.st;
     var q = app.querySelector('main .stack-lg');

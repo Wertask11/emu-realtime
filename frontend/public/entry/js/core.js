@@ -29,7 +29,7 @@ window.SP = window.SP || {};
     return `<div class="status ${k}" role="status"><span class="ico" aria-hidden="true">${ico}</span><div><b>${title}</b>${text ? `<p>${text}</p>` : ''}${extra}</div></div>`;
   };
   SP.callout = (k, html, img) => `<div class="callout ${k}">${img ? `<img class="cico" src="${A}${img}" alt="">` : ''}<div>${html}</div></div>`;
-  SP.keyNote = () => SP.callout('key', '<b>運営が秘密鍵やシードフレーズを求めることはありません。</b>画面・メール・DMで聞かれても、絶対に入力・送信しないでください。', 'pop-net-key.webp');
+  SP.keyNote = () => SP.callout('key', '<b>運営が「控えの言葉」や「合言葉」をお聞きすることはありません。</b>画面・メール・DMで聞かれても、絶対に入力・送信しないでください。', 'pop-net-key.webp');
   SP.reizo = (img, text, cls = '') => `<div class="reizo ${cls}"><img src="${A}${img}" alt="" width="88" height="88"><div class="bubble">${text}</div></div>`;
   SP.btn = (label, go, cls = '', extra = '') => `<button type="button" class="btn ${cls}" ${go ? `data-go="${go}"` : ''} ${extra}>${label}</button>`;
   SP.link = (label, go) => `<button type="button" class="linkbtn" data-go="${go}">${label}</button>`;
