@@ -86,10 +86,18 @@
     G.paint(body); all('.spp-dot').forEach(function (i) { i.style.background = i.dataset.c; });
     show(B.page); $('.spp-page:not([hidden])').scrollTop = y;
   }
+  /* スマホの横画面: 1 ページをまるごと見せる（2026-12-31 創業者「スクロールでしたみるより全体に表示して」）。入りきらない分だけ、中身を少し縮める */
+  var wide = matchMedia('(pointer: coarse) and (max-height: 520px) and (orientation: landscape)');
+  function fit() {
+    var p = $('.spp-page:not([hidden])'); if (!p) return; var s = p.querySelector('.spp-spread'); if (!s) return; s.style.zoom = ''; if (!wide.matches || !p.clientHeight) return;
+    for (var z = 1; z > .7 && p.scrollHeight > p.clientHeight; z -= .02) s.style.zoom = z.toFixed(2);
+    if (p.scrollHeight > p.clientHeight) s.style.zoom = .86;   // 記録がとても多いときは、小さくしすぎず、続きはスクロールで
+  }
+  addEventListener('resize', function () { setTimeout(fit, 60); }); document.addEventListener('load', function (e) { if (e.target.closest && e.target.closest('#spPassport')) fit(); }, true); if (document.fonts) document.fonts.ready.then(fit);
   function show(n) {
     B.page = n; all('.spp-page').forEach(function (e, i) { e.hidden = i !== n - 1; }); all('.spp-tab').forEach(function (e, i) { e.setAttribute('aria-selected', i === n - 1); }); all('.spp-dots i').forEach(function (e, i) { e.classList.toggle('on', i === n - 1); });
     var a = $('#sppPrev'), b = $('#sppNext'); a.hidden = n === 1; b.hidden = n === PAGES.length; a.textContent = n > 1 ? '← ' + PAGES[n - 2][0] : ''; b.textContent = n < PAGES.length ? PAGES[n][0] + ' →' : '';
-    history.replaceState(null, '', location.pathname + location.search + '#/35/p' + n); document.body.setAttribute('data-screen', '35/p' + n);
+    history.replaceState(null, '', location.pathname + location.search + '#/35/p' + n); document.body.setAttribute('data-screen', '35/p' + n); fit();
   }
   /* めくり: 既存の spPassportGoPage と同じ動き（前半 0.4 秒で紙が離れ、後半で次の紙が降りる） */
   function turn(n) {

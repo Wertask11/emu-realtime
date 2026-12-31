@@ -4,7 +4,7 @@
 (function (SP) {
   'use strict';
   var R = SP.real; if (!R || !window.SP_LIVE || window.parent !== window) return;
-  var L = R.lib, OLD = '/api/phase02/', PASS = '04/p2', B = SP.boot = { state: '', warm: null, bytes: 0 }, touched = false, waiting = '';
+  var L = R.lib, OLD = '/api/phase02/', PASS = '04/p2', B = SP.boot = { state: '', warm: null, bytes: 0, all: 0 }, touched = false, waiting = '';
   var screen = function () { return document.body.getAttribute('data-screen') || ''; };
   var passOf = function (w, v) { return w === 'new' ? v.pass : v.admission; };
 
@@ -28,6 +28,10 @@
     return passOf(R.who, R.me) === 'verified' ? 'ok' : 'none';   // 会員に公式パスの記録が無いときも、サーバーの答えは「まだ確認できない（unknown）」
   }
 
+  /* 受け取る大きさ（ほどいた後）。サーバーは縮めた大きさしか知らせないので、縮み方のおおよその割合から出す */
+  var SIZE = { 'framework.js': [69730, 4.95], wasm: [7512953, 5.17], data: [33688267, 3.37] };
+  B.pct = function () { return B.all ? Math.min(99, Math.floor(100 * B.bytes / B.all)) : 0; };
+
   /* ---- City の準備: 使うファイルを先に受け取る。置き場所と形は City の読み込み役（city-app/index.html の sp-city）と同じ。だめでも City が自分で読む ---- */
   function prepare() {
     if (B.warm || navigator.connection && navigator.connection.saveData || !window.caches) return;
@@ -39,6 +43,7 @@
       await Promise.all(['framework.js', 'wasm', 'data'].map(async function (n) {
         var url = location.origin + '/city-app/Build/web_city_embed.' + n + '.unityweb', old = await box.match(url), tag = old && old.headers.get('ETag');
         var r = await fetch(url, tag ? { headers: { 'If-None-Match': tag } } : {}); if (r.status !== 200 || !r.body || !r.headers.get('ETag')) return;
+        var zip = !!r.headers.get('Content-Encoding') || !r.headers.get('Content-Length'), len = +r.headers.get('Content-Length') || SIZE[n][0]; B.all += zip ? len * SIZE[n][1] : len;
         var h = new Headers(); ['ETag', 'Content-Type', 'Content-Length', 'Content-Encoding'].forEach(function (k) { var v = r.headers.get(k); if (v) h.set(k, v); });
         await box.put(url, new Response(r.body.pipeThrough(new TransformStream({ transform: function (b, c) { B.bytes += b.length; c.enqueue(b); } })), { headers: h }));
       }));
@@ -46,8 +51,13 @@
   }
 
   /* ---- 本が開き終わったあと ---- */
-  function hold(title, text) {
-    document.getElementById('app').innerHTML = '<div class="scr bt-hold" data-screen-root role="status"><img src="' + SP.A + 'reizo-happy.webp" alt="" width="120" height="120"><b>' + title + '</b><span>' + text + '</span><i><u></u></i></div>';
+  function hold(title, text, count) {
+    document.getElementById('app').innerHTML = '<div class="scr bt-hold" data-screen-root role="status"><img src="' + SP.A + 'reizo-happy.webp" alt="" width="120" height="120"><b>' + title + '</b><span>' + text + '</span>' + (count ? '<strong class="bt-num">0<small>%</small></strong>' : '') + '<i' + (count ? ' class="is-num"' : '') + '><u></u></i></div>';
+  }
+  /* 0〜60% は受け取り。残りの 60〜100% は City の画面（js/city-shell.js）が続きから数える */
+  function tell() {
+    var n = document.querySelector('.bt-num'), v = Math.round(B.pct() * .6); if (!n) return; try { sessionStorage.setItem('sp_city_pct', String(v)); } catch (e) { }
+    n.firstChild.textContent = v; document.querySelector('.bt-hold u').style.width = v + '%';
   }
   function sleep(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
   B.next = async function () {
@@ -57,8 +67,8 @@
     if (state() !== 'ok') return SP.walkReplace(PASS);
     if (B.warm) {   // 受け取り中なら、終わるまで待つ（ここで移ると、City で初めから受け取り直しになる）。8 秒進まなければ、待たずに移る
       var end = false, seen = -1, at = Date.now(); B.warm.then(function () { end = true; }); await sleep(60);
-      if (!end) hold('SchoolParkCity を準備しています', 'はじめての1回だけ、少し時間がかかります');
-      while (!end && here() && Date.now() - at < 8000) { if (B.bytes !== seen) { seen = B.bytes; at = Date.now(); } await sleep(150); }
+      if (!end) hold('SchoolParkCity を準備しています', 'はじめての1回だけ、少し時間がかかります', true);
+      while (!end && here() && Date.now() - at < 8000) { if (B.bytes !== seen) { seen = B.bytes; at = Date.now(); } tell(); await sleep(150); }
     }
     if (here()) SP.walkReplace('12');
   };
