@@ -153,37 +153,68 @@ html.in-city:has(body.sp-passport-open),html.in-city body.sp-passport-open,html.
 
 /* スマホの横画面のパスポート（2026-12-31）: 見出しとページの札を左にまとめ、右を上から下までページに使う。入りきらない分は book.js の fit() が縮める */
 @media (pointer:coarse) and (max-height:520px) and (orientation:landscape){
-#spPassport.spp-ehon .spp-card:not(.spp-lite){position:fixed;inset:6px;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0}
-#spPassport.spp-ehon .spp-card:not(.spp-lite) .spp-peek{display:none}
-#spPassport.spp-ehon .spp-card:not(.spp-lite) .spp-head{position:absolute;left:0;top:0;bottom:0;width:128px;margin:0;padding:8px;align-items:flex-start;border:0;border-right:2px solid var(--pp-ink);border-radius:12px 0 0 12px;overflow:hidden}
-#spPassport.spp-ehon .spp-card:not(.spp-lite) :is(.spp-crest,.spp-kicker){display:none}
-#spPassport.spp-ehon .spp-card:not(.spp-lite) .spp-title{margin:0;font-size:.84rem;line-height:1.35;white-space:normal}
-#spPassport.spp-ehon .spp-card:not(.spp-lite) .spp-close{position:fixed;right:14px;top:14px;z-index:5;width:44px;height:44px}
-#spPassport.spp-ehon .spp-card:not(.spp-lite) #sppBody{position:absolute;inset:0 0 0 128px}
-#spPassport.spp-ehon .spp-tabs{position:absolute;left:-128px;top:52px;bottom:8px;width:128px;flex-direction:column;gap:5px;padding:0 0 0 8px;border:0;box-sizing:border-box}
-#spPassport.spp-ehon .spp-tab{flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;padding:2px 6px;border:2px solid var(--pp-ink);border-right:0;border-radius:10px 0 0 10px;text-align:left;font-size:.7rem!important;line-height:1.25}
-#spPassport.spp-ehon .spp-tab span{display:block;white-space:normal}#spPassport.spp-ehon .spp-tab b{flex:none;width:20px;height:20px;font-size:.72rem;line-height:1}
-#spPassport.spp-ehon .spp-nav{display:none}#spPassport.spp-ehon .bk-msg{padding-right:64px}
-#spPassport.spp-ehon .spp-page{padding:12px 14px 6px 16px}#spPassport.spp-ehon .spp-pages::after{display:none}
-#spPassport.spp-ehon .spp-page-label{display:none}#spPassport.spp-ehon .spp-page>.spp-page-title{display:block;margin:0 60px 8px 0;font-size:1.1rem;line-height:1.3}
-#spPassport.spp-ehon .spp-spread{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#spPassport.spp-ehon .spp-leaf{padding:0 14px 0 0;border:0}#spPassport.spp-ehon .spp-leaf-b{padding:0 0 0 14px;border-left:2px dashed var(--pp-line)}
-#spPassport.spp-ehon .spp-leaf-head{display:none}#spPassport.spp-ehon .spp-leaf .spp-page-title{font-size:.95rem!important;margin:0 0 4px!important}
-#spPassport.spp-ehon .spp-page .spp-row{padding:5px 2px}#spPassport.spp-ehon .spp-page .spp-note{margin-top:6px;font-size:.76rem;line-height:1.55}
-#spPassport.spp-ehon .spp-title{word-break:keep-all}#spPassport.spp-ehon .spp-num{padding:10px 12px}#spPassport.spp-ehon .spp-num-main{padding-right:0}#spPassport.spp-ehon .spp-num-val{font-size:.86rem;letter-spacing:0;white-space:nowrap}
-#spPassport.spp-ehon .spp-page .spp-legend{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin-top:8px}#spPassport.spp-ehon .spp-page .spp-legend li{display:grid;grid-template-columns:14px 1fr;gap:1px 6px;align-content:center;min-height:0;padding:4px 0;font-size:.74rem;line-height:1.35}#spPassport.spp-ehon .spp-legend li>:first-child{grid-row:1/3;align-self:center;margin:0}#spPassport.spp-ehon .spp-legend b{min-width:0;font-size:.82rem;line-height:1.3}#spPassport.spp-ehon .spp-legend li{word-break:normal}
-#spPassport.spp-ehon .spp-page .spp-star:not(.spp-value){padding:8px 14px;margin:4px 0 0;min-height:0;height:auto}#spPassport.spp-ehon .spp-star small{font-size:.76rem;line-height:1.4}#spPassport.spp-ehon .bk-effort{margin-top:0;min-height:44px}
+html:not(.bk-card) #spPassport.spp-ehon .spp-card:not(.spp-lite){position:fixed;inset:6px;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0}
+html:not(.bk-card) #spPassport.spp-ehon .spp-card:not(.spp-lite) .spp-peek{display:none}
+html:not(.bk-card) #spPassport.spp-ehon .spp-card:not(.spp-lite) .spp-head{position:absolute;left:0;top:0;bottom:0;width:128px;margin:0;padding:8px;align-items:flex-start;border:0;border-right:2px solid var(--pp-ink);border-radius:12px 0 0 12px;overflow:hidden}
+html:not(.bk-card) #spPassport.spp-ehon .spp-card:not(.spp-lite) :is(.spp-crest,.spp-kicker){display:none}
+html:not(.bk-card) #spPassport.spp-ehon .spp-card:not(.spp-lite) .spp-title{margin:0;font-size:.84rem;line-height:1.35;white-space:normal}
+html:not(.bk-card) #spPassport.spp-ehon .spp-card:not(.spp-lite) .spp-close{position:fixed;right:14px;top:14px;z-index:5;width:44px;height:44px}
+html:not(.bk-card) #spPassport.spp-ehon .spp-card:not(.spp-lite) #sppBody{position:absolute;inset:0 0 0 128px}
+html:not(.bk-card) #spPassport.spp-ehon .spp-tabs{position:absolute;left:-128px;top:52px;bottom:8px;width:128px;flex-direction:column;gap:5px;padding:0 0 0 8px;border:0;box-sizing:border-box}
+html:not(.bk-card) #spPassport.spp-ehon .spp-tab{flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;padding:2px 6px;border:2px solid var(--pp-ink);border-right:0;border-radius:10px 0 0 10px;text-align:left;font-size:.7rem!important;line-height:1.25}
+html:not(.bk-card) #spPassport.spp-ehon .spp-tab span{display:block;white-space:normal}html:not(.bk-card) #spPassport.spp-ehon .spp-tab b{flex:none;width:20px;height:20px;font-size:.72rem;line-height:1}
+html:not(.bk-card) #spPassport.spp-ehon .spp-nav{display:none}html:not(.bk-card) #spPassport.spp-ehon .bk-msg{padding-right:64px}
+html:not(.bk-card) #spPassport.spp-ehon .spp-page{padding:12px 14px 6px 16px}html:not(.bk-card) #spPassport.spp-ehon .spp-pages::after{display:none}
+html:not(.bk-card) #spPassport.spp-ehon .spp-page-label{display:none}html:not(.bk-card) #spPassport.spp-ehon .spp-page>.spp-page-title{display:block;margin:0 60px 8px 0;font-size:1.1rem;line-height:1.3}
+html:not(.bk-card) #spPassport.spp-ehon .spp-spread{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}html:not(.bk-card) #spPassport.spp-ehon .spp-leaf{padding:0 14px 0 0;border:0}html:not(.bk-card) #spPassport.spp-ehon .spp-leaf-b{padding:0 0 0 14px;border-left:2px dashed var(--pp-line)}
+html:not(.bk-card) #spPassport.spp-ehon .spp-leaf-head{display:none}html:not(.bk-card) #spPassport.spp-ehon .spp-leaf .spp-page-title{font-size:.95rem!important;margin:0 0 4px!important}
+html:not(.bk-card) #spPassport.spp-ehon .spp-page .spp-row{padding:5px 2px}html:not(.bk-card) #spPassport.spp-ehon .spp-page .spp-note{margin-top:6px;font-size:.76rem;line-height:1.55}
+html:not(.bk-card) #spPassport.spp-ehon .spp-title{word-break:keep-all}html:not(.bk-card) #spPassport.spp-ehon .spp-num{padding:10px 12px}html:not(.bk-card) #spPassport.spp-ehon .spp-num-main{padding-right:0}html:not(.bk-card) #spPassport.spp-ehon .spp-num-val{font-size:.86rem;letter-spacing:0;white-space:nowrap}
+html:not(.bk-card) #spPassport.spp-ehon .spp-page .spp-legend{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin-top:8px}html:not(.bk-card) #spPassport.spp-ehon .spp-page .spp-legend li{display:grid;grid-template-columns:14px 1fr;gap:1px 6px;align-content:center;min-height:0;padding:4px 0;font-size:.74rem;line-height:1.35}html:not(.bk-card) #spPassport.spp-ehon .spp-legend li>:first-child{grid-row:1/3;align-self:center;margin:0}html:not(.bk-card) #spPassport.spp-ehon .spp-legend b{min-width:0;font-size:.82rem;line-height:1.3}html:not(.bk-card) #spPassport.spp-ehon .spp-legend li{word-break:normal}
+html:not(.bk-card) #spPassport.spp-ehon .spp-page .spp-star:not(.spp-value){padding:8px 14px;margin:4px 0 0;min-height:0;height:auto}html:not(.bk-card) #spPassport.spp-ehon .spp-star small{font-size:.76rem;line-height:1.4}html:not(.bk-card) #spPassport.spp-ehon .bk-effort{margin-top:0;min-height:44px}
 .bk-doors{gap:8px;margin:8px 0 2px}.bk-doors button{grid-template-columns:30px minmax(0,1fr);column-gap:8px;padding:8px 10px;min-height:52px}.bk-doors img{width:30px;height:30px}.bk-doors b{font-size:.88rem;white-space:nowrap}.bk-doors small{font-size:.7rem;line-height:1.3}
 }
 
 .bk-number{margin-top:12px;font-size:.82rem;color:var(--pp-muted)}.bk-number summary{min-height:32px;cursor:pointer;text-decoration:underline;text-underline-offset:4px}.bk-number p{margin:4px 0}.bk-number code{display:block;margin-bottom:6px;font-size:.8rem;word-break:break-all;color:var(--pp-ink)}
-/* メイン画面の本の中（card）: 紙と表紙はメイン画面が描くので、ここは中身だけ。スマホの横画面は、上の大きな形のまま */
-@media not all and (pointer:coarse) and (max-height:520px) and (orientation:landscape){
+/* メイン画面の本の中（card）: 紙と表紙はメイン画面が描くので、ここは中身だけ */
 html.bk-card #spPassport.spp-ehon{padding:0}html.bk-card #spPassport.spp-ehon .spp-card{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none;overflow:hidden;display:flex;flex-direction:column}
 html.bk-card #spPassport.spp-ehon :is(.spp-head,.spp-tabs,.spp-page-label,.spp-leaf-head){display:none}html.bk-card #spPassport.spp-ehon #sppBody{position:static;height:100%}
 html.bk-card #spPassport.spp-ehon .spp-page{padding:26px 30px 4px}html.bk-card #spPassport.spp-ehon .spp-page>.spp-page-title{margin:0 0 12px}html.bk-card #spPassport.spp-ehon .spp-pages::after{display:none}
-html.bk-card #spPassport.spp-ehon .spp-leaf{padding:0 28px 6px 0}html.bk-card #spPassport.spp-ehon .spp-leaf-b{padding:0 0 6px 28px;border-left:0}
-html.bk-card #spPassport.spp-ehon .spp-page:is(.spp-out,.spp-out-back,.spp-in,.spp-in-back) .spp-leaf{background:#fdf8ea}
-html.bk-card #spPassport.spp-ehon .spp-nav{margin:0;padding:8px 26px 14px;border:0;background:none;gap:10px}
-html.bk-card #spPassport.spp-ehon .spp-nav-btn{min-height:40px;padding:6px 16px;font-size:.84rem}
-}
+html.bk-card #spPassport.spp-ehon .spp-spread{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}html.bk-card #spPassport.spp-ehon .spp-seam{display:none}
+html.bk-card #spPassport.spp-ehon .spp-leaf{padding:0 28px 6px 0;border:0}html.bk-card #spPassport.spp-ehon .spp-leaf-b{padding:0 0 6px 28px;border:0}
+html.bk-card #spPassport.spp-ehon .spp-nav{margin:0;padding:8px 26px 14px;border:0;background:none;gap:10px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}html.bk-card #spPassport.spp-ehon #sppPrev{grid-column:1;justify-self:start}html.bk-card #spPassport.spp-ehon .spp-dots{grid-column:2}html.bk-card #spPassport.spp-ehon #sppNext{grid-column:3;justify-self:end}html.bk-card #spPassport.spp-ehon .spp-nav>*{grid-row:1}
+html.bk-card #spPassport.spp-ehon .spp-nav-btn{min-height:40px;padding:6px 16px;font-size:.84rem;width:auto;flex:none}
 html.bk-card #spPassport.spp-ehon .spp-dots{display:flex;gap:7px}html.bk-card #spPassport.spp-ehon .spp-dots button{width:32px;height:32px;padding:0;border:1.5px solid var(--pp-ink);border-radius:50%;background:#fffdf7;color:var(--pp-ink);font-size:.8rem;cursor:pointer}html.bk-card #spPassport.spp-ehon .spp-dots button.on{background:var(--pp-shu);border-color:var(--pp-shu);color:#fff}
+html.bk-card #spPassport.spp-ehon .spp-dots{order:0;margin:0}
+/* スマホ: 本は大きくせず、その場のまま読める形に組み直す（2027-01-01 創業者「今なんか全画面になる」）。説明の文は出さず、記録と数だけを見せる */
+@media (max-width:640px){
+html.bk-card #spPassport.spp-ehon{font-size:11.5px}
+html.bk-card #spPassport.spp-ehon .spp-page{padding:8px 12px 0}html.bk-card #spPassport.spp-ehon .spp-page>.spp-page-title{margin:0 0 4px;font-size:13px;line-height:1.3}
+html.bk-card #spPassport.spp-ehon .spp-leaf{padding:0 12px 0 0}html.bk-card #spPassport.spp-ehon .spp-leaf-b{padding:0 0 0 12px}
+html.bk-card #spPassport.spp-ehon :is(.bk-where,.bk-doors,.bk-number,.spp-stamp,#sppPage2 .spp-leaf-a>.spp-note){display:none}html.bk-card #spPassport.spp-ehon .spp-page .spp-note{margin:4px 0 0;font-size:10.5px;line-height:1.5}
+html.bk-card #spPassport.spp-ehon .spp-leaf .spp-page-title{font-size:12px!important;margin:0 0 3px!important;line-height:1.35}
+html.bk-card #spPassport.spp-ehon .spp-page .spp-row{padding:3px 0;min-height:0;font-size:11.5px;line-height:1.4;gap:6px}html.bk-card #spPassport.spp-ehon .spp-row :is(dt,dd,small,button,span){font-size:11.5px!important;line-height:1.4;min-height:0}
+html.bk-card #spPassport.spp-ehon .spp-num{padding:6px 7px;gap:8px;margin:0 0 4px;min-height:0}html.bk-card #spPassport.spp-ehon .spp-num-main{padding:0;min-width:0}html.bk-card #spPassport.spp-ehon .spp-photo{width:38px;height:38px;min-width:0;min-height:0}html.bk-card #spPassport.spp-ehon .spp-num-label{font-size:9.5px;letter-spacing:.06em}html.bk-card #spPassport.spp-ehon .spp-num-val{font-size:10.5px;letter-spacing:-.03em;white-space:nowrap;line-height:1.4}
+html.bk-card #spPassport.spp-ehon .spp-copy{min-height:24px;padding:2px 9px;font-size:11px;margin:2px 0 0}
+html.bk-card #spPassport.spp-ehon .spp-page :is(.spp-cta,.spp-star-claim){min-height:32px;padding:4px 10px;margin:4px 0 0;font-size:11.5px;line-height:1.3}
+html.bk-card #spPassport.spp-ehon .spp-page .spp-star:not(.spp-value),html.bk-card #spPassport.spp-ehon .spp-page .spp-value{padding:6px 10px;margin:5px 0 0;min-height:0;height:auto;font-size:11.5px}html.bk-card #spPassport.spp-ehon .spp-star small{font-size:10.5px;line-height:1.35}
+html.bk-card #spPassport.spp-ehon .spp-door-reizo{width:54px;height:54px;right:4px}html.bk-card #spPassport.spp-ehon .spp-star.spp-value small{max-width:calc(100% - 56px)}
+html.bk-card #spPassport.spp-ehon .spp-legend{display:grid;grid-template-columns:1fr;gap:0;margin:5px 0 0}html.bk-card #spPassport.spp-ehon .spp-legend li{display:flex;align-items:center;gap:6px;min-height:0;padding:1px 0;font-size:10.5px;line-height:1.35;border:0}html.bk-card #spPassport.spp-ehon .spp-legend b{min-width:44px;font-size:11px}html.bk-card #spPassport.spp-ehon .spp-legend .spp-dot{flex:none;width:9px;height:9px;margin:0}
+html.bk-card #spPassport.spp-ehon .spp-chain{margin:0;gap:3px}html.bk-card #spPassport.spp-ehon .spp-chain li{padding-top:3px;padding-bottom:3px;font-size:10.5px;line-height:1.35;min-height:0}html.bk-card #spPassport.spp-ehon .spp-chain b{font-size:11.5px}
+html.bk-card #spPassport.spp-ehon .bk-pay{padding:5px 9px;margin:0 0 3px;min-height:0;font-size:11.5px}html.bk-card #spPassport.spp-ehon .bk-pay b{font-size:14px}
+html.bk-card #spPassport.spp-ehon .spp-nav{padding:3px 10px 7px;gap:6px}html.bk-card #spPassport.spp-ehon .spp-nav-btn{min-height:30px;padding:2px 10px;font-size:11px}html.bk-card #spPassport.spp-ehon #sppNext{display:none}
+html.bk-card #spPassport.spp-ehon .spp-dots{gap:9px}html.bk-card #spPassport.spp-ehon .spp-dots button{position:relative;width:26px;height:26px;font-size:11.5px}html.bk-card #spPassport.spp-ehon .spp-dots button::after{content:"";position:absolute;inset:-7px -5px}
+html.bk-card #spPassport.spp-ehon .bk-msg{font-size:11.5px;padding:0 12px}
+}
+/* ---- めくり（1 枚の紙）。.sp-flip は、本の上にめくる間だけ重ねる写し ---- */
+.sp-flip{position:fixed;z-index:10300;overflow:hidden;perspective:2600px;perspective-origin:50% 50%;pointer-events:none;--paper:#fffaf0}.sp-flip *{animation:none!important;transition:none!important}
+html.bk-card .sp-flip{--paper:#fdf8ea}
+.sp-sheet{position:absolute;top:0;height:100%;transform-style:preserve-3d;will-change:transform}
+.sp-half{position:absolute;top:0;height:100%;overflow:hidden;background:var(--paper)}.sp-sheet .sp-half{backface-visibility:hidden;-webkit-backface-visibility:hidden}.sp-sheet .is-rear{transform:rotateY(180deg)}
+.sp-shot{position:absolute;transform:translateZ(0)}.sp-shot>#spPassport{position:absolute!important;inset:0}
+.sp-half::after{content:"";position:absolute;inset:0;pointer-events:none}
+html.bk-card .sp-half::after{background:linear-gradient(90deg,transparent 88%,rgba(90,58,20,.13) 99.2%,rgba(90,58,20,.3))}html.bk-card .sp-half.is-r::after{background:linear-gradient(270deg,transparent 88%,rgba(90,58,20,.13) 99.2%,rgba(90,58,20,.3))}
+.sp-half::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:#3a2a20;opacity:0}
+.sp-sheet .is-front::before{animation:spTurnA .76s cubic-bezier(.42,.04,.3,1) both!important}.sp-sheet .is-rear::before{animation:spTurnB .76s cubic-bezier(.42,.04,.3,1) both!important}
+@keyframes spTurnA{50%,to{opacity:.15}}@keyframes spTurnB{0%,50%{opacity:.15}to{opacity:0}}
+.sp-toc#city-hub{position:absolute;inset:0;z-index:auto;background:none;overflow:hidden}.sp-toc#city-hub .hub-book{position:absolute;inset:0;width:auto;height:auto;margin:0;border:0;border-radius:0;box-shadow:none}

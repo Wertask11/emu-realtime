@@ -1,0 +1,25 @@
+{
+ "id": "/entry/",
+ "name": "SchoolPark",
+ "short_name": "SchoolPark",
+ "lang": "ja",
+ "start_url": "/entry/",
+ "scope": "/",
+ "display": "fullscreen",
+ "theme_color": "#0b1a2e",
+ "background_color": "#0b1a2e",
+ "icons": [
+  {
+   "src": "/entry/emu/logo/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/entry/emu/logo/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ]
+}

@@ -351,8 +351,8 @@
     else if (s === '33/linking') go(function () { return R.who === 'new' ? linkWallet(window.ethereum && window.ethereum.isMetaMask ? 'metamask' : 'hashport').then(function () { R.note = 'アプリとつながりました。公式パスの保有は、次の確認で調べます。'; P.link = 'linked'; }) : Promise.resolve(); }, '33', '33');
     else if (s === '11/checking') go(check, function () { R.auto = R.pass === 'verified' && !query('again'); return R.auto && P.quick ? '12' : R.pass !== 'verified' && LIVE && !inCity ? '04/p2' : { verified: '11/holder', absent: '11/nonholder', revoked: '11/nonholder' }[R.pass] || '11/unknown'; }, function (e) { return e.status === 401 ? '08/expired' : '11/neterr'; });
     else if (s === '11/holder' && R.auto) { R.auto = false; soon(R.run); }
-    else if (s === '12/loading') { document.documentElement.style.background = '#0b1a2e'; document.body.style.visibility = 'hidden'; addEventListener('pageshow', function (e) { if (e.persisted) { document.body.style.visibility = ''; location.replace('/entry/'); } }); if (R.who === 'new') api(NEW, 'city-ticket', {}).then(function (t) { return api('/api/phase02/city/', 'enter-new', { ticket: t.ticket }); }).then(function () { location.replace('/city'); }, function () { document.body.style.visibility = ''; SP.goto('11/neterr'); });   /* 隔離環境で発行した人は 1 回だけの券で City の入口へ（パスはそこで確かめ直す） */
-      else location.replace('/city'); }   // 入場の可否は /city がもう一度判断する
+    else if (s === '12/loading') { var onto = function () { if (!(window.SPCityTurn && window.SPCityTurn.mount && window.SPCityTurn.mount())) location.replace('/city'); }; document.documentElement.style.background = '#0b1a2e'; document.body.style.visibility = 'hidden'; addEventListener('pageshow', function (e) { if (e.persisted) { document.body.style.visibility = ''; location.replace('/entry/'); } }); if (R.who === 'new') api(NEW, 'city-ticket', {}).then(function (t) { return api('/api/phase02/city/', 'enter-new', { ticket: t.ticket }); }).then(onto, function () { document.body.style.visibility = ''; SP.goto('11/neterr'); });   /* 隔離環境で発行した人は 1 回だけの券で City の入口へ（パスはそこで確かめ直す） */
+      else onto(); }   // 入場の可否は /city がもう一度判断する
     return true;
   };
   /* 画面の行き先（本物の手順に合わせる） */
@@ -424,7 +424,7 @@
     if (c.id === '08' && c.st === 'loading') { var b = q('.auth-card .stack.center') || q('.auth-card'); b.insertAdjacentHTML('beforeend', '<div id="rlWc" class="stack-sm" hidden><p class="small">HashPort Wallet アプリの中の QR 読み取りを使うか、次の文字を「リンクを入力して接続」に貼ってください。</p><textarea readonly rows="3"></textarea><button type="button" class="btn sm" data-rl="copy">リンクをコピー</button></div>'); }
     if (s === '09/found' && R.me) {
       var st = holds() ? SP.chip('ok', '保有を確認済み') : SP.chip('unk', 'まだ見つかっていません'), ws = (R.me.walletAddresses || []).filter(function (a) { return (R.me.keyless || []).indexOf(String(a).toLowerCase()) < 0; }).map(function (a) { return '<span class="addr">' + esc(a.slice(0, 6) + '…' + a.slice(-4)) + '</span>'; }).join(' ');
-      q('.card.white').innerHTML = SP.rows([['SchoolPark ID', '<span class="mono">' + esc(R.id) + '</span>'], ['ログイン方法', (R.me.providers || []).map(function (x) { return SP.chip('plain', /ウォレット/.test(x) ? 'アプリ' : esc(x)); }).join(' ') || '記録なし'], ['お財布', ws || '記録なし'], ['公式パス', st]]);
+      q('.card.white').innerHTML = SP.rows([['SchoolPark ID', '<span class="mono">' + esc(R.id) + '</span>'], ['ログイン方法', (R.me.providers || []).map(function (x) { return SP.chip('plain', /ウォレット/.test(x) ? 'MetaMask など' : esc(x)); }).join(' ') || '記録なし'], ['お財布', ws || '記録なし'], ['公式パス', st]]);
     }
     if (s === '33/choose') {
       var pw = q('.pp-way.is-on:not([data-way])'); if (pw && R.who === 'new') { var got = R.me && R.me.pass === 'verified'; pw.querySelector('small').textContent = LIVE ? (got ? '保有を確かめました' : 'まだ確かめられていません。HEXA で買ったパスは、買ったときのアプリをつなぐと確かめられます') : got ? '確認用のテスト用の網で受け取りました（本物の公式パスではありません）' : '受け取りを確かめています。「SchoolParkCity へ進む」で確かめ直します'; pw.querySelector('.st').textContent = LIVE ? (got ? '確認済み' : '未確認') : got ? '確認用' : '確認中'; }
@@ -456,7 +456,7 @@
   var B = SP.book, sum = function (rows, test) { var r = rows.filter(test); if (!r.length) return '0'; if (r.some(function (x) { return x.amount == null; })) return null; return r.reduce(function (s, x) { return s + Number(x.amount); }, 0).toLocaleString('ja-JP', { maximumFractionDigits: 4 }); };
   B.say = say;
   /* City（/city）のパネルの中で開いたとき。閉じる合図だけを、外側の City の枠へ送る */
-  if (inCity && query('card') !== null) { B.card = true; document.documentElement.classList.add('bk-card'); }
+  if (inCity && query('card') !== null) { B.card = true; document.documentElement.classList.add('bk-card'); var hubCss = document.createElement('link'); hubCss.rel = 'stylesheet'; hubCss.href = '/hud/city-hub.css'; document.head.appendChild(hubCss); }   // もくじの写しをめくるための見た目
   if (inCity) { document.documentElement.classList.add('in-city'); B.then = { star: 'star', value: 'value', library: 'library' }[query('panel')] || ''; B.out = function () { window.parent.postMessage({ type: 'sp-panel-close' }, location.origin); }; }
   /* 住民クエスト: 記録と報酬の計算はサーバーだけ。記録はこの PC の試験用データベースに置き、本番の会員の記録には書かない。
      はじめての人は隔離環境のパスポートで、つづきからの人は今の SchoolPark ID で受けられる */
@@ -492,7 +492,7 @@
       var rec = await I.record(R.id), v = await Promise.all([api(NEW.replace('setup/', 'phase02/shop/'), 'products').catch(function () { return null; }), api(NEW.replace('setup/', 'phase02/shop/'), 'orders').catch(function () { return null; })]);
       if (rec && rec.kind === 'pw') B.src.needPw = true;
       if (m.wallet.addresses.length) balances(api(NEW, 'balances', {}), more);
-      return { id: R.id, name: esc(m.displayName || ''), plain: m.displayName || '', avatar: m.avatar || '', rec: false, joined: f(m.joinedAt), ways: ['SchoolParkパスポート', 'パスキー'].concat(outside().length ? ['アプリ（MetaMask など）'] : []), pass: m.pass, inner: { address: m.innerWallet, here: !!rec, backup: !!(rec && rec.backup) }, others: outside(), balances: m.wallet.addresses.length ? undefined : { EMUER: '0', JPYC: '0', pass: '0' },
+      return { id: R.id, name: esc(m.displayName || ''), plain: m.displayName || '', avatar: m.avatar || '', rec: false, joined: f(m.joinedAt), ways: ['SchoolParkパスポート', 'パスキー'].concat(outside().length ? ['MetaMask など'] : []), pass: m.pass, inner: { address: m.innerWallet, here: !!rec, backup: !!(rec && rec.backup) }, others: outside(), balances: m.wallet.addresses.length ? undefined : { EMUER: '0', JPYC: '0', pass: '0' },
         trial: m.trial, goods: v[0] ? v[0].products.filter(function (p) { return p.shopId === 'schoolpark-official' && p.prices.EMUER && p.methods.indexOf('emuer_ledger') >= 0 && !p.soldOut; }).map(function (p) { return { id: p.id, emoji: p.emoji, name: p.name, price: p.prices.EMUER }; }) : [], orders: v[1] && v[1].orders.map(function (o) { return { id: o.id, name: o.productName, status: o.status, method: o.method, amount: o.amount, stripeUrl: o.stripeUrl, mine: o.productId === 'pay-test-item' }; }), payGood: v[0] && v[0].products.filter(function (p) { return p.id === 'pay-test-item' && !p.soldOut; }).map(function (p) { return { id: p.id, emoji: p.emoji, name: p.name, prices: p.prices, methods: p.methods }; })[0] || null, where: LIVE ? 'SchoolPark に登録されているパスポートです。' : '確認用の環境に、本当に記録しています。本番の SchoolPark には登録されません。' };
     },
     make: async function (pw) { var rec = await I.record(R.id), s = await sure(); await innerWallet(rec && rec.kind === 'pw' ? need(pw) : s || need(pw), R.cred); },

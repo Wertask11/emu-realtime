@@ -51,6 +51,10 @@
     })().catch(function () { });
   }
 
+  /* スマホ: 前に入ったことのある人がロゴを押したら、そのまま全画面にする。ログインの画面へ進むことになったら、全画面はやめる（文字の入力や LINE へ移るため） */
+  var T = window.SPCityTurn;
+  document.addEventListener('click', function (e) { if (T && T.full1 && screen().indexOf('01/') === 0 && screen() !== '01/book' && e.target.closest && e.target.closest('#logoScreen') && (inside() || known() && state() !== 'out')) T.full1(); }, true);
+
   /* ---- 本が開き終わったあと ---- */
   var WAKE = ['SchoolPark を起こしています', '少しだけお待ちください。はじめは 1 分ほどかかることがあります'];
   function hold(title, text) {
@@ -66,7 +70,7 @@
     var here = function () { return screen() === '01/book'; };
     if (state() === 'wait') { if (B.slow) hold.apply(null, WAKE); else hold('ログインを確かめています', '少しだけお待ちください'); var from = Date.now(), long = known() ? PATIENCE + 5000 : 5000; while (state() === 'wait' && Date.now() - from < long) await sleep(200); }   // 前に入ったことのある端末は起きるまで待つ。はじめての人には、先に購入画面を見せる
     if (!here()) return;
-    if (!inside()) return SP.walkReplace(PASS);
+    if (!inside()) { if (T && T.back) T.back(); return SP.walkReplace(PASS); }
     if (here()) SP.walkReplace('12');
   };
 
