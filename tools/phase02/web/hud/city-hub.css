@@ -5,7 +5,11 @@
 #city-hub canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}#city-hub canvas:active{cursor:grabbing}
 #city-hub canvas.is-flat{background:radial-gradient(circle at 34% 46%,#2f7fc4 0,#123f73 26%,#03091a 27%)}
 #city-hub .hub-ball{position:absolute;top:50%;left:calc(var(--gap) + var(--ball)/2);width:var(--ball);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
-#city-hub h1{position:absolute;top:var(--top);right:var(--gap);width:var(--side);margin:0;font:500 var(--size)/1 "Noto Serif",Georgia,"Times New Roman",serif;letter-spacing:-.01em;text-align:center;color:#fff;text-shadow:0 0 28px rgba(120,185,255,.55)}
+/* 題字と、その横の冷蔵庫くん。題字は本の幅の真ん中。冷蔵庫くんは本の上のふちに立つ */
+.hub-head{position:absolute;z-index:2;top:var(--top);right:var(--gap);width:var(--side);display:flex;justify-content:center;pointer-events:none}
+#city-hub .hub-reizo{position:absolute;left:calc(50% + var(--size)*2.65);top:calc(var(--size)*-.45);width:calc(var(--size)*1.75);height:calc(var(--size)*1.75);padding:0;border:0;background:none;pointer-events:auto}.hub-reizo img{width:100%;height:100%;display:block;object-fit:contain;filter:drop-shadow(0 3px 8px rgba(0,0,0,.45))}.hub-reizo::after{content:"";position:absolute;inset:-6px}
+@media(hover:hover){.hub-reizo:hover img{transform:translateY(-3px)}}.hub-reizo img{transition:transform .18s ease-out}
+#city-hub h1{margin:0;font:500 var(--size)/1 "Noto Serif",Georgia,"Times New Roman",serif;letter-spacing:-.01em;text-align:center;color:#fff;text-shadow:0 0 28px rgba(120,185,255,.55)}
 #city-hub button,#city-hub a{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #city-hub :focus-visible,.oc-win :focus-visible{outline:3px solid #ffd27a;outline-offset:3px}
 
@@ -25,20 +29,22 @@
 .hub-pin:active span{filter:brightness(.92)}
 .hub-tip{position:absolute;top:clamp(10px,3vh,28px);left:var(--gap);z-index:2;max-width:calc(100% - var(--side) - var(--gap)*3);margin:0;padding:8px 14px;border-radius:9px;background:#fff6e0;color:#2a1c05;font-size:13px;font-weight:700;line-height:1.5}.hub-tip:empty{display:none}
 
+#city-hub .hub-note{position:absolute;z-index:2;top:clamp(8px,2.4vh,22px);left:var(--gap);width:44px;height:44px;padding:0;border:1.5px solid rgba(170,205,255,.6);border-radius:50%;background:rgba(16,36,74,.86);color:#fff;font:700 21px/1 system-ui,sans-serif}.hub-note[aria-pressed=false]{color:#8fa2c4}.hub-note[aria-pressed=false]::after{content:"";position:absolute;left:8px;right:8px;top:50%;height:2px;margin-top:-1px;background:#dfe8f8;transform:rotate(-42deg)}
+.hub-tip{margin-left:56px}
+/* 場所の吹き出し。地球儀がその場所を正面に回すので、しっぽはいつも真ん中を指す */
+.hub-say{position:absolute;z-index:3;left:50%;bottom:calc(50% + 30px);width:min(330px,92%);min-width:236px;transform:translateX(-50%);padding:14px 16px 13px;border-radius:14px;background:#fff6e0;color:#2a1c05;box-shadow:0 12px 34px rgba(0,0,0,.45);pointer-events:auto;text-align:left;animation:hubSay .2s ease-out}.hub-say::after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-11px;border:11px solid transparent;border-top-color:#fff6e0;border-bottom:0}
+@keyframes hubSay{from{opacity:0;transform:translate(-50%,8px)}}
+.hub-say>b{display:block;font-size:17px;line-height:1.35}.hub-say p{margin:5px 0 11px;font-size:14px;line-height:1.65;color:#4a3820}.hub-say>span{display:flex;gap:8px;align-items:center}
+#city-hub .hub-say button{flex:1;min-height:44px;border:0;border-radius:10px;background:#c4532a;color:#fff;font-size:16px;font-weight:700}#city-hub .hub-say .is-x{flex:none;width:44px;background:#eedfbe;color:#2a1c05;font-size:20px;line-height:1}.hub-say em{flex:1;font-style:normal;font-weight:700;color:#7a4d00}
+@media(hover:hover){#city-hub .hub-say button:hover{background:#a8441f}#city-hub .hub-say .is-x:hover{background:#e2cf9f}}
+.hub-ball:has(.hub-say){z-index:2}
+
 /* 開いた SchoolParkパスポート。縦横の比と、中の大きさの割合を固定して、どの画面でも同じ形にする（2026-12-31 創業者「ズレたりしないように」） */
 .hub-book{position:absolute;right:var(--gap);top:50%;width:var(--side);height:calc(var(--side)/1.5);margin-top:calc(var(--side)/-3);box-sizing:border-box;border:clamp(5px,.55vw,10px) solid #2b3566;border-radius:14px;background:linear-gradient(90deg,transparent 44%,rgba(90,58,20,.13) 49.6%,rgba(90,58,20,.3) 50%,rgba(90,58,20,.13) 50.4%,transparent 56%),#fdf8ea;box-shadow:0 18px 44px rgba(0,0,0,.45);color:#3a2a20;overflow:hidden;font-family:"Kiwi Maru","Hiragino Maru Gothic ProN",sans-serif}
-.hub-card{position:absolute;inset:0;container-type:inline-size;display:grid;grid-template-columns:1fr 1fr;perspective:1600px}
-.hub-book iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}.hub-book.is-ready iframe{visibility:visible}.hub-book.is-open .hub-card,.hub-book:not(.is-open) .hub-wait,.hub-book.is-ready .hub-wait{visibility:hidden}
-.hub-wait{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:15px}
-/* めくり: 本の中のページと同じ動き（records の spp-out → spp-in）。前半で右の紙が離れ、後半は本の中の紙が降りる */
-.hub-card.is-out .hub-r{animation:hubAway .4s cubic-bezier(.44,.02,.78,.3) both;transform-origin:left center;background:#fdf8ea}.hub-card.is-out .hub-l{animation:hubFade .4s ease-in both}
-.hub-card.is-in .hub-r{animation:hubLand .4s cubic-bezier(.22,.68,.3,1) both;transform-origin:left center;background:#fdf8ea}.hub-card.is-in .hub-l{animation:hubShow .4s ease-out both}
-@keyframes hubAway{18%{transform:rotateY(-11deg);opacity:1}to{transform:rotateY(-94deg);opacity:.45}}@keyframes hubLand{0%{transform:rotateY(-94deg);opacity:.45}70%{transform:rotateY(5deg);opacity:1}}@keyframes hubFade{to{opacity:.55}}@keyframes hubShow{0%{opacity:.4}}
-@media(prefers-reduced-motion:reduce){.hub-card *{animation:none!important}}
-/* 本が小さい画面（スマホなど）では、めくると、その場で読める大きさに広がる */
-.hub-book.is-wide{z-index:5;width:min(900px,calc(100% - var(--gap)*2));height:min(600px,calc(100% - var(--gap)*2));margin-top:max(-300px,calc(var(--gap) - 50vh));margin-top:max(-300px,calc(var(--gap) - 50dvh))}
+.hub-card{touch-action:none;position:absolute;inset:0;container-type:inline-size;display:grid;grid-template-columns:1fr 1fr}
+.hub-book iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;transform-origin:0 0;visibility:hidden}.hub-book.is-open iframe{visibility:visible}.hub-book.is-open .hub-card{visibility:hidden}
 .hub-book.is-full{z-index:20;inset:0;width:100%;height:100%;margin:0;border:0;border-radius:0}
-@media(pointer:coarse) and (max-height:520px) and (orientation:landscape){.hub-book.is-wide{inset:0;width:100%;height:100%;margin:0;border:0;border-radius:0;background:rgba(3,9,26,.6)}}
+.hub-card .is-busy{background:#fbe7d2!important;border-color:#c4532a!important}
 #city-hub .hub-card button{font-family:inherit;color:inherit;border:0;background:none;text-align:left}
 .hub-card .hub-l,.hub-r{min-width:0;height:100%;padding:4cqw;display:flex;flex-direction:column;justify-content:space-between;font-size:clamp(10.5px,2.45cqw,20px);line-height:1.35}
 .hub-r{padding:3.4cqw 3.6cqw 3.4cqw 4.4cqw;gap:1.4cqw}
@@ -55,8 +61,8 @@
 @media(hover:hover){#city-hub .hub-card button:hover{background:#fbe7d2;border-color:#c4532a}.hub-r a:hover{background:#a8441f}}
 #city-hub .hub-card :focus-visible{outline-color:#c4532a;outline-offset:-3px}
 
-.hub-btns{position:absolute;left:var(--gap);bottom:clamp(10px,3vh,28px);display:flex;gap:clamp(8px,1.2vw,18px)}
-.hub-btns button{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:56px;padding:0;border:0;background:none;color:#fff;font-size:12px;font-weight:700;text-shadow:0 1px 4px #03091a}
+.hub-btns{z-index:1;position:absolute;left:var(--gap);bottom:clamp(10px,3vh,28px);display:flex;gap:clamp(8px,1.2vw,18px)}
+.hub-btns button{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:56px;padding:0;border:0;background:none;color:#fff;white-space:nowrap;font-size:12px;font-weight:700;text-shadow:0 1px 4px #03091a}
 .hub-btns i{position:relative;display:grid;place-items:center;width:clamp(48px,4.6vw,62px);aspect-ratio:1;border-radius:50%;background:rgba(16,36,74,.86);border:1.5px solid rgba(170,205,255,.6)}
 .hub-btns svg{width:50%;fill:none;stroke:#fff;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .hub-btns em{position:absolute;top:-5px;right:-6px;min-width:21px;height:21px;padding:0 5px;border-radius:11px;background:#d63a25;color:#fff;font:700 11.5px/21px system-ui,sans-serif;text-align:center}.hub-btns em[hidden]{display:none}
@@ -64,8 +70,21 @@
 
 .hub-back{position:absolute;left:12px;bottom:12px;min-height:44px;padding:0 18px;border:0;border-radius:9px;background:#7a3b1a;color:#fff;font-weight:700}.hub-back[hidden]{display:none}
 .hub-on #citySetSheet .set-city{display:none}
+/* メイン画面では、街の中でしか使えないものを出さない */
+.hub-on :is(#spReizoModes [data-mode=guide],#spReizoModes [data-mode=tour],#emu-contact-panel .w-tab-bar,.sp-reizo-msgs .sp-reizo-quick-wrap:not(#spReizoOpening)){display:none!important}
+/* スマホの横画面: 本を読める大きさまで広げ、地球儀は、残りの左側の真ん中に置く */
+@media(pointer:coarse) and (max-height:520px) and (orientation:landscape){
+#city-hub{--gap:12px;--top:8px;--size:clamp(19px,6.6dvh,28px);--side:min(61vw,calc((100dvh - var(--title)*2 - 14px)*1.72));--ball:min(86dvh,calc(100vw - var(--side) - var(--gap)*2.4))}
+#city-hub .hub-ball{left:calc((100vw - var(--side) - var(--gap))/2)}
+.hub-book{height:calc(var(--side)/1.72);margin-top:calc(var(--side)/-3.44)}
+.hub-btns{left:0;width:calc(100vw - var(--side) - var(--gap));justify-content:center;gap:2px;bottom:7px}.hub-btns button{min-width:54px;gap:2px;font-size:10px}.hub-btns i{width:40px}.hub-btns em{min-width:18px;height:18px;padding:0 4px;font-size:10.5px;line-height:18px}
+.hub-say{bottom:calc(50% + 22px);width:262px;padding:10px 12px}.hub-say>b{font-size:15px}.hub-say p{margin:3px 0 8px;font-size:12.5px;line-height:1.5}#city-hub .hub-say button{min-height:38px;font-size:14px}#city-hub .hub-say .is-x{width:38px}
+#city-hub .hub-note{top:8px;width:40px;height:40px;font-size:18px}#city-hub.is-saying .hub-note{visibility:hidden}
+/* 名札は小さく、地球儀の中に収める */
+.hub-pin:not(.is-go) small{display:none}.hub-pin span,.hub-pin.is-left span{left:12px;right:auto;padding:4px 8px}.hub-pin b{font-size:12px}.hub-pin.is-go span{left:16px}.hub-pin.is-big span{left:19px;padding:5px 10px}.hub-pin.is-big b{font-size:15px}.hub-pin small{font-size:10px}
+}
 @media(max-height:430px){.hub-pin.is-big b{font-size:16px}.hub-pin.is-big span{padding:6px 12px}.hub-pin small{font-size:10.5px}}
-@media(max-width:699px) and (orientation:portrait){#city-hub{--ball:min(84vw,40vh);--side:min(calc(100vw - var(--gap)*2),54vh)}#city-hub .hub-ball{left:50%;top:32%}#city-hub h1{top:14px;left:0;right:0;width:auto}.hub-tip{top:60px;max-width:calc(100% - var(--gap)*2)}.hub-book:not(.is-full){top:auto;bottom:112px;right:calc(50% - var(--side)/2);margin:0}.hub-book.is-wide:not(.is-full){right:var(--gap)}}
+@media(max-width:699px) and (orientation:portrait){#city-hub{--ball:min(84vw,40vh);--side:min(calc(100vw - var(--gap)*2),54vh)}#city-hub .hub-ball{left:50%;top:32%}#city-hub .hub-head{top:14px;left:0;right:0;width:auto}.hub-tip{top:60px;max-width:calc(100% - var(--gap)*2)}.hub-book:not(.is-full){top:auto;bottom:112px;right:calc(50% - var(--side)/2);margin:0}}
 
 /* ---- 窓（オープンチャット・実績） ---- */
 .oc-win{position:fixed;inset:0;z-index:10210;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(6,10,24,.55);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;user-select:text;-webkit-user-select:text;touch-action:auto}.oc-win[hidden]{display:none}

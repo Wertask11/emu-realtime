@@ -12,7 +12,8 @@ async function open() {
   localStorage.setItem('emu_auth', JSON.stringify({ type: 'chesFree', provider: d.provider, chesUid: d.uid }));
   if (d.go) return location.replace(d.go);   // 契約の管理・Emu Inquiry OS（あちらの「パスポートで入る」が、このログインを使う）
   document.cookie = window === parent ? 'sp_emu=1; Path=/; Max-Age=43200; SameSite=Lax; Secure' : 'sp_emu_f=1; Path=/; SameSite=Lax; Secure';   // / を開いても入口へ進めない印（frontend/entry-rules.cjs）
-  sessionStorage.setItem('cityOpen', d.open); location.replace('/');
+  sessionStorage.setItem('cityOpen', d.open); if (window === parent) sessionStorage.setItem('spHub', '1');   // メイン画面（地球儀）から開いた印。ロゴとログインの画面を出さず、「SchoolParkに戻る」を出す
+  location.replace(window === parent ? '/?view=read' : '/');
 }
 const framed = parent !== window, inEntry = framed && parent.location.pathname === '/entry/', tell = s => { if (framed) parent.postMessage({ cityEmu: s }, location.origin); };
 /* 人の呼び方: SchoolPark ID の番号。番号が取れないときは、ログイン方法だけ（LINE の番号などは出さない） */

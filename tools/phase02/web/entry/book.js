@@ -28,7 +28,7 @@
   function p1(d) {
     var can = hud();
     return leafs('Holder', '<div class="spp-num">' + (can ? '<button type="button" class="spp-photo" data-bk="me:photo" aria-label="パスポートの写真を変更" title="写真を変更">' + G.photo(d) + '</button>' : '<div class="spp-photo">' + G.photo(d) + '</div>') + '<div class="spp-num-main"><div class="spp-num-label">SCHOOLPARK ID</div><div class="spp-num-val">' + esc(d.id) + '</div>' + act('copy:' + esc(d.id), '番号をコピー') + '</div><div class="spp-stamp" aria-hidden="true">School<br>Park<br>入門</div></div>' +
-      (can ? row('名前', '<button type="button" class="spp-name-edit" data-bk="me:name" aria-label="パスポートの名前を変更" title="名前を変更">' + (d.name || '名前を設定') + '</button>') : d.name ? row('名前', d.name) : '') + (G.joined(d) ? row('入った日', G.joined(d)) : '') + row('入り方', d.ways.map(function (w) { return /ウォレット/.test(w) ? 'アプリ（MetaMask など）' : esc(w); }).filter(function (w, i, l) { return l.indexOf(w) === i; }).join('・') || '記録なし') + G.holder(d) + row('公式パス', d.pass === 'verified' ? tag('ok', '保有') : tag('off', '未確認')),
+      (can ? row('名前', '<button type="button" class="spp-name-edit" data-bk="me:name" aria-label="パスポートの名前を変更" title="名前を変更">' + (d.name || '名前を設定') + '</button>') : d.name ? row('名前', d.name) : '') + (G.joined(d) ? row('入った日', G.joined(d)) : '') + row('入り方', d.ways.map(function (w) { return /ウォレット/.test(w) ? 'MetaMask など' : esc(w); }).filter(function (w, i, l) { return l.indexOf(w) === i; }).join('・') || '記録なし') + G.holder(d) + row('公式パス', d.pass === 'verified' ? tag('ok', '保有') : tag('off', '未確認')),
       'Verification', sub('本人であること') + row('本人確認', tag('soon', '準備中')) +
       note('この番号は、あなた自身につく番号です。ログイン方法を変えても、増やしても、番号は変わりません。') +
       '<div class="bk-doors"><button type="button" data-bk="go:4"><img src="' + 'assets/ehon/pop-money-wallet.webp" alt=""><b>持ちもの</b><small>公式パスなどを見る</small></button><button type="button" data-bk="go:5"><img src="assets/ehon/pop-money-coin.webp" alt=""><b>Pay</b><small>支払う・履歴を見る</small></button></div>');
@@ -74,7 +74,8 @@
       (window.SP_LIVE ? note('公式パスのお支払い方法は、買う画面で選べます。') : '<div class="bk-gap"></div>' + sub('使える方法') + row('EMUER', d.trial ? tag('ok', '確認用で使えます') : tag('soon', '準備中')) + row('JPYC', can('jpyc') ? tag('ok', '確認用で使えます') : tag('soon', '準備中')) + row('カード', can('jpy_card') ? tag('ok', 'テスト決済で使えます') : tag('soon', '準備中'))));
   }
 
-  var $ = function (q) { return document.querySelector('#spPassport ' + q); }, all = function (q) { return Array.from(document.querySelectorAll('#spPassport ' + q)); };
+  /* めくる間は、本の写し（.sp-flip の中）も画面にある。さわるのは、いつも本物のほうだけ */
+  var live = function () { return document.getElementById('spPassport'); }, $ = function (q) { var l = live(); return l && l.querySelector(q); }, all = function (q) { var l = live(); return l ? Array.from(l.querySelectorAll(q)) : []; };
   function paint() {
     var body = document.getElementById('sppBody'); if (!body) return; var d = B.d, top = $('.spp-page:not([hidden])'), y = top ? top.scrollTop : 0;
     $('.spp-card').classList.toggle('spp-lite', !d && !!B.note);   // 読み込み中も本の大きさのまま（開いた後に大きさが変わって、ずれて見えていた）
@@ -96,23 +97,55 @@
     if (p.scrollHeight > p.clientHeight) s.style.zoom = .86;   // 記録がとても多いときは、小さくしすぎず、続きはスクロールで
   }
   addEventListener('resize', function () { setTimeout(fit, 60); }); document.addEventListener('load', function (e) { if (e.target.closest && e.target.closest('#spPassport')) fit(); }, true); if (document.fonts) document.fonts.ready.then(fit);
-  /* card: メイン画面の本の中（2026-12-31）。見出しの帯は出さず、下に「もくじ」とページの番号を置く。中身は begin() で呼ばれたときに初めて読む */
-  B.begin = function (n, then) { B.begun = true; if (then) B.then = then; B.page = n; if (!B.d || Date.now() - B.at > 12e4) { B.d = null; B.note = null; paint(); reload(); } else { show(n); if (B.then) { var t = B.then; B.then = ''; G[t](B.d); } } land(all('.spp-page')[n - 1], 'spp-in'); };
-  function land(e, c) { if (!e) return; e.scrollTop = 0; e.classList.add(c); setTimeout(function () { e.classList.remove(c); }, 400); }
-  function away() { var e = $('.spp-page:not([hidden])'); if (!e || matchMedia('(prefers-reduced-motion: reduce)').matches) return B.out(); if (turning) return; turning = true; e.classList.add('spp-out-back'); setTimeout(function () { B.out(); setTimeout(function () { e.classList.remove('spp-out-back'); turning = false; }, 60); }, 400); }
+  /* ---- めくり: 1 枚の紙が、綴じ目を軸に返る（2027-01-01 創業者「ページめくる動きが変」で作り直し）。
+     前の見開きと次の見開きの写しを撮り、紙の表に前のページ、裏に次のページを貼って、まるごと 180 度返す。めくらない側のページは、紙がかぶさるまで前のまま。
+     old / next: 写し（shot()）か、メイン画面のもくじ（toc()） ---- */
+  var still = matchMedia('(prefers-reduced-motion: reduce)'), TURN = 760;
+  function shot() {   /* いまの本の写しを作る役。返すのは「写しを 1 枚くれる関数」 */
+    var l = live(), c = l.cloneNode(true), y = $('.spp-page:not([hidden])'), v = c.querySelector('.spp-veil'), copy = function (from, to) { var t = to.querySelectorAll('canvas'); from.querySelectorAll('canvas').forEach(function (e, i) { try { t[i].getContext('2d').drawImage(e, 0, 0); } catch (x) { /* 絵が無くても、めくれる */ } }); };
+    y = y ? y.scrollTop : 0; copy(l, c); if (v) v.remove(); c.querySelectorAll('.spp-page[hidden]').forEach(function (e) { e.remove(); });
+    return function () { var n = c.cloneNode(true); copy(c, n); n.keep = function () { var g = n.querySelector('.spp-page'); if (g) g.scrollTop = y; }; return n; };
+  }
+  function toc() { var w = document.createElement('div'); w.id = 'city-hub'; w.className = 'sp-toc'; w.innerHTML = '<div class="hub-book"></div>'; if (B.card.cloneNode) { var c = B.card.cloneNode(true); c.className = 'hub-card'; w.firstChild.appendChild(c); } return w; }
+  function flip(old, next, f) {
+    var area = B.card ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : $('.spp-pages').getBoundingClientRect(), one = !B.card && getComputedStyle($('.spp-page:not([hidden]) .spp-spread') || document.body).gridTemplateColumns.split(' ').length < 2;
+    var W = area.width, H = area.height, half = one ? W : W / 2, st = document.createElement('div'); st.className = 'sp-flip' + (one ? ' is-one' : ''); st.setAttribute('aria-hidden', 'true'); st.inert = true; st.style.cssText = 'left:' + area.left + 'px;top:' + area.top + 'px;width:' + W + 'px;height:' + H + 'px';
+    var side = function (node, right, cls) {   /* 見開きの写しの、左半分か右半分だけを見せる箱 */
+      var b = document.createElement('div'), i = document.createElement('div'); b.className = 'sp-half ' + cls + (right ? ' is-r' : ''); b.style.cssText = 'width:' + half + 'px;left:' + (right && !one ? half : 0) + 'px'; i.className = 'sp-shot'; i.style.cssText = 'width:' + innerWidth + 'px;height:' + innerHeight + 'px;left:' + -(area.left + (right && !one ? half : 0)) + 'px;top:' + -area.top + 'px'; i.appendChild(node); b.appendChild(i); return b;
+    };
+    var sheet = document.createElement('div'); sheet.className = 'sp-sheet'; var keep = [];
+    var put = function (box, node, right, cls) { var n = node(), e = side(n, right, cls); box.appendChild(e); if (n.keep) keep.push(n.keep); return e; };
+    if (B.card) { put(st, next, false, 'is-under'); put(st, next, true, 'is-under'); }
+    if (!one) put(st, old, !f, 'is-rest');
+    st.appendChild(sheet); sheet.style.cssText = 'width:' + half + 'px;left:' + (one || !f ? 0 : half) + 'px;transform-origin:' + (one || f ? 'left' : 'right') + ' center';
+    var front, rear;
+    if (one) { front = put(sheet, f ? old : next, false, 'is-front'); rear = null; } else { front = put(sheet, old, f, 'is-front'); rear = put(sheet, next, !f, 'is-rear'); front.style.left = rear.style.left = 0; }
+    document.body.appendChild(st); keep.forEach(function (k) { k(); });
+    var deg = one ? 100 : 180, move = one ? (f ? [0, -deg] : [-deg, 0]) : (f ? [0, -deg] : [0, deg]), opt = { duration: TURN, easing: 'cubic-bezier(.42,.04,.3,1)', fill: 'both' };
+    var a = sheet.animate([{ transform: 'rotateY(' + move[0] + 'deg) scaleY(1)' }, { transform: 'rotateY(' + (move[0] + move[1]) / 2 + 'deg) scaleY(' + (one ? 1 : .94) + ')' }, { transform: 'rotateY(' + move[1] + 'deg) scaleY(1)' }], opt);
+    return new Promise(function (ok) { var end = function () { ok(function () { st.remove(); }); }; a.onfinish = end; a.oncancel = end; setTimeout(end, TURN + 400); });
+  }
+  /* card: メイン画面の本の中（2026-12-31）。見出しの帯は出さず、下に「もくじ」とページの番号を置く。中身は begin() か ready() で呼ばれたときに初めて読む。B.card は、メイン画面のもくじそのもの */
+  function fresh() { return B.d && Date.now() - B.at < 12e4; }
+  B.ready = function () { if (fresh() || B.loading) return; B.begun = true; B.loading = true; Promise.resolve(reload()).then(function () { B.loading = false; }, function () { B.loading = false; }); };
+  B.begin = async function (n, then) {
+    if (turning) return; turning = true; B.begun = true; B.page = n; B.note = null;
+    if (!fresh()) { B.d = null; paint(); B.ready(); for (var i = 0; !B.d && i < 24; i++) await new Promise(function (r) { setTimeout(r, 50); }); }   // 白いページをめくらないように、1.2 秒まで中身を待つ
+    if (B.d) show(n); var c = live(), on = function () { if (B.onturn) B.onturn(); };
+    if (!c || still.matches) on(); else { var seen = flip(toc, shot(), true); on(); (await seen)(); }
+    turning = false; if (then && B.d) G[then](B.d); else if (then) B.then = then;
+  };
+  async function away() { if (turning) return; if (still.matches || !live()) return B.out(); turning = true; var clear = await flip(shot(), toc, false); B.out(); setTimeout(function () { clear(); turning = false; }, 120); }
   function show(n) {
     B.page = n; all('.spp-page').forEach(function (e, i) { e.hidden = i !== n - 1; }); all('.spp-tab').forEach(function (e, i) { e.setAttribute('aria-selected', i === n - 1); }); all('.spp-dots>*').forEach(function (e, i) { e.classList.toggle('on', i === n - 1); });
     var a = $('#sppPrev'), b = $('#sppNext'); a.hidden = n === 1; b.hidden = n === PAGES.length; a.textContent = n > 1 ? '← ' + PAGES[n - 2][0] : ''; b.textContent = n < PAGES.length ? PAGES[n][0] + ' →' : ''; if (B.card) { a.hidden = false; a.textContent = '← もくじ'; a.dataset.bk = 'close'; }
     history.replaceState(null, '', location.pathname + location.search + '#/35/p' + n); document.body.setAttribute('data-screen', '35/p' + n); fit();
   }
-  /* めくり: 既存の spPassportGoPage と同じ動き（前半 0.4 秒で紙が離れ、後半で次の紙が降りる） */
-  function turn(n) {
+  async function turn(n) {
     if (B.card && n < 1 && !turning) return away();
-    if (turning || n === B.page || n < 1 || n > PAGES.length) return; B.note = null; $('.bk-msg').textContent = ''; var f = n > B.page, e = all('.spp-page'), go = e[B.page - 1], next = e[n - 1];
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { show(n); return; }
-    turning = true; go.classList.add(f ? 'spp-out' : 'spp-out-back');
-    setTimeout(function () { go.classList.remove('spp-out', 'spp-out-back'); if (!next.isConnected) { turning = false; if ($('#sppNext')) show(n); return; }   /* めくる途中で、あとから届いた記録に描き直されても、めくった先を出す（2026-12-28: 取り消されていた） */
-      show(n); next.scrollTop = 0; next.classList.add(f ? 'spp-in' : 'spp-in-back'); setTimeout(function () { next.classList.remove('spp-in', 'spp-in-back'); turning = false; }, 400); }, 400);
+    if (turning || n === B.page || n < 1 || n > PAGES.length) return; B.note = null; $('.bk-msg').textContent = ''; var f = n > B.page;
+    if (still.matches) { show(n); return; }
+    turning = true; var old = shot(); show(n); all('.spp-page')[n - 1].scrollTop = 0; fit(); (await flip(old, shot(), f))(); turning = false;
   }
 
   /* スワイプでもめくれる（2026-12-28 創業者）。縦に動かしたとき・横に動く所・入力中は、めくらない */

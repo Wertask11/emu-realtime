@@ -19,7 +19,19 @@ window.SPCityTurn = (function () {
   var phone = matchMedia('(hover: none) and (pointer: coarse)').matches || /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
   if (!phone || parent !== window) return null;
 
+  /* 入口（/entry/）では、まだ何もしない。ロゴを押したときに全画面にしておき（full1）、メイン画面へ進むときは、ページを移らずにここへ枠を置く（mount）。ページを移ると、ブラウザが全画面をやめてしまうため（2027-01-01 創業者「このブラウザ特有のやつ隠せない？」） */
+  if (/^\/entry\//.test(location.pathname)) return {
+    full1: function () { var e = d.documentElement; if (e.requestFullscreen && !d.fullscreenElement) e.requestFullscreen({ navigationUI: 'hide' }).catch(function () { }); },
+    back: function () { if (d.fullscreenElement) d.exitFullscreen().catch(function () { }); },
+    mount: function () {
+      if (!d.fullscreenElement) return false; if (window.SPSoundNote) window.SPSoundNote.bgm(false);
+      var c = d.createElement('link'); c.rel = 'stylesheet'; c.href = '/city-shell.css'; d.head.appendChild(c); d.body.removeAttribute('class'); d.body.removeAttribute('style'); d.title = 'SchoolPark'; history.replaceState(null, '', '/city'); addEventListener('popstate', function () { location.reload(); });
+      window.SPCityTurn = run(); window.SPCityTurn.tap(); return true;
+    }
+  };
   window.stop();   /* 外側では City を動かさない。このあとのスクリプトは読まない（city-shell.js も outer を見て止まる） */
+  return run();
+  function run() {
   var tall = matchMedia('(orientation: portrait)'), canLock = !!(so && so.lock && d.documentElement.requestFullscreen), done = !canLock, busy = false, tries = 0, f;
   /* 文字を打つ間は画面の高さが縮むので、本体の向きが分かるときはそちらで見る */
   function turn() { d.documentElement.classList.toggle('city-tall', so && so.type ? /^portrait/.test(so.type) : tall.matches); }
@@ -50,4 +62,5 @@ window.SPCityTurn = (function () {
     d.body.appendChild(f); load();
   }, 0);
   return { outer: true, tap: tap, full: full };
+  }
 })();
