@@ -18,3 +18,23 @@ test('Only valid simulations count, isolated by passport. Proof retry uses origi
   await run(db,'A',{id:'park1',plan:[3,2]},hook);
   assert.equal((await list(db,'A')).length,2);
 });
+
+test('All seven wards have playable jobs and UI outcomes match the server',async()=>{
+  const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../frontend/public/fukuoka.js'),'utf8');
+  const jobs=require('node:vm').runInNewContext(src.slice(0,src.indexOf('const done='))+'\njobs');
+  assert.equal(new Set(jobs.map(j=>j.place||0)).size,7);
+  const saved={};
+  const db={collection:()=>({doc:()=>({get:async()=>({data:()=>saved})})}),
+    runTransaction:f=>f({get:r=>r.get(),set:(_,d)=>Object.assign(saved,d)})};
+  for(const j of jobs){
+    let wins=0;
+    for(const a of j.a)for(const b of j.b){
+      const win=j.result(a,b).every((n,i)=>i%2||n===0);
+      const attempt=run(db,'A',{id:j.id,plan:[a,b]},{});
+      if(win){await attempt;wins++}
+      else await assert.rejects(attempt,{status:400});
+    }
+    assert.equal(wins,1,j.id);
+  }
+  assert.deepEqual((await list(db,'A')).map(d=>d.title),Array.from(jobs,j=>j.name));
+});

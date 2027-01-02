@@ -44,9 +44,12 @@ export async function start(){
  path([[-53,-108],[15,-130],[84,-37],[-31,-7]],'#9dbf77')
  for(const route of [[[-45,-79],[44,-104]],[[-28,-10],[4,-61],[55,-79]],[[-48,-106],[4,-61],[72,-43]],[[3,-123],[4,-61],[23,-20]]])path(route,'#eee2c9',5)
  ctx.fillStyle='#e9d9b9';ctx.beginPath();ctx.arc(4,-61,21,0,Math.PI*2);ctx.fill()
- const pos=[],colors=[],uv=[]
+ const tiles=new Map()
  const palette=["#cbc6bb","#96a9ac","#dedbd2","#dac9af","#acc5d6","#8e979e"]
  buildings.forEach((b,i)=>{
+  const id=Math.floor(b[0]/520)+':'+Math.floor(b[2]/520)
+  if(!tiles.has(id))tiles.set(id,{pos:[],colors:[],uv:[],bounds:[Infinity,Infinity,-Infinity,-Infinity]})
+  const {pos,colors,uv,bounds}=tiles.get(id)
   const seed=Math.abs(b[0]+b[2])
   const wall=new T.Color(palette[seed%palette.length])
   const shadow=new Path2D()
@@ -62,17 +65,25 @@ export async function start(){
    }
    pos.push(...a)
    for(let n=0;n<9;n+=3){
-    colors.push(wall.r,wall.g,wall.b)
+    bounds[0]=Math.min(bounds[0],a[n]-6);bounds[1]=Math.min(bounds[1],a[n+2]-6)
+    bounds[2]=Math.max(bounds[2],a[n]+6);bounds[3]=Math.max(bounds[3],a[n+2]+6)
+    const shade=.71+.29*Math.min(1,a[n+1]/10)
+    colors.push(wall.r*shade,wall.g*shade,wall.b*shade)
     uv.push(...(roof?[.002,.002]:[(Math.abs(nx)>Math.abs(nz)?a[n+2]:a[n])/([16,24,29,38][seed%4]),a[n+1]/(26+seed%8)]))
    }
   }
   footprint.push(shadow)
  })
+ for(const cell of tiles.values()){
+ const {pos,colors,uv}=cell
  const geo=new T.PlaneGeometry(),Attribute=geo.attributes.position.constructor
  geo.setIndex(null)
  for(const [name,array,size] of [['position',pos,3],['color',colors,3],['uv',uv,2]])geo.setAttribute(name,new Attribute(new Float32Array(array),size))
  geo.deleteAttribute('normal');geo.computeVertexNormals()
- return geo
+ geo.computeBoundingSphere()
+ cell.geometry=geo
+ }
+ return tiles
  }
  const windowTile=document.createElement('canvas')
  windowTile.width=windowTile.height=1024
@@ -95,8 +106,43 @@ export async function start(){
   return t
  }
  const geo=compile(initial)
- const blocks=new T.Mesh(geo,new T.MeshStandardMaterial({map:texture(windowTile),vertexColors:true,side:T.DoubleSide}))
- blocks.castShadow=blocks.receiveShadow=true;scene.add(blocks)
+ const blocks=new T.Group()
+ const facade=new T.MeshStandardMaterial({map:texture(windowTile),vertexColors:true,side:T.DoubleSide})
+ const collisionCells=new Map()
+ function installBlocks(tiles){
+  for(const child of blocks.children)child.geometry.dispose()
+  collisionCells.clear()
+  blocks.clear()
+  for(const [id,{geometry,bounds}] of tiles){
+   const m=new T.Mesh(geometry,facade)
+   m.castShadow=m.receiveShadow=true
+   m.userData.bounds=bounds
+   blocks.add(m)
+   const [x1,z1,x2,z2]=bounds
+   for(let x=Math.floor(x1/32);x<=Math.floor(x2/32);x++)for(let z=Math.floor(z1/32);z<=Math.floor(z2/32);z++){
+    const key=x+':'+z
+    if(!collisionCells.has(key))collisionCells.set(key,[])
+    collisionCells.get(key).push(m)
+   }
+  }
+ }
+ function nearestWall(){
+  const {x,z}=ray.ray.origin
+  const candidates=collisionCells.get(Math.floor(x/32)+':'+Math.floor(z/32))
+  return candidates&&ray.intersectObjects(candidates,false)[0]
+ }
+ function cullBuildings(){
+  const distance=walking?(lite?155:355):640
+  for(const child of blocks.children){
+   const [x1,z1,x2,z2]=child.userData.bounds
+   const x=camera.position.x,z=camera.position.z
+   const d=Math.max(x1-x,x-x2,z1-z,z-z2,0)
+   child.visible=d<distance
+   child.renderOrder=1+Math.floor(d/30)
+  }
+ }
+ installBlocks(geo)
+ scene.add(blocks)
  const ground=new T.Mesh(new T.PlaneGeometry(1024,1024),new T.MeshStandardMaterial({map:texture(surface)}))
  ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground)
  initial.buildings.length=0;initial.roads.length=0
@@ -115,7 +161,7 @@ export async function start(){
   obj.castShadow=obj.receiveShadow=true
   obj.position.set(x,y,z);parent.add(obj);return obj
  }
- const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,14,10)
+ const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,10,7)
  function box(parent,m,x,y,z,w,h,d){
   const obj=mesh(cube,m,parent,x,y,z);obj.scale.set(w,h,d);return obj
  }
@@ -285,10 +331,10 @@ export async function start(){
  function reflect(focus){
   if(!walking||!water.value)return
   const key=[angle,pitch,night,location.x,location.z,canvas.width,canvas.height].join('|')
-  if(key===reflectionKey&&time<nextReflection)return
+  if((lite||key===reflectionKey)&&reflectionKey&&time<nextReflection)return
   reflectionKey=key;nextReflection=time+(lite?.28:.066)
   renderer.getDrawingBufferSize(screenSize)
-  const scale=Math.min(.62,(lite?384:848)/Math.max(screenSize.x,screenSize.y))
+  const scale=Math.min(.56,(lite?248:848)/Math.max(screenSize.x,screenSize.y))
   mirror.setSize(Math.max(1,Math.floor(screenSize.x*scale)),Math.max(1,Math.floor(screenSize.y*scale)))
   reflected.copy(camera)
   reflected.position.y=.048-camera.position.y
@@ -329,7 +375,7 @@ export async function start(){
   floor.rotation.x=-Math.PI/2;floor.castShadow=false;floors.push(floor)
  }
  // Approximate reflected sky and the uneven lighting of occupied office floors.
- blocks.material.onBeforeCompile=shader=>{
+ facade.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,{late:darkness,skyImage:{value:clouds}})
   shader.fragmentShader='uniform float late; uniform sampler2D skyImage;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    vec2 cell=fract(vMapUv*8.);
@@ -689,6 +735,23 @@ export async function start(){
   }
   laneLights.push(holder)
  }
+ // Fictional local businesses. Reuse the poles and release the ward-specific artwork on travel.
+ const districtArt={
+  '東区':['#b15626','青果市場','港の食堂'],
+  '博多区':['#683635','旅の宿','博多織'],
+  '中央区':['#235451','珈琲焙煎','本と花'],
+  '南区':['#574675','駅前送迎','朝の市'],
+  '西区':['#126274','鮮魚直売','浜の台所'],
+  '城南区':['#984353','活版印刷','学生書房'],
+  '早良区':['#906314','商店街','青空市場']
+ }
+ const flags=[]
+ for(const side of [-1,1])for(let k=0;k<4;k++){
+  const pole=group(avenue)
+  box(pole,steel,0,1.84,0,.055,3.68,.055)
+  box(pole,steel,-side*.32,3.6,0,.73,.044,.044)
+  flags.push({pole,side,z:3-k*11+(side<0?4:0),k})
+ }
  let avenueInfo=null
  function configure(data){
   const away=Math.hypot(data.x+62,data.z+65)>156
@@ -714,8 +777,20 @@ export async function start(){
    if(id!==-1)luminous.splice(id,1)
    child.geometry.dispose();child.material.map.dispose();child.material.dispose()
   }
+  for(const {pole} of flags)pole.visible=false
   if(width>=9){
-   const sign=plaque(daySign,(city.district(x,z)||'福岡市')+'　市街地','#174066','#fffaf0',width/2-1,2.96,-Math.min(10,length*.78),2.1,.58)
+   const district=city.district(x,z)||'福岡市'
+   const [bg,...shops]=districtArt[district]||districtArt['中央区']
+   for(const {pole,side,z:offset,k} of flags){
+    const edge=side*(width/2-.16)
+    pole.position.set(edge,0,offset)
+    pole.visible=Math.abs(offset)<length-1
+    if(!pole.visible)continue
+    const flag=plaque(daySign,shops[k%2],bg,'#fff4dc',edge-side*.33,2.62,offset,.54,1.9,0,true)
+    flag.material.side=T.DoubleSide
+    flag.material.emissiveIntensity=night ? .65 : .08
+   }
+   const sign=plaque(daySign,district+'　市街地','#174066','#fffaf0',width/2-1,2.96,-Math.min(10,length*.78),2.1,.58)
    sign.material.emissiveIntensity=night?1.9:.14
   }
   cars.forEach((g,i)=>{
@@ -739,7 +814,7 @@ export async function start(){
   }
   proxy.visible=false
   root.userData.lod=distance=>{
-   const limit=vehicle?37:27
+   const limit=lite?(vehicle?18:13):(vehicle?37:27)
    const far=distance>(proxy.visible?limit-3:limit+3)
    if(proxy.visible!==far){proxy.visible=far;for(const m of detail)m.visible=!far}
    return far
@@ -751,7 +826,7 @@ export async function start(){
  const canvas=renderer.domElement,keys=new Set(),ray=new T.Raycaster()
  const minimap=document.querySelector('#mini'),pen=minimap.getContext('2d')
  let blend=0,walking=true,angle=.64,pitch=-.067,night=false,last=0,time=0,dist=218,drag,pace=0,jump=0,paused=false
- const sky=new T.Mesh(new T.SphereGeometry(880,36,20),new T.MeshBasicMaterial({side:T.DoubleSide,fog:false}))
+ const sky=new T.Mesh(new T.SphereGeometry(880,20,12),new T.MeshBasicMaterial({side:T.DoubleSide,fog:false}))
  scene.add(sky)
  const skyMap=document.createElement('canvas');skyMap.width=8;skyMap.height=512
  const skyPen=skyMap.getContext('2d')
@@ -769,12 +844,12 @@ export async function start(){
   ambient.intensity=night?.5:1.47
   ambient.color.set(night?0x98b6fa:0xe5efff)
   scene.fog.color.set(night?0x243148:0xe0e7e8)
-  scene.fog.near=night?20:80;scene.fog.far=night?250:470
+  scene.fog.near=night?20:80;scene.fog.far=lite?170:night?250:390
   luminous.forEach(m=>m.emissiveIntensity=night?1.9:.14)
-  blocks.material.emissiveMap=blocks.material.map
-  blocks.material.emissive.set(night?0xffda9c:0)
-  blocks.material.emissiveIntensity=night?.035:0
-  blocks.material.needsUpdate=true
+  facade.emissiveMap=facade.map
+  facade.emissive.set(night?0xffda9c:0)
+  facade.emissiveIntensity=night?.035:0
+  facade.needsUpdate=true
   ground.material.color.set(night?0x474e68:0xeeeeee)
   document.querySelector('#night').textContent=night?'☀ 昼にする':'☾ 夜にする'
  }
@@ -803,8 +878,7 @@ export async function start(){
  function replace(data){
   centerX=data.x;centerZ=data.z
   const next=compile(data)
-  const old=blocks.geometry
-  blocks.geometry=next;old.dispose()
+  installBlocks(next)
   ground.position.set(centerX,0,centerZ);ground.material.map.needsUpdate=true
   sun.target.position.set(centerX,0,centerZ);sun.position.set(centerX+39,55,centerZ+26)
   renderer.shadowMap.needsUpdate=true;lastMap='';reflectionKey=''
@@ -886,7 +960,7 @@ export async function start(){
   let reach=r
   if(walking){
    ray.set(focus,view);ray.far=r+.15
-   const hit=ray.intersectObject(blocks,false)[0]
+   const hit=nearestWall()
    if(hit)reach=Math.max(.38,hit.distance-.22)
   }
   player.visible=reach>.86
@@ -894,9 +968,10 @@ export async function start(){
   camera.position.y=walking?1.19+pitch*reach+.015*blend*Math.sin(2*pace):dist*.8
   camera.lookAt(focus);sky.position.copy(camera.position)
   for(const light of glowing)light.lookAt(camera.position)
+  cullBuildings()
   reflect(focus)
   drawFrame()
-  const key=[location.x,location.z,angle].join(',')
+  const key=[Math.round(location.x*2),Math.round(location.z*2),Math.round(angle*25)].join(',')
   if(walking&&key!==lastMap){map();lastMap=key}
   spots.forEach((spot,i)=>{
    const p=spot.clone().setY(walking?3.9:6).project(camera)
@@ -970,7 +1045,7 @@ export async function start(){
    const step=Math.min(1,Math.hypot(f,side))*speed*dt
    const next=location.clone().addScaledVector(dir,step)
    ray.set(location.clone().setY(1),dir);ray.far=.38+step
-   if(Math.hypot(next.x-centerX,next.z-centerZ)<325&&city.district(next.x,next.z)&&!blocked(next)&&!ray.intersectObject(blocks,false).length){
+   if(Math.hypot(next.x-centerX,next.z-centerZ)<325&&city.district(next.x,next.z)&&!blocked(next)&&!nearestWall()){
     location.copy(next);pace+=step*(speed>3?2.72:4.44);moved=1
    }
    player.rotation.y+=Math.atan2(Math.sin(theta-player.rotation.y),Math.cos(theta-player.rotation.y))*(1-Math.exp(-14*dt))
@@ -1000,7 +1075,12 @@ export async function start(){
  walk.onclick=()=>{if(walking){angle=0;dist=215}mode(!walking)};reset.onclick=restart
  document.querySelector('#pause').onclick=e=>{paused=!paused;e.currentTarget.textContent=paused?'再開':'一時停止'}
  document.querySelector('#cityMap').disabled=false
- window.town={async visit(i){
+ window.town={async visit(i,place){
+  if(place){
+   if(await city.choose(place))mode(true)
+   else tip.textContent='移動できませんでした。市内移動から再試行できます'
+   return
+  }
   if(Math.hypot(centerX,centerZ)>165)try{await travel(null,'中央区 ・ 天神')}catch{tip.textContent='天神への移動に失敗しました。仕事体験は続けられます';return}
   location.copy(spots[i]).add(new T.Vector3(i?0:2,0,5));angle=i?0:.61;pitch=.06;player.rotation.y=angle;mode(true)},wear(color){hero.shirt.material.color.set(color);render()}}
  requestAnimationFrame(frame)

@@ -145,7 +145,7 @@ export async function createAtlas(){
   try{
    const dest=center?null:await nearest(x,z)
    await travel(dest,label)
-   dialog.close()
+   dialog.close();return true
   }catch(e){msg.textContent=e.message.startsWith('近く')||e.message.startsWith('福岡')?e.message:'読み込めませんでした。もう一度選んでください'}
   finally{locked=false}
  }
@@ -190,5 +190,5 @@ export async function createAtlas(){
   ctx.fillStyle="#508598";ctx.fillRect(x-512,z-512,1024,1024)
   ctx.fillStyle="#d6cebb";for(const polys of areas)for(const p of polys)ctx.fill(p.path)
  }
- return {load,attach,district,dialog,paint}
+ return {choose,load,attach,district,dialog,paint}
 }
