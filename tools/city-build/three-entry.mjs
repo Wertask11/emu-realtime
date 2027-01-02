@@ -1,4 +1,4 @@
-export { WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, MeshStandardMaterial,
+export { ShaderMaterial, OrthographicCamera, WebGLRenderTarget, WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, MeshStandardMaterial,
   MeshBasicMaterial, BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry,
   PlaneGeometry, CanvasTexture, RepeatWrapping, SRGBColorSpace, Color, Fog,
   HemisphereLight, DirectionalLight, PointLight, Vector2, Vector3, Raycaster,

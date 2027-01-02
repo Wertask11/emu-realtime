@@ -11,7 +11,7 @@ window.SPCityHub = (function () {
     { k: 'inquiry', name: 'Emu Inquiry OS', sub: '探究ノート', lat: -19, lon: 143, cls: 'is-go', text: '気になったことを問いにして、試して、考え直すまでを残せる探究ノートです。公式パスがなくても使えます。', go: 'ひらく' },
     { k: 'emu', name: 'Emu', sub: '今までの Emu', lat: 20, lon: 162, cls: 'is-go', text: '知識を読む、探す、試す。今までの Emu を、いまのログインのまま開きます。', go: 'ひらく' },
     { k: 'bridge', name: 'SchoolPark Bridge', sub: '学校と地域をつなぐ', lat: -38, lon: 153, cls: 'is-go', text: '先生と、地域のお店や企業をつなぐ場所です。学校の探究に協力してくれる相手を探せます。', go: 'ひらく' },
-    { k: 'fukuoka', name: 'FukuokaCity', lat: 33.6, lon: 130.4, cls: 'is-left', text: '福岡の街をもとにした場所です。いま作っています。' },
+    { k: 'fukuoka', name: 'FukuokaCity', lat: 33.6, lon: 130.4, cls: 'is-left is-go', sub: '天神で仕事体験', text: '天神の街で、パン屋やイベント運営の仕事に挑戦。公式パスがあると体験を記録できます。', go: '街を歩く' },
     { k: 'wa', name: '和', lat: 45, lon: 143, text: '和風の場所です。いま作っています。' },
     { k: 'chu', name: '中', lat: 6, lon: 101, text: '中国風の場所です。いま作っています。' },
     { k: 'yo', name: '洋', lat: 47, lon: 8, text: '洋風の場所です。いま作っています。' }
@@ -148,7 +148,7 @@ window.SPCityHub = (function () {
     (function read() {
       fetch('/api/phase02/city/deeds', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw Error('x'); return r.json(); }).then(function (d) {
         box.textContent = '';
-        [['Emu forS', d.emu, '街の住民の依頼を終えると、ここに残ります。'], ['Emu', d.old || null, '今までの Emu のクエストを終えると、ここに残ります。'], ['Emu Inquiry OS', d.inquiry, '探究を最後まで終えて受け取ると、ここに残ります。'], ['イベント・SchoolPark Bridge', d.event, 'イベントや協力先の探究に参加すると、ここに残ります。'], ['FukuokaCity'], ['和'], ['洋'], ['中']].forEach(function (x) { box.appendChild(block(x[0], x[1], x[2])); });
+        [['Emu forS', d.emu, '街の住民の依頼を終えると、ここに残ります。'], ['Emu', d.old || null, '今までの Emu のクエストを終えると、ここに残ります。'], ['Emu Inquiry OS', d.inquiry, '探究を最後まで終えて受け取ると、ここに残ります。'], ['イベント・SchoolPark Bridge', d.event, 'イベントや協力先の探究に参加すると、ここに残ります。'], ['FukuokaCity', d.fukuoka, '天神での仕事体験がここに残ります。'], ['和'], ['洋'], ['中']].forEach(function (x) { box.appendChild(block(x[0], x[1], x[2])); });
       }, function () { box.textContent = ''; box.appendChild(n('p', '', '読み込めませんでした。')); var b = n('button', '', 'もう一度読み込む'); b.type = 'button'; b.onclick = function () { box.innerHTML = '<p role="status">読み込んでいます…</p>'; read(); }; box.appendChild(b); });
     })();
   }
@@ -191,7 +191,7 @@ window.SPCityHub = (function () {
           if (guest) { if (asking) return; asking = true; var s = await opt.again(); asking = false; if (!hub) return; if (s) return door(s); guest = opt.guest = ''; load = warm(); }
           var w = load; end(); ok(w);
         }
-        start = function (p) { if (p.k === 'city') enter(); else leave(p.k === 'bridge' ? BRIDGE : '/entry/inquiry.html' + (p.k === 'emu' ? '?to=emu' : '')); };
+        start = function (p) { if (p.k === 'city') enter(); else if (p.k === 'fukuoka') leave('/fukuoka.html'); else leave(p.k === 'bridge' ? BRIDGE : '/entry/inquiry.html' + (p.k === 'emu' ? '?to=emu' : '')); };
         q('.hub-pins').addEventListener('click', function (e) {
           var b = e.target.closest('.hub-pin'); if (!b) return; if (e.detail && globe.dragged()) { e.preventDefault(); return; }   // 回したときは、押したことにしない
           var p = PINS.find(function (x) { return x.k === b.dataset.pin; });

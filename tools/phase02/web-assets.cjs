@@ -2,12 +2,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, 'web');
-const types = { html:'text/html; charset=utf-8', js:'text/javascript', css:'text/css', json:'application/json',
+const types = { bin:'application/octet-stream', html:'text/html; charset=utf-8', js:'text/javascript', css:'text/css', json:'application/json',
   woff2:'font/woff2', webp:'image/webp', jpg:'image/jpeg', png:'image/png' };
 function serveWeb(url, res) {
   const pathname = url.split('?')[0];
   if (pathname !== '/' && !/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.[a-z0-9]+$/.test(pathname)) return false;
-  const file = path.join(root, pathname === '/' ? 'index.html' : pathname);
+  const cityAsset = /^\/atlas\/(index\.json|roads\.webp|-?\d+_-?\d+\.bin)$/.test(pathname) || ['/fukuoka.js','/tenjin.js','/atlas.js','/tenjin.webp','/tenjin-tree.webp','/tenjin-road.webp','/tenjin-road-n.webp','/tenjin-walk.webp','/tenjin-walk-n.webp','/tenjin-sky.webp','/tenjin-road-small.webp','/tenjin-road-n-small.webp','/tenjin-sky-small.webp','/tenjin-walk-small.webp','/tenjin-walk-n-small.webp','/schoolpark/vendor/city-three.min.js'].includes(pathname);
+  const file = path.join(cityAsset ? path.resolve(__dirname,'../../frontend/public') : root, pathname === '/' ? 'index.html' : pathname);
   const type = types[path.extname(file).slice(1)];
   if (!type || !fs.existsSync(file)) return false;
   res.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options':'nosniff', 'Cache-Control':/^(?:image|font)\//.test(type) ? 'private, max-age=86400' : 'no-store',
