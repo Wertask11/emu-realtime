@@ -90,5 +90,5 @@ test('札は、会員一覧の上に出す', () => {
   const i = ADMIN.indexOf('const head = headcountCard(counted)');
   assert.ok(i > 0, '札を会員一覧の頭に付けていません');
   const seg = ADMIN.slice(i, i + 200);
-  assert.ok(seg.indexOf('いまの会員') > 0, '会員一覧より先に出ていません');
+  assert.ok(seg.indexOf('月額プランの契約') > 0, '会員一覧より先に出ていません');
 });

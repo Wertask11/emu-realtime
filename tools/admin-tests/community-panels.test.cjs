@@ -128,7 +128,7 @@ test('タブが描き直されても、通報・協賛・JPYC のパネルが付
 test('今のアプリに無いものは出さない：公園の欄は無い。Camellia はふつうのタブ（休止中ではない）', () => {
   assert.ok(!ADMIN.includes("公園に置いたもの"), '公園（終了した画面）の件数は出さない');
   assert.ok(!ADMIN.includes("公園（終了した画面）の記録"), '公園の記録の欄は出さない');
-  assert.match(ADMIN, /<button data-tab="schoolpark">[^<]*<\/button>\s*<button data-tab="camellia">Camellia<\/button>/);
+  assert.match(ADMIN, /<small>Camellia と、前の月額プランの約束<\/small>\s*<button data-tab="camellia">Camellia<\/button>/);
   assert.equal((ADMIN.match(/data-tab="camellia"/g) || []).length, 1, 'Camellia のボタンは1つだけ');
   assert.ok(!ADMIN.includes('休止中のサービス'), '「休止中」の箱は無い');
 });

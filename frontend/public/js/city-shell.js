@@ -223,7 +223,7 @@
       if(end&&w.bytes)got=60;s=await check();if(s.state!=='entered'){stop(['expired','revoked'].includes(s.state)?s.state:'error');return;}
     }
     played=true;build=s.build;allowedStations=new Set(s.stationIds||[]);
-    frame=document.createElement('iframe');frame.title='SchoolParkCity';frame.allow='fullscreen; autoplay';frame.src='/city-app/index.html';
+    frame=document.createElement('iframe');frame.title='Emu forS';frame.allow='fullscreen; autoplay';frame.src='/city-app/index.html';
     document.getElementById('city').append(frame);SPCityHud.start(frame,options);
     {
       first.hidden=false;const bar=first.querySelector('u'),num=first.querySelector('strong');

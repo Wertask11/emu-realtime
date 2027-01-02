@@ -572,7 +572,7 @@ function createProtectedHandler(deps) {
       const history = Array.isArray(body?.history) ? body.history.slice(-6).filter(t => t && (t.role === 'user' || t.role === 'assistant') && typeof t.text === 'string').map(t => ({ role: t.role, text: t.text.slice(0, 500) })) : [];
       if (!message || message.length > 1000) return json(res, 400, { category: 'invalid_request' });
       try {
-        const r = await deps.emuTest.ask(person, { message, history, currentPage: '' });
+        const r = await deps.emuTest.ask(person, { message, history, currentPage: ['park-main', 'park-city'].includes(body.currentPage) ? body.currentPage : '' });
         return json(res, r.status === 200 ? 200 : r.status >= 400 && r.status < 600 ? r.status : 503, r.body || {});
       } catch { return json(res, 503, { category: 'unavailable' }); }
     }

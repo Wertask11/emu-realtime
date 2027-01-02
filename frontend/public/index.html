@@ -127,7 +127,7 @@
       /* メイン画面（地球儀）から開いたとき（2027-01-01）。ログインは済んでいるので、ロゴは出さず、すぐ「知識を読む」へ。
          戻る道（html.sp-hub のボタン）は、このタブで使っている間ずっと出す */
       var fromHub = false;
-      try { fromHub = window === window.top && sessionStorage.getItem("spHub") === "1"; } catch (e) {}
+      try { fromHub = window === window.top && (sessionStorage.getItem("spHub") === "1" || /(?:^|;\s*)sp_emu=1(?:;|$)/.test(document.cookie)); } catch (e) {}
       if (fromHub) {
         document.documentElement.classList.add("sp-hub");
         try { sessionStorage.removeItem("cityOpen"); if (localStorage.getItem("ches_uid") && /chesFree/.test(localStorage.getItem("emu_auth") || "")) document.documentElement.classList.add("ches-resuming"); } catch (e) {}
@@ -4135,6 +4135,7 @@ html, body { -webkit-tap-highlight-color: rgba(0,0,0,0); }
 </style>
 <link rel="stylesheet" href="/tour/reizo-tour.css">
 <link rel="stylesheet" href="/service-header.css">
+<script>window.REIZO_TOUR_AUTO = false;/* 画面のガイドは自分から出さない（2027-01-02）。冷蔵庫くんからは見られる */</script>
 <script defer src="/tour/reizo-tour.js"></script>
 <script defer src="/tour/reizo-tour-pages.js"></script>
   <script src="/client-errors.js"></script><!-- 画面のエラーを運営に知らせる（人を特定する情報は送らない） -->
@@ -6560,12 +6561,6 @@ html[data-sp-time="night"] .ches-btn-email { background:rgba(255,255,255,.06); b
               onclick="closeSpPanel('spSettingsPanel'); if (typeof openSpPassport === 'function') openSpPassport();">
         🪪 パスポートを開く
       </button>
-    </div>
-
-    <div class="sp-panel-section">
-      <div class="sp-panel-section-title">🧭 はじめての冒険</div>
-      <p style="font-size:0.82rem;color:#666;line-height:1.6">スキップした冒険は、保存された続きから体験できます。</p>
-      <button type="button" class="sp-panel-btn secondary" onclick="window.EmuOnboarding?.resume()">冒険を続きから体験する</button>
     </div>
 
     <!-- 3. キャッシュクリア -->

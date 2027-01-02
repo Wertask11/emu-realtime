@@ -25,7 +25,7 @@
   ], (st) => {
     const S = {
       intro: `${SP.steps(K, 0)}
-        <div class="card stack">${reizo('reizo-wave.webp', 'SchoolParkCity に入る前に、<br>ご本人であることを一度だけ確かめさせてね。')}
+        <div class="card stack">${reizo('reizo-wave.webp', 'Emu forS に入る前に、<br>ご本人であることを一度だけ確かめさせてね。')}
           <p class="lead">2027年1月1日の公開では、City に入る条件に独自の本人確認は含みません。公式パスの保有と、アカウントおよびウォレットの確認は必要です。本人確認は、将来マイナウォレットを第一候補として足します。未確認を確認済みとは表示しません。</p></div>
         <div class="grid2">
           <section class="card stack-sm"><h2 class="h3">本人確認でわかること</h2><ul class="rule-list"><li class="yes">ご本人であること（ひとりで複数の ID を使っていないこと）</li><li class="yes">参加できる年齢の条件を満たしていること</li></ul></section>

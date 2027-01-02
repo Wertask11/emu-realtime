@@ -1,5 +1,5 @@
 /* 通し確認用のつなぎ（2026-12-19）。実際のログイン・署名・決済・保有確認・保存はしない（すべて見本の画面遷移）。
-   流れ: ロゴ → 本が開く → はじめから／つづきから → Claude Design 第二工程の画面 → 保有確認 → 本物の SchoolParkCity（iframe、P02_03 v1 で通信） */
+   流れ: ロゴ → 本が開く → はじめから／つづきから → Claude Design 第二工程の画面 → 保有確認 → 本物の Emu forS（iframe、P02_03 v1 で通信） */
 (function () {
   'use strict';
   var SP = window.SP, app, B = document.body, fresh = false, booked = false, auto = false, timer = 0;
@@ -28,7 +28,7 @@
   function send(o) { o.v = 1; o.seq = ++C.seq; C.frame.contentWindow.postMessage(o, location.origin); log('tx ' + o.op); }
   function loadCity() {
     if (C.frame) return;
-    C.t = Date.now(); var f = C.frame = document.createElement('iframe'); f.id = 'cityFrame'; f.title = 'SchoolParkCity'; f.allow = 'fullscreen'; f.src = 'city.html'; B.insertBefore(f, B.firstChild); log('city load');
+    C.t = Date.now(); var f = C.frame = document.createElement('iframe'); f.id = 'cityFrame'; f.title = 'Emu forS'; f.allow = 'fullscreen'; f.src = 'city.html'; B.insertBefore(f, B.firstChild); log('city load');
     window.SPCityHud.start(f, ME);
   }
   var ME = { id: function () { return SP.data.user.id; }, emuNote: '見本です。保存・送信はできません', emu: function (k) { return 'emu.html?open=' + k; }, note: '見本です。変えた内容は、この端末だけに残ります。', load: function () { try { var v = JSON.parse(localStorage.getItem('sp_walk_me')); if (v) return v; } catch (e) { } return { name: SP.pp.name || SP.data.user.name }; }, save: function (v) { localStorage.setItem('sp_walk_me', JSON.stringify(v)); }, logout: function () { dropCity(); SP.ppReset(); booked = false; replace('01/' + sky()); } };
@@ -72,7 +72,7 @@
     if (c.id === '11' && (c.st === 'holder' || c.st === 'multi')) {   // 2026-12-15 決裁: 公式パスの保有で入場（本人確認は条件にしない）
       var go = app.querySelector('[data-go="12"]'), k = app.querySelector('[data-go="31/hold"]'), d = app.querySelector('.status p');
       if (go) go.textContent = 'City に入る'; if (k) { var note = k.parentNode.nextElementSibling; k.remove(); if (note && note.classList.contains('tiny')) note.remove(); }
-      if (d && c.st === 'holder') d.textContent = '第三弾（見本）。SchoolParkCity に入場できます。';
+      if (d && c.st === 'holder') d.textContent = '第三弾（見本）。Emu forS に入場できます。';
     }
     /* 本物の入口（real.js）では、支払いと受け取りの画面を時間で進めない。サーバーの確認が終わったときだけ進む */
     if (!R && c.id === '06' && c.st === 'checking') timer = setTimeout(function () { replace('06/deliver'); }, 1800);

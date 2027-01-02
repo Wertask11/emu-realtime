@@ -1,4 +1,4 @@
-/* city-tour.js — SchoolParkCity「冷蔵庫くんの案内」v2
+/* city-tour.js — Emu forS「冷蔵庫くんの案内」v2
    City の画面の上に重ねる案内。外の部品・通信なし。City を止めない（重ねた窓の外はそのまま操作できる）。
    使い方（詳しくは docs/03_組み込み手順.md）
      CityTour.init({ mascot:'/assets/reizo-official.jpg', targets:{…}, avoid:[…], onRecord:fn });
@@ -12,7 +12,7 @@
   /* ── 文言（スマホ sp／パソコン pc）。docs/01_ことばの一覧.md と同じ ── */
   var K = function (k) { return '<span class="ct-key">' + k + '</span>'; };
   var CHAPTERS = [
-    { id:'welcome', nos:[1,2], title:'ようこそ、SchoolParkCity へ',
+    { id:'welcome', nos:[1,2], title:'ようこそ、Emu forS へ',
       body:{ sp:'冷蔵庫くんだよ。ここは前庭。輪の建物が Sol、本の建物が eS。2つは通路でつながっているよ。',
              pc:'冷蔵庫くんだよ。ここは前庭。輪の建物が Sol、本の建物が eS。2つは通路でつながっているよ。' },
       tip:{ sp:'案内は、いつでも止められるよ。', pc:'案内は、いつでも止められるよ。' } },

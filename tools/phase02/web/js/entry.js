@@ -89,7 +89,7 @@
     if (id === '01' && state === 'book') timer = setTimeout(() => location.replace('#/02'), 1700);
     for (const input of root.querySelectorAll('[data-toggle-class]'))
       input.checked = document.documentElement.classList.contains(input.dataset.toggleClass);
-    document.title = SP.screens[id].title + '｜SchoolParkCity';
+    document.title = SP.screens[id].title + '｜Emu forS';
     document.getElementById('live').textContent = SP.screens[id].title;
     const heading = root.querySelector('h1, .h2, .tap');
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }

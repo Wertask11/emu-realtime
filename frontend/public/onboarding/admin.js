@@ -6,7 +6,7 @@
     var tab = document.getElementById('tab-emu');
     if (!tab || document.getElementById('obAdmin')) return;
     var box = document.createElement('section'); box.id = 'obAdmin'; box.className = 'card';
-    box.innerHTML = '<h3>はじめての冒険・ミッション帳</h3><p>冒険の100・300 EMUERと、ミッション合計上限1,000 EMUERは固定です。変更は次の受け取りから適用されます。</p><button type="button" data-ob-load>設定を読む</button><form hidden data-ob-settings><label>公開範囲 <select name="rollout"><option value="all">全員</option><option value="owner">運営・確認用だけ</option></select></label><div data-ob-amounts></div><button type="submit">設定を保存</button></form><p role="status" data-ob-status></p>';
+    box.innerHTML = '<h3>ミッション帳</h3><p>「はじめての冒険」は、2027年1月2日に終わりました。ここで決めるのは、ミッションごとに渡す EMUER です。合計の上限1,000 EMUERは固定です。変更は次の受け取りから適用されます。</p><button type="button" data-ob-load>設定を読む</button><form hidden data-ob-settings><label hidden>公開範囲 <select name="rollout"><option value="all">全員</option><option value="owner">運営・確認用だけ</option></select></label><div data-ob-amounts></div><button type="submit">設定を保存</button></form><p role="status" data-ob-status></p>';
     tab.appendChild(box);
     var form = box.querySelector('form'), status = box.querySelector('[role=status]');
     box.querySelector('[data-ob-load]').onclick = async function () {
@@ -26,7 +26,7 @@
       event.preventDefault(); var button = form.querySelector('button'), amounts = {};
       if (!form.reportValidity()) return;
       box.querySelectorAll('input').forEach(function (input) { amounts[input.name] = Number(input.value); });
-      if (!confirm('冒険の公開範囲と、今後受け取るミッション報酬を変更しますか？')) return;
+      if (!confirm('今後受け取るミッション報酬を変更しますか？')) return;
       button.disabled = true;
       try { await api('/api/emu/onboarding/config', { method: 'PUT', body: { rollout: form.elements.rollout.value, amounts: amounts } }); status.textContent = '保存しました。既存の報酬は変更していません。'; }
       catch (_) { status.textContent = '保存できませんでした。変更内容は画面に残っています。'; }

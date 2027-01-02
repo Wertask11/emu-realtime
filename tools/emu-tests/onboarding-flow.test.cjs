@@ -92,7 +92,7 @@ function fixtureBootstrap() {
 const PAGE = '<!doctype html><meta charset=utf-8><body style="margin:0;font-family:sans-serif"><iframe name="experience" id="experience" style="width:100%;height:90vh;border:0"></iframe><script>(' + fixtureBootstrap.toString() + ')()</script><link rel=stylesheet href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script><script src="/onboarding/chapters.js"></script><script src="/onboarding/missions.js"></script><link rel=stylesheet href="/tour/reizo-tour.css"><script src="/tour/reizo-tour.js"></script><script>ReizoTour.register("emu-feed",[{target:"#experience",label:"読む",text:"読む画面の案内"},{target:"#experience",label:"届ける",text:"投稿の案内"}]);</script><script src="/reizo/request-chat.js"></script><script src="/reizo/mode-switch.js"></script><script src="/reizo-float.js"></script>';
 
 let browser;
-before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
+before(async () => { browser = require('./adventure-on.cjs')(await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })); });
 after(async () => { await browser?.close(); });
 
 // Enter is the documented SchoolPark screen input. Do not wait for unrelated

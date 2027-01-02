@@ -10,7 +10,7 @@ const ROOT = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8').replace(/<scr
 const A = '0x' + 'a'.repeat(40), B = '0x' + 'b'.repeat(40);
 const STEPS = Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['s' + String(i + 5).padStart(2, '0'), 1]));
 let browser;
-before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
+before(async () => { browser = require('./adventure-on.cjs')(await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })); });
 after(async () => { await browser?.close(); });
 async function open({ busy = false, selected = A, failure = 0, walletKind = 'metamask', restoreSession = false, noCarry = false, partiallyEntered = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 1100, height: 800 } });

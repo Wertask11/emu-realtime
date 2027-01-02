@@ -27,7 +27,10 @@
   }
   function maintenanceActive() { return d.body && d.body.classList.contains('emu-maintenance-open'); }
   function operatorLogin() { try { return !!sessionStorage.getItem('emu.opLogin') && !isOwner(); } catch (_) { return false; } }
-  function active() { if (maintenanceActive() || operatorLogin()) return false; return rollout === 'all' || store.get(K.force) === '1' || !!carryPending() || isOwner(); }
+  /* 2027-01-02 創業者「初めての冒険はいらない」: だれにも出さない（運営・途中の人・?onboarding=1 も同じ）。記録と、ミッション帳・パスポートをつなぐ道具はそのまま残す。
+     試験だけが、ページを読む前に __emuAdventure を置いて動かす */
+  var ADVENTURE = w.__emuAdventure === true;
+  function active() { if (!ADVENTURE || maintenanceActive() || operatorLogin()) return false; return rollout === 'all' || store.get(K.force) === '1' || !!carryPending() || isOwner(); }
   /* 本人の別のパスポートで入り直して、冒険の進みを引きつぐ途中（引きつぎ券は60分） */
   function carryPending() { try { var c = JSON.parse(store.get(K.carry) || 'null'); if (c && c.ticket && Date.now() - c.at < 3600000) return c; } catch (e) {} store.del(K.carry); return null; }
 
@@ -995,7 +998,7 @@
   /* 入口はひとつ。ロゴの連打・認証復帰が重なっても演出と案内を二重に開始しない。 */
   d.addEventListener('click', function (e) {
     var logo = d.getElementById('logoScreen');
-    if (!logo || !e.target || !logo.contains(e.target) || logo.dataset.obPassed) return;
+    if (!ADVENTURE || !logo || !e.target || !logo.contains(e.target) || logo.dataset.obPassed) return;
     e.stopImmediatePropagation(); e.preventDefault();
     if (entryPending || running) return;
     entryPending = true; audio();
@@ -1006,6 +1009,7 @@
     });
   }, true);
   async function afterEnter() {
+    if (!ADVENTURE) return;
     /* 12/1 夜 オーナー「ロゴ→読み込み中→知識を読む→SchoolPark でばらばら」：
        ログインしたことのある端末は、入場（一覧の読み込み）を待たずに、すぐ SchoolPark →本・扉 でおおう */
     var hadSession = false;

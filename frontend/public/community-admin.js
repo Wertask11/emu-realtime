@@ -1,5 +1,5 @@
 /* 運営だけ：たまり場の通報と、協賛・応援の合計（11/28 管理画面といまのアプリの突き合わせ）。
-   membership-admin.html の「知識を試す・City」タブに出す。
+   membership-admin.html の「知識を試す」タブに出す。
    - たまり場の通報 … ちがう3人から通報されると自動で隠れる。ここで本文を見て「隠したままにする／戻す」を決める。
                         サーバー：backend/tamariba.js の /admin/reports・/admin/hide（運営だけ）。通報した人はここにも出さない。
    - 協賛・応援     … クエストの協賛の袋（積まれた額・残り・受け取った人数）と、投稿への応援の合計。読むだけ。
@@ -78,7 +78,7 @@
         : '<p class="empty">まだ応援はありません。</p>');
   }
 
-  /* 「知識を試す・City」タブは開くたびに描き直されるので、消えたら付け直す */
+  /* 「知識を試す」タブは開くたびに描き直されるので、消えたら付け直す */
   function watch() {
     panel();
     const tab = document.getElementById("tab-schoolpark");

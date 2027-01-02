@@ -12,12 +12,13 @@
 <script src="/post-audit-admin.js" defer></script>
 <script src="/emu-gifts-admin.js" defer></script>
 <script src="/client-errors-admin.js" defer></script>
+<script src="/park-admin.js" defer></script>
 <script src="/camellia-dashboard.js"></script>
 <script src="/vendor/qrcode/qrcode-generator-1.4.4.js" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Emu forS 会員管理</title>
+<title>SchoolPark 運営画面</title>
 <style>
 :root{--ink:#1a1840;--muted:#6f6a86;--line:#e6e2dc;--bg:#faf8f5;--card:#fff;--accent:#f08300;--ok:#1f8a4c;--warn:#c0392b}
 *{box-sizing:border-box}
@@ -31,6 +32,8 @@ h1{font-size:20px;margin:0 0 4px}
 /* よく開く場所への入口（11/3） */
 .quick{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
 .quick a{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:#b85f00;font-size:12px;font-weight:700;text-decoration:none}
+.quick b{flex:0 0 92px;align-self:center;font-size:12px;color:var(--muted)}
+@media(max-width:560px){.quick b{flex:0 0 100%}}
 .quick a:hover{border-color:var(--accent)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
 .card h3{font-size:14px;margin:0 0 8px}
@@ -57,6 +60,14 @@ label.pickrow{display:flex;align-items:flex-start;min-width:0;margin-top:0;font-
 .hide{display:none!important}
 .empty{color:var(--muted);font-size:13px;padding:20px;text-align:center}
 .warnbox{background:#fdecea;border:1px solid #f0c8c2;border-radius:10px;padding:12px;font-size:12px;color:#8a2b20;margin-bottom:16px}
+/* いまの SchoolPark（park-admin.js） */
+.tabs small{flex:0 0 100%;font-size:11px;font-weight:700;color:var(--muted);margin:6px 0 -2px}
+.parkgrid{columns:300px;column-gap:12px}
+.parkgrid .card{break-inside:avoid}
+.parkc{border-top:1px solid var(--line);padding:10px 0}.parkc p{margin:2px 0 0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.parkc.is-hidden p{color:var(--muted)}.parkc .actions{margin-top:8px}.parkc .act{padding:6px 14px;font-size:12px}
+.parkd summary{cursor:pointer;font-size:13px;font-weight:700;padding:8px 0}
+.golink{display:inline-flex;align-items:center;min-height:40px;padding:8px 18px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:700;text-decoration:none}
 /* NFT発行の状態。直し方も並べて出すので、色は見出しの一行だけに使う */
 .state{font-size:13px;font-weight:700;margin:0 0 6px}
 .state.ok{color:var(--ok)} .state.ng{color:var(--warn)}
@@ -65,22 +76,33 @@ label.pickrow{display:flex;align-items:flex-start;min-width:0;margin-top:0;font-
 </head>
 <body>
 <div class="wrap">
-  <h1>Emu forS 運営画面</h1>
-  <p class="lead">オーナー専用。返金の承認と本人確認の判定は取り消せません。<br>
-    タブの名前は本番のメニューと同じです（知識を読む・探す → 知識を試す（ギルド・クエスト・たまり場）→ 知恵ライブラリ → City）。<br>
-    「知識を読む・探す」：Knowledge Text のお預かり箱・載っているもの（🫶 役に立った の数つき）・投票・投稿の記録。<br>
-    「知識を試す・City」：12月の挑戦納めカレンダー（JPYC）・クエストの承認・たまり場の通報・協賛と応援・#000。知恵ライブラリはクエストの記録から作られるので、ここで見られます。</p>
-  <!-- 11/3：本番の画面統合（#265）に合わせて、よく開く場所への入口を並べる -->
-  <nav class="quick" aria-label="よく開く場所">
-    <a href="/" target="_blank" rel="noopener">本番を開く ↗</a>
-    <a href="/knowledge-lab.html" target="_blank" rel="noopener">Knowledge Lab ↗</a>
+  <h1>SchoolPark 運営画面</h1>
+  <p class="lead">オーナー専用</p>
+  <!-- 2027-01-02：公開した SchoolPark に合わせて、よく開く場所への入口を並べ直す。data-emu は、いまも「/」で動く Emu を開くリンク（下の「Emu へのリンク」で、しるしを付ける） -->
+  <nav class="quick" aria-label="SchoolPark を開く">
+    <b>SchoolPark</b>
+    <a href="/city" target="_blank" rel="noopener">メイン画面 ↗</a>
+    <a href="/entry/" target="_blank" rel="noopener">入口 ↗</a>
+    <a href="/pass-orders" target="_blank" rel="noopener">公式パスを送る ↗</a>
+    <a href="https://emu-inquiry-os.onrender.com/" target="_blank" rel="noopener">Emu Inquiry OS ↗</a>
+    <a href="https://schoolpark-bridge-fukuoka.hellrdfin.chatgpt.site/" target="_blank" rel="noopener">SchoolPark Bridge ↗</a>
+    <a href="https://school-park-homepage.vercel.app/" target="_blank" rel="noopener">ホームページ ↗</a>
+  </nav>
+  <nav class="quick" aria-label="Emu を開く">
+    <b>Emu</b>
+    <a href="/" data-emu target="_blank" rel="noopener">Emu を開く ↗</a>
+    <a href="/knowledge-lab.html" data-emu target="_blank" rel="noopener">Knowledge Lab ↗</a>
     <!-- 11/18 オーナー：Knowledge Lab の運営管理（AIの設定・分類・確認待ち・通報など）は、Lab のタブから外してここから開く。
          Emu にログインした状態で Lab の運営管理の画面を開く（運営かどうかはサーバーが確かめる。運営でなければ開かない） -->
-    <a href="/?lab=admin" target="_blank" rel="noopener">Knowledge Lab の運営管理 ↗</a>
-    <a href="/?view=city" target="_blank" rel="noopener">City（公式ショップの配送は City の中で）↗</a>
-    <a href="/schoolpark/emuer-paper.html" target="_blank" rel="noopener">EMUER論文 ↗</a>
+    <a href="/?lab=admin" data-emu target="_blank" rel="noopener">Knowledge Lab の運営管理 ↗</a>
+    <a href="/?view=city" data-emu target="_blank" rel="noopener">公式ショップの配送（Emu の City の中）↗</a>
+  </nav>
+  <nav class="quick" aria-label="決まりと資料">
+    <b>決まりと資料</b>
     <a href="/terms.html" target="_blank" rel="noopener">利用規約 ↗</a>
     <a href="/privacy.html" target="_blank" rel="noopener">プライバシーポリシー ↗</a>
+    <a href="/tokushoho.html" target="_blank" rel="noopener">特定商取引法の表示 ↗</a>
+    <a href="/schoolpark/emuer-paper.html" data-emu target="_blank" rel="noopener">EMUER論文 ↗</a>
   </nav>
 
   <div id="gate" class="gate">確認しています…</div>
@@ -91,20 +113,24 @@ label.pickrow{display:flex;align-items:flex-start;min-width:0;margin-top:0;font-
     </div>
 
     <div class="tabs">
-      <button data-tab="members" class="active">会員一覧</button>
-      <button data-tab="review">受領コメント</button>
-      <button data-tab="refunds">返金申請</button>
-      <button data-tab="kyc">本人確認</button>
-      <button data-tab="dialogue">対話記録</button>
-      <button data-tab="metrics">指標</button>
-      <button data-tab="emu">知識を読む・探す</button>
-      <button data-tab="schoolpark">知識を試す・City（クエスト・たまり場・12月カレンダー）</button>
-      <button data-tab="camellia">Camellia</button>
+      <button data-tab="park" class="active">いまの SchoolPark</button>
       <button data-tab="contacts">お問い合わせ</button>
+      <button data-tab="members">会員と人数</button>
+      <button data-tab="kyc">本人確認</button>
+      <button data-tab="refunds">返金申請</button>
+      <small>Emu の中</small>
+      <button data-tab="emu">知識を読む・探す</button>
+      <button data-tab="schoolpark">知識を試す（クエスト・たまり場・カレンダー）</button>
       <button data-tab="writers">書き手アカウント</button>
+      <small>Camellia と、前の月額プランの約束</small>
+      <button data-tab="camellia">Camellia</button>
+      <button data-tab="review">受領コメント</button>
+      <button data-tab="dialogue">対話記録</button>
+      <button data-tab="metrics">対話の指標</button>
     </div>
 
-    <section id="tab-members"></section>
+    <section id="tab-park"></section>
+    <section id="tab-members" class="hide"></section>
     <section id="tab-review" class="hide"></section>
     <section id="tab-refunds" class="hide"></section>
     <section id="tab-kyc" class="hide"></section>
@@ -988,7 +1014,7 @@ async function renderMembers() {
     ]);
 
     const head = headcountCard(counted)
-      + '<div class="card"><h3>いまの会員</h3>'
+      + '<div class="card"><h3>月額プランの契約</h3><p class="hint">新しい申し込みは止めています。前からの契約と、運営が渡したものだけを数えます。</p>'
       + '<div class="row"><span>Emu forS light</span><span>' + summary.light + ' 人</span></div>'
       + '<div class="row"><span>Emu forS plus</span><span>' + summary.plus + ' 人</span></div>'
       + '<div class="row"><span>Emu forS pro</span><span>' + summary.pro + ' 人</span></div>'
@@ -1005,6 +1031,7 @@ async function renderMembers() {
       + '<h3>1人に渡す（SchoolParkパスポートのID）</h3>'
       + '<p class="hint">Emu forS light・plus・pro を、指定した方に渡します。'
       + 'お金のやりとりはありません。Stripeの契約には触りません。<br>'
+      + '1月13日 0時からは、渡してあっても、Emu を使うには公式パスが必要です。<br>'
       + '契約と重なった場合は、上の段のほうが使われます。</p>'
       + '<label>SchoolPark パスポートのID</label>'
       + '<input id="gOneAddr" placeholder="SP-… か 0x…（パスポートの「番号をコピー」で SP- が取れます）" spellcheck="false">'
@@ -1037,7 +1064,7 @@ async function renderMembers() {
       + '</div>';
 
     const cards = !items.length
-      ? '<p class="empty">まだ有料会員はいません。</p>'
+      ? '<p class="empty">月額プランの契約は、いまはありません。</p>'
       : items.map(function (m) {
       const st = PLAN_STYLE[m.plan] || { color:"#555", bg:"#eee" };
       const s = m.signals || {};
@@ -4554,7 +4581,7 @@ async function loadWriters() {
 }
 
 /* 11/28：終わった作業の後始末（取りこぼした報酬の作り直しなど）は、今のアプリの機能ではないので、
-   「知識を試す・City」タブのいちばん下にたたんでしまう。外に置いたパネルがここへ入る。 */
+   「知識を試す」タブのいちばん下にたたんでしまう。外に置いたパネルがここへ入る。 */
 window.adminArchiveBox = function () {
   const tab = document.getElementById("tab-schoolpark");
   if (!tab) return null;
@@ -4570,17 +4597,21 @@ window.adminArchiveBox = function () {
 document.querySelectorAll(".tabs button").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("active", x === b));
-    ["members","review","refunds","kyc","dialogue","metrics","schoolpark","emu","camellia","contacts","writers"].forEach(t =>
+    ["park","members","review","refunds","kyc","dialogue","metrics","schoolpark","emu","camellia","contacts","writers"].forEach(t =>
       document.getElementById("tab-" + t).classList.toggle("hide", t !== b.dataset.tab));
     /* Emuタブを離れたら、お預かり箱の読み直しを止める */
     if (b.dataset.tab !== "emu") stopInboxWatch();
-    ({ members: renderMembers, review: renderReview, refunds: renderRefunds, kyc: renderKyc, dialogue: renderDialogue, metrics: renderMetrics, schoolpark: renderSchoolPark, emu: renderEmu, camellia: renderCamellia, contacts: renderContacts, writers: renderWriters })[b.dataset.tab]();
+    ({ park: () => window.renderPark(), members: renderMembers, review: renderReview, refunds: renderRefunds, kyc: renderKyc, dialogue: renderDialogue, metrics: renderMetrics, schoolpark: renderSchoolPark, emu: renderEmu, camellia: renderCamellia, contacts: renderContacts, writers: renderWriters })[b.dataset.tab]();
   };
 });
 
+/* Emu へのリンク：「/」は新しい入口へ進むので、「Emuを開く」と同じしるしを付けてから開く（frontend/entry-rules.cjs の MARK と同じ） */
+document.addEventListener("click", e => { if (e.target.closest("a[data-emu]")) document.cookie = "sp_emu=1; Path=/; Max-Age=43200; SameSite=Lax; Secure"; }, true);
+document.addEventListener("auxclick", e => { if (e.target.closest("a[data-emu]")) document.cookie = "sp_emu=1; Path=/; Max-Age=43200; SameSite=Lax; Secure"; }, true);
+
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
-    $("#gate").innerHTML = 'ログインが必要です。<br><br><a href="/">Emu にログインする →</a>';
+    $("#gate").innerHTML = 'ログインが必要です。<br><br><a href="/" data-emu>Emu にログインする →</a><br><br>ログインしたら、この画面を読み直してください。';
     return;
   }
   idToken = await user.getIdToken();
@@ -4591,7 +4622,7 @@ onAuthStateChanged(auth, async (user) => {
     $("#main").classList.remove("hide");
     // 外に置いたパネルに「入れた」と知らせる（ログインのあとで読み込む）
     try { window.dispatchEvent(new Event("emu-admin-ready")); } catch (_) {}
-    renderMembers();   // 最初に開くのは会員一覧
+    window.renderPark();   // 最初に開くのは「いまの SchoolPark」
 
     /* 受領コメントの期限は、管理画面を開かないと気づけないと約束を落とす。
        タブに件数を出して、中を見る前に分かるようにする。 */

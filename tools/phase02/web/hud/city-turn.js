@@ -50,7 +50,7 @@ window.SPCityTurn = (function () {
   if (tall.addEventListener) tall.addEventListener('change', soon);
   addEventListener('resize', soon); addEventListener('pageshow', soon);
   setTimeout(function () {
-    d.body.textContent = ''; f = d.createElement('iframe'); f.id = 'city-wide'; f.title = 'SchoolParkCity'; f.allow = 'fullscreen; clipboard-write; autoplay';
+    d.body.textContent = ''; f = d.createElement('iframe'); f.id = 'city-wide'; f.title = 'Emu forS'; f.allow = 'fullscreen; clipboard-write; autoplay';
     /* 読み込みが途中で止まったとき・ブラウザの「アクセスできません」になったときは、暗い画面のままにせず、押せるボタンを出す（2026-12-31 創業者のスマホ） */
     var late = 0, again = null;
     var stuck = function () { if (again) return; again = d.createElement('div'); again.id = 'city-again'; again.setAttribute('role', 'alert'); again.innerHTML = '<p>つながりにくいようです。電波を確かめて、もう一度お試しください。</p><button type="button">もう一度読み込む</button>'; again.lastChild.onclick = load; d.body.appendChild(again); };
