@@ -26,7 +26,7 @@ function openJobs(){home();document.body.classList.add('jobs')}
 function home(){
  document.body.classList.remove('jobs')
  selected=-1
- show('<strong>福岡 ｜ 天神エリア　01</strong><h1>FukuokaCity</h1><p>今日はどこで働く？<br>街の目印を選んで、仕事を体験しよう。</p>'+jobs.map((j,i)=>`<button data-action="visit" data-arg="${i}">${done.has(j.id)?'✓ ':'0'+(i+1)+'　'}${j.name}　›<small>${j.skill}　・　特典　${j.gift}の服</small></button>`).join('')+'<small>各約1分 ｜ 何度でもやり直せます。</small>')
+ show('<strong>福岡 ｜ 天神エリア　01</strong><h1>FukuokaCity</h1><p>今日はどこで働く？<br>仕事を選ぶと天神に移動します。</p>'+jobs.map((j,i)=>`<button data-action="visit" data-arg="${i}">${done.has(j.id)?'✓ ':'0'+(i+1)+'　'}${j.name}　›<small>${j.skill}　・　特典　${j.gift}の服</small></button>`).join('')+'<small>各約1分 ｜ 何度でもやり直せます。</small>')
 }
 function visit(i){
  document.body.classList.add('jobs')
@@ -77,7 +77,8 @@ document.addEventListener('click',event=>{
  const {action,arg}=button.dataset
  if(Object.hasOwn(actions,action))actions[action](arg===''?undefined:Number(arg))
 })
-import('./tenjin.js').then(m=>m.start()).catch(()=>{
+import('./tenjin.js').then(m=>m.start()).catch(err=>{
+ console.error('3D city unavailable',err)
  document.body.classList.add('fallback')
  $('#tip').textContent='静止画表示 ｜ 仕事を選んでください'
 })

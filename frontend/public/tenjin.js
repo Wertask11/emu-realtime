@@ -1,12 +1,14 @@
+import {createAtlas} from './atlas.js'
 import * as T from './schoolpark/vendor/city-three.min.js'
 
 // PLATEAU Fukuoka 2024. Local metres east, up, south from 130.39935, 33.58765.
 export async function start(){
- const [buildings,roads]=await (await fetch('./tenjin.json')).json()
+ const city=await createAtlas()
+ const initial=await city.load(0,0,325)
  const el=document.querySelector('#map'),pins=document.querySelectorAll('.pin')
  const scene=new T.Scene(), camera=new T.PerspectiveCamera(49,1,.18,1300)
- const renderer=new T.WebGLRenderer({antialias:true})
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.35))
+ const renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'})
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.25))
  scene.background=new T.Color(0xbde6fa)
  scene.fog=new T.Fog(0xc3e2ec,180,640)
  const sun=new T.DirectionalLight(0xfff3dd,1.48)
@@ -19,40 +21,59 @@ export async function start(){
  sun.castShadow=true
  Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:1,far:147})
  sun.shadow.camera.updateProjectionMatrix()
- sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.025;sun.shadow.bias=-.00065
+ sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.025;sun.shadow.bias=-.00065
+ const footprint=[]
  const surface=document.createElement('canvas')
- surface.width=surface.height=3072
+ surface.width=surface.height=2048
  const ctx=surface.getContext('2d')
- ctx.translate(1536,1536);ctx.scale(3,3)
- ctx.fillStyle='#ded9c8';ctx.fillRect(-512,-512,1024,1024)
+ function compile({x,z,buildings,roads}){
+ footprint.length=0
+ ctx.setTransform(2,0,0,2,1024-2*x,1024-2*z)
+ ctx.fillStyle='#ded9c8';ctx.fillRect(x-512,z-512,1024,1024)
  function path(points,color,width){
   ctx.beginPath()
   points.forEach(([x,z])=>ctx.lineTo(x,z))
   if(width){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
   else{ctx.fillStyle=color;ctx.fill()}
  }
- roads.forEach(p=>path(p,'#788691'))
+ city.paint(ctx,x,z)
+ for(const road of roads){
+  path(road,'#60656a')
+  if(road.length>3)path([...road,road[0]],'#adaeac',.42)
+ }
  path([[-53,-108],[15,-130],[84,-37],[-31,-7]],'#9dbf77')
  for(const route of [[[-45,-79],[44,-104]],[[-28,-10],[4,-61],[55,-79]],[[-48,-106],[4,-61],[72,-43]],[[3,-123],[4,-61],[23,-20]]])path(route,'#eee2c9',5)
  ctx.fillStyle='#e9d9b9';ctx.beginPath();ctx.arc(4,-61,21,0,Math.PI*2);ctx.fill()
  const pos=[],colors=[],uv=[]
  const palette=["#cbc6bb","#96a9ac","#dedbd2","#dac9af","#acc5d6","#8e979e"]
  buildings.forEach((b,i)=>{
-  const wall=new T.Color(palette[i%palette])
+  const seed=Math.abs(b[0]+b[2])
+  const wall=new T.Color(palette[seed%palette.length])
+  const shadow=new Path2D()
   for(let k=0;k<b.length;k+=9){
-   const a=b.slice(k,k+9).map(x=>x/10)
+   const a=[];for(let m=k;m<k+9;m++)a.push(b[m]/10)
    const nx=(a[4]-a[1])*(a[8]-a[2])-(a[5]-a[2])*(a[7]-a[1])
    const ny=(a[5]-a[2])*(a[6]-a[0])-(a[3]-a[0])*(a[8]-a[2])
    const nz=(a[3]-a[0])*(a[7]-a[1])-(a[4]-a[1])*(a[6]-a[0])
    const roof=Math.abs(ny)>Math.hypot(nx,nz)*.3
    if(roof && a[1]>2)path([0,3,6].map(n=>[a[n]+a[n+1]*.35,a[n+2]-a[n+1]*.2]),'#37445444')
+   if(roof&&a[1]>1){
+    shadow.moveTo(a[0]*2,a[2]*2);shadow.lineTo(a[3]*2,a[5]*2);shadow.lineTo(a[6]*2,a[8]*2);shadow.closePath()
+   }
    pos.push(...a)
    for(let n=0;n<9;n+=3){
     colors.push(wall.r,wall.g,wall.b)
-    uv.push(...(roof?[.002,.002]:[(Math.abs(nx)>Math.abs(nz)?a[n+2]:a[n])/(i%3===0?16:28),a[n+1]/30]))
+    uv.push(...(roof?[.002,.002]:[(Math.abs(nx)>Math.abs(nz)?a[n+2]:a[n])/([16,24,29,38][seed%4]),a[n+1]/(26+seed%8)]))
    }
   }
+  footprint.push(shadow)
  })
+ const geo=new T.PlaneGeometry(),Attribute=geo.attributes.position.constructor
+ geo.setIndex(null)
+ for(const [name,array,size] of [['position',pos,3],['color',colors,3],['uv',uv,2]])geo.setAttribute(name,new Attribute(new Float32Array(array),size))
+ geo.deleteAttribute('normal');geo.computeVertexNormals()
+ return geo
+ }
  const windowTile=document.createElement('canvas')
  windowTile.width=windowTile.height=1024
  const brush=windowTile.getContext('2d')
@@ -73,14 +94,12 @@ export async function start(){
   t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping
   return t
  }
- const geo=new T.PlaneGeometry(),Attribute=geo.attributes.position.constructor
- geo.setIndex(null)
- for(const [name,array,size] of [['position',pos,3],['color',colors,3],['uv',uv,2]])geo.setAttribute(name,new Attribute(new Float32Array(array),size))
- geo.deleteAttribute('normal');geo.computeVertexNormals()
+ const geo=compile(initial)
  const blocks=new T.Mesh(geo,new T.MeshStandardMaterial({map:texture(windowTile),vertexColors:true,side:T.DoubleSide}))
  blocks.castShadow=blocks.receiveShadow=true;scene.add(blocks)
  const ground=new T.Mesh(new T.PlaneGeometry(1024,1024),new T.MeshStandardMaterial({map:texture(surface)}))
  ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground)
+ initial.buildings.length=0;initial.roads.length=0
  // Rings along each body segment allow the knees, hips and shoulders to move independently.
  const group=(parent,x=0,y=0,z=0)=>{
   const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g
@@ -131,6 +150,13 @@ export async function start(){
   oval(head,skin,0,0,0,.098,.135,.11)
   oval(head,hair,0,.04,.017,.112,.13,.126)
   oval(head,hair,0,-.012,.082,.105,.101,.075)
+  for(const sign of [-1,1]){
+   oval(head,skin,.092*sign,-.013,0,.019,.031,.017)
+   oval(head,0x382623,.037*sign,-.014,-.104,.012,.005,.005)
+   oval(head,hair,.037*sign,.003,-.106,.023,.004,.004)
+  }
+  oval(head,skin,0,-.037,-.109,.015,.024,.016)
+  oval(head,0x864436,0,-.069,-.093,.024,.004,.006)
   if(hero){
    // Canvas rucksack with piping, a zip, stitched straps and a leather badge.
    const pack=group(top,0,.315,.143)
@@ -174,7 +200,28 @@ export async function start(){
    oval(elbow,skin,0,-.317,0,.034,.088,.05)
    limbs.push({leg,knee,arm,elbow,sign})
   }
+  // Pre-sample the hem at fixed phases. The player owns this geometry.
+  let hem
+  if(hero){
+   shirt.geometry=shirt.geometry.clone()
+   const points=shirt.geometry.attributes.position
+   hem=Array.from({length:32},(_,i)=>{
+    const coords=[]
+    for(let k=7*17;k<points.count;k++){
+     const phase=i*Math.PI/16+points.getX(k)*4
+     coords.push(points.getZ(k)+.012*Math.sin(phase)+.005*Math.sin(3*phase))
+    }
+    return coords
+   })
+  }
   function pose(t,power){
+   if(hero){
+    const points=shirt.geometry.attributes.position
+    const phase=t*16/Math.PI
+    const i=Math.floor(phase)%32,r=phase%1
+    hem[i].forEach((z,k)=>points.setZ(k+119,z+(hem[(i+1)%32][k]-z)*r))
+    points.needsUpdate=true
+   }
    hips.position.y=.92+power*.021*Math.cos(2*t)
    head.rotation.z=.022*power*Math.sin(t)
    hips.rotation.z=.035*power*Math.cos(t)
@@ -216,9 +263,18 @@ export async function start(){
   return p
  }
  const loader=new T.TextureLoader()
- const [asphalt,asphaltN,stone,stoneN,clouds]=await Promise.all([
+ const sources=[
   './tenjin-road.webp','./tenjin-road-n.webp','./tenjin-walk.webp','./tenjin-walk-n.webp','./tenjin-sky.webp'
- ].map(url=>loader.loadAsync(url)))
+ ]
+ const [asphalt,asphaltN,stone,stoneN,clouds]=await Promise.all(sources.map(url=>loader.loadAsync(url.replace('.webp','-small.webp'))))
+ const surfaces=[asphalt,asphaltN,stone,stoneN,clouds]
+ const textureCopies=surfaces.map(t=>[t])
+ function enhance(){
+  sources.forEach((url,i)=>loader.load(url,high=>{
+   for(const copy of textureCopies[i]){copy.image=high.image;copy.needsUpdate=true}
+   high.dispose()
+  }))
+ }
  for(const t of [asphalt,stone,clouds])t.colorSpace=T.SRGBColorSpace
  const floors=[ground]
  const mirror=new T.WebGLRenderTarget(512,320)
@@ -246,7 +302,7 @@ export async function start(){
  function pavement(parent,x,z,w,d,road=false){
   const tile=road?6:4
   function repeat(source){
-   const t=source.clone();t.wrapS=t.wrapT=T.RepeatWrapping
+   const t=source.clone();textureCopies[surfaces.indexOf(source)].push(t);t.wrapS=t.wrapT=T.RepeatWrapping
    t.repeat.set(w/tile,d/tile);t.anisotropy=4;t.needsUpdate=true;return t
   }
   const mat=new T.MeshStandardMaterial({map:repeat(road?asphalt:stone),normalMap:repeat(road?asphaltN:stoneN),
@@ -410,7 +466,10 @@ export async function start(){
  const gl=renderer.getContext()
  const dbg=gl.getExtension('WEBGL_debug_renderer_info')
  const lite=!!(dbg&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)))
- if(lite)renderer.setPixelRatio(.85)
+ if(lite){
+  renderer.setPixelRatio(.71)
+  renderer.shadowMap.enabled=false
+ }
  // Only stationary objects contribute to the cached directional shadow.
  const smudge=document.createElement('canvas');smudge.width=smudge.height=64
  const ink=smudge.getContext('2d'),fade=ink.createRadialGradient(32,32,1,32,32,32)
@@ -425,6 +484,7 @@ export async function start(){
  const lamps=[]
  for(let i=0;i<5;i++){
   const lamp=new T.PointLight(0xffbf77,0,19,1.5)
+  if(lite&&i%2)lamp.visible=false
   lamp.position.set(i%2?4:-5,4,i*12-26)
   street.add(lamp);lamps.push(lamp)
  }
@@ -519,15 +579,18 @@ export async function start(){
   const {x,z}=street.worldToLocal(point.clone())
   if(obstacles.some(([u,v,w,h])=>Math.abs(x-u)<w&&Math.abs(z-v)<h))return true
   if(Math.abs(point.x-4)<3.2&&Math.abs(point.z+61.5)<1.7)return true
-  return cars.some(({position:p})=>Math.abs(x-p.x)<1.26&&Math.abs(z-p.z)<2.58)
+  const q=(avenueInfo?avenue:street).worldToLocal(point.clone())
+  return cars.some(({position:p,visible})=>visible&&Math.abs(q.x-p.x)<1.26&&Math.abs(q.z-p.z)<2.58)
  }
  cars.forEach((g,i)=>{
   g.userData.speed=5.8
   g.position.z=(i%2?-1:1)*(16*i-46)
  })
  function traffic(dt){
-  const pedestrian=street.worldToLocal(location.clone())
+  const pedestrian=(avenueInfo?avenue:street).worldToLocal(location.clone())
+  const range=avenueInfo?avenueInfo.length-1:49
   cars.forEach((g,i)=>{
+   if(!g.visible)return
    const direction=i%2?-1:1,p=g.position
    let distance=98
    if(Math.abs(pedestrian.x-p.x)<2.4){
@@ -535,13 +598,13 @@ export async function start(){
     if(ahead>0)distance=Math.min(distance,ahead-2.85)
    }
    for(const other of cars){
-    if(other===g||other.position.x!==p.x)continue
-    distance=Math.min(distance,((other.position.z-p.z)*direction+98)%98-5.5)
+    if(!other.visible||other===g||other.position.x!==p.x)continue
+    distance=Math.min(distance,((other.position.z-p.z)*direction+2*range)%(2*range)-5.5)
    }
    const desired=Math.min(6.5,Math.sqrt(7*Math.max(0,distance)))
    g.userData.speed+=Math.max(-5*dt,Math.min(2.6*dt,desired-g.userData.speed))
    p.z+=direction*Math.max(0,Math.min(distance,g.userData.speed*dt))
-   if(p.z*direction>49&&Math.abs(pedestrian.z+direction*49)>4)p.z=-49*direction
+   if(p.z*direction>range&&Math.abs(pedestrian.z+direction*range)>4)p.z=-range*direction
   })
  }
  // Batch repeated stationary scenery. Keep rigged and moving meshes separate.
@@ -563,10 +626,131 @@ export async function start(){
   parts.forEach((part,i)=>{batch.setMatrixAt(i,part.matrixWorld);part.removeFromParent()})
   scene.add(batch)
  }
+ // Use the local road polygons to fit the playable street to the available width.
+ // The mask is in metres. Reject routes that run through a building footprint.
+ function streetAt(data){
+  const c=document.createElement('canvas')
+  c.width=c.height=320
+  const b=c.getContext('2d')
+  b.translate(160-data.x,160-data.z)
+  b.fillStyle='white'
+  for(const road of data.roads){
+   b.beginPath();for(const [x,z] of road)b.lineTo(x,z)
+   b.fill()
+  }
+  b.fillStyle='black';b.scale(.5,.5)
+  for(const p of footprint)b.fill(p)
+  const mask=b.getImageData(0,0,320,320).data
+  const free=(x,z)=>mask[(320*Math.round(z+160)+Math.round(x+160))*4]>120
+  let best=null,score=-1e6
+  for(let x=-62;x<=62;x+=3)for(let z=-62;z<=62;z+=3){
+   if(!free(x,z))continue
+   const distance=Math.hypot(x,z)
+   for(let j=0;j<32;j++){
+    const a=j*Math.PI/32,s=Math.sin(a),c=Math.cos(a)
+    const hit=(u,v)=>free(x+c*u+s*v,z-s*u+c*v)
+    if(!hit(0,4)||!hit(0,-4))continue
+    for(const width of [16,12,9,6,3]){
+     const w=width/2-.65
+     if(!hit(-w,0)||!hit(w,0))continue
+     let length=0
+     for(let k=3;k<=57;k+=3){
+      if(!hit(w,k)||!hit(-w,k)||!hit(w,-k)||!hit(-w,-k)||!hit(0,k)||!hit(0,-k))break
+      length=k
+     }
+     if(length<6)continue
+     const quality=Math.min(length,51)+width*3.45-distance*.76
+     if(quality>score){score=quality;best={x:data.x+x,z:data.z+z,a,width,length}}
+    }
+   }
+  }
+  return best
+ }
+ const avenue=group(scene),avenueDeck=group(avenue)
+ const daySign=group(avenue)
+ const laneLights=[]
+ for(const x of [-1,1]){
+  pavement(avenueDeck,x*6,0,3.1,100)
+  box(avenueDeck,0xd3d1c8,x*4.5,.055,0,.23,.1,100)
+  box(avenueDeck,0xe5dfcc,x*4.12,.024,0,.105,.012,100)
+  box(avenueDeck,0xe4b74e,x*5.5,.045,0,.26,.014,100)
+ }
+ pavement(avenueDeck,0,0,9,100,true)
+ for(let i=-8;i<=8;i++)box(avenueDeck,0xf3eddc,0,.022,i*6,.135,.012,3)
+ for(let k=-5;k<=5;k++)box(avenueDeck,0xeee8d9,k*.79,.029,-10,.41,.014,3.8)
+ for(let i=0;i<12;i++){
+  const holder=group(avenue)
+  tree(holder,0,0,5.9+i%4)
+  if(i%2){
+   box(holder,steel,0,2.7,1.1,.1,5.4,.1)
+   box(holder,steel,-.66,5.4,1.1,1.38,.08,.14)
+   box(holder,0xffedb5,-1.32,5.32,1.1,.66,.1,.34)
+   halo(holder,-1.32,5.2,1.1,3,2.5)
+  }
+  laneLights.push(holder)
+ }
+ let avenueInfo=null
+ function configure(data){
+  const away=Math.hypot(data.x+62,data.z+65)>156
+  const match=away?streetAt(data):null
+  avenueInfo=match
+  avenue.visible=!!match
+  const parent=match?avenue:street
+  for(const g of [...cars,...people.map(h=>h.root),...lamps])parent.add(g)
+  if(!match){
+   cars.forEach(g=>g.visible=true)
+   return null
+  }
+  const {width,length,x,z,a}=match
+  avenue.position.set(x,0,z);avenue.rotation.y=a
+  avenueDeck.scale.set(width/15,1,length/50)
+  laneLights.forEach((m,i)=>{
+   m.position.set((i%2?1:-1)*(width/2-.35),0,Math.floor(i/2)*15-38)
+   m.visible=Math.abs(m.position.z)<length&&width>=9
+  })
+  for(const child of [...daySign.children]){
+   daySign.remove(child)
+   const id=luminous.indexOf(child.material)
+   if(id!==-1)luminous.splice(id,1)
+   child.geometry.dispose();child.material.map.dispose();child.material.dispose()
+  }
+  if(width>=9){
+   const sign=plaque(daySign,(city.district(x,z)||'福岡市')+'　市街地','#174066','#fffaf0',width/2-1,2.96,-Math.min(10,length*.78),2.1,.58)
+   sign.material.emissiveIntensity=night?1.9:.14
+  }
+  cars.forEach((g,i)=>{
+   g.visible=width>=9&&length>=21&&i<Math.floor(length/10)
+   g.position.set((i%2?1:-1)*width*.143,0,(i%2?-1:1)*(-length*.83+i*16))
+  })
+  avenue.updateMatrixWorld(true)
+  return {point:avenue.localToWorld(new T.Vector3(width*.36,0,Math.min(8,length*.43))),angle:a+.22}
+ }
+ // Hysteresis keeps the two meshes from switching repeatedly at a boundary.
+ function addProxy(root,vehicle){
+  const detail=[...root.children],proxy=group(root)
+  if(vehicle){
+   box(proxy,0x929598,0,.63,0,1.83,.84,4.22)
+   box(proxy,0x374551,0,1.2,-.08,1.65,.58,2.7)
+   box(proxy,0x191d20,0,.25,0,1.77,.41,3.26)
+  }else{
+   box(proxy,0x323745,0,.45,0,.34,.88,.26)
+   box(proxy,0x68564c,0,1.15,0,.46,.68,.31)
+   box(proxy,0x453333,0,1.62,0,.24,.28,.23)
+  }
+  proxy.visible=false
+  root.userData.lod=distance=>{
+   const limit=vehicle?37:27
+   const far=distance>(proxy.visible?limit-3:limit+3)
+   if(proxy.visible!==far){proxy.visible=far;for(const m of detail)m.visible=!far}
+   return far
+  }
+ }
+ for(const h of people)addProxy(h.root,false)
+ for(const g of cars)addProxy(g,true)
  const walk=document.querySelector('#walk'),tip=document.querySelector('#tip'),reset=document.querySelector('#reset')
  const canvas=renderer.domElement,keys=new Set(),ray=new T.Raycaster()
  const minimap=document.querySelector('#mini'),pen=minimap.getContext('2d')
- let blend=0,walking=true,angle=.64,pitch=-.034,night=false,last=0,time=0,dist=218,drag,pace=0,jump=0,paused=false
+ let blend=0,walking=true,angle=.64,pitch=-.067,night=false,last=0,time=0,dist=218,drag,pace=0,jump=0,paused=false
  const sky=new T.Mesh(new T.SphereGeometry(880,36,20),new T.MeshBasicMaterial({side:T.DoubleSide,fog:false}))
  scene.add(sky)
  const skyMap=document.createElement('canvas');skyMap.width=8;skyMap.height=512
@@ -605,7 +789,7 @@ export async function start(){
  function map(){
   pen.save();pen.fillStyle='#1e303c';pen.fillRect(0,0,240,240)
   pen.translate(120,120);pen.rotate(angle);pen.translate(-location.x*2,-location.z*2)
-  pen.globalAlpha=.75;pen.drawImage(surface,-1024,-1024,2048,2048)
+  pen.globalAlpha=.75;pen.drawImage(surface,centerX*2-1024,centerZ*2-1024,2048,2048)
   pen.fillStyle='#162d38'
   for(const b of footprint)pen.fill(b)
   pen.globalAlpha=1;pen.fillStyle='#ffbd65'
@@ -613,20 +797,92 @@ export async function start(){
   pen.restore()
   pen.fillStyle='white';pen.beginPath();pen.moveTo(120,103);pen.lineTo(131,133);pen.lineTo(120,127);pen.lineTo(109,133);pen.fill()
  }
- const footprint=[]
- buildings.forEach(b=>{
-  const p=new Path2D()
-  for(let i=0;i<b.length;i+=9){
-   if(b[i+1]<10)continue
-   p.moveTo(b[i]/5,b[i+2]/5);p.lineTo(b[i+3]/5,b[i+5]/5);p.lineTo(b[i+6]/5,b[i+8]/5);p.closePath()
-  }
-  footprint.push(p)
- })
+ const title=document.querySelector('#district')
+ const startPoint=world(6.87,11.9)
+ let centerX=0,centerZ=0,version=0,swapping=false,marker=startPoint.clone(),markerAngle=.64
+ function replace(data){
+  centerX=data.x;centerZ=data.z
+  const next=compile(data)
+  const old=blocks.geometry
+  blocks.geometry=next;old.dispose()
+  ground.position.set(centerX,0,centerZ);ground.material.map.needsUpdate=true
+  sun.target.position.set(centerX,0,centerZ);sun.position.set(centerX+39,55,centerZ+26)
+  renderer.shadowMap.needsUpdate=true;lastMap='';reflectionKey=''
+ }
+ async function travel(dest,label){
+  const id=++version
+  swapping=true
+  try{
+   const pos=dest?new T.Vector3(dest.x,0,dest.z):startPoint
+   const data=await city.load(pos.x,pos.z,390)
+   if(id!==version)return
+   replace(data)
+   const arrival=configure(data)
+   marker=arrival?.point||pos.clone();markerAngle=arrival?.angle??dest?.angle??.64
+   title.textContent=label||city.district(pos.x,pos.z)||'福岡市'
+   restart()
+  }finally{if(id===version)swapping=false}
+ }
+ function stream(){
+  if(swapping||Math.hypot(location.x-centerX,location.z-centerZ)<142)return
+  const id=++version
+  swapping=true
+  city.load(location.x,location.z,390).then(data=>{
+   if(id!==version)return
+   replace(data);configure(data)
+   title.textContent=city.district(location.x,location.z)||'福岡市'
+   tip.textContent='周辺を読み込みました'
+  }).catch(()=>{if(id===version)tip.textContent='周辺の読み込みに失敗しました。再試行します'}).finally(()=>{if(id===version)setTimeout(()=>{if(id===version)swapping=false},900)})
+ }
+ city.attach(location,travel)
+ // Half-pixel-budget scene pass followed by a clipped history resolve. Skip the
+ // extra passes under software WebGL. Never re-use history across jumps or cuts.
+ const scenePass=new T.WebGLRenderTarget(1,1)
+ const history=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false}))
+ const ortho=new T.OrthographicCamera(-1,1,1,-1,0,2),post=new T.Scene()
+ const uniforms={nowTex:{value:null},oldTex:{value:null},px:{value:new T.Vector2()},keep:{value:0}}
+ const resolve=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
+  vertexShader:'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D nowTex,oldTex;uniform vec2 px;uniform float keep;varying vec2 coord;
+   void main(){
+    vec3 cur=texture2D(nowTex,coord).rgb,lo=cur,hi=cur;
+    for(int n=0;n<4;n++){
+     vec2 off=n==0?vec2(1,0):n==1?vec2(-1,0):n==2?vec2(0,1):vec2(0,-1);
+     vec3 s=texture2D(nowTex,coord+off*px).rgb;
+     lo=min(lo,s);hi=max(hi,s);
+    }
+    vec3 last=clamp(texture2D(oldTex,coord).rgb,lo,hi);
+    gl_FragColor=vec4(mix(cur,last,keep*max(0.,1.-length(last-cur)*2.)),1.);
+   }`})
+ const present=new T.MeshBasicMaterial({map:history[0].texture,depthTest:false,depthWrite:false})
+ const quad=new T.Mesh(new T.PlaneGeometry(2,2),resolve);quad.frustumCulled=false;post.add(quad)
+ let historyFrame=0,prior=''
+ const offsets=[[-.375,-.125],[.125,-.375],[.375,.125],[-.125,.375]]
+ function drawFrame(){
+  if(lite){renderer.render(scene,camera);return}
+  const w=canvas.width,h=canvas.height
+  const a=Math.ceil(w*.7071),b=Math.ceil(h*.7071)
+  scenePass.setSize(a,b)
+  history.forEach(t=>t.setSize(w,h))
+  const id=[w,h,walking,night,wet,centerX,centerZ].join()
+  const [j,k]=offsets[historyFrame%4]
+  const prev=history[historyFrame%2],next=history[1-historyFrame%2]
+  screenSize.set(a,b)
+  camera.setViewOffset(a,b,j,k,a,b)
+  renderer.setRenderTarget(scenePass);renderer.render(scene,camera)
+  camera.clearViewOffset()
+  uniforms.nowTex.value=scenePass.texture;uniforms.oldTex.value=prev.texture
+  uniforms.px.value.set(1/a,1/b)
+  uniforms.keep.value=prior!==id||drag?0:blend>.05?.22:.68
+  quad.material=resolve;renderer.setRenderTarget(next);renderer.render(post,ortho)
+  present.map=next.texture;quad.material=present;renderer.setRenderTarget(null);renderer.render(post,ortho)
+  historyFrame++;prior=id
+ }
  let lastMap=''
  function render(){
-  const r=walking?3.85:dist*.59
+  const r=walking?3.31:dist*.59
   const view=new T.Vector3(Math.sin(angle),0,Math.cos(angle))
-  const focus=walking?location.clone().setY(1.19+.024*blend*Math.sin(2*pace)):new T.Vector3(-27,0,-62)
+  const focus=walking?location.clone().setY(1.19+.024*blend*Math.sin(2*pace)):(Math.hypot(location.x,location.z)<130?new T.Vector3(-27,0,-62):location.clone().setY(0))
   let reach=r
   if(walking){
    ray.set(focus,view);ray.far=r+.15
@@ -639,7 +895,7 @@ export async function start(){
   camera.lookAt(focus);sky.position.copy(camera.position)
   for(const light of glowing)light.lookAt(camera.position)
   reflect(focus)
-  renderer.render(scene,camera)
+  drawFrame()
   const key=[location.x,location.z,angle].join(',')
   if(walking&&key!==lastMap){map();lastMap=key}
   spots.forEach((spot,i)=>{
@@ -658,7 +914,7 @@ export async function start(){
   render()
  }
  function restart(){
-  location.copy(world(6.87,11.9));angle=.64;pitch=-.034
+  location.copy(marker);angle=markerAngle;pitch=-.067
   player.rotation.y=angle;mode(true)
  }
  function resize(){
@@ -689,7 +945,7 @@ export async function start(){
  function leap(){if(!jump&&walking)jump=.001}
  document.querySelector('#jump').onclick=leap
  window.addEventListener('keydown',e=>{
-  if(!walking||document.body.classList.contains('jobs'))return
+  if(city.dialog.open||!walking||document.body.classList.contains('jobs'))return
   if(['ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyW','KeyA','KeyS','KeyD','ShiftLeft','Space'].includes(e.code)){
    if(e.code==='Space'){if(e.target.tagName==='BUTTON')return;leap()}
    keys.add(e.code);e.preventDefault()
@@ -701,7 +957,7 @@ export async function start(){
   requestAnimationFrame(frame)
   if(now-last<(lite?84:16))return
   const dt=Math.min(.1,(now-last)/1000);last=now
-  if(!walking||paused||document.hidden||document.body.classList.contains("jobs")){keys.clear();return}
+  if(city.dialog.open||!walking||paused||document.hidden||document.body.classList.contains("jobs")){keys.clear();return}
   time+=dt
   const has=(...names)=>Number(names.some(k=>keys.has(k)))
   const f=has('KeyW','ArrowUp')-has('KeyS','ArrowDown')-sy
@@ -714,7 +970,7 @@ export async function start(){
    const step=Math.min(1,Math.hypot(f,side))*speed*dt
    const next=location.clone().addScaledVector(dir,step)
    ray.set(location.clone().setY(1),dir);ray.far=.38+step
-   if(Math.abs(next.x)<260&&Math.abs(next.z)<260&&!blocked(next)&&!ray.intersectObject(blocks,false).length){
+   if(Math.hypot(next.x-centerX,next.z-centerZ)<325&&city.district(next.x,next.z)&&!blocked(next)&&!ray.intersectObject(blocks,false).length){
     location.copy(next);pace+=step*(speed>3?2.72:4.44);moved=1
    }
    player.rotation.y+=Math.atan2(Math.sin(theta-player.rotation.y),Math.cos(theta-player.rotation.y))*(1-Math.exp(-14*dt))
@@ -724,12 +980,18 @@ export async function start(){
   blend+=(moved-blend)*(1-Math.exp(-13*dt));hero.pose(pace,blend)
   people.forEach(({root,pose},i)=>{
    const d=i%2?1:-1
-   root.position.set(i<8?(i%3===0?-5.65:6.15+(i%3)*.6):11+i,0,d*((time*1.24+i*11.3)%82-41))
+   if(avenueInfo){
+    const {length:L,width:W}=avenueInfo
+    if(i>Math.floor(L/6)){root.visible=false;return}
+    root.position.set((i%2?1:-1)*W*.378,0,d*((time*1.24+i*10.9)%(2*L)-L))
+   }else root.position.set(i<8?(i%3===0?-5.65:6.15+(i%3)*.6):11+i,0,d*((time*1.24+i*11.3)%82-41))
    const pedestrian=root.getWorldPosition(new T.Vector3())
    root.visible=pedestrian.distanceTo(camera.position)>3.6&&pedestrian.distanceTo(location)>1.1
-   root.rotation.y=d===1?Math.PI:0;pose(time*6+i,.78)
+   root.rotation.y=d===1?Math.PI:0
+   if(root.visible&&!root.userData.lod(camera.position.distanceTo(pedestrian)))pose(time*6+i,.78)
   })
-  traffic(dt)
+  traffic(dt);stream()
+  for(const g of cars)if(g.visible)g.userData.lod(camera.position.distanceTo(g.getWorldPosition(new T.Vector3())))
   render()
  }
  el.append(canvas);lighting();location.copy(world(6.87,11.9));resize();restart()
@@ -737,6 +999,10 @@ export async function start(){
  walk.hidden=reset.hidden=false
  walk.onclick=()=>{if(walking){angle=0;dist=215}mode(!walking)};reset.onclick=restart
  document.querySelector('#pause').onclick=e=>{paused=!paused;e.currentTarget.textContent=paused?'再開':'一時停止'}
- window.town={visit(i){location.copy(spots[i]).add(new T.Vector3(i?0:2,0,5));angle=i?0:.61;pitch=.06;player.rotation.y=angle;mode(true)},wear(color){hero.shirt.material.color.set(color);render()}}
+ document.querySelector('#cityMap').disabled=false
+ window.town={async visit(i){
+  if(Math.hypot(centerX,centerZ)>165)try{await travel(null,'中央区 ・ 天神')}catch{tip.textContent='天神への移動に失敗しました。仕事体験は続けられます';return}
+  location.copy(spots[i]).add(new T.Vector3(i?0:2,0,5));angle=i?0:.61;pitch=.06;player.rotation.y=angle;mode(true)},wear(color){hero.shirt.material.color.set(color);render()}}
  requestAnimationFrame(frame)
+ setTimeout(enhance,1800)
 }
