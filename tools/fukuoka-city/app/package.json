@@ -1,0 +1,23 @@
+{
+  "name": "app",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/dela-gothic-one": "^6.0.1",
+    "@fontsource/kaisei-decol": "^6.0.1",
+    "@fontsource/m-plus-rounded-1c": "^6.0.1",
+    "@fontsource/noto-sans-jp": "^6.0.2",
+    "@fontsource/rocknroll-one": "^6.0.1",
+    "@fontsource/yuji-boku": "^6.0.1",
+    "@fontsource/zen-old-mincho": "^6.0.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.186.1"
+  }
+}

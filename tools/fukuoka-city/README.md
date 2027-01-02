@@ -1,0 +1,12 @@
+# FukuokaCity（仮）: 7区を同じ描き方で見せる版
+
+本番には入っていません。見てもらうためのプレビューの元です。
+
+- `data/`: 福岡市の PLATEAU（国土交通省）から、建物・道路・土地の高さを 400m ごとの区画にまとめる（2,508 区画、47MB）
+- `facade.py` `refine.py` `pack_tex.py` `sign/`: 外壁・店先・看板の絵。店名は架空
+- `people.py`: 人の体（MakeHuman、CC0）に服と歩き方を付ける
+- `app/src/`: 画面。`worker.js` が区画を組み立て、`main.js` が描き、`boot.js` が操作と仕事の体験
+- `page/`: ページの本体と見た目
+- `app/b.sh` で作り、`app/pack.py` でデータをまとめる。データそのものは大きいので、ここには入れていない
+
+仕事の答えの判定と記録は、`feat/fukuoka-wil` の `tools/phase02/fukuoka.cjs` と同じ決まり。

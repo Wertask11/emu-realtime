@@ -1,0 +1,1 @@
+npx esbuild src/boot.js --bundle --minify --format=esm --outfile=dist/fukuoka.js --log-level=error && npx esbuild src/worker.js --bundle --minify --format=iife --outfile=dist/worker.js --log-level=error; cp ../page/* dist/; rm -f dist/main.js
