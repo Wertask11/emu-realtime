@@ -449,7 +449,7 @@ function createProtectedHandler(deps) {
     if (req.method === 'GET' && url === '/' && deps.entry) { res.writeHead(303, { Location: '/entry/', 'Cache-Control': 'no-store' }); return res.end(); }
     if (req.method === 'GET' && url.startsWith('/entry/') && deps.entry && require('./entry.cjs').serveEntry(url, res, html, Boolean(deps.live))) return;
     if (req.method === 'GET' && url === '/') return serveWeb('/start.html', res);
-    if (req.method === 'GET' && (['/fukuoka.html','/start.js','/sp-start-select.css','/sp-start-select.js','/js/core.js','/js/pass-data.js','/js/screens-entry.js','/fonts.css'].includes(url) || /^\/(assets|ehon|fonts)\/[a-zA-Z0-9_./-]+$/.test(url)) && serveWeb(url,res)) return;
+    if (req.method === 'GET' && (['/fukuoka.html','/fukuoka.js','/tenjin.js','/tenjin.json','/tenjin.webp','/schoolpark/vendor/city-three.min.js','/start.js','/sp-start-select.css','/sp-start-select.js','/js/core.js','/js/pass-data.js','/js/screens-entry.js','/fonts.css'].includes(url) || /^\/(assets|ehon|fonts)\/[a-zA-Z0-9_./-]+$/.test(url)) && serveWeb(url,res)) return;
     if (url === '/login' || url === '/login/') return html(res, loginPage(/[?&]code=/.test(req.url) && /[?&]state=/.test(req.url), !!deps.live));
     if (url === '/api/phase02/wallet/balances' && req.method === 'GET') {
       const session = sessionFrom(req);

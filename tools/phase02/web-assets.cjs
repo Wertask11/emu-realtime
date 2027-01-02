@@ -7,7 +7,8 @@ const types = { html:'text/html; charset=utf-8', js:'text/javascript', css:'text
 function serveWeb(url, res) {
   const pathname = url.split('?')[0];
   if (pathname !== '/' && !/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.[a-z0-9]+$/.test(pathname)) return false;
-  const file = path.join(root, pathname === '/' ? 'index.html' : pathname);
+  const cityAsset = ['/fukuoka.js','/tenjin.js','/tenjin.json','/tenjin.webp','/schoolpark/vendor/city-three.min.js'].includes(pathname);
+  const file = path.join(cityAsset ? path.resolve(__dirname,'../../frontend/public') : root, pathname === '/' ? 'index.html' : pathname);
   const type = types[path.extname(file).slice(1)];
   if (!type || !fs.existsSync(file)) return false;
   res.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options':'nosniff', 'Cache-Control':/^(?:image|font)\//.test(type) ? 'private, max-age=86400' : 'no-store',
