@@ -57,7 +57,7 @@
       if (!r.ok) throw new Error(v.error || r.status);
       if (!back.isConnected || owner !== String(window.connectedAccount || '') || uid !== (window.auth && window.auth.currentUser && window.auth.currentUser.uid)) return;
       back.querySelector('.emm-sub').textContent = 'クリアすると、冷蔵庫くんから EMUER（アプリ内）がもらえるよ。もらった合計 ' + (v.earned || 0) + ' / ' + (v.cap || 1000) + ' EMUER' + (v.title ? ' ／ 称号「' + v.title + '」' : '');
-      v.missions = (v.missions || []).filter(function (m) { return m.id !== 'tutorial' || m.state === 'ready'; });   // 「はじめての冒険」は終わった（2027-01-02）
+      v.missions = (v.missions || []).filter(function (m) { return m.id !== 'tutorial'; });   // 「はじめての冒険」は終わった（2027-01-02）
       list.innerHTML = (v.missions || []).map(function (m) {
         var pct = Math.round(Math.min(1, m.n / m.goal) * 100);
         var btn = m.state === 'claimed' ? '<button type="button" disabled>受け取り済み</button>'
