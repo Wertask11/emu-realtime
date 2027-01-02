@@ -20,13 +20,49 @@ article button{width:100%;margin:5px 0;text-align:left}button:hover,button:focus
 #reset{right:12px;top:12px}#walk{left:12px;top:12px}
 footer{padding:14px 0;color:#c6d7db;flex-wrap:wrap}footer a{text-decoration:underline}
 @media(max-width:830px){main{grid-template-columns:1fr}#city{min-height:390px}header{padding:12px 0}header b{font-size:18px}article{padding:20px}p{margin:8px 0}#city button{font-size:12px;padding:7px 10px}}
+body{overflow:hidden}
+header,main,footer{width:100%;max-width:none}
+header{position:fixed;top:16px;left:16px;width:auto;z-index:2;gap:16px;padding:10px 16px;border-radius:16px;background:#102438e3;box-shadow:0 4px 24px #08172722}
+header b small{display:block;letter-spacing:1px;font:12px system-ui}
+header a{font-size:13px}header>small{display:none}
+main{display:block;border-radius:0}#city{min-height:0;height:100dvh}
+article{position:fixed;right:20px;top:50%;transform:translateY(-50%);background:#fff9eb;width:min(390px,94vw);max-height:84dvh;overflow:auto;border-radius:22px;padding:34px;box-shadow:0 8px 56px #10283b59;z-index:5}
+body:not(.jobs) article{display:none}
+article .close{position:absolute;right:10px;top:6px;width:auto;padding:2px 12px;font-size:20px;border:none;background:none}
+footer{position:fixed;bottom:0;background:#0c2134ed;padding:7px 16px;font-size:11px}
+#city nav{display:flex;position:absolute;top:16px;right:16px;gap:6px}
+#city nav button{position:relative}
+#city #list{background:#ffcb72;color:#202939}
+#city #walk,#city #reset{top:auto;bottom:48px;left:164px;right:auto}
+#city #reset{left:300px}
+#city #tip{left:166px;bottom:106px}
+#mini{width:128px;height:128px;inset:auto auto 48px 16px;border:3px solid white;border-radius:50%;box-shadow:0 3px 24px #1114;pointer-events:none}
+#stick{position:absolute;right:36px;bottom:54px;width:104px;height:104px;border-radius:100%;display:grid;place-items:center;background:#0c172963;touch-action:none;border:2px solid #fffa}
+#stick i{width:44px;height:44px;background:#fff9e9;border-radius:50%;box-shadow:0 4px 12px #0003}
+#city #jump{bottom:80px;right:158px;border-radius:25px}
+.aerial #stick,.aerial #jump,.aerial #mini{display:none}
+#city .pin{background:#173448eb;border-radius:20px}
+@media(max-width:850px){
+header{top:8px;left:8px;padding:7px 10px;gap:8px}header b{font-size:17px}
+#city nav{top:70px;right:8px}#city #walk{top:10px;right:8px;left:auto;bottom:auto}
+#city #reset{left:8px;bottom:157px}#city #tip,footer span span,footer #status{display:none}
+#mini{width:92px;height:92px;left:10px;bottom:50px}
+#stick{right:15px;bottom:48px;width:96px;height:96px}
+#city #jump{right:128px;bottom:75px}
+article{right:3vw;padding:24px}footer{font-size:10px;padding:6px 9px}}
+body.fallback #stick,body.fallback #mini,body.fallback #jump,body.fallback #pause,body.fallback #night{display:none}
+body.fallback #city #tip{display:block;bottom:52px;left:14px}
+@media(max-width:360px){header a{display:none}header b{font-size:16px}}
 </style>
-<header><a href="/city">← 地球儀へ</a><b>SchoolPark</b><small id="count">0 / 2 達成</small></header>
+<header><a href="/city">← 地球儀へ</a><b>FukuokaCity <small>天神 ｜ 警固公園</small></b><small id="count">0 / 2 達成</small></header>
 <main><section id="city"><div id="map">
 </div>
 <button class="pin" style="left:25%;top:64%" data-action="visit" data-arg="0">01　パン屋</button>
 <button class="pin" style="left:61%;top:48%" data-action="visit" data-arg="1">02　警固公園</button>
 <button id="walk" hidden>散策する</button><button id="reset" hidden>全景に戻る</button>
+<nav><button id="night">☾ 夜にする</button><button id="pause">一時停止</button><button id="list" data-action="openJobs">仕事を探す</button></nav>
+<canvas id="mini" width="240" height="240"></canvas>
+<div id="stick"><i></i></div><button id="jump">ジャンプ</button>
 <span id="tip">天神・警固公園周辺　｜　3Dを読み込み中</span>
 </section><article aria-live="polite"></article></main>
 <footer><span><a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">出典　国土交通省 PLATEAU 福岡市（2024年度）建築物・道路を加工</a><span>店舗・植栽・外装・仕事は創作です。</span></span><span id="status"></span></footer>

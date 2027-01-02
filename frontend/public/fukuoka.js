@@ -18,15 +18,18 @@ const done=new Set(),panel=$('article'), api='/api/phase02/city/fukuoka'
 let current,first,selected=-1
 function count(){ $('#count').textContent=done.size+' / 2 達成' }
 function show(html){
- panel.innerHTML=html
- if(innerWidth<=830 && selected>=0)panel.scrollIntoView({block:'nearest'})
+ panel.innerHTML='<button class="close" aria-label="閉じる" data-action="home">×</button>'+html
+ panel.scrollTop=0
 }
 const back='<button class="back" data-action="home" data-arg="">街に戻る</button>'
+function openJobs(){home();document.body.classList.add('jobs')}
 function home(){
+ document.body.classList.remove('jobs')
  selected=-1
  show('<strong>福岡 ｜ 天神エリア　01</strong><h1>FukuokaCity</h1><p>今日はどこで働く？<br>街の目印を選んで、仕事を体験しよう。</p>'+jobs.map((j,i)=>`<button data-action="visit" data-arg="${i}">${done.has(j.id)?'✓ ':'0'+(i+1)+'　'}${j.name}　›<small>${j.skill}　・　特典　${j.gift}の服</small></button>`).join('')+'<small>各約1分 ｜ 何度でもやり直せます。</small>')
 }
 function visit(i){
+ document.body.classList.add('jobs')
  selected=i;current=jobs[i];const j=current
  window.town?.visit(i)
  show(`<strong>0${i+1}　／　${j.skill}</strong><h2>${j.name}</h2><p>${j.intro}</p><button class="primary" data-action="step" data-arg="">${done.has(j.id)?'もう一度挑戦':'仕事を始める'}</button>${done.has(j.id)?wearButton():''}${back}`)
@@ -62,7 +65,7 @@ else fetch(api,{cache:'no-store'}).then(async r=>{
  if(!r.ok)throw Error()
  const data=await r.json()
  data.done.forEach(d=>{if(jobs.some(j=>j.id===d.id))done.add(d.id)})
- count();if(selected<0)home()
+ count();if(selected<0&&!document.body.classList.contains('jobs'))home()
  $('#status').textContent='公式パス確認済み ｜ 達成後に記録を選べます'
 }).catch(()=>$('#status').textContent='体験モード ｜ 保存には公式パスが必要です')
 
@@ -70,10 +73,11 @@ function wear(){window.town?.wear(current.color);home()}
 document.addEventListener('click',event=>{
  const button=event.target.closest('button[data-action]')
  if(!button)return
- const actions={visit,home,step,finish,save,wear}
+ const actions={openJobs,visit,home,step,finish,save,wear}
  const {action,arg}=button.dataset
  if(Object.hasOwn(actions,action))actions[action](arg===''?undefined:Number(arg))
 })
 import('./tenjin.js').then(m=>m.start()).catch(()=>{
+ document.body.classList.add('fallback')
  $('#tip').textContent='静止画表示 ｜ 仕事を選んでください'
 })
