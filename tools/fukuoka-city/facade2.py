@@ -8,6 +8,21 @@ def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     global sc,GL,LI;sc=bpy.context.scene;GL=[];LI=[];M.clear()
 M={};GL=[];LI=[]
+import os
+def pm(n,size,c,name,amp=1.,rough=None,bump=.35,sx=1.,sz=1.):
+    """実物を撮った素材。濃淡だけを使い、色は c にそろえる。"""
+    k='ph'+name
+    if k in M:return M[k]
+    m=bpy.data.materials.new(k);m.use_nodes=True;N=m.node_tree.nodes;L=m.node_tree.links;p=next(x for x in N if x.type=='BSDF_PRINCIPLED')
+    g=N.new('ShaderNodeNewGeometry');mp=N.new('ShaderNodeMapping');mp.inputs['Scale'].default_value=(sx/size,sx/size,sz/size);L.new(g.outputs['Position'],mp.inputs[0])
+    i=N.new('ShaderNodeTexImage');i.image=bpy.data.images.load(os.path.abspath(f'ph/t/{n}_d.jpg'));i.projection='BOX';i.projection_blend=.05;L.new(mp.outputs[0],i.inputs[0])
+    import numpy as np;px=np.empty(len(i.image.pixels),'f4');i.image.pixels.foreach_get(px);av=px.reshape(-1,4)[:,:3].mean(0);av=np.where(av<=.04045,av/12.92,((av+.055)/1.055)**2.4)
+    dv=N.new('ShaderNodeMix');dv.data_type='RGBA';dv.blend_type='DIVIDE';dv.clamp_result=False;dv.inputs[0].default_value=1;L.new(i.outputs[0],dv.inputs[6]);dv.inputs[7].default_value=(*[float(x) for x in av],1)
+    a=N.new('ShaderNodeMix');a.data_type='RGBA';a.clamp_result=False;a.inputs[0].default_value=amp;a.inputs[6].default_value=(1,1,1,1);L.new(dv.outputs[2],a.inputs[7])
+    # 雨だれ・汚れ
+    t=N.new('ShaderNodeTexNoise');q=N.new('ShaderNodeMapping');q.inputs['Scale'].default_value=(3.2,3.2,.35);L.new(g.outputs['Position'],q.inputs[0]);L.new(q.outputs[0],t.inputs['Vector']);t.inputs['Detail'].default_value=7;rr=N.new('ShaderNodeMapRange');rr.inputs[1].default_value=.35;rr.inputs[2].default_value=.7;rr.inputs[3].default_value=1.06;rr.inputs[4].default_value=.80;L.new(t.outputs[0],rr.inputs[0])
+    u=N.new('ShaderNodeVectorMath');u.operation='SCALE';L.new(a.outputs[2],u.inputs[0]);L.new(rr.outputs[0],u.inputs['Scale']);w=N.new('ShaderNodeVectorMath');w.operation='MULTIPLY';L.new(u.outputs[0],w.inputs[0]);w.inputs[1].default_value=c;L.new(w.outputs[0],p.inputs['Base Color'])
+    b=N.new('ShaderNodeBump');b.inputs['Strength'].default_value=bump;b.inputs['Distance'].default_value=.02;L.new(i.outputs[0],b.inputs['Height']);L.new(b.outputs[0],p.inputs['Normal']);p.inputs['Roughness'].default_value=rough or .75;M[k]=m;return m
 def mat(name,col=(.5,.5,.5),rough=.8,noise=.0,scale=8,brick=None,metal=0,emit=0,stretch=(1,1,1)):
     if name in M:return M[name]
     m=bpy.data.materials.new(name);m.use_nodes=True;n=m.node_tree.nodes;l=m.node_tree.links;p=next(x for x in n if x.type=='BSDF_PRINCIPLED')
@@ -51,7 +66,8 @@ def light(x,z,y,sx,sy,power,col):
     for dx,dz in REPS:
         d=bpy.data.lights.new('l','AREA');d.shape='RECTANGLE';d.size=sx;d.size_y=sy;d.energy=power;d.color=col;o=bpy.data.objects.new('l',d);o.location=(x+dx,y,z+dz);sc.collection.objects.link(o);LI.append(o)
 WARM=(1,.66,.34);COOL=(.82,.95,1);NEU=(1,.86,.68)
-def room(h,depth=4,wall=(.72,.68,.6),floor=(.3,.22,.15),col=WARM,power=60,z0=.0,stuff='home',seed=0):
+def room(*a,**k):pass
+def _room(h,depth=4,wall=(.72,.68,.6),floor=(.3,.22,.15),col=WARM,power=60,z0=.0,stuff='home',seed=0):
     """壁の向こうの部屋。"""
     r=random.Random(seed);w=mat('rw%s'%(wall,),wall,.9);f=mat('rf%s'%(floor,),floor,.6,.3,3)
     box(0,W,z0,h,depth,depth+.1,w,bev=0);box(0,W,z0-.02,z0+.02,.2,depth,f,bev=0);box(0,W,h-.12,h-.08,.2,depth,w,bev=0);box(-.03,.03,z0,h,.2,depth,w,bev=0)
@@ -79,7 +95,8 @@ def window(x0,x1,z0,z1,y,fm,n=2,mid=None,fw=.045):
         x=x0+(x1-x0)*i/n;q=fw if 0<i<n else fw/1.2;box(max(x0,x-q/2),min(x1,x+q/2)+(.0),z0,z1,y-.02+(.012 if i%2 else 0),y+.05,fm)
     if mid:box(x0,x1,mid,mid+fw*.8,y-.02,y+.05,fm)
     glass(x0+.02,x1-.02,z0+.02,z1-.02,y+.02)
-def curtain(x0,x1,z0,z1,y,col,a=1.,name='c'):
+def curtain(*a,**k):pass
+def _curtain(x0,x1,z0,z1,y,col,a=1.,name='c'):
     m=mat('cur%s%s'%(name,col),col,.95);b=next(x for x in m.node_tree.nodes if x.type=='BSDF_PRINCIPLED')
     if 'Transmission Weight' in b.inputs:b.inputs['Transmission Weight'].default_value=0
     n=m.node_tree.nodes;l=m.node_tree.links;tr=n.new('ShaderNodeBsdfTranslucent');tr.inputs[0].default_value=(*col,1);mx=n.new('ShaderNodeMixShader');mx.inputs[0].default_value=.6;out=next(x for x in n if x.type=='OUTPUT_MATERIAL');l.new(b.outputs[0],mx.inputs[1]);l.new(tr.outputs[0],mx.inputs[2]);l.new(mx.outputs[0],out.inputs[0])
@@ -92,8 +109,8 @@ def curtain(x0,x1,z0,z1,y,col,a=1.,name='c'):
         fs+=[(o+2*i,o+2*i+2,o+2*i+3,o+2*i+1) for i in range(N-1)]
     me=bpy.data.meshes.new('c');me.from_pydata(vs,[],fs);me.update();ob=bpy.data.objects.new('c',me);sc.collection.objects.link(ob);me.materials.append(m)
 AL=lambda:mat('alu',(.42,.43,.44),.4,metal=.6);DK=lambda:mat('darkal',(.035,.033,.032),.45,metal=.3);BR=lambda:mat('bronze',(.09,.06,.04),.45,metal=.4)
-TILE=lambda c,n:mat('tile'+n,c,.55,.18,2.2,brick=(.24,.07,.008,.5,.6))
-CONC=lambda c=(.42,.41,.39),n='':mat('conc'+n,c,.9,.42,1.4,stretch=(1,1,.35))
+TILE=lambda c,n:pm('rectangular_facade_tiles',2.4,c,'tile'+n,1.,.45,.6)
+CONC=lambda c=(.42,.41,.39),n='':pm('brushed_concrete',2.4,c,'conc'+n,.75,.9,.3)
 def ac(x,z,y):
     w=mat('acw',(.62,.61,.57),.6,.2,4);box(x,x+.78,z,z+.58,y-.32,y,w);cyl(x+.3,z+.29,y-.325,.22,.01,mat('acf',(.1,.1,.1)),'y')
 def sill(x0,x1,z,m):box(x0-.04,x1+.04,z-.05,z,-.07,.06,m)
@@ -114,7 +131,7 @@ def office_curtain():
     room(H,6,(.7,.73,.76),(.25,.27,.3),COOL,130,stuff='office');box(0,W,0,.55,.0,.12,mat('spand',(.06,.085,.1),.12,metal=.5));window(0,W,.55,H,.03,DK(),3,2.55,.05);glass(0,W,.02,.53,-.004)
     for x in(0,1.2,2.4):box(x-.03,x+.03,0,H,-.12,.03,AL())
 def office_fin():
-    room(H,5,(.72,.7,.66),(.3,.25,.2),NEU,100,stuff='office');wall(H,[(.3,3.3,.5,2.85)],mat('pan',(.6,.58,.53),.6,.12,1,brick=(1.2,1.6,.008,0,.35)));window(.3,3.3,.5,2.85,.12,DK(),4)
+    room(H,5,(.72,.7,.66),(.3,.25,.2),NEU,100,stuff='office');wall(H,[(.3,3.3,.5,2.85)],pm('long_white_tiles',2.0,(.58,.56,.51),'pan',.8,.5,.4));window(.3,3.3,.5,2.85,.12,DK(),4)
     for x in(0,.9,1.8,2.7):box(x-.05,x+.05,0,H,-.34,0,mat('fin',(.66,.64,.6),.5))
 def apt_balcony(rail='panel',s=0):
     room(H,4.5,(.75,.68,.58),(.35,.24,.15),WARM if s%2==0 else NEU,70,seed=s);w=TILE((.55,.47,.37),'a');wall(H,[(.3,2.7,.05,2.15)],w,.15);window(.3,2.7,.05,2.15,.06,AL(),2)
@@ -125,50 +142,41 @@ def apt_balcony(rail='panel',s=0):
         box(.06,W-.06,0,.12,-1.35,-1.25,c);box(.06,W-.06,1.1,1.15,-1.36,-1.28,AL());g=mat('frost',(.33,.42,.42),.35);box(.1,W-.1,.16,1.06,-1.33,-1.315,g);[cyl(x,.6,-1.32,.02,1.1,AL()) for x in(.1,1.2,2.4)]
     ac(2.78,.02,-.1);p=AL();cyl(1.8,1.75,-.95,.016,W,p,'x')
     if s==1:
-        for i,cc in enumerate([(.7,.7,.72),(.2,.3,.5),(.6,.25,.2),(.75,.72,.6)]):box(.6+i*.42,.92+i*.42,1.05,1.72,-.96,-.94,mat('cl%d'%i,cc,.95))
+        pass
 def apt_corridor():
     w=CONC((.62,.59,.53),'c');wall(H,[(.5,1.35,.0,2.05),(2.1,2.9,1.0,2.0)],w,.15);box(.5,1.35,0,2.05,.06,.1,mat('door',(.13,.19,.2),.4));box(1.2,1.26,.95,1.1,.02,.06,AL());window(2.1,2.9,1.,2.,.08,AL(),2);[box(2.12+i*.1,2.14+i*.1,.95,2.05,-.06,-.04,AL(),bev=0) for i in range(8)]
     room(H,3,(.6,.5,.4),(.3,.2,.1),WARM,26);box(0,W,-.2,0,-1.3,0,w);box(0,W,0,1.1,-1.3,-1.2,w);light(1.7,2.9,-.5,.5,.12,26,NEU);box(1.45,1.95,2.92,2.97,-.56,-.44,mat('tb',(1,.95,.85),emit=9));box(1.45,1.7,1.3,2.,-.02,0,mat('meter',(.5,.5,.5)))
 def apt_side():
     wall(H,[(1.4,2.1,1.2,2.1)],TILE((.6,.52,.42),'s'),.2);room(H,3,(.7,.65,.6),(.3,.2,.1),WARM,30);window(1.4,2.1,1.2,2.1,.1,AL(),1);sill(1.4,2.1,1.2,AL());cyl(3.2,1.6,-.06,.05,H,mat('pipe',(.55,.5,.44),.6));box(2.6,2.85,2.3,2.5,-.1,0,AL())
 def house_window(c=(.62,.58,.5),s=0):
-    m=mat('sid%s'%(c,),c,.75,.16,1.6,brick=(1.8,.15,.006,.5,.55));room(2.9,4,(.78,.7,.6),(.38,.26,.16),WARM,55,seed=s);h=(.9,2.7,.1 if s else .85,2.1);wall(2.9,[h],m,.16);window(*h,.04,BR() if s else AL(),2);curtain(.95,1.75,h[2]+.05,2.05,.22,(.85,.78,.62),name='h');curtain(2.2,2.66,h[2]+.05,2.05,.22,(.85,.78,.62),name='h')
+    m=pm('exterior_wall_cladding_03' if s==0 else 'exterior_wall_cladding_02',2.2 if s==0 else 2.9,c,'sid%s'%(c,),1.,.7,.6);room(2.9,4,(.78,.7,.6),(.38,.26,.16),WARM,55,seed=s);h=(.9,2.7,.1 if s else .85,2.1);wall(2.9,[h],m,.16);window(*h,.04,BR() if s else AL(),2);curtain(.95,1.75,h[2]+.05,2.05,.22,(.85,.78,.62),name='h');curtain(2.2,2.66,h[2]+.05,2.05,.22,(.85,.78,.62),name='h')
     box(.8,2.8,2.1,2.42,-.16,0,mat('shut',(.55,.53,.5),.5));box(0,W,2.84,2.9,-.03,.0,BR());(ac(2.75,.05,-.03) if s else None)
 def house_small():
-    m=mat('stuc',(.68,.63,.54),.95,.2,5);room(2.9,3,(.7,.6,.5),(.3,.2,.1),WARM,26);wall(2.9,[(.7,1.3,1.3,2.1),(2.3,2.7,1.5,2.1)],m,.16);window(.7,1.3,1.3,2.1,.06,AL(),1);window(2.3,2.7,1.5,2.1,.06,AL(),1);cyl(3.3,1.45,-.05,.04,2.9,mat('pipe2',(.3,.26,.22)))
+    m=pm('white_plaster_rough_01',2.4,(.66,.61,.53),'stuc',.45,.95,.5);room(2.9,3,(.7,.6,.5),(.3,.2,.1),WARM,26);wall(2.9,[(.7,1.3,1.3,2.1),(2.3,2.7,1.5,2.1)],m,.16);window(.7,1.3,1.3,2.1,.06,AL(),1);window(2.3,2.7,1.5,2.1,.06,AL(),1);cyl(3.3,1.45,-.05,.04,2.9,mat('pipe2',(.3,.26,.22)))
 def house_door():
-    m=mat('stuc2',(.55,.47,.37),.95,.2,5);wall(2.9,[(1.1,2.1,0,2.2)],m,.16);ground();d=mat('wd',(.22,.11,.05),.5,.35,2,stretch=(12,1,1));box(1.1,2.1,0,2.2,.08,.12,d);box(1.2,1.25,.7,1.5,.03,.08,AL());box(.8,2.4,2.4,2.5,-1.,0,BR());box(.6,2.6,0,.15,-1,0,CONC());light(2.45,1.9,-.18,.1,.1,10,WARM);box(2.38,2.5,1.78,2.02,-.16,0,mat('pl',(1,.8,.5),emit=10));box(.5,.85,1.05,1.3,-.1,0,BR())
+    m=pm('white_plaster_rough_01',2.4,(.5,.44,.36),'stuc2',.45,.95,.5);wall(2.9,[(1.1,2.1,0,2.2)],m,.16);ground();d=pm('wood_floor',1.6,(.2,.1,.05),'wd',1.,.45,.2);box(1.1,2.1,0,2.2,.08,.12,d);box(1.2,1.25,.7,1.5,.03,.08,AL());box(.8,2.4,2.4,2.5,-1.,0,BR());box(.6,2.6,0,.15,-1,0,CONC());light(2.45,1.9,-.18,.1,.1,10,WARM);box(2.38,2.5,1.78,2.02,-.16,0,mat('pl',(1,.8,.5),emit=10));box(.5,.85,1.05,1.3,-.1,0,BR())
 def conv():
     ground();room(G-.9,7,(.85,.87,.87),(.62,.62,.6),COOL,420,stuff='none');wall(G,[(0,W,.25,2.75)],mat('cvw',(.7,.7,.68),.5));window(0,W,.25,2.75,.08,AL(),2,2.3)
-    for i in range(3):
-        sh=mat('sh',(.75,.75,.75));x=.15+i*1.2;box(x,x+1.,.0,1.35,1.3+.1*i,1.75,sh);r=random.Random(i)
-        for z in(.35,.7,1.05):
-            for k in range(9):box(x+.05+k*.105,x+.14+k*.105,z,z+.2+.06*r.random(),1.24,1.3,mat('g%d'%r.randrange(9),[(.8,.1,.1),(.1,.3,.7),(.9,.7,.1),(.1,.5,.25),(.85,.85,.85),(.9,.4,.1),(.3,.15,.5),(.6,.8,.9),(.2,.1,.05)][r.randrange(9)]),bev=0)
     e=mat('cvs',(.9,.95,.92),emit=3.2);box(0,W,2.9,3.6,-.22,0,e);box(0,W,3.05,3.15,-.226,-.21,mat('st1',(.05,.4,.3),emit=1.2));box(0,W,3.3,3.45,-.226,-.21,mat('st2',(.05,.25,.55),emit=1.4));light(1.8,2.86,-.5,3,.3,90,COOL)
 def izakaya():
-    ground();w=mat('wood',(.16,.085,.04),.6,.5,1.6,stretch=(9,9,.7));room(G-.8,5,(.5,.32,.18),(.2,.12,.07),WARM,120);wall(G,[(.3,2.1,.0,2.3),(2.4,3.35,.95,2.3)],w,.2)
+    ground();w=pm('wood_floor',1.5,(.15,.08,.042),'wood',1.,.55,.3);room(G-.8,5,(.5,.32,.18),(.2,.12,.07),WARM,120);wall(G,[(.3,2.1,.0,2.3),(2.4,3.35,.95,2.3)],w,.2)
     window(.3,2.1,0,2.3,.08,w,2,1.9,.07);[box(2.4+i*.085,2.43+i*.085,.95,2.3,.02,.06,w,bev=0) for i in range(12)];glass(2.4,3.35,.95,2.3,.1)
     for i in range(4):box(.32+i*.45,.74+i*.45,1.62,2.28,-.1,-.085,mat('nor',(.05,.09,.22),.95))
-    box(0,W,2.5,2.62,-.75,0,w);box(0,W,2.75,3.55,-.12,0,mat('ks',(.3,.17,.08),.6,.4,1.5,stretch=(1,9,9)));downlights(2.49,-.45)
+    box(0,W,2.5,2.62,-.75,0,w);box(0,W,2.75,3.55,-.12,0,pm('wood_floor',1.9,(.3,.18,.09),'ks',1.,.55,.3));downlights(2.49,-.45)
     for x in(.15,2.25,3.45):ball(x,2.0,-.35,.17,mat('cho',(1,.09,.03),emit=5),1.35);light(x,2.0,-.56,.12,.12,9,(1,.25,.1))
-    box(2.55,3.2,0,.8,-.5,-.15,mat('crate',(.7,.5,.05)))
+    [box(2.5,3.25,.02+j*.3,.28+j*.3,-.5,-.1,mat('cr%d'%j,[(.35,.05,.03),(.06,.10,.06)][j%2],.6)) for j in range(2)];[ball(2.66+i*.12,.66,-.3,.05,mat('bt',(.05,.12,.04),.2),1.6) for i in range(5)]
 def cafe():
-    ground();room(G-.8,5,(.6,.45,.3),(.25,.15,.09),WARM,170);p=mat('grn',(.05,.11,.09),.45);wall(G,[(.25,2.35,.5,2.7),(2.55,3.4,.0,2.7)],p,.18);window(.25,2.35,.5,2.7,.06,DK(),3);window(2.55,3.4,0,2.7,.06,DK(),1,2.2)
-    for x in(.7,1.5,2.95):ball(x,2.1,1.1,.11,mat('bulb',(1,.75,.4),emit=18))
-    t=mat('tb',(.3,.18,.1));[(box(x,x+.7,.72,.76,.5,1.1,t),box(x+.3,x+.4,0,.72,.75,.85,DK())) for x in(.4,1.5)]
+    ground();room(G-.8,5,(.6,.45,.3),(.25,.15,.09),WARM,170);p=pm('wood_floor',2.2,(.05,.10,.085),'grn',.8,.45,.35);wall(G,[(.25,2.35,.5,2.7),(2.55,3.4,.0,2.7)],p,.18);window(.25,2.35,.5,2.7,.06,DK(),3);window(2.55,3.4,0,2.7,.06,DK(),1,2.2)
     o=box(0,W,2.72,2.78,-1.1,0,mat('awn',(.5,.42,.32),.9));box(0,W,2.5,2.74,-1.1,-1.08,mat('awn',(.5,.42,.32)));box(0,W,2.95,3.6,-.08,0,p);downlights(2.94,-.16,WARM,7);box(.3,2.2,0,.42,-.45,-.1,mat('pl2',(.3,.25,.2)));[ball(.45+i*.24,.55,-.28,.17,mat('lf%d'%(i%2),(.05,.13,.04),.9)) for i in range(8)]
 def boutique():
-    ground();room(G-.5,5,(.8,.78,.74),(.5,.48,.45),NEU,330,stuff='none');m=mat('stone',(.5,.48,.44),.35,.2,.8,brick=(1.2,.6,.006,0,.5));wall(G,[(.2,3.4,.15,3.1)],m,.25);window(.2,3.4,.15,3.1,.1,DK(),2,None,.035)
-    k=mat('man',(.75,.72,.68),.6)
-    for x,c in((.9,(.3,.05,.06)),(1.5,(.12,.14,.2)),(2.7,(.55,.45,.3))):
-        d=mat('dr%s'%(c,),c,.9);cyl(x,.85,1,.16,.9,d);cyl(x,1.45,1,.2,.42,d);ball(x,1.9,1,.1,k,1.25);light(x,3.0,.7,.1,.1,24,WARM)
+    ground();room(G-.5,5,(.8,.78,.74),(.5,.48,.45),NEU,330,stuff='none');m=pm('granite_tile_03',1.8,(.5,.48,.44),'stone',.9,.3,.3);wall(G,[(.2,3.4,.15,3.1)],m,.25);window(.2,3.4,.15,3.1,.1,DK(),2,None,.035)
     box(0,W,3.25,3.65,-.05,0,m)
 def shutter():
-    ground();s=mat('shu',(.36,.37,.36),.5,.35,1.2,metal=.3,stretch=(1,1,.3));wall(G,[(.12,3.48,0,2.75)],CONC((.5,.48,.43),'sh'),.2)
+    ground();s=pm('painted_metal_shutter',1.6,(.36,.37,.37),'shu',.8,.5,.1);wall(G,[(.12,3.48,0,2.75)],CONC((.5,.48,.43),'sh'),.2)
     for i in range(32):box(.12,3.48,i*.086,i*.086+.078,.08+.012*(i%2),.1+.012*(i%2),s,bev=.004)
     box(.1,3.5,2.75,3.1,-.2,0,s);box(0,W,3.15,3.7,-.1,0,mat('sbd',(.4,.33,.22),.6,.3,2));light(1.8,3.0,-.5,.3,.1,5,COOL)
 def lobby():
-    ground();room(G,7,(.7,.66,.6),(.35,.33,.31),NEU,260,stuff='none');m=mat('grn2',(.16,.15,.15),.2,.25,1.2,brick=(1.2,.9,.005,0,.4));wall(G,[(.3,3.3,0,3.)],m,.3);window(.3,3.3,0,3.,.2,DK(),3,2.3);box(0,W,3.1,3.25,-1.2,0,AL());downlights(3.08,-.6,NEU,22);box(1.1,2.5,0,1.1,4,4.6,mat('cnt',(.3,.2,.12)))
+    ground();room(G,7,(.7,.66,.6),(.35,.33,.31),NEU,260,stuff='none');m=pm('granite_tile_03',2.4,(.15,.14,.14),'grn2',1.,.2,.2);wall(G,[(.3,3.3,0,3.)],m,.3);window(.3,3.3,0,3.,.2,DK(),3,2.3);box(0,W,3.1,3.25,-1.2,0,AL());downlights(3.08,-.6,NEU,22)
 def apt_entrance():
     ground();room(G,4,(.6,.5,.4),(.3,.28,.26),WARM,130,stuff='none');m=TILE((.3,.22,.17),'e');wall(G,[(1.,2.7,0,2.4)],m,.3);window(1.,2.7,0,2.4,.2,DK(),2);box(.7,3.,2.55,2.7,-1.3,0,CONC((.6,.58,.54),'e'));downlights(2.54,-.6,WARM,10);[box(.12+i*.2,.3+i*.2,1,1.6,-.02,0,AL()) for i in range(4)];[ball(3.05+i*.16,.35,-.3,.2,mat('lf0',(.05,.13,.04),.9)) for i in range(3)]
 def garage():
@@ -176,13 +184,13 @@ def garage():
 def school():
     room(H,6,(.75,.74,.68),(.45,.3,.17),COOL,120,stuff='office');wall(H,[(.12,3.48,.9,2.8)],CONC((.66,.62,.54),'k'));window(.12,3.48,.9,2.8,.08,AL(),4,2.2);curtain(.15,.5,.95,2.15,.25,(.75,.7,.55),name='k');box(0,W,-.1,.06,-.35,0,CONC((.66,.62,.54),'k'));[cyl(1.8,z,-.3,.02,W,AL(),'x') for z in(.95,)]
 def warehouse():
-    s=mat('cor',(.33,.38,.4),.5,.3,.7,metal=.4,stretch=(1,1,.25));box(0,W,0,H,.05,.1,s)
+    s=pm('worn_corrugated_iron',6,(.38,.41,.42),'cor',.45,.5,.05);box(0,W,0,H,.05,.1,s)
     for i in range(24):box(i*.15,i*.15+.075,0,H,0,.06,s,bev=.015)
 def blank():wall(H,[],CONC((.5,.48,.44),'bl'));box(0,W,-.01,.015,-.006,0,mat('jt',(.18,.17,.16)));cyl(.35,1.6,-.06,.045,H,mat('pipe3',(.4,.38,.34)));box(1.9,2.3,2.2,2.45,-.12,0,AL())
 def hotel():
-    room(H,4,(.7,.58,.45),(.3,.2,.14),WARM,70);wall(H,[(.9,2.7,.55,2.6)],mat('ht',(.33,.3,.27),.55,.15,1,brick=(.6,.3,.005,0,.55)),.25);window(.9,2.7,.55,2.6,.15,DK(),1);curtain(.92,1.3,.58,2.58,.3,(.6,.5,.38),name='t');curtain(2.3,2.68,.58,2.58,.3,(.6,.5,.38),name='t');box(0,.1,0,H,-.08,0,mat('ht2',(.5,.46,.4)))
+    room(H,4,(.7,.58,.45),(.3,.2,.14),WARM,70);wall(H,[(.9,2.7,.55,2.6)],pm('granite_tile_03',1.2,(.34,.31,.28),'ht',.9,.5,.3),.25);window(.9,2.7,.55,2.6,.15,DK(),1);curtain(.92,1.3,.58,2.58,.3,(.6,.5,.38),name='t');curtain(2.3,2.68,.58,2.58,.3,(.6,.5,.38),name='t');box(0,.1,0,H,-.08,0,mat('ht2',(.5,.46,.4)))
 def mall():
-    p=mat('mp',(.66,.64,.6),.35,.1,.7,brick=(1.2,1.06,.012,0,.3));wall(H,[],p);box(0,W,H-.1,H,-.04,0,AL());light(1.8,.05,-.18,3.4,.05,16,NEU);box(0,W,0,.04,-.2,0,AL())
+    p=pm('concrete_tile_facade',3.2,(.6,.585,.55),'mp',1.,.4,.6);wall(H,[],p);box(0,W,H-.1,H,-.04,0,AL());light(1.8,.05,-.18,3.4,.05,16,NEU);box(0,W,0,.04,-.2,0,AL())
 def drug():
     ground();room(G-.9,7,(.85,.85,.82),(.6,.6,.58),COOL,380,stuff='none');wall(G,[(0,W,0,2.7)],mat('cvw',(.7,.7,.68)));window(0,W,0,2.7,.5,AL(),3)
     r=random.Random(5)
@@ -208,16 +216,18 @@ if __name__=='__main__':
         # 縦横の比を合わせて、1間×1階をちょうど写す
         if W>=h:sc.render.pixel_aspect_y=1;sc.render.resolution_y=512;sc.render.resolution_x=512;
         sc.render.pixel_aspect_x=W/h if W>h else 1;sc.render.pixel_aspect_y=h/W if h>W else 1;cam.ortho_scale=max(W,h)
-        for g in GL:g.hide_render=True
+        for g in GL:g.data.materials.clear();g.data.materials.append(mat('BLK',(.004,.004,.005),.9))
         wd=bpy.data.worlds.new('w');sc.world=wd;wd.use_nodes=True;bg=next(n for n in wd.node_tree.nodes if n.type=='BACKGROUND');bg.inputs[0].default_value=(1,1,1,1)
         em=[(n,n.inputs['Emission Strength'].default_value) for m in M.values() for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED']
         for l in LI:l.hide_render=True
         for n,v in em:n.inputs['Emission Strength'].default_value=0
-        bg.inputs[1].default_value=1.0;render(f'{OUT}/{name}_d.png',40)
+        bg.inputs[1].default_value=1.0;render(f'{OUT}/{name}_d.png',48)
         for l in LI:l.hide_render=False
         for n,v in em:n.inputs['Emission Strength'].default_value=v
         bg.inputs[1].default_value=0;render(f'{OUT}/{name}_n.png',72)
         sc.cycles.use_denoising=False;sc.view_settings.view_transform='Raw'
+        # 奥行き: 手前 -1.45m = 0、奥 +.75m = 1
+        dm=bpy.data.materials.new('dm');dm.use_nodes=True;t=dm.node_tree;t.nodes.clear();g=t.nodes.new('ShaderNodeNewGeometry');x=t.nodes.new('ShaderNodeSeparateXYZ');a=t.nodes.new('ShaderNodeMath');a.operation='MULTIPLY_ADD';a.inputs[1].default_value=1/2.2;a.inputs[2].default_value=1.45/2.2;e=t.nodes.new('ShaderNodeEmission');ou=t.nodes.new('ShaderNodeOutputMaterial');t.links.new(g.outputs['Position'],x.inputs[0]);t.links.new(x.outputs[1],a.inputs[0]);t.links.new(a.outputs[0],e.inputs[0]);t.links.new(e.outputs[0],ou.inputs[0]);sc.view_layers[0].material_override=dm;render(f'{OUT}/{name}_z.png',1)
         nm=bpy.data.materials.new('nm');nm.use_nodes=True;t=nm.node_tree;t.nodes.clear();g=t.nodes.new('ShaderNodeNewGeometry');a=t.nodes.new('ShaderNodeVectorMath');a.operation='MULTIPLY_ADD';a.inputs[1].default_value=(.5,-.5,.5);a.inputs[2].default_value=(.5,.5,.5);e=t.nodes.new('ShaderNodeEmission');ou=t.nodes.new('ShaderNodeOutputMaterial');t.links.new(g.outputs['Normal'],a.inputs[0]);t.links.new(a.outputs[0],e.inputs[0]);t.links.new(e.outputs[0],ou.inputs[0])
         for gg in GL:gg.hide_render=False
         sc.view_layers[0].material_override=nm;render(f'{OUT}/{name}_v.png',8)

@@ -16,7 +16,7 @@ const OPEN = [
   [GET, /^\/api\/schoolpark\/(?:entry-status|access)$/],
   [GET, /^\/api\/schoolpark\/quest-completions\/(?:certificate\/config|certificates\/(?:mine|[^/]+\/metadata)|stars\/(?:mine|[^/]+\/metadata))$/],
   [["POST"], /^\/api\/schoolpark\/quest-completions\/(?:[^/]+\/certificate\/claim|stars\/[^/]+\/claim)$/],          // もらった証明の受け取り
-  [ANY, /^\/api\/contact$/], [["POST"], /^\/api\/client-errors$/], [GET, /^\/api\/reizo\/config$/],
+  [ANY, /^\/api\/contact$/], [GET, /^\/api\/site-news$/], [["POST"], /^\/api\/client-errors$/], [GET, /^\/api\/reizo\/config$/],
   [ANY, /^\/api\/emu\/tickets\/[^/]+(?:\/use)?$/]                                                // 買った品の引き換え（お店の人が開く。番号と合言葉で確かめる）
 ];
 const GATED = /^\/(?:api|upload)(?:\/|$)/;

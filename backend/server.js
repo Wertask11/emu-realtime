@@ -341,6 +341,12 @@ app.use("/api/billing/admin/camellia-identities", require("./camellia-admin-iden
 app.use("/api/billing/admin/camellia-access", require("./camellia-access").createCamelliaAccessAdminRouter({ db, requireOwner, rateLimit }));
 /* 運営：お問い合わせを読む・対応済みにする（オーナーだけ）。 */
 app.use("/api/contact/admin", require("./contact-admin").createContactAdminRouter({ db, requireOwner }));
+/* お知らせ管理：書くのはオーナーだけ。公式ホームページは、/api/site-news（一覧）と /site-news/番号（記事のページ）を Vercel ごしに読む。 */
+const siteNews = require("./site-news").createSiteNews({ db, requireOwner, bucket: () => firebaseAdmin ? firebaseAdmin.storage().bucket() : null });
+const siteNewsLimit = rateLimit({ key: "site-news", windowMs: 60_000, max: 120 });
+app.use("/api/site-news/admin", siteNews.admin);
+app.get("/api/site-news", siteNewsLimit, siteNews.feed);
+app.get("/site-news/:id", siteNewsLimit, siteNews.page);
 /* 運営：いまの SchoolPark（公式パスの注文・コメント・証明の数）。オーナーだけ */
 app.use("/api/park/admin", require("./park-admin").createParkAdminRouter({ db, requireOwner }).router);
 /* 運営からのギフト（11/1から）。見学の人に light を1週間、パスポートIDを確かめたら1か月。 */

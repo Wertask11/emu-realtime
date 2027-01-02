@@ -13,6 +13,7 @@
 <script src="/emu-gifts-admin.js" defer></script>
 <script src="/client-errors-admin.js" defer></script>
 <script src="/park-admin.js" defer></script>
+<script src="/news-admin.js" defer></script>
 <script src="/camellia-dashboard.js"></script>
 <script src="/vendor/qrcode/qrcode-generator-1.4.4.js" defer></script>
 <meta charset="UTF-8">
@@ -115,6 +116,7 @@ label.pickrow{display:flex;align-items:flex-start;min-width:0;margin-top:0;font-
     <div class="tabs">
       <button data-tab="park" class="active">いまの SchoolPark</button>
       <button data-tab="contacts">お問い合わせ</button>
+      <button data-tab="news">📰 お知らせ管理</button>
       <button data-tab="members">会員と人数</button>
       <button data-tab="kyc">本人確認</button>
       <button data-tab="refunds">返金申請</button>
@@ -140,6 +142,7 @@ label.pickrow{display:flex;align-items:flex-start;min-width:0;margin-top:0;font-
     <section id="tab-emu" class="hide"></section>
     <section id="tab-camellia" class="hide"></section>
     <section id="tab-contacts" class="hide"></section>
+    <section id="tab-news" class="hide"></section>
     <section id="tab-writers" class="hide"></section>
   </main>
 </div>
@@ -219,7 +222,7 @@ async function api(path, options) {
     const fresh = await spIdToken(true);
     if (fresh) ({ res, data } = await send(fresh));
   }
-  if (!res.ok) throw Object.assign(new Error(data.error || ("HTTP " + res.status)), { code: data.error, status: res.status });
+  if (!res.ok) throw Object.assign(new Error(data.error || ("HTTP " + res.status)), { code: data.error, status: res.status, detail: typeof data.message === "string" ? data.message : "" });
   return data;
 }
 
@@ -227,6 +230,8 @@ async function api(path, options) {
    path as this page.  Keeping it outside this large legacy file makes the
    reward rollout auditable without disturbing SchoolPark administration. */
 window.emuerV2AdminApi = function (path, options) { return api("/api/emuer/v2" + path, options); };
+/* お知らせ管理（news-admin.js が使う） */
+window.siteNewsAdminApi = function (path, options) { return api("/api/site-news/admin" + path, options); };
 /* 交流の日程（11/30 オーナー：CONNECT #004 カフェ会・勉強会）。日程を出す口と、CONNECT のクエストの一覧（quest-events-admin.js が使う） */
 window.questEventsAdminApi = function (path, options) { return api("/api/schoolpark/quest-events" + path, options); };
 window.questEventsListQuests = async function () {
@@ -4597,11 +4602,11 @@ window.adminArchiveBox = function () {
 document.querySelectorAll(".tabs button").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("active", x === b));
-    ["park","members","review","refunds","kyc","dialogue","metrics","schoolpark","emu","camellia","contacts","writers"].forEach(t =>
+    ["park","members","review","refunds","kyc","dialogue","metrics","schoolpark","emu","camellia","contacts","news","writers"].forEach(t =>
       document.getElementById("tab-" + t).classList.toggle("hide", t !== b.dataset.tab));
     /* Emuタブを離れたら、お預かり箱の読み直しを止める */
     if (b.dataset.tab !== "emu") stopInboxWatch();
-    ({ park: () => window.renderPark(), members: renderMembers, review: renderReview, refunds: renderRefunds, kyc: renderKyc, dialogue: renderDialogue, metrics: renderMetrics, schoolpark: renderSchoolPark, emu: renderEmu, camellia: renderCamellia, contacts: renderContacts, writers: renderWriters })[b.dataset.tab]();
+    ({ park: () => window.renderPark(), members: renderMembers, review: renderReview, refunds: renderRefunds, kyc: renderKyc, dialogue: renderDialogue, metrics: renderMetrics, schoolpark: renderSchoolPark, emu: renderEmu, camellia: renderCamellia, contacts: renderContacts, news: () => window.renderNews(), writers: renderWriters })[b.dataset.tab]();
   };
 });
 

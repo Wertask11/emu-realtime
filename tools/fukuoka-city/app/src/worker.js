@@ -27,6 +27,16 @@ function dist(src,N,inv,cap){ // 近似の距離変換（5-7-11の代わりに 1
   for(let y=1;y<N;y++){let k=y*N+1;for(let x=1;x<N-1;x++,k++){let d=D[k];if(d===0)continue;const a=D[k-1]+1,b=D[k-N]+1,c=D[k-N-1]+q,e=D[k-N+1]+q;if(a<d)d=a;if(b<d)d=b;if(c<d)d=c;if(e<d)d=e;D[k]=d}}
   for(let y=N-2;y>=0;y--){let k=y*N+N-2;for(let x=N-2;x>0;x--,k--){let d=D[k];if(d===0)continue;const a=D[k+1]+1,b=D[k+N]+1,c=D[k+N+1]+q,e=D[k+N-1]+q;if(a<d)d=a;if(b<d)d=b;if(c<d)d=c;if(e<d)d=e;D[k]=d}}
   return D}
+// 道の境目を、ます目ではなく線そのものからの距離で求める（ふちが波打たない）
+function exact(road,N,rings,ox,oz,s,capI,capO,at){
+  const sg=[];for(const r of rings){const n=r.length;for(let i=0,j=n-2;i<n;j=i,i+=2){const ax=r[j],az=r[j+1],bx=r[i],bz=r[i+1],l=Math.hypot(bx-ax,bz-az);if(l<.02)continue;const nx=-(bz-az)/l*.45,nz=(bx-ax)/l*.45,m=Math.max(1,Math.ceil(l/1.2));let on=-1;for(let k=0;k<=m;k++){let y=false;if(k<m){const t=(k+.5)/m,x=ax+(bx-ax)*t,z=az+(bz-az)*t,p=at(x+nx,z+nz),q=at(x-nx,z-nz);y=p>=0&&q>=0&&road[p]!==road[q]}if(y&&on<0)on=k;if(!y&&on>=0){sg.push((ax+(bx-ax)*on/m-ox)*s-.5,(az+(bz-az)*on/m-oz)*s-.5,(ax+(bx-ax)*k/m-ox)*s-.5,(az+(bz-az)*k/m-oz)*s-.5);on=-1}}}}
+  const S=new Float32Array(sg),id=new Int32Array(N*N).fill(-1),D=new Float32Array(N*N).fill(1e9)
+  const ds=(k,x,y)=>{const a=S[k],b=S[k+1],u=S[k+2]-a,v=S[k+3]-b;let t=((x-a)*u+(y-b)*v)/(u*u+v*v);t=t<0?0:t>1?1:t;const p=x-a-u*t,q=y-b-v*t;return p*p+q*q}
+  for(let k=0;k<S.length;k+=4){const l=Math.hypot(S[k+2]-S[k],S[k+3]-S[k+1]),m=Math.max(1,Math.ceil(l));for(let i=0;i<=m;i++){const x=Math.floor(S[k]+(S[k+2]-S[k])*i/m),y=Math.floor(S[k+1]+(S[k+3]-S[k+1])*i/m);for(let b=y;b<y+2;b++)for(let a=x;a<x+2;a++){if(a<0||b<0||a>=N||b>=N)continue;const o=b*N+a;if(id[o]===k)continue;const d=ds(k,a,b);if(d<D[o]){D[o]=d;id[o]=k}}}}
+  const cap=Math.max(capI,capO)**2,tr=(o,q,x,y)=>{const k=id[q];if(k>=0&&k!==id[o]){const d=ds(k,x,y);if(d<D[o]&&d<cap){D[o]=d;id[o]=k}}}
+  for(let y=1;y<N;y++){for(let x=1;x<N-1;x++){const o=y*N+x;tr(o,o-1,x,y);tr(o,o-N,x,y);tr(o,o-N-1,x,y);tr(o,o-N+1,x,y)}for(let x=N-2;x>=0;x--){const o=y*N+x;tr(o,o+1,x,y)}}
+  for(let y=N-2;y>=0;y--){for(let x=N-2;x>0;x--){const o=y*N+x;tr(o,o+1,x,y);tr(o,o+N,x,y);tr(o,o+N+1,x,y);tr(o,o+N-1,x,y)}for(let x=1;x<N;x++){const o=y*N+x;tr(o,o-1,x,y)}}
+  const I=new Float32Array(N*N),O=new Float32Array(N*N);for(let i=0;i<N*N;i++){const d=Math.sqrt(D[i]);if(road[i])I[i]=Math.min(capI,d);else O[i]=Math.min(capO,d)}return[I,O]}
 const sideW=w=>w>=20?4:w>=14?3.2:w>=10?2.2:w>=7.6?1.5:0
 async function build(key){
   const t0=performance.now(),[ci,cj]=key.split('_').map(Number),cx=ci*C+200,cz=cj*C+200,buf=await tile(ci,cj),t1=performance.now()
@@ -36,30 +46,31 @@ async function build(key){
   const nb=d.getUint16(k,true);k+=2;const B=[]
   for(let b=0;b<nb;b++){const use=buf[k],st=buf[k+1],l2=buf[k+2],by=d.getInt16(k+4,true)/10,nv=d.getUint16(k+6,true),nf=d.getUint16(k+8,true);k+=10
     const v=new Int16Array(buf.slice(k,k+nv*6).buffer);k+=nv*6;let ix;if(nv<=256){ix=buf.subarray(k,k+nf*3);k+=nf*3}else{ix=new Uint16Array(buf.slice(k,k+nf*6).buffer);k+=nf*6}B.push({use,st,l2,by,v,ix,nf})}
-  const np=d.getUint16(k,true);k+=2;const cls=new Uint8Array(N*N),road=new Uint8Array(N*N),sw=new Uint8Array(N*N),decks=[]
+  const np=d.getUint16(k,true);k+=2;const cls=new Uint8Array(N*N),road=new Uint8Array(N*N),sw=new Uint8Array(N*N),decks=[],RR=[],cross=[]
   for(let p=0;p<np;p++){const kind=buf[k],wc=buf[k+1],fn=buf[k+2],nr=buf[k+3];k+=4;const R=[]
     for(let r=0;r<nr;r++){const n=d.getUint16(k,true);k+=2;const a=new Float32Array(n*2);for(let i=0;i<n;i++){a[i*2]=cx+d.getInt16(k,true)/50;a[i*2+1]=cz+d.getInt16(k+2,true)/50;k+=4}R.push(a)}
     if(kind>=16)fill(cls,N,R,ox,oz,s,kind-16)
     else if(kind===3||(kind===2&&fn===3)||fn===3)decks.push(R)
-    else if(kind!==4){fill(road,N,R,ox,oz,s,1);fill(sw,N,R,ox,oz,s,Math.round(sideW(wc/4)*50));if(kind===2)fill(cls,N,R,ox,oz,s,20)}}
+    else if(kind!==4){RR.push(...R);fill(road,N,R,ox,oz,s,1);fill(sw,N,R,ox,oz,s,Math.round(sideW(wc/4)*50));if(kind===2)fill(cls,N,R,ox,oz,s,20)}}
   const ns=d.getUint16(k,true);k+=2;const S=[]
   for(let i=0;i<ns;i++){const ty=buf[k],fn=buf[k+1],w=d.getUint16(k+2,true)/100,n=buf[k+4],e0=d.getInt32(k+6,true),e1=d.getInt32(k+10,true);k+=14;const P=new Float32Array(n*4);for(let j=0;j<n*2;j++){P[j*2]=cx+d.getInt16(k,true)/50;P[j*2+1]=cz+d.getInt16(k+2,true)/50;k+=4}S.push({ty,fn,w,n,e0,e1,P})}
   // --- 建物の足元
   const bg=new Uint8Array(N*N)
   for(const b of B){const v=b.v,I=b.ix;for(let f=0;f<b.nf*3;f+=3){const a=I[f]*3,c=I[f+1]*3,e=I[f+2]*3,ux=v[c]-v[a],uy=v[c+1]-v[a+1],uz=v[c+2]-v[a+2],wx=v[e]-v[a],wy=v[e+1]-v[a+1],wz=v[e+2]-v[a+2],nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;if(Math.abs(ny)>.3*Math.hypot(nx,ny,nz))tri(bg,N,cx+v[a]/50,cz+v[a+2]/50,cx+v[c]/50,cz+v[c+2]/50,cx+v[e]/50,cz+v[e+2]/50,ox,oz,s)}}
   for(let i=0;i<N*N;i++)if(road[i])bg[i]=0
-  const dIn=dist(road,N,1,8*s),dOut=dist(road,N,0,24*s),dB=dist(bg,N,0,6*s)
   const at=(x,z)=>{const i=Math.floor((x-ox)*s),j=Math.floor((z-oz)*s);return i<0||j<0||i>=N||j>=N?-1:j*N+i}
+  const[dIn,dOut]=exact(road,N,RR,ox,oz,s,8*s,24*s,at),dB=dist(bg,N,0,6*s)
   const roadD=(x,z)=>{const q=at(x,z);return q<0?99:road[q]?-dIn[q]/s:dOut[q]/s}
-  const sd=new Float32Array(N*N),tp=new Float32Array(N*N);for(let i=0;i<N*N;i++)sd[i]=road[i]?dIn[i]-.5:.5-dOut[i]
-  const soft=(D,w)=>{for(let y=0;y<N;y++){const o=y*N;let a=0;for(let x=-w;x<=w;x++)a+=D[o+Math.max(0,x)];for(let x=0;x<N;x++){tp[o+x]=a/(2*w+1);a+=D[o+Math.min(N-1,x+w+1)]-D[o+Math.max(0,x-w)]}}for(let x=0;x<N;x++){let a=0;for(let y=-w;y<=w;y++)a+=tp[Math.max(0,y)*N+x];for(let y=0;y<N;y++){D[y*N+x]=a/(2*w+1);a+=tp[Math.min(N-1,y+w+1)*N+x]-tp[Math.max(0,y-w)*N+x]}}};soft(sd,Math.round(.55*s));soft(sd,Math.round(.55*s))
+  const sd=new Float32Array(N*N),tp=new Float32Array(N*N);for(let i=0;i<N*N;i++)sd[i]=road[i]?dIn[i]:-dOut[i]
+  const soft=(D,w)=>{for(let y=0;y<N;y++){const o=y*N;let a=0;for(let x=-w;x<=w;x++)a+=D[o+Math.max(0,x)];for(let x=0;x<N;x++){tp[o+x]=a/(2*w+1);a+=D[o+Math.min(N-1,x+w+1)]-D[o+Math.max(0,x-w)]}}for(let x=0;x<N;x++){let a=0;for(let y=-w;y<=w;y++)a+=tp[Math.max(0,y)*N+x];for(let y=0;y<N;y++){D[y*N+x]=a/(2*w+1);a+=tp[Math.min(N-1,y+w+1)*N+x]-tp[Math.max(0,y-w)*N+x]}}};soft(sd,Math.round(.5*s));soft(sd,Math.round(.5*s));soft(sd,1)
   const K=Math.round(3.4*s);for(let y=K;y<N-K;y++)for(let x=K;x<N-K;x++){const i=y*N+x;if(sw[i]||sd[i]<=-3.3*s||(road[i]&&dIn[i]>1.1*s))continue;let m=0;const k9=road[i]?Math.round(1.2*s):K;for(let r=1;r<=k9&&!m;r++)m=sw[i-r]||sw[i+r]||sw[i-r*N]||sw[i+r*N];sw[i]=m}
+  for(let k=0;k<4;k++){const c0=cls.slice();for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const i=y*N+x;if(c0[i]||(road[i]&&dIn[i]>1.3*s))continue;const f=v=>v&&v!==20&&v!==1?v:0;cls[i]=f(c0[i-1])||f(c0[i+1])||f(c0[i-N])||f(c0[i+N])}}
   const mask=new Uint8Array(N*N*4)
   for(let i=0;i<N*N;i++){const r=sd[i]/s;mask[i*4]=Math.max(0,Math.min(255,(r+8)*15.9375));mask[i*4+1]=bg[i]?0:Math.max(1,Math.min(255,dB[i]/s*42.5));mask[i*4+2]=cls[i];mask[i*4+3]=sw[i]}
   const t2=performance.now()
   let wat=null;{let n=0;const W=new Uint8Array(N*N);for(let i=0;i<N*N;i++)if(cls[i]===1&&!road[i]){W[i]=1;n++}if(n>60){const a=dist(W,N,1,10*s),b=dist(W,N,0,10*s);for(let i=0;i<N*N;i++)a[i]=W[i]?a[i]-.5:.5-b[i];soft(a,Math.round(.9*s));soft(a,Math.round(.9*s));const h=N>>1;wat=new Uint8Array(h*h);for(let y=0;y<h;y++)for(let x=0;x<h;x++)wat[y*h+x]=Math.max(0,Math.min(255,(a[y*2*N+x*2]/s+8)*15.9375))}}
   // --- 光の地図（1mごと）。街灯と店の光を先に足し込んでおく
-  const L=new Float32Array(C*C*3),light=(x,z,h,r,g,b,p)=>{const R=Math.min(26,Math.ceil(h*3.2+4)),i0=Math.floor(x-cx+200),j0=Math.floor(z-cz+200);for(let j=Math.max(0,j0-R);j<=Math.min(C-1,j0+R);j++)for(let i=Math.max(0,i0-R);i<=Math.min(C-1,i0+R);i++){const a=i+cx-200+.5-x,c=j+cz-200+.5-z,q=a*a+c*c;if(q>R*R)continue;const f=1-q/(R*R),v=p*h/Math.pow(h*h+q,1.5)*h*f,o=(j*C+i)*3;L[o]+=r*v;L[o+1]+=g*v;L[o+2]+=b*v}}
+  const L=new Float32Array(C*C*3),light=(x,z,h,r,g,b,p)=>{const R=Math.min(26,Math.ceil(h*3.2+4)),i0=Math.floor(x-cx+200),j0=Math.floor(z-cz+200);for(let j=Math.max(0,j0-R);j<=Math.min(C-1,j0+R);j++)for(let i=Math.max(0,i0-R);i<=Math.min(C-1,i0+R);i++){const a=i+cx-200+.5-x,c=j+cz-200+.5-z,q=a*a+c*c;if(q>R*R)continue;const f=1-q/(R*R),v=p/h*Math.pow(h*h/(h*h+q),2.3)*f*1.15,o=(j*C+i)*3;L[o]+=r*v;L[o+1]+=g*v;L[o+2]+=b*v}}
   // --- 建物
   const pos=new Buf(Int16Array,1<<17),uv=new Buf(Float32Array,1<<16),dat=new Buf(Uint8Array,1<<17),nor=new Buf(Int8Array,1<<17),idx=new Buf(Uint32Array,1<<17),signs=[],prop={lamp:[],pole:[],tree:[],sig:[],vend:[],bike:[],rail:[],bush:[]},wires=new Buf(Float32Array,4096)
   let vn=0
@@ -125,7 +136,7 @@ async function build(key){
     if(g.fn===3)continue
     const wl=pt(0,0),wr=pt(0,w);const x0c=(g.e0&0x8000)&&g.e0!==-1,x1c=(g.e1&0x8000)&&g.e1!==-1,cw=w>=6.2&&T>14
     let a=.4,b=T-.4
-    for(const[c,dir,t]of[[x0c,1,0],[x1c,-1,T]])if(c&&cw){const c0=t+dir*.9,c1=c0+dir*(w>11?4:3);for(let o=side+.25;o<w-side-.3;o+=.92)dec(pt(c0,o),pt(c0,Math.min(o+.46,w-side)),pt(c1,Math.min(o+.46,w-side)),pt(c1,o),0);const sl=c1+dir*2;if(dir>0){a=sl;dec(pt(sl,w/2+.1),pt(sl,w-side-.3),pt(sl+.4,w-side-.3),pt(sl+.4,w/2+.1),0)}else{b=sl;dec(pt(sl,side+.3),pt(sl,w/2-.1),pt(sl-.4,w/2-.1),pt(sl-.4,side+.3),0)}}
+    for(const[c,dir,t]of[[x0c,1,0],[x1c,-1,T]])if(c&&cw){const c0=t+dir*.9,c1=c0+dir*(w>11?4:3);cross.push(...pt((c0+c1)/2,side),...pt((c0+c1)/2,w-side));for(let o=side+.25;o<w-side-.3;o+=.92)dec(pt(c0,o),pt(c0,Math.min(o+.46,w-side)),pt(c1,Math.min(o+.46,w-side)),pt(c1,o),0);const sl=c1+dir*2;if(dir>0){a=sl;dec(pt(sl,w/2+.1),pt(sl,w-side-.3),pt(sl+.4,w-side-.3),pt(sl+.4,w/2+.1),0)}else{b=sl;dec(pt(sl,side+.3),pt(sl,w/2-.1),pt(sl-.4,w/2-.1),pt(sl-.4,side+.3),0)}}
       else if(c&&w<6.2&&T>12&&R()<.4){const c0=t+dir*1.2;dec(pt(c0,w*.25),pt(c0,w*.75),pt(c0+dir*.35,w*.75),pt(c0+dir*.35,w*.25),0);const u=[.5,.25,.625,.5],o0=dir>0?w*.5+.1:w*.5-1.9,o1=o0+1.8,A=pt(c0+dir*1.2,o0),B_=pt(c0+dir*1.2,o1),C_=pt(c0+dir*5.4,o1),D_=pt(c0+dir*5.4,o0);dir>0?dec(A,B_,C_,D_,2,u[2],u[3],u[0],u[1]):dec(B_,A,D_,C_,2,u[2],u[3],u[0],u[1])}
     if(b-a>5){
       if(dw>=12.4){line(a,b,w/2-.14,.13,g.fn?1:0);line(a,b,w/2+.14,.13,g.fn?1:0);for(const o of[side+(dw/2)/2,w-side-(dw/2)/2])for(let t=a+1;t<b-5;t+=10)line(t,t+5,o,.14,0)}
@@ -141,12 +152,20 @@ async function build(key){
     if(w>=8.5)for(const[c,dir,t]of[[x0c,1,1],[x1c,-1,T-1]])if(c){const o=dir>0?.5:-.5,p=pt(t,o),q=pt(t,w/2),f=pt(t+dir*8,w/2);prop.sig.push([p[0],ht(p[0],p[1]),p[1],Math.atan2(f[0]-q[0],f[1]-q[1]),Math.atan2(q[0]-p[0],q[1]-p[1]),g.e0&7])}
     const mid=new Float32Array(n*2);for(let i=0;i<n*2;i++)mid[i]=(P[i]+P[n*2+i])/2
     paths.push({w,side,T,e0:g.e0,e1:g.e1,mid,P,fn:g.fn})}
+  // 歩道と車道の境目の縁石（立体）
+  const kp=new Buf(Float32Array,1<<15),kn=new Buf(Int8Array,1<<15),ki=new Buf(Uint32Array,1<<15);{let m=0;const st=2,f=i=>sd[i]-sw[i]/50*s,gr=(x,y)=>{const i=Math.min(N-4,Math.max(3,Math.round(x))),j=Math.min(N-4,Math.max(3,Math.round(y))),o=j*N+i,a=sd[o+2]-sd[o-2],b=sd[o+2*N]-sd[o-2*N],l=Math.hypot(a,b)||1;return[a/l,b/l]}
+    const PR=[[.0,-.02,1,0],[.015,.115,.7,.7],[-.15,.125,-.3,.95],[-.165,-.02,-1,0]]
+    for(let y=Math.ceil(PAD*s);y<N-PAD*s-st;y+=st)for(let x=Math.ceil(PAD*s);x<N-PAD*s-st;x+=st){const a=y*N+x,b=a+st,c=b+st*N,e=a+st*N,w0=sw[a];if(w0<40||sw[b]!==w0||sw[c]!==w0||sw[e]!==w0||!road[a]||!road[b]||!road[c]||!road[e]||cls[a]===20)continue;const v=[f(a),f(b),f(c),f(e)],X=[[x,y],[x+st,y],[x+st,y+st],[x,y+st]],P=[];for(let k=0;k<4;k++){const q=(k+1)%4;if((v[k]>0)!==(v[q]>0)){const t=v[k]/(v[k]-v[q]);P.push([X[k][0]+(X[q][0]-X[k][0])*t,X[k][1]+(X[q][1]-X[k][1])*t])}}
+      if(P.length!==2)continue;const wx=(P[0][0]+.5)/s+ox,wz=(P[0][1]+.5)/s+oz;let sk=Math.abs(Math.sin(Math.floor(wx/7)*12.9898+Math.floor(wz/7)*78.233)*43758.5453)%1<.10;for(let k=0;k<cross.length&&!sk;k+=2)sk=Math.hypot(cross[k]-wx,cross[k+1]-wz)<2.5;if(sk)continue
+      const G=P.map(p=>gr(p[0],p[1]));if((P[1][0]-P[0][0])*G[0][1]-(P[1][1]-P[0][1])*G[0][0]<0){P.reverse();G.reverse()}
+      for(let k=0;k<2;k++){const g=G[k],px=(P[k][0]+.5)/s+ox,pz=(P[k][1]+.5)/s+oz,yy=ht(px,pz);for(const[o,h,n,u]of PR){kp.push(px+g[0]*o-cx,yy+h,pz+g[1]*o-cz);kn.push(g[0]*n*127,u*127,g[1]*n*127,0)}}
+      for(let k=0;k<3;k++)ki.push(m+k,m+k+1,m+k+5,m+k,m+k+5,m+k+4);m+=8}}
   // 公園・緑地の木、駐車場の車止めなど
   const Rg=rnd(ci*17+cj*9176);for(let i=0;i<2600;i++){const x=cx-200+Rg()*400,z=cz-200+Rg()*400,q=at(x,z);if(q<0||bg[q]||road[q])continue;const c=cls[q],ds=dB[q]/s,dr=dOut[q]/s;if(ds>2.4&&dr>1.2&&((c===2&&Rg()<.2)||(c===3&&Rg()<.75)||(c===9&&Rg()<.05)||(c===6&&Rg()<.05)))prop.tree.push([x,ht(x,z),z,Rg()*6.28,.7+Rg()*.7]);else if(c===2&&dr<1.4&&dr>.4&&ds>1)prop.bush.push([x,ht(x,z),z,Rg()*6.28,.6+Rg()*.5]);if(c===2&&Rg()<.02&&ds>3&&dr>3){prop.lamp.push([x,ht(x,z),z,Rg()*6.28,.62]);light(x,z,4,1,.85,.64,1.5)}if(c===5&&Rg()<.02){light(x,z,5,.9,.96,1,1.1)}}
   const lm=new Uint8Array(C*C*4);for(let i=0;i<C*C;i++){for(let j=0;j<3;j++)lm[i*4+j]=Math.min(255,Math.sqrt(Math.min(1,L[i*3+j]/6))*255);lm[i*4+3]=255}
   const deckT=new Buf(Float32Array,256);for(const R of decks)for(const r of R.slice(0,1))deckT.push(r.length/2,...r)
-  const out={key,ci,cj,N,PAD,wat,mask,lm,b:{pos:pos.done(),uv:uv.done(),dat:dat.done(),nor:nor.done(),idx:idx.done()},dec:{p:dp.done(),i:di.done()},signs,prop,wires:wires.done(),paths,decks:deckT.done(),nb,ms:[t1-t0,t2-t1,t3-t2,performance.now()-t3].map(Math.round)}
-  postMessage(out,[...(wat?[wat.buffer]:[]),mask.buffer,lm.buffer,out.b.pos.buffer,out.b.uv.buffer,out.b.dat.buffer,out.b.nor.buffer,out.b.idx.buffer,out.dec.p.buffer,out.dec.i.buffer,out.wires.buffer,out.decks.buffer])}
+  const out={key,ci,cj,N,PAD,wat,mask,lm,b:{pos:pos.done(),uv:uv.done(),dat:dat.done(),nor:nor.done(),idx:idx.done()},dec:{p:dp.done(),i:di.done()},signs,prop,wires:wires.done(),paths,decks:deckT.done(),kerb:{p:kp.done(),n:kn.done(),i:ki.done()},nb,ms:[t1-t0,t2-t1,t3-t2,performance.now()-t3].map(Math.round)}
+  postMessage(out,[...(wat?[wat.buffer]:[]),mask.buffer,lm.buffer,out.b.pos.buffer,out.b.uv.buffer,out.b.dat.buffer,out.b.nor.buffer,out.b.idx.buffer,out.dec.p.buffer,out.dec.i.buffer,out.wires.buffer,out.decks.buffer,out.kerb.p.buffer,out.kerb.n.buffer,out.kerb.i.buffer])}
 async function init(m){base=m.base;M=m.M;const a=await grab('height.bin'),d=new DataView(a.buffer);hx0=d.getInt32(0,true);hz0=d.getInt32(4,true);hw=d.getUint16(8,true);hh=d.getUint16(10,true);H=new Float32Array(hw*hh);const q=new Int32Array(hw*hh);for(let j=0;j<hh;j++){for(let i=0;i<hw;i++){const k=j*hw+i;q[k]=d.getInt16(12+k*2,true)+(j?q[k-hw]:0)}}for(let j=0;j<hh;j++){let s=0;for(let i=0;i<hw;i++){s+=q[j*hw+i];H[j*hw+i]=s/10}}
   postMessage({ready:1,H:m.give?H.slice():null,hx0,hz0,hw,hh})}
 if(typeof self!=='undefined'&&typeof window==='undefined')self.onmessage=e=>{const m=e.data;if(m.n){const w=WT.get(m.n);WT.delete(m.n);m.buf?w[0](m.buf):w[1](Error(m.err));return};(m.init?init(m):build(m.key)).catch(err=>postMessage({key:m.key,error:String(err&&err.stack||err)}))}
