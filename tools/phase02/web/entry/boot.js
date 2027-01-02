@@ -77,7 +77,7 @@
   /* ---- 購入画面の上に、いまの状態と次の一歩を出す ---- */
   function card() {
     var s = state(), b = function (k, t, c) { return '<button type="button" class="btn ' + (c || '') + '" data-boot="' + k + '">' + t + '</button>'; }, t;
-    if (waiting) t = ['公式パスのお届けを待っています', 'お支払いは確認済みです。第二弾 No.' + waiting + ' が届くと、SchoolParkCity に入れます。もう一度買う必要はありません。', b('order', 'お届けの状況を見る', 'primary')];
+    if (waiting) t = ['公式パスのお届けを待っています', 'お支払いは確認済みです。第二弾 No.' + waiting + ' が届くと、Emu forS に入れます。もう一度買う必要はありません。', b('order', 'お届けの状況を見る', 'primary')];
     else t = {
       wait: [(B.slow ? 'SchoolPark を起こしています' : 'ログインを確かめています') + ' <span class="bt-pct">' + top + '</span>%', (B.slow ? 'はじめは 1 分ほどかかることがあります。' : '') + '公式パスを持っている方は、このままお待ちください。', b('login', 'ログインする')],
       out: ['公式パスを持っている方', '買い直す必要はありません。公式パスがまだの方も、パスポートを作ると、メイン画面と Emu Inquiry OS を使えます。', b('login', 'ログインして入る', 'primary') + b('make', 'はじめての方：パスポートを作る')],

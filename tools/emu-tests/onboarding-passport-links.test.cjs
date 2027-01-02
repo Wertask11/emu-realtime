@@ -20,7 +20,7 @@ window.SPID={async beginLink(method){window.__linkMethod=method;window.__linkPas
 `;
 const STEPS = Object.fromEntries(Array.from({length:12}, (_,i)=>['s'+String(i+5).padStart(2,'0'),1]));
 let browser;
-before(async()=>{browser=await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']});});
+before(async()=>{browser=require('./adventure-on.cjs')(await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']}));});
 after(async()=>{await browser?.close();});
 async function open(width,height=740,holdIdentity=false){
  const state={giftCalls:0,finishCalls:0};

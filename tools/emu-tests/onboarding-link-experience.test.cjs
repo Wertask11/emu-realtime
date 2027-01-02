@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
 const PUB=path.resolve(__dirname,'../../frontend/public');// The host is a fixture; these cases exercise the actual onboarding/link components.
 const ROOT='<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/onboarding/onboarding.css"><body></body>';
 const STEPS=Object.fromEntries(Array.from({length:12},(_,i)=>['s'+String(i+5).padStart(2,'0'),1]));let browser;
-before(async()=>{browser=await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']});});after(async()=>{await browser?.close();});
+before(async()=>{browser=require('./adventure-on.cjs')(await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']}));});after(async()=>{await browser?.close();});
 async function open(width=390,{guest=false,fail='',statusFailures=0,height=740}={}){
  const state={methods:guest?{}:{line:true},fail,statusFailures,linkCalls:[],gifts:0,finishes:0,review:1};
  const context=await browser.newContext({viewport:{width,height}});

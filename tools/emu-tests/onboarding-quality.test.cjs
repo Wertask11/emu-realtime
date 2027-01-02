@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 const PUB = path.resolve(__dirname, '../../frontend/public');
 const ROOT = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
 let browser;
-before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
+before(async () => { browser = require('./adventure-on.cjs')(await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })); });
 after(async () => { await browser?.close(); });
 async function open(width, { entered = false, steps = {}, giftError = false, stepFailures = 0 } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });

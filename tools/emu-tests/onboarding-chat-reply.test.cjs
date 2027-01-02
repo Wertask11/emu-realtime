@@ -9,7 +9,7 @@ const {chromium} = require('playwright');
 const PUB = path.resolve(__dirname, '../../frontend/public');
 const OUT = process.env.EMU_TEST_OUTPUT_DIR || '/workspace/outputs/onboarding-chat-reply-20261203';
 let browser;
-before(async () => { browser = await chromium.launch({args: ['--no-sandbox']}); fs.mkdirSync(OUT, {recursive:true}); });
+before(async () => { browser = require('./adventure-on.cjs')(await chromium.launch({args: ['--no-sandbox']})); fs.mkdirSync(OUT, {recursive:true}); });
 after(async () => { await browser?.close(); });
 
 function bootstrap() {

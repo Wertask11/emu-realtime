@@ -43,12 +43,9 @@ window.SPCityHub = (function () {
   }
 
   function say(t) { var p = q('.hub-tip'); p.textContent = t; clearTimeout(tip); tip = setTimeout(function () { if (hub) p.textContent = ''; }, 4500); }
-  function card() {
-    var m = H.me(), a = q('.hub-face'); q('.hub-name').textContent = m.name || '名前はまだありません'; a.textContent = m.avatar ? '' : [...(m.name || '人')][0]; a.style.backgroundImage = m.avatar ? 'url("' + m.avatar + '")' : '';
-  }
   /* ---- パスポート。別の窓を開かず、この画面の本をその場でめくる（2026-12-31 創業者「いちいち開かせずにこの画面でめくるように表示して」）。
-     もくじ（この本の最初の見開き）の下に、入口・街と同じ本を card の形で入れておく。本人の記録は、めくったときに初めて読む ---- */
-  var turning = false, seat = null;
+     はじめから 1 ページ目「私は誰なのか」を開いておく（2027-01-02 創業者「パスポート最初からこの画面で良い」）。本は、入口・街と同じものを card の形で入れる ---- */
+  var turning = false, paid = '';
   function inside() { try { return pass && pass.contentWindow.SP && pass.contentWindow.SP.book && pass.contentWindow.SP.book.begin ? pass.contentWindow.SP.book : null; } catch (e) { return null; } }
   function lay() {
     if (pass || !hub) return; var f = pass = document.createElement('iframe'); f.title = 'SchoolParkパスポート'; f.tabIndex = -1; f.src = '/entry/?bare=1&panel=&card=1#/35/p1';
@@ -59,36 +56,19 @@ window.SPCityHub = (function () {
   function fit() {
     if (!pass || !hub) return; var k = q('.hub-book'), w = k.clientWidth, h = k.clientHeight, z = k.classList.contains('is-full') || w < 560 ? 1 : Math.min(1, w / 880), s = pass.style; s.width = z < 1 ? w / z + 'px' : ''; s.height = z < 1 ? h / z + 'px' : ''; s.transform = z < 1 ? 'scale(' + z + ')' : '';
   }
-  async function passport(page, act, b) {
-    var k = q('.hub-book'); if (turning || !hub || k.classList.contains('is-open')) return; turning = true; seat = document.activeElement; bubble(null); lay(); if (b) b.classList.add('is-busy');
-    for (var i = 0; hub && !inside() && i < 200; i++) await new Promise(function (r) { setTimeout(r, 100); });   // 本がまだ届いていないとき。20 秒待っても来なければ、もくじのまま
-    if (!hub) return; var o = inside(); if (!o) { turning = false; if (b) b.classList.remove('is-busy'); pass.remove(); pass = null; return say('パスポートを開けませんでした。もう一度お試しください'); }
-    if (b) setTimeout(function () { b.classList.remove('is-busy'); }, 900);
-    o.card = q('.hub-card'); o.onturn = function () { k.classList.add('is-open'); if (pass) pass.tabIndex = 0; }; await o.begin(page || 1, act || ''); turning = false; if (hub && pass && k.classList.contains('is-open')) pass.focus();
+  async function passport(page, act) {
+    if (turning || !hub) return; var k = q('.hub-book'), o = k.classList.contains('is-open') && inside(); if (o) return o.go(page || 1, act || ''); turning = true; wait(''); lay();
+    for (var i = 0; hub && !inside() && i < 200; i++) await new Promise(function (r) { setTimeout(r, 100); });   // 本がまだ届いていないとき。20 秒待っても来なければ、もう一度のボタンを出す
+    turning = false; if (!hub) return; o = inside(); if (!o) { if (pass) pass.remove(); pass = null; return wait('パスポートを開けませんでした'); }
+    o.pass = paid; o.onturn = function () { if (!hub || !pass) return; k.classList.add('is-open'); pass.tabIndex = 0; }; o.begin(page || 1, act || '');
   }
-  function shutPass() {
-    var k = q('.hub-book'); if (!k.classList.contains('is-open')) return; k.classList.remove('is-open', 'is-full'); if (pass) pass.tabIndex = -1; fit(); card(); if (seat && seat.isConnected && hub.contains(seat)) seat.focus();
-  }
-  function drop() { if (pass) pass.remove(); pass = null; q('.hub-back').hidden = true; shutPass(); }   // 本から別の画面へ進んだあとに戻るとき。次は新しく読む
-  /* もくじも、スワイプでめくれる */
-  function swipe(c) {
-    var at = null; c.addEventListener('pointerdown', function (e) { at = e.isPrimary ? { x: e.clientX, y: e.clientY, t: Date.now() } : null; var o = inside(); if (o && o.ready) o.ready(); });
-    c.addEventListener('pointerup', function (e) { var s = at; at = null; if (!s) return; var dx = e.clientX - s.x, dy = e.clientY - s.y; if (dx > -44 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - s.t > 900) return; c.addEventListener('click', function (x) { x.stopPropagation(); }, { capture: true, once: true }); passport(1, ''); });
-    c.addEventListener('pointercancel', function () { at = null; });
-  }
-  function heard(e) { if (pass && e.origin === location.origin && e.source === pass.contentWindow && e.data && e.data.type === 'sp-panel-close') shutPass(); }
-  function copyId(b) { var t = q('.hub-id').textContent; if (!t) return; navigator.clipboard.writeText(t).then(function () { return 'コピーしました'; }, function () { return 'コピーできません'; }).then(function (m) { b.textContent = m; setTimeout(function () { b.textContent = 'コピー'; }, 1800); }); }
-
-  /* 開いた本の左のページ。だれか・公式パスがあるかは、サーバーの答えだけを出す */
+  function wait(t) { var p = q('.hub-card p'); p.textContent = t || '読み込んでいます…'; if (!t) return; var b = n('button', '', 'もう一度'); b.type = 'button'; b.onclick = function () { passport(1, ''); }; p.appendChild(b); }
+  function drop() { if (pass) pass.remove(); pass = null; q('.hub-back').hidden = true; q('.hub-book').classList.remove('is-open', 'is-full'); passport(1, ''); }   // 本から別の画面へ進んだあとに戻るとき。新しく読む
+  /* 公式パスのない人に、本の中で「公式パスを見る」か「お届け待ち」を出す。買ったかどうかは、サーバーの答えだけを使う */
   function facts() {
-    var put = function (k, t, c) { var e = hub && q('[data-f=' + k + ']'); if (e) { e.textContent = t; e.className = c || ''; } };
-    var passed = function (v) { put('pass', v === 'verified' ? '確認済み' : v === 'wait' ? 'お届け待ち' : guest === 'unsure' ? '確かめられません' : 'まだありません', v === 'verified' ? 'is-ok' : 'is-no'); };
-    passed(guest ? '' : 'verified');
-    fetch('/api/phase02/me', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw Error('me'); return r.json(); }).then(function (v) {
-      if (!hub) return; q('.hub-id').textContent = v.passportId || ''; if (v.passportId) H.id(v.passportId);
-      put('way', (v.providers || []).filter(function (x) { return !/ウォレット/.test(x); }).join('・') || ((v.walletAddresses || []).length ? 'MetaMask など' : '記録なし'));
-    }, function () { put('way', '取得できません'); });
-    if (guest) fetch('/staging/api/setup/sale-info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (v) { if (hub && guest && (v.cardOrder || v.stableOrder && v.stableOrder.status === 'paid')) passed('wait'); }, function () { });
+    var put = function (v) { paid = v; var o = hub && inside(); if (o) { o.pass = v; if (o.d && !o.busy) o.paint(); } };
+    put(guest); fetch('/api/phase02/me', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (v) { if (hub && v.passportId) H.id(v.passportId); }, function () { });
+    if (guest) fetch('/staging/api/setup/sale-info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (v) { if (hub && guest && (v.cardOrder || v.stableOrder && v.stableOrder.status === 'paid')) put('wait'); }, function () { });
   }
 
   /* ---- ほかの場所は、同じタブで開く。ブラウザの「戻る」でも、行き先の「SchoolParkに戻る」でも、ここへ帰ってこられる（2027-01-01 創業者「Emu Inquiry OS を開くと戻れない」）。
@@ -156,9 +136,7 @@ window.SPCityHub = (function () {
   function draw() {
     hub = el('<main id="city-hub"><canvas aria-hidden="true"></canvas><div class="hub-ball"></div><nav class="hub-pins" aria-label="地球儀の場所"></nav>' +
       '<div class="hub-head"><h1>SchoolPark</h1><button type="button" class="hub-reizo" aria-label="冷蔵庫くんに聞く"><img src="/entry/emu/ehon/common/reizo-wave.webp" alt="" width="240" height="240"></button></div><button type="button" class="hub-note">♪</button><p class="hub-tip" role="status"></p>' +
-      '<div class="hub-book"><section class="hub-card" aria-label="SchoolParkパスポート"><div class="hub-l"><span class="hub-top"><b class="hub-kick">私は誰なのか</b><button type="button" data-page="1">くわしく</button></span><span class="hub-who"><i class="hub-face" aria-hidden="true"></i><b class="hub-name">読み込んでいます…</b></span><span class="hub-no"><span><small>SCHOOLPARK ID</small><button type="button" data-copy aria-label="SchoolPark ID をコピー">コピー</button></span><b class="hub-id"></b></span>' +
-      '<span class="hub-f">入り方<b data-f="way">…</b></span><span class="hub-f">公式パス<b data-f="pass">…</b></span></div>' +
-      '<div class="hub-r"><b class="hub-kick">SchoolParkパスポート</b>' + ['私は何をしてきたのか', '私はどんな価値を渡してきたのか', '私の持ちもの', '私の支払い'].map(function (t, i) { return '<button type="button" data-page="' + (i + 2) + '"><i>' + (i + 2) + '</i>' + t + '</button>'; }).join('') + (guest ? '<a href="' + PASS + '">公式パスを見る</a>' : '') + '</div></section><button type="button" class="hub-back" hidden>もくじに戻る</button></div>' +
+      '<div class="hub-book"><section class="hub-card"><b class="hub-kick">私は誰なのか</b><p role="status">読み込んでいます…</p></section><button type="button" class="hub-back" hidden>パスポートに戻る</button></div>' +
       '<div class="hub-btns">' + [['set', '設定'], ['chat', 'コメント'], ['deeds', '実績'], ['home', 'ホームページ'], ['ask', '問い合わせ']].map(function (x) { return '<button type="button" data-hub="' + x[0] + '"><i><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[x[0]] + '</svg><em hidden></em></i>' + x[1] + '</button>'; }).join('') + '</div></main>');
     PINS.forEach(function (p) {
       var a = document.createElement('button'); a.type = 'button';
@@ -166,17 +144,16 @@ window.SPCityHub = (function () {
     });
     document.body.appendChild(hub); document.documentElement.classList.add('hub-on');
     globe = window.SPGlobe(q('canvas'), q('.hub-ball'), PINS, view());
-    q('.hub-card').onclick = function (e) { var b = e.target.closest('[data-page]'); if (b) return passport(+b.dataset.page, '', b); if (b = e.target.closest('[data-copy]')) copyId(b); }; q('.hub-back').onclick = drop; setTimeout(lay, 600); swipe(q('.hub-card')); hub.querySelectorAll('.hub-card [data-page]').forEach(function (b) { b.addEventListener('pointerenter', function () { var o = inside(); if (o && o.ready) o.ready(); }); });   // 押す少し前から中身を読み始め、めくったときに白いページを見せない
+    q('.hub-back').onclick = drop; passport(1, '');
     new ResizeObserver(fit).observe(q('.hub-book'));
     facts(); fetch(INQ + 'icon.svg', { mode: 'no-cors', cache: 'no-store' }).catch(function () { });   // 絵の形で読むと、起きるまでページの読み込みが終わらない。 Emu Inquiry OS を先に起こしておく。サーバーどうしの合図では起きなかった（2026-12-31 22:20 の記録）ので、ブラウザから
     q('[data-hub=set]').onclick = function () { H.set(this); }; q('[data-hub=chat]').onclick = function () { if (guest) return say('コメントは、公式パスを持っている人が使えます'); this.querySelector('em').hidden = true; window.SPCityChat.open(this); }; q('[data-hub=deeds]').onclick = function () { deeds(this); }; q('[data-hub=home]').onclick = function () { leave(HOME); }; q('[data-hub=ask]').onclick = function () { H.contact(this); }; q('.hub-reizo').onclick = function () { H.reizo(this); }; q('.hub-note').onclick = note;
     hub.addEventListener('pointerdown', function (e) { if (open1 && !e.target.closest('.hub-say,.hub-pin')) bubble(null); });
     var ears = ['pointerup', 'touchend', 'keydown']; ears.forEach(function (t) { document.addEventListener(t, touch, true); }); document.addEventListener('visibilitychange', tune); addEventListener('pageshow', tune); addEventListener('pagehide', hush); tune();
-    addEventListener('message', heard);
     var look = function () { if (document.hidden || !hub || guest) return; window.SPCityChat.fresh().then(function (c) { if (!hub) return; var e = q('[data-hub=chat] em'); e.hidden = !c || document.body.classList.contains('oc-open'); e.textContent = c > 99 ? '99+' : c; }); };
     look(); var slow = setInterval(look, 30000);
     var go = q('[data-pin=city] small'); clock = setInterval(function () { var w = load, s = asking ? '確かめています…' : !w || w.end || !w.all ? PINS[0].sub : '読み込み ' + w.pct() + '%'; if (go.textContent !== s) go.textContent = s; }, 250);
-    shutTell = function () { clearInterval(slow); clearInterval(clock); clearTimeout(tip); removeEventListener('message', heard); ears.forEach(function (t) { document.removeEventListener(t, touch, true); }); document.removeEventListener('visibilitychange', tune); removeEventListener('pageshow', tune); removeEventListener('pagehide', hush); hush(); H.quiet(); };
+    shutTell = function () { clearInterval(slow); clearInterval(clock); clearTimeout(tip); ears.forEach(function (t) { document.removeEventListener(t, touch, true); }); document.removeEventListener('visibilitychange', tune); removeEventListener('pageshow', tune); removeEventListener('pagehide', hush); hush(); H.quiet(); };
   }
   function end() { if (!hub) return; shutTell(); globe.end(); window.SPCityChat.close(); hub.remove(); hub = globe = pass = open1 = null; document.documentElement.classList.remove('hub-on'); }
 
@@ -185,7 +162,7 @@ window.SPCityHub = (function () {
        opt.guest: '' ＝ 入れる人、'none' ＝ 公式パスがない人、'unsure' ＝ 公式パスを確かめられなかった人 */
     open: function (opt) {
       H = window.SPCityHud; opt.passport = passport; guest = opt.guest || ''; asking = false; load = guest ? null : warm(); draw();
-      H.hub(opt).then(function () { if (hub) card(); }, function () { if (hub) q('.hub-name').textContent = '名前を読み込めませんでした'; });
+      H.hub(opt).catch(function () { /* 名前は、本と設定がそれぞれ読み直す */ });
       return new Promise(function (ok) {
         async function enter() {
           if (guest) { if (asking) return; asking = true; var s = await opt.again(); asking = false; if (!hub) return; if (s) return door(s); guest = opt.guest = ''; load = warm(); }

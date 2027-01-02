@@ -8,7 +8,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const PUB = path.resolve(__dirname, '../../frontend/public');
 let browser;
-before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
+before(async () => { browser = require('./adventure-on.cjs')(await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })); });
 after(async () => { await browser?.close(); });
 for (const width of [390, 1440]) for (const screen of ['experiments', 'guild']) {
   test(`${width}px: ${screen}: chapter ⑫ selects #001 in the real Quest screen and opens its actual report action`, async () => {

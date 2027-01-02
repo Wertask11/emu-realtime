@@ -427,7 +427,7 @@
       q('.card.white').innerHTML = SP.rows([['SchoolPark ID', '<span class="mono">' + esc(R.id) + '</span>'], ['ログイン方法', (R.me.providers || []).map(function (x) { return SP.chip('plain', /ウォレット/.test(x) ? 'MetaMask など' : esc(x)); }).join(' ') || '記録なし'], ['お財布', ws || '記録なし'], ['公式パス', st]]);
     }
     if (s === '33/choose') {
-      var pw = q('.pp-way.is-on:not([data-way])'); if (pw && R.who === 'new') { var got = R.me && R.me.pass === 'verified'; pw.querySelector('small').textContent = LIVE ? (got ? '保有を確かめました' : 'まだ確かめられていません。HEXA で買ったパスは、買ったときのアプリをつなぐと確かめられます') : got ? '確認用のテスト用の網で受け取りました（本物の公式パスではありません）' : '受け取りを確かめています。「SchoolParkCity へ進む」で確かめ直します'; pw.querySelector('.st').textContent = LIVE ? (got ? '確認済み' : '未確認') : got ? '確認用' : '確認中'; }
+      var pw = q('.pp-way.is-on:not([data-way])'); if (pw && R.who === 'new') { var got = R.me && R.me.pass === 'verified'; pw.querySelector('small').textContent = LIVE ? (got ? '保有を確かめました' : 'まだ確かめられていません。HEXA で買ったパスは、買ったときのアプリをつなぐと確かめられます') : got ? '確認用のテスト用の網で受け取りました（本物の公式パスではありません）' : '受け取りを確かめています。「Emu forS へ進む」で確かめ直します'; pw.querySelector('.st').textContent = LIVE ? (got ? '確認済み' : '未確認') : got ? '確認用' : '確認中'; }
       var sp = q('[data-way="pass"] small'); if (sp) sp.textContent = 'この端末で発行したパスポートで入ります';
       app.querySelectorAll('.pp-way[data-way]').forEach(function (b) {
         var w = b.dataset.way, on = P.ways.indexOf(w) >= 0, had = R.who !== 'new' && (w === 'line' || w === 'google') && R.me && (R.me.providers || []).some(function (x) { return new RegExp(w, 'i').test(x); }), ok = R.who === 'new' ? w === 'ext' || w === 'line' && R.cfg && R.cfg.line || w === 'google' && R.cfg && R.cfg.googleLink : w === 'key'; if (on) return;
@@ -444,7 +444,7 @@
       if (R.me && R.me.owner && !document.querySelector('[data-owner]') && s !== '11/checking') { var ow = document.createElement('a'); ow.className = 'btn block'; ow.dataset.owner = '1'; ow.href = '/pass-orders'; ow.textContent = '送る公式パスを見る（運営だけに出ます）'; var od = q('.status'); if (od) od.insertAdjacentElement('afterend', ow); }
       var card = q('.card.white'), box = q('.status p');
       if (s === '11/holder' && !R.me) { location.replace('#/11/checking'); return; }   // 確認の結果が無いとき（読み込み直しなど）は、確かめ直す
-      if (s === '11/holder') { box.textContent = 'SchoolParkCity に入場できます。'; card.innerHTML = SP.rows([['SchoolPark ID', '<span class="mono">' + esc(R.id) + '</span>'], ['確認元', R.me.legacyRecord ? '既存 Emu の運営の記録' : R.who === 'new' && !LIVE ? '確認用のテスト用の網（第二弾）' : '公式パスの記録'], ['確認した時刻', new Date().toLocaleString('ja-JP')]]); }
+      if (s === '11/holder') { box.textContent = 'Emu forS に入場できます。'; card.innerHTML = SP.rows([['SchoolPark ID', '<span class="mono">' + esc(R.id) + '</span>'], ['確認元', R.me.legacyRecord ? '既存 Emu の運営の記録' : R.who === 'new' && !LIVE ? '確認用のテスト用の網（第二弾）' : '公式パスの記録'], ['確認した時刻', new Date().toLocaleString('ja-JP')]]); }
       if ((s === '11/unknown' || s === '11/nonholder') && R.who !== 'new') {   // 会員: この ID に公式パスが見当たらない。何をすれば入れるかだけを出す
         q('.status b').textContent = 'この SchoolPark ID では、公式パスをまだ確認できていません'; box.textContent = '公式パスを買ったときのアプリや、別のログイン方法をお持ちなら、そちらで入り直してください。City に入るには公式パスが必要です。';
         q('.stack-lg > .stack-sm:not(:has(h1))').innerHTML = SP.btn('公式パスを持っている方法で入り直す', '08/more', 'primary block') + SP.btn('もう一度確認する', '11/checking', 'block') + SP.btn('公式パスを見る', '03', 'block') + '<button type="button" class="btn block ghost" data-go="30/contact" data-ask="nft">問い合わせる</button>'; }
@@ -456,7 +456,7 @@
   var B = SP.book, sum = function (rows, test) { var r = rows.filter(test); if (!r.length) return '0'; if (r.some(function (x) { return x.amount == null; })) return null; return r.reduce(function (s, x) { return s + Number(x.amount); }, 0).toLocaleString('ja-JP', { maximumFractionDigits: 4 }); };
   B.say = say;
   /* City（/city）のパネルの中で開いたとき。閉じる合図だけを、外側の City の枠へ送る */
-  if (inCity && query('card') !== null) { B.card = true; document.documentElement.classList.add('bk-card'); var hubCss = document.createElement('link'); hubCss.rel = 'stylesheet'; hubCss.href = '/hud/city-hub.css'; document.head.appendChild(hubCss); }   // もくじの写しをめくるための見た目
+  if (inCity && query('card') !== null) { B.card = true; document.documentElement.classList.add('bk-card'); }
   if (inCity) { document.documentElement.classList.add('in-city'); B.then = { star: 'star', value: 'value', library: 'library' }[query('panel')] || ''; B.out = function () { window.parent.postMessage({ type: 'sp-panel-close' }, location.origin); }; }
   /* 住民クエスト: 記録と報酬の計算はサーバーだけ。記録はこの PC の試験用データベースに置き、本番の会員の記録には書かない。
      はじめての人は隔離環境のパスポートで、つづきからの人は今の SchoolPark ID で受けられる */

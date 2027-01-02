@@ -39,7 +39,7 @@
       '<div class="p2-grid">' + D.items.map(function (x) {
         return '<article class="card pass-card' + (x.sold ? ' is-sold' : '') + '"><div class="art">' + pic(x) + '<span class="series">' + chip('plain', 'No.' + x.id) + '</span>' + (x.sold ? '<span class="sold-band">SOLD OUT</span>' : '') + '</div><div class="body"><h2 class="h3">' + x.name + '</h2><p class="small">' + x.desc + '</p><div style="margin-top:auto">' +
           (x.sold ? '<button class="btn block" disabled>お迎え済み</button>' : btn('この子にする', '06/select', 'primary block', 'data-p2="' + x.id + '" aria-label="' + x.name + ' を選ぶ"')) + '</div></div></article>'; }).join('') + '</div>' +
-      '<div class="grid2"><section class="card stack-sm"><h2 class="h3">このパスでできること</h2><ul class="rule-list"><li class="yes">保有が確認できる間、SchoolParkCity に入場できます</li><li class="yes">SchoolParkパスポートと会員機能を使えます</li></ul><p class="small">公式パスの譲渡・売買・転売はできません。値上がりを約束するものではありません。</p></section>' +
+      '<div class="grid2"><section class="card stack-sm"><h2 class="h3">このパスでできること</h2><ul class="rule-list"><li class="yes">保有が確認できる間、Emu forS に入場できます</li><li class="yes">SchoolParkパスポートと会員機能を使えます</li></ul><p class="small">公式パスの譲渡・売買・転売はできません。値上がりを約束するものではありません。</p></section>' +
       '<section class="card stack-sm"><h2 class="h3">購入の流れ</h2>' + SP.timeline([['', '冷蔵庫くんを選ぶ'], ['', '支払う', 'カードか、銀行振込（すてぶるペイ）'], ['', 'パスポートに届く', '受け取り先の入力はいりません'], ['', 'ログイン方法を決めて City へ']]) + '</section></div>' +
       '<p class="tiny">公式パスは、デジタルの会員証です。くわしいしくみは規約にあります。残数は ' + D.checkedAt + ' に確かめた数です。</p></div>', { back: '03', backLabel: 'パス一覧' });
   });

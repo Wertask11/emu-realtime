@@ -315,7 +315,7 @@
       if (m) m.textContent = e && (e.code === "TITLE_REQUIRED") ? "見出しを入れてください。" : errText(e); else alert(errText(e));
     }
   }
-  /* 「知識を試す・City」タブは開くたびに描き直されるので、消えたら付け直す（jpyc-gifts-admin.js と同じ） */
+  /* 「知識を試す」タブは開くたびに描き直されるので、消えたら付け直す（jpyc-gifts-admin.js と同じ） */
   function watch() {
     panel();
     const tab = document.getElementById("tab-schoolpark");

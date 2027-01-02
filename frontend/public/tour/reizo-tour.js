@@ -435,7 +435,9 @@
     var ob = window.EmuOnboarding;
     try { if (!ob && window.parent && window.parent !== window) ob = window.parent.EmuOnboarding; } catch (e) {}   // ラボなど、枠の中の画面
     if (ob && typeof ob.isRunning === 'function' && ob.isRunning()) return;
-    if (definitions.get(id).options.auto !== false && progress(id).state === 'not_started') start(id);
+    /* 2027-01-02 創業者「Emu開いたらEmuのメイン画面から」: 本物の Emu（index.html が REIZO_TOUR_AUTO=false を置く）では、画面のガイドも自分から出さない。冷蔵庫くんからはいつでも見られる */
+    var autoOn = window.REIZO_TOUR_AUTO !== false; try { if (window.parent && window.parent !== window && window.parent.REIZO_TOUR_AUTO === false) autoOn = false; } catch (e) {}
+    if (autoOn && definitions.get(id).options.auto !== false && progress(id).state === 'not_started') start(id);
   }
   async function navigate(id, restart, invoker) {
     var def = definitions.get(id); if (!def) return false;

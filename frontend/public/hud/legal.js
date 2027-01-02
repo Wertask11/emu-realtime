@@ -24,7 +24,7 @@ window.SPLegal = (function () {
       to.appendChild(e);
     });
   }
-  function state(box) { var p = box.querySelector('[data-legal-state]'); if (!p) return; var v = ''; try { v = localStorage.getItem(KEY) || ''; } catch (e) { } p.textContent = v === 'no' || v === 'denied' ? 'いまの設定: 計測を停止しています。' : 'いまの設定: 匿名の計測を行います。SchoolParkCity の画面では計測していません。'; }
+  function state(box) { var p = box.querySelector('[data-legal-state]'); if (!p) return; var v = ''; try { v = localStorage.getItem(KEY) || ''; } catch (e) { } p.textContent = v === 'no' || v === 'denied' ? 'いまの設定: 計測を停止しています。' : 'いまの設定: 匿名の計測を行います。Emu forS の画面では計測していません。'; }
   async function read(name) {
     if (kept[name]) return kept[name]; if (!DOCS.some(function (d) { return d[0] === name; })) throw Error('NO_DOC');
     var r = await fetch(base() + name + '.html', { cache: 'no-cache' }); if (!r.ok) throw Error('LEGAL_' + r.status);

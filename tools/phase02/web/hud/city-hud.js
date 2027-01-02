@@ -22,7 +22,7 @@
   add('<div id="citySetSheet" class="emu-me-sheet sp-set" role="dialog" aria-modal="true" aria-labelledby="citySetTitle"><div class="sp-panel open"><div class="sp-panel-header"><h2 class="sp-panel-title" id="citySetTitle">⚙️ 設定</h2><button type="button" class="sp-panel-close" data-hud="close">✕ 閉じる</button></div><div class="sp-panel-body">' +
     '<section class="sp-panel-section"><p class="emu-me-label" id="emuHeadModeLabel">プロフィールボタンの表示</p><div class="emu-set-choices" role="radiogroup" aria-labelledby="emuHeadModeLabel"><label class="emu-set-choice"><input type="radio" name="emuHeadMode" value="name">名前</label><label class="emu-set-choice"><input type="radio" name="emuHeadMode" value="avatar">プロフィール画像</label></div>' +
     '<p class="emu-me-note" id="emuSettingsNoAvatar">プロフィール画像がまだ無いあいだは、名前を表示します。画像と名前はパスポートから変更できます。</p><p class="emu-me-msg" id="emuSettingsMsg" role="status"></p>' + pb('passport', 'パスポートで名前と写真を変更する') + '</section>' +
-    sec('🏞️ SchoolParkCity', pick('cityQ', '画質', [['a', '自動'], ['0', '軽量'], ['1', '標準'], ['2', '高画質']]) + pick('citySp', '歩く速度', [['0.6', 'ゆっくり'], ['1', 'ふつう'], ['1.35', 'はやい']]) + pick('cityPad', '画面の方向キー', [['l', '左下'], ['c', '真ん中'], ['r', '右下'], ['off', '出さない']]) + '<p class="emu-me-note">方向キーを長押しすると、好きな場所へ動かせます。</p>' + pick('cityBg', 'BGM', [['0', 'なし'], ['1', '小さめ'], ['2', 'ふつう'], ['3', '大きめ']]) + pick('citySe', '効果音', [['0', 'なし'], ['1', '小さめ'], ['2', 'ふつう'], ['3', '大きめ']]) + '<div class="set-city"><p class="emu-me-label">その他</p>' + cu('city', '目的から探す') + cu('help', '操作方法') + cu('sit', '座る・立つ') + pb('full', '全画面にする・戻す') + cu('hide', 'ボタンを隠す') + cu('tutor', 'チュートリアル') + '</div>') +
+    sec('🏞️ Emu forS', pick('cityQ', '画質', [['a', '自動'], ['0', '軽量'], ['1', '標準'], ['2', '高画質']]) + pick('citySp', '歩く速度', [['0.6', 'ゆっくり'], ['1', 'ふつう'], ['1.35', 'はやい']]) + pick('cityPad', '画面の方向キー', [['l', '左下'], ['c', '真ん中'], ['r', '右下'], ['off', '出さない']]) + '<p class="emu-me-note">方向キーを長押しすると、好きな場所へ動かせます。</p>' + pick('cityBg', 'BGM', [['0', 'なし'], ['1', '小さめ'], ['2', 'ふつう'], ['3', '大きめ']]) + pick('citySe', '効果音', [['0', 'なし'], ['1', '小さめ'], ['2', 'ふつう'], ['3', '大きめ']]) + '<div class="set-city"><p class="emu-me-label">その他</p>' + cu('city', '目的から探す') + cu('help', '操作方法') + cu('sit', '座る・立つ') + pb('full', '全画面にする・戻す') + cu('hide', 'ボタンを隠す') + cu('tutor', 'チュートリアル') + '</div>') +
     sec('🪪 SchoolPark ID', pn('あなた自身につく番号です。ログイン方法（LINE / Google / メール / アプリ）を変えても、増やしても、この番号は変わりません。') + '<div class="sp-set-id" id="spSettingSpid"></div>' + pb('copyid', '📋 番号をコピー') + pb('passport', '🪪 パスポートを開く')) +
     sec('🗑️ SchoolPark キャッシュ', pn('この端末に残した City の設定（天気・画質・歩く速度）と、冷蔵庫くんが案内した場所の記録を消します。名前・写真・ノート・EMUER残高・公式パスは消えません。') + pb('cache', '🗑️ キャッシュをクリア')) +
     sec('📄 規約・法務', SPLegal.DOCS.map(function (d) { return '<button type="button" class="sp-panel-btn secondary" data-hud="legal" data-doc="' + d[0] + '">' + d[1] + '</button>'; }).join('')) +
@@ -344,12 +344,13 @@
   setTimeout(watch, 3000);
   /* 画面の方向キー（スティック）の場所: c 真ん中・l 左下・r 右下・off 出さない・「512.190」は長押しで動かした所（左下から千分のいくつ）。決めていなければ、スマホは左下（2026-12-31 創業者「写真がデフォルト」）、パソコンは出さない */
   function pad() { var v = String(look.pad || ''); return /^(c|l|r|off|\d{1,3}\.\d{1,3})$/.test(v) ? v : matchMedia('(pointer: coarse)').matches ? 'l' : 'off'; }
+  var FAST = '1.35';   // 歩く速さは、選んでいなければ「はやい」（2027-01-02 創業者）
   function push() {   // Unity に渡すのは、天気・時間・画質・速さ・方向キーの場所だけ
-    var v = { weather: own() ? look.wx : live ? live.wx : 'clear', time: own() ? look.tm : 'auto', quality: look.qm ? look.q : TIER[tier][0], speed: look.sp, pad: pad() };
+    var v = { weather: own() ? look.wx : live ? live.wx : 'clear', time: own() ? look.tm : 'auto', quality: look.qm ? look.q : TIER[tier][0], speed: look.sp || FAST, pad: pad() };
     for (var k in v) if (v[k] && v[k] !== sent[k]) { try { frame.contentWindow.hubHudSet(k, v[k]); sent[k] = v[k]; } catch (e) { return; } }
   }
   function openSet(from) {
-    msg('emuSettingsMsg', ''); heads(!!me.avatar, me.mode !== 'name'); [['cityQ', look.qm ? look.q : 'a'], ['citySp', look.sp || now.sp], ['cityPad', pad()], ['cityBg', look.bg || '0'], ['citySe', look.se || '2']].forEach(function (x) { document.getElementsByName(x[0]).forEach(function (r) { r.checked = r.value === String(x[1]); }); });
+    msg('emuSettingsMsg', ''); heads(!!me.avatar, me.mode !== 'name'); [['cityQ', look.qm ? look.q : 'a'], ['citySp', look.sp || FAST], ['cityPad', pad()], ['cityBg', look.bg || '0'], ['citySe', look.se || '2']].forEach(function (x) { document.getElementsByName(x[0]).forEach(function (r) { r.checked = r.value === String(x[1]); }); });
     $('spSettingSpid').textContent = spid || 'パスポートを開くと確認できます'; $('citySetSheet').querySelector('[data-hud=copyid]').disabled = !spid; open('citySetSheet', from || $('cityProfile')); $('citySetSheet').querySelector('.sp-panel').scrollTop = 0;
   }
   /* ♪: 効果音を 1 回で消す・鳴らす（2026-12-26 創業者指示）。設定の「効果音」と同じ値。BGM は設定のまま */
@@ -535,28 +536,31 @@
   async function aiReady() { if (aiOn !== null) return aiOn; if (!opt || !opt.reizo) return aiOn = false; try { aiOn = !!(await opt.reizo()).enabled; } catch (e) { aiOn = false; } return aiOn; }
   async function aiAsk(q, b) {
     try {
-      var r = await opt.reizo({ message: AG ? AG.context(q) : q, history: hist.slice(-6) }), a = String(r.reply || '').trim(); if (!a) throw Error('EMPTY');
+      var r = await opt.reizo({ message: AG ? AG.context(q) : q, history: hist.slice(-6), currentPage: frame ? 'park-city' : 'park-main' }), a = String(r.reply || '').trim(); if (!a) throw Error('EMPTY');
       hist.push({ role: 'user', text: q.slice(0, 500) }, { role: 'assistant', text: a.slice(0, 500) }); hist = hist.slice(-6); b.textContent = a; return a;
     } catch (e) {
-      var K = window.ReizoKnowledge, l = K.answer(q);
+      var l = known(q, false);
       b.textContent = e.category === 'rate_limited' ? 'いまは話しかけてくれる人が多いみたい🧊\n少し待ってから、もう一度聞いてね。' : l !== null ? l : 'いまはAIの会話を使えないみたい🧊\n画面の案内や、いつもの質問には答えられるよ。'; return '';
     }
   }
   $('spReizoMode').onclick = function () { modes($('spReizoModes').hidden); };
+  /* 決まった答え: いまの SchoolPark のこと（reizo-park.js）を先に、街の中では今までのよくある質問も。メイン画面では、今までの Emu の画面の話をそのまま言わない（2027-01-02 創業者「情報が古い」） */
+  function known(q, sure) { var p = window.ReizoPark.answer(q); if (p && (!sure || p.sure)) return p.a; if (!frame) return null; return sure ? window.ReizoKnowledge.confident(q) : window.ReizoKnowledge.answer(q); }
   async function ask(q) {
     q = q.trim(); if (!q) return; var o = $('spReizoOpening'); if (o) o.remove(); say(q, true);
     if (AG && AG.people(q)) { say(AG.people(q)); return; }   // 住民の依頼: AI にも有料の「頼む」にも回さず、その場で案内する
     if (mode === 'request') { if (opt && opt.economy) paid(q); else say(NOASK); return; }
-    if (AG && /連れて|行って|行きたい|案内して|見てきて|探してきて|水やりの準備|水をやりに|まとめて/.test(q) && AG.request(q)) return;   // City の中の案内（連れて行く・見てくる）は無料。ふつうの質問は AI に聞く
+    if (AG && frame && /連れて|行って|行きたい|案内して|見てきて|探してきて|水やりの準備|水をやりに|まとめて/.test(q) && AG.request(q)) return;   // City の中の案内（連れて行く・見てくる）は無料。ふつうの質問は AI に聞く
     if (AG && /おすすめ|どこ(に|へ)?行|行くといい|スポット/.test(q)) { var r = AG.recommend(3); if (r.length) { var rb = say('いまのおすすめは、ここだよ🧊\n' + r.map(function (x) { return '・' + x.name; }).join('\n') + '\n「へ行く」を押すと、ぼくが連れて行くよ。'); var rc = AG.chips(r.map(function (x) { return x.name; }).join(' ')); if (rc) rb.appendChild(rc); return; } }
-    var K = window.ReizoKnowledge, a2 = K.confident(q);
+    var a2 = known(q, true);
     if (a2 === null && await aiReady()) { var b = say('考えているよ…'), t = await aiAsk(q, b), c2 = AG && AG.chips(q + t); if (c2) b.appendChild(c2); return; }
-    if (a2 === null) a2 = K.answer(q);
+    if (a2 === null) a2 = known(q, false);
+    if (a2 !== null) { hist.push({ role: 'user', text: q.slice(0, 500) }, { role: 'assistant', text: a2.slice(0, 500) }); hist = hist.slice(-6); }   // 「それってどこ？」と続けて聞かれたときに、AI が前の答えを知っているように
     var b2 = say(a2 !== null ? a2 : 'いまはAIの会話を使えないみたい🧊\n画面の案内や、いつもの質問には答えられるよ。'), c3 = AG && AG.chips(q); if (c3) b2.appendChild(c3);   // 既存で AI につながらないときの答え方
   }
   (function () {
     var b = say('こんにちは！ぼくは冷蔵庫くん🧊\nSchoolParkのことなら、僕に任せて！\n何が知りたい？'), w = document.createElement('div'); w.className = 'sp-reizo-quick-wrap'; w.id = 'spReizoOpening';
-    [['🗺️', 'おすすめの場所は？'], ['🏞️', 'ここは何をする場所？'], ['🎯', 'クエストって何？'], ['💎', 'EMUERはどうやって貯める？']].forEach(function (x) { var q = document.createElement('button'); q.type = 'button'; q.className = 'sp-reizo-quick-btn'; q.textContent = x[0] + ' ' + x[1]; q.onclick = function () { ask(x[1]); }; w.appendChild(q); }); b.appendChild(w);
+    [['🗺️', 'どこから始める？'], ['🏞️', 'ここは何をする場所？'], ['📖', 'SchoolParkパスポートって何？'], ['🎫', '公式パスって何？']].forEach(function (x) { var q = document.createElement('button'); q.type = 'button'; q.className = 'sp-reizo-quick-btn'; q.textContent = x[0] + ' ' + x[1]; q.onclick = function () { ask(x[1]); }; w.appendChild(q); }); b.appendChild(w);
   })();
   function send() { var i = $('spReizoInput'), q = i.value; i.value = ''; ask(q); }
   $('spReizoPanel').querySelector('.sp-reizo-send').onclick = send; $('spReizoPanel').querySelector('.sp-reizo-close').onclick = function () { chat(false); };
@@ -570,7 +574,7 @@
       { target: '[data-tour=city-home]', label: 'メイン画面', text: '押すと、地球儀のメイン画面にもどります。' },
       { target: '[data-tour=city-reizo]', label: '冷蔵庫くん', text: '画面のガイド・質問・依頼は、いつでもここから開けます。' },
       { target: '[data-tour=city-bag]', label: 'カバン', text: 'パスポートとノートが入っています。ノートに書いた知識は、どこかの本棚に本になって現れます。' }
-    ], { label: 'SchoolParkCity', brand: 'SchoolPark', auto: false });
+    ], { label: 'Emu forS', brand: 'SchoolPark', auto: false });
   }
   var was = '';   // 見終わったときの案内だけ、City の入口の名前に合わせる
   window.ReizoTour.subscribe(function () { var s = window.ReizoTour.progress(HELP).state; if (s === 'done' && was !== 'done') setTimeout(function () { window.ReizoTour.announce('この画面のガイドを見終わりました。冷蔵庫くんのボタンからいつでも見返せます。'); }, 0); was = s; });

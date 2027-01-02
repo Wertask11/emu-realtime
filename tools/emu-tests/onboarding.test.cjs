@@ -13,7 +13,7 @@ const PAGE = `<!doctype html><meta charset=utf-8><body><div id="logoScreen" styl
 document.getElementById('logoScreen').addEventListener('click',()=>{document.getElementById('logoScreen').style.display='none';document.getElementById('walletScreen').style.display='flex';});</script>
 <link rel=stylesheet href="/onboarding/onboarding.css"><script src="/onboarding/onboarding.js"></script>`;
 let browser;
-before(async () => { browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }); });
+before(async () => { browser = require('./adventure-on.cjs')(await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })); });
 after(async () => { await browser?.close(); });
 async function open(query, rollout = 'owner') {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 780 } });

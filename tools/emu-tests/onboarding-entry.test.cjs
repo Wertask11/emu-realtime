@@ -9,7 +9,7 @@ const {chromium} = require('playwright');
 const PUB = path.resolve(__dirname,'../../frontend/public');
 const STEPS = Array.from({length:12},(_,i) => 's'+String(i+5).padStart(2,'0'));
 let browser;
-before(async () => { browser=await chromium.launch({args:['--no-sandbox']}); });
+before(async () => { browser=require('./adventure-on.cjs')(await chromium.launch({args:['--no-sandbox']})); });
 after(async () => { await browser?.close(); });
 
 function bootstrap() {

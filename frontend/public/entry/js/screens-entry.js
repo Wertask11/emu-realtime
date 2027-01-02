@@ -12,7 +12,7 @@
   ], (st) => {
     if (st === 'book') return `<div class="sky night" data-screen-root>${SP.stars()}
         <div class="book" role="img" aria-label="冒険の本が開く演出">
-          <div class="pages"><span class="spine"></span><div class="stack-sm"><p class="h3">SchoolParkCity へ</p><p class="small">ここから先は、公式パスで入る街です。</p></div></div>
+          <div class="pages"><span class="spine"></span><div class="stack-sm"><p class="h3">Emu forS へ</p><p class="small">ここから先は、公式パスで入る街です。</p></div></div>
           <div class="cover">SchoolPark</div>
         </div>
         <div class="start-tools"><button class="btn sm" data-go="02">演出をとばす</button></div>
@@ -41,14 +41,14 @@
     return `<div class="scr" data-screen-root>${SP.topbar({ right: `<button class="btn sm" data-go="08">ログイン</button>` })}
       ${st === 'notice' ? `<div style="background:var(--sp-karashi-soft);border-bottom:2px solid var(--sp-ink);padding:10px 16px" class="center small"><b style="font-family:var(--sp-head);color:var(--sp-ink)">EMUERの表示と受け取り方が変わります。</b> ご不便をおかけします。${link('お知らせを読む', '25')}</div>` : ''}
       <section class="hero">${SP.stars()}<div class="inner stack">
-        <p class="kicker" style="color:#f6c98a">SchoolParkCity</p>
+        <p class="kicker" style="color:#f6c98a">Emu forS</p>
         <h1 class="h1">あなたの経験が、<br>誰かの「やってみた」になって返ってくる街。</h1>
         <p class="lead">SchoolPark は、学び・仕事・遊び・つながりを3Dの街で続けていく場所です。公式パスを持つ人が住人になり、パスポートに自分の歩みを記録していきます。</p>
         <div class="row" style="margin-top:20px">${btn('公式パスを見る', '03', 'primary')}${btn('パスをお持ちの方はログイン', '08')}</div>
       </div><img class="reizo-peek" src="${A}reizo-wave.webp" alt=""></section>
       <main class="page stack-lg">
         <section class="detail-grid">
-          <figure class="render" style="background-image:url(assets/ref/city-pc.jpg)" aria-label="SchoolParkCity の画面"><figcaption>${chip('unk', '参照画像：第一工程の承認済みレンダーに差し替え')}</figcaption></figure>
+          <figure class="render" style="background-image:url(assets/ref/city-pc.jpg)" aria-label="Emu forS の画面"><figcaption>${chip('unk', '参照画像：第一工程の承認済みレンダーに差し替え')}</figcaption></figure>
           <div class="stack">
             <p class="kicker">ここでできること</p><h2 class="h2">街を歩いて、学んで、残す</h2>
             <div class="pillar"><img src="${A}pop-blue-map.webp" alt=""><div><b class="h3">Passport</b><p class="small">私は誰なのか／何をしてきたのか／どんな価値を渡してきたのか。3つの章であなたを記録します。</p></div></div>
@@ -57,7 +57,7 @@
           </div>
         </section>
         <section class="card stack">
-          <p class="kicker">参加資格</p><h2 class="h2">SchoolParkCity は、公式パスを持つ人の街です</h2>
+          <p class="kicker">参加資格</p><h2 class="h2">Emu forS は、公式パスを持つ人の街です</h2>
           <ul class="rule-list">
             <li class="yes">公式パスの保有が確認できた方が入場できます</li>
             <li class="yes">すでに公式パスをお持ちの方は、買い直す必要はありません</li>
@@ -167,7 +167,7 @@
       ${p1Items}${p2Items}
       <div class="grid2">
         <section class="card stack-sm"><h2 class="h3">このパスでできること</h2><ul class="rule-list">
-          <li class="yes">保有が確認できる間、SchoolParkCity に入場できます</li>
+          <li class="yes">保有が確認できる間、Emu forS に入場できます</li>
           <li class="yes">SchoolParkパスポートと会員機能を使えます</li>
           <li>くわしい条件は、${link('利用規約・特定商取引法に基づく表記', '30/legal')}をご覧ください</li>
           <li>${rightsResale}</li>${p.note2 ? `<li>${p.note2}</li>` : ''}</ul></section>
@@ -409,7 +409,7 @@
     { k: 'failed', l: '読み込み失敗・再開' },
     { k: 'expired', l: '資格の再確認が必要' }
   ], (st) => {
-    const inner = st === 'loading' ? `<img class="reizo-big" src="${A}reizo-happy.webp" alt=""><p class="h2">SchoolParkCity へ向かっています</p>
+    const inner = st === 'loading' ? `<img class="reizo-big" src="${A}reizo-happy.webp" alt=""><p class="h2">Emu forS へ向かっています</p>
         <div class="loadbar" role="progressbar" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100" aria-label="読み込み"><i style="width:64%"></i></div>
         <p class="small"><span class="num">64%</span>・街の建物を読み込んでいます（初回は時間がかかります）</p>
         <div class="row" style="justify-content:center">${btn('入場（見本：読み込み完了）', '28/1', 'primary sm')}</div>`
@@ -426,7 +426,7 @@
     { k: 'revoked', l: '資格を失った（返却・移転後）' }
   ], (st) => {
     const head = st === 'revoked' ? status('warn', '公式パスが確認できなくなったため、City から退場しました', '返却・移転・連携解除などで、有効なパスがなくなりました。Passport の記録、EMUER・JPYC、SchoolPark ID はそのまま残っています。')
-      : status('info', 'SchoolParkCity は公式パスをお持ちの方の街です', '無料の見学やゲスト入場はありません。公式パスを入手するか、お持ちのパスを確認してください。');
+      : status('info', 'Emu forS は公式パスをお持ちの方の街です', '無料の見学やゲスト入場はありません。公式パスを入手するか、お持ちのパスを確認してください。');
     return page(`<div class="stack-lg"><div class="center">${reizo('reizo-think.webp', st === 'revoked' ? 'またいつでも戻ってきてね。<br>記録はちゃんと残してあるよ。' : 'ここから先は、公式パスがいるんだ。<br>パスを持っていなくても、できることはあるよ。')}</div>
       ${head}
       <div class="grid2">
