@@ -2,7 +2,7 @@
 /* City の中の機能（ログ・大階段・依頼・本と知恵）。確認用（3443 の試験用データベース）と本番の server.js が、同じこの 1 枚を使う。
    who は、呼ぶ側のサーバーが確かめた本人（spid・uid・addresses・name・owner）。ブラウザや Unity の申告は使わない。 */
 const world=require('./city-world.cjs'), stage=require('./city-stage.cjs'), books=require('./city-books.cjs'), people=require('./city-people.cjs'), peers=require('./city-peers.cjs'), chat=require('./city-chat.cjs'), deeds=require('./city-deeds.cjs');
-const OPS=['quest','feed','cheer','stage','stage-watch','books','book-try','tree-water','note','meet','avatar','chat','deeds'];
+const OPS=['fukuoka','quest','feed','cheer','stage','stage-watch','books','book-try','tree-water','note','meet','avatar','chat','deeds'];
 // 朝・夜の依頼は日本時間で決める（本番のサーバーの時計は世界標準時）
 const japan=()=>{const h=new Date(Date.now()+9*3600000).getUTCHours();return {getHours:()=>h};};
 // 終えた依頼を、パスポートの「完走」の証明に残す。渡すのは server.js（旗が無いとき・確認用は null のまま）。何度呼んでも1件。
@@ -60,6 +60,11 @@ async function withWallets(db,who) {
   return {...who,addresses:[...new Set([...(who.addresses||[]),...kept.list])]};
 }
 async function run(db,op,who,body,{mirror=null,v=''}={}) {
+  if(op==='fukuoka') {
+    const result=await require('./fukuoka.cjs').run(db,who.spid,body,hook);
+    if(body) deeds.forget(who.spid);
+    return result;
+  }
   who=await withWallets(db,who);
   if(op==='quest') return quest(db,who,body,mirror);
   if(op==='feed') { const here=people.here(who), [f,meet]=await Promise.all([world.feed(db,who),people.meeting(db,who)]); return {...f,here,meet,phrases:people.PHRASES}; }

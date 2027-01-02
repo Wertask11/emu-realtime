@@ -449,7 +449,7 @@ function createProtectedHandler(deps) {
     if (req.method === 'GET' && url === '/' && deps.entry) { res.writeHead(303, { Location: '/entry/', 'Cache-Control': 'no-store' }); return res.end(); }
     if (req.method === 'GET' && url.startsWith('/entry/') && deps.entry && require('./entry.cjs').serveEntry(url, res, html, Boolean(deps.live))) return;
     if (req.method === 'GET' && url === '/') return serveWeb('/start.html', res);
-    if (req.method === 'GET' && (['/start.js','/sp-start-select.css','/sp-start-select.js','/js/core.js','/js/pass-data.js','/js/screens-entry.js','/fonts.css'].includes(url) || /^\/(assets|ehon|fonts)\/[a-zA-Z0-9_./-]+$/.test(url)) && serveWeb(url,res)) return;
+    if (req.method === 'GET' && (['/fukuoka.html','/start.js','/sp-start-select.css','/sp-start-select.js','/js/core.js','/js/pass-data.js','/js/screens-entry.js','/fonts.css'].includes(url) || /^\/(assets|ehon|fonts)\/[a-zA-Z0-9_./-]+$/.test(url)) && serveWeb(url,res)) return;
     if (url === '/login' || url === '/login/') return html(res, loginPage(/[?&]code=/.test(req.url) && /[?&]state=/.test(req.url), !!deps.live));
     if (url === '/api/phase02/wallet/balances' && req.method === 'GET') {
       const session = sessionFrom(req);
@@ -527,6 +527,7 @@ function createProtectedHandler(deps) {
     // City の中の機能（依頼・ログ・大階段・本と知恵）。中身は本番と同じ city-actions.cjs。記録はこの PC の試験用データベースだけ
     const cityOp = { 'POST /api/phase02/quests': 'quest', 'POST /api/phase02/quest': 'quest', 'GET /api/phase02/city/feed': 'feed', 'POST /api/phase02/city/cheer': 'cheer', 'GET /api/phase02/city/stage': 'stage', 'POST /api/phase02/city/stage': 'stage',
       'GET /api/phase02/city/books': 'books', 'POST /api/phase02/city/books/try': 'book-try', 'POST /api/phase02/city/tree': 'tree-water', 'POST /api/phase02/city/note': 'note', 'POST /api/phase02/city/meet': 'meet', 'POST /api/phase02/city/avatar': 'avatar',
+      'GET /api/phase02/city/fukuoka':'fukuoka', 'POST /api/phase02/city/fukuoka':'fukuoka',
       'GET /api/phase02/city/chat': 'chat', 'POST /api/phase02/city/chat': 'chat', 'GET /api/phase02/city/deeds': 'deeds' }[req.method + ' ' + url];
     if (cityOp) {
       const session = sessionFrom(req);

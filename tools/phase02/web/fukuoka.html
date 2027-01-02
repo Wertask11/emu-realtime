@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FukuokaCity ｜ SchoolPark</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10283b;color:#fff9e9;font:16px/1.7 system-ui,sans-serif}
+header,main,footer{width:min(1200px,94%);margin:auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:23px 0}a{color:inherit;text-decoration:none}header b{font: bold 23px Georgia}small,footer{font-size:13px}main{display:grid;grid-template-columns:1.8fr 1fr;border-radius:22px;overflow:hidden;background:#fff9eb;color:#173549}
+article{padding:clamp(20px,3vw,42px);align-self:center}h1{font: bold clamp(32px,4vw,54px) Georgia;margin:8px 0}h2{line-height:1.45;margin:12px 0}
+strong{color:#a03e24;font-size:13px;letter-spacing:2px}button{font:inherit;font-weight:700;color:inherit;cursor:pointer;padding:12px 16px;border:1px solid #dbcdb3;border-radius:12px;background:#fffdf6}
+article button{width:100%;margin:5px 0;text-align:left}button:hover,button:focus-visible{outline:3px solid #ffac47;outline-offset:-2px}button:disabled{opacity:.6}button small{display:block;font-weight:400}
+.primary{background:#14665f;color:white;text-align:center}.back{font-size:14px;background:none;border:0;text-align:center}
+#city{background:#b3dcc6;display:grid;place-items:center;position:relative}svg{display:block;width:100%;max-height:78vh}
+.pin{white-space:nowrap;position:absolute;background:#173549;color:white;border:2px solid white;box-shadow:0 5px 0 #14253735;border-radius:25px;padding:6px 13px;transform:translate(-50%,-100%);font-size:clamp(12px,1.3vw,17px)}
+.pin:after{content:'';position:absolute;bottom:-9px;left:45%;border:5px solid transparent;border-top-color:#173549}
+#map{width:100%;position:relative}#person{transition:transform .7s ease-in-out}footer{padding:16px 0;color:#c6d7db;flex-wrap:wrap}
+@media(max-width:830px){main{grid-template-columns:1fr}#map{max-width:520px}header{padding:12px 0}header b{font-size:18px}article{padding:20px}svg{max-height:none}p{margin:8px 0}}
+@media(prefers-reduced-motion:reduce){#person{transition:none}}
+</style>
+<header><a href="/city">← 地球儀へ</a><b>SchoolPark</b><small id="count">0 / 2 達成</small></header>
+<main><section id="city"><div id="map">
+<svg viewBox="0 0 720 600" aria-label="天神をイメージした街。左にパン屋、右に警固公園、南に駅があります。" role="img">
+<defs>
+<pattern id="glass" width="19" height="20" patternUnits="userSpaceOnUse"><path fill="#527687" d="M2 2h13v13H2z"/><path fill="#8fbac1" d="M2 2h13v4H2z"/></pattern>
+<pattern id="zebra" width="11" height="11" patternUnits="userSpaceOnUse"><path stroke="white" stroke-width="6" d="M0 5H11"/></pattern>
+<g id="tree"><ellipse rx="18" ry="8" fill="#225446" opacity=".25"/><path stroke="#72533c" stroke-width="5" d="M0 0V-24"/><ellipse cy="-24" rx="16" ry="20" fill="#267863"/><ellipse cx="-4" cy="-31" rx="12" ry="14" fill="#63ae68"/><circle cx="-8" cy="-36" r="5" fill="#a9cf74"/></g>
+</defs>
+<rect width="720" height="600" fill="#e2d9bc"/>
+<path stroke="#687f86" stroke-width="66" d="M0 371H720M312 0V600M0 120H720"/>
+<path stroke="#fff6df" stroke-width="3" stroke-dasharray="20 15" d="M0 371H720M312 0V600M0 120H720"/>
+<path fill="url(#zebra)" d="M231 338h34v66h-34zM363 338h34v66h-34z"/>
+<g id="blocks"></g>
+<rect x="370" y="166" width="320" height="154" rx="30" fill="#96c675"/>
+<path d="M495 322V248H690M495 248L410 166" stroke="#ffebb6" stroke-width="23" fill="none"/>
+<ellipse cx="579" cy="245" rx="47" ry="21" fill="#57b8c8" stroke="#fbf1d9" stroke-width="7"/>
+<path d="M561 240Q579 190 579 244Q579 191 599 240" fill="none" stroke="#ecffff" stroke-width="4"/>
+<g fill="#bc6042" stroke="#774135" stroke-width="3"><rect x="44" y="204" width="173" height="99"/><path d="M44 204l32-46h108l33 46Z" fill="#ec995b"/></g>
+<path fill="#406578" d="M55 234h88v53H55zM157 231h45v72h-45z"/>
+<path d="M41 222H220" stroke="#fff4d5" stroke-width="23"/><path d="M41 222H220" stroke="#eb6550" stroke-dasharray="14 14" stroke-width="23"/>
+<text x="98" y="268" font-size="16" font-weight="bold" fill="#fff6da" text-anchor="middle">BAKERY</text>
+<g id="trees"></g>
+<g transform="translate(417 433)"><rect width="270" height="106" rx="4" fill="#f2ebda"/><rect width="270" height="48" fill="#407385"/><path fill="#345666" d="M26 60h215v46H26z"/><text x="135" y="32" text-anchor="middle" fill="white" font-size="20">西鉄福岡（天神）駅</text></g>
+<g transform="translate(83 348)"><rect width="68" height="23" rx="7" fill="#ffbc50"/><rect x="12" y="3" width="39" height="17" rx="4" fill="#345766"/><path stroke="#ffbc50" stroke-width="5" d="M33 2v19"/></g>
+<g id="person" style="transform:translate(355px,430px)"><ellipse rx="19" ry="7" opacity=".24"/><path stroke="#173549" stroke-width="8" d="M-6 0v-13M6 0v-13"/><rect id="shirt" x="-13" y="-29" width="26" height="21" rx="6" fill="#ffb22e"/><circle cy="-38" r="15" fill="#ffce99" stroke="#422e29" stroke-width="3"/><path fill="#422e29" d="M-16-39Q-17-60 1-55Q18-55 16-36L5-46Q0-37-16-39"/><path stroke="#342922" stroke-width="3" d="M-5-38v4M6-38v4"/></g>
+</svg>
+<button class="pin" style="left:19%;top:29%" onclick="visit(0)">01　パン屋</button>
+<button class="pin" style="left:73%;top:32%" onclick="visit(1)">02　警固公園</button>
+</div></section><article aria-live="polite"></article></main>
+<footer><span>天神をモデルにした架空の街・店舗です。実店舗の特典はありません。</span><span id="status"></span></footer>
+<script>
+const $=s=>document.querySelector(s)
+const draw=(id,s)=>$('#'+id).insertAdjacentHTML('beforeend',s)
+for(const [x,y,w,h,c] of [[-10,70,110,100,'#d59b79'],[115,70,131,115,'#c1d6ce'],[380,88,92,89,'#f2c484'],[490,74,126,130,'#afccd2'],[637,80,105,92,'#efaf94'],[0,560,114,115,'#d09e85'],[133,548,116,90,'#efcc92']]){
+ draw('blocks',`<g transform="translate(${x} ${y-h})"><rect x="10" y="15" width="${w}" height="${h}" fill="#213b4a33"/><rect width="${w}" height="${h}" fill="${c}"/><rect x="10" y="18" width="${w-20}" height="${h-29}" fill="url(#glass)"/><path fill="#fff1d0" d="M0 0l10-19h${w}l-10 19Z"/><path fill="#576271" d="M${w} 0l10-19v${h}l-10 19Z"/></g>`)
+}
+for(const [x,y] of [[28,310],[242,301],[255,199],[397,227],[415,281],[457,304],[540,307],[635,300],[672,296],[649,211],[610,195],[555,202],[25,431],[200,444],[265,541],[392,510],[704,537]])draw('trees',`<use href="#tree" x="${x}" y="${y}"/>`)
+const jobs=[
+ {id:'bakery1',name:'パン屋の仕込み計画',skill:'需要予測',gift:'いちご色',color:'#f65472',x:180,
+ intro:'朝の予約は30個。焼いたパンは翌日に持ち越せません。予約客を待たせず、売れ残りを出さないのが目標です。',
+ q:'開店前に何個焼く？',a:[20,30,40],unit:'個',
+ news:'雨が上がり、昼の注文が10個入りました。',q2:'追加で何個焼く？',b:[0,10,20],
+ result:(a,b)=>[Math.max(0,30-a),'朝に渡せなかったパン',Math.max(0,10-b-Math.max(0,a-30)),'昼の不足',Math.max(0,a+b-Math.min(a,30)-10),'売れ残り'],
+ lesson:'予約分を先に確保し、追加分は注文を見て焼くと、食品ロスを抑えられます。'},
+ {id:'park1',name:'警固公園の受付配置',skill:'チーム運営',gift:'空色',color:'#4bb9ff',x:495,
+ intro:'スタッフは4人。1人が10分で10人を案内できます。東口に30人、西口に10人が到着。各回10分以内に全員を案内しましょう。',
+ q:'東口に何人置く？ 残りは西口へ。',a:[1,2,3],unit:'人',
+ news:'次の10分は東口に10人、西口に30人が到着します。',q2:'東口から西口へ何人移す？',b:[0,1,2],
+ result:(a,b)=>[Math.abs(a-3)*10,'最初の回の待ち人数',Math.abs(a-b-1)*10,'次の回の待ち人数'],
+ lesson:'混む入口に合わせてスタッフを移すと、人数を増やさずに待ち時間を減らせます。'}
+]
+const done=new Set(),panel=$('article'), api='/api/phase02/city/fukuoka'
+let current,first,selected=-1,version=0
+function count(){ $('#count').textContent=done.size+' / 2 達成' }
+function show(html){
+ panel.innerHTML=html
+ if(innerWidth<=830 && selected>=0)panel.scrollIntoView({block:'nearest'})
+}
+const back='<button class="back" onclick="home()">街に戻る</button>'
+function home(){
+ selected=-1;version++
+ show('<strong>福岡 ｜ 天神エリア　01</strong><h1>FukuokaCity</h1><p>今日はどこで働く？<br>街の目印を選んで、仕事を体験しよう。</p>'+jobs.map((j,i)=>`<button onclick="visit(${i})">${done.has(j.id)?'✓ ':'0'+(i+1)+'　'}${j.name}　›<small>${j.skill}　・　特典　${j.gift}の服</small></button>`).join('')+'<small>各約1分 ｜ 何度でもやり直せます。</small>')
+}
+function visit(i){
+ selected=i;current=jobs[i];const j=current;const v=++version
+ $('#person').style.transform='translate(310px,327px)'
+ setTimeout(()=>{if(version===v)$('#person').style.transform='translate('+j.x+'px,327px)'},680)
+ show(`<strong>0${i+1}　／　${j.skill}</strong><h2>${j.name}</h2><p>${j.intro}</p><button class="primary" onclick="step()">${done.has(j.id)?'もう一度挑戦':'仕事を始める'}</button>${done.has(j.id)?wearButton():''}${back}`)
+}
+function step(a){
+ const j=current,second=a!==undefined;first=a
+ show(`<strong>判断　${second?2:1} / 2</strong><p>${second?'最初の判断　'+a+j.unit+'<br>'+j.news:j.intro}</p><h2>${second?j.q2:j.q}</h2>`+(second?j.b:j.a).filter(n=>j.id!=='park1'||!second||n<=a).map(n=>`<button onclick="${second?'finish':'step'}(${n})">${n}${j.unit}</button>`).join('')+back)
+}
+function wearButton(){return `<button onclick="document.querySelector('#shirt').setAttribute('fill',current.color);home()">${current.gift}の服に着替える</button>`}
+function finish(b){
+ const j=current,r=j.result(first,b),win=r.every((n,i)=>i%2||n===0)
+ let report=''
+ for(let i=0;i<r.length;i+=2)report+=`<div class="row">${r[i+1]}<b>${r[i]}${j.unit}</b></div>`
+ if(win){done.add(j.id);count()}
+ show(`<strong>${j.name}</strong><h2>${win?'達成！':'計画を見直そう'}</h2>${report}<p>${win?j.lesson:'最初の判断は '+first+j.unit+'、次は '+b+j.unit+'。各回の必要数に合わせてみよう。'}</p>`+(win?wearButton()+`<div id="proof">${location.protocol==="file:"?"体験版では記録は保存されません。":`<button class="primary" onclick="save(${b})">パスポートに記録する</button><small>公式パスが必要です。記録は各体験1回まで。</small>`}</div>`:'<button class="primary" onclick="step()">最初からやり直す</button>')+back)
+}
+async function save(b){
+ const box=$('#proof')
+ box.textContent='記録しています…'
+ try{
+  const res=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:current.id,plan:[first,b]})})
+  if([401,403].includes(res.status)){box.textContent='記録にはログインと公式パスが必要です。今回の特典はこの画面で使えます。';return}
+  if(!res.ok)throw Error()
+  const {proof}=await res.json()
+  if(proof==='pending')box.textContent='実績は保存済み。証明の発行は保留中です。'
+  else {box.textContent=proof==='recorded'?'パスポートに完走を記録しました。地球儀の「実績」で体験名を確認できます。':'処理済みです。削除した証明は再発行されません。';return}
+ }catch{box.textContent='保存を確認できませんでした。'}
+ box.insertAdjacentHTML('beforeend',`<button onclick="save(${b})">記録を再試行</button>`)
+}
+home()
+if(location.protocol==="file:")$('#status').textContent='体験版 ｜ この画面のみ'
+else fetch(api,{cache:'no-store'}).then(async r=>{
+ if(!r.ok)throw Error()
+ const data=await r.json()
+ data.done.forEach(d=>{if(jobs.some(j=>j.id===d.id))done.add(d.id)})
+ count();if(selected<0)home()
+ $('#status').textContent='公式パス確認済み ｜ 達成後に記録を選べます'
+}).catch(()=>$('#status').textContent='体験モード ｜ 保存には公式パスが必要です')
+</script></html>
