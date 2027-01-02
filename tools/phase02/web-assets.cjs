@@ -7,7 +7,7 @@ const types = { html:'text/html; charset=utf-8', js:'text/javascript', css:'text
 function serveWeb(url, res) {
   const pathname = url.split('?')[0];
   if (pathname !== '/' && !/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.[a-z0-9]+$/.test(pathname)) return false;
-  const cityAsset = ['/fukuoka.js','/tenjin.js','/tenjin.json','/tenjin.webp','/tenjin-tree.webp','/schoolpark/vendor/city-three.min.js'].includes(pathname);
+  const cityAsset = ['/fukuoka.js','/tenjin.js','/tenjin.json','/tenjin.webp','/tenjin-tree.webp','/tenjin-road.webp','/tenjin-road-n.webp','/tenjin-walk.webp','/tenjin-walk-n.webp','/tenjin-sky.webp','/schoolpark/vendor/city-three.min.js'].includes(pathname);
   const file = path.join(cityAsset ? path.resolve(__dirname,'../../frontend/public') : root, pathname === '/' ? 'index.html' : pathname);
   const type = types[path.extname(file).slice(1)];
   if (!type || !fs.existsSync(file)) return false;

@@ -132,6 +132,25 @@ export async function start(){
   oval(head,hair,0,.04,.017,.112,.13,.126)
   oval(head,hair,0,-.012,.082,.105,.101,.075)
   if(hero){
+   // Canvas rucksack with piping, a zip, stitched straps and a leather badge.
+   const pack=group(top,0,.315,.143)
+   const canvasBag=new T.MeshStandardMaterial({color:0x273938,roughness:.94})
+   for(const side of [-1,1]){
+    const strap=box(top,0x252d2c,side*.137,.375,.106,.047,.395,.034)
+    strap.rotation.z=side*.12
+    oval(top,0x252d2c,side*.135,.536,0,.03,.049,.127)
+    box(top,0x887656,side*.139,.226,.126,.054,.052,.018)
+   }
+   tailor(pack,canvasBag,[[.216,.045,.041],[.204,.132,.068],[.155,.159,.087],[.04,.167,.096],[-.145,.166,.106],[-.199,.147,.083],[-.211,.068,.048]])
+   box(pack,0x1b2220,0,.145,.085,.24,.012,.014)
+   box(pack,0xb49f77,.093,.127,.092,.012,.041,.01)
+   oval(pack,0x192724,0,-.084,.086,.141,.094,.042)
+   box(pack,0x76604d,0,-.047,.128,.21,.009,.009)
+   box(pack,0xb69064,0,.068,.101,.067,.047,.008)
+   for(let i=0;i<3;i++)box(pack,0x3d3731,0,.076-i*.008,.106,.044-i*.01,.003,.004)
+   const loop=mesh(new T.TorusGeometry(.041,.008,6,16),0x242927,pack,0,.207,0)
+   loop.scale.y=.7
+
    oval(head,hair,0,.024,.151,.056,.064,.057)
    oval(head,hair,0,-.077,.167,.046,.118,.046)
    oval(head,0x99714c,0,-.001,.158,.048,.015,.051)
@@ -157,6 +176,8 @@ export async function start(){
   }
   function pose(t,power){
    hips.position.y=.92+power*.021*Math.cos(2*t)
+   head.rotation.z=.022*power*Math.sin(t)
+   hips.rotation.z=.035*power*Math.cos(t)
    top.rotation.y=.13*Math.sin(t)*power
    top.rotation.x=-power*.065
    for(const {leg,knee,arm,elbow,sign} of limbs){
@@ -170,7 +191,7 @@ export async function start(){
   pose(0,0)
   return {root,pose,shirt}
  }
- const hero=human(scene,new T.MeshStandardMaterial({color:0x945e3c}),0x3c3e46,0x251b19,true)
+ const hero=human(scene,new T.MeshStandardMaterial({color:0x875738}),0x3c3e46,0x251b19,true)
  const player=hero.root,location=player.position
  const street=group(scene,-62.4,0,-65)
  street.rotation.y=.307
@@ -194,26 +215,78 @@ export async function start(){
   p.rotation.y=rot
   return p
  }
- function paving(road){
-  const c=document.createElement('canvas');c.width=c.height=512
-  const b=c.getContext('2d')
-  for(let i=0;i<8;i++)for(let j=0;j<8;j++){
-   b.fillStyle=road?'#5c5c5d':'#8a8880';b.fillRect(i*64,j*64,64,64)
-   b.fillStyle=road?'#5c5c5d':['#c5c1b6','#c8c6bb','#b6b6ae','#c1bfb8'][(i*7+j*j+3*j)%4]
-   b.fillRect(i*64+1,j*64+1,63,63)
-  }
-  const data=b.getImageData(0,0,512,512)
-  for(let i=0;i<data.data.length;i+=4){
-   const n=(Math.random()-.5)*(road?41:27)
-   for(let j=0;j<3;j++)data.data[i+j]+=n
-  }
-  b.putImageData(data,0,0)
-  return texture(c)
+ const loader=new T.TextureLoader()
+ const [asphalt,asphaltN,stone,stoneN,clouds]=await Promise.all([
+  './tenjin-road.webp','./tenjin-road-n.webp','./tenjin-walk.webp','./tenjin-walk-n.webp','./tenjin-sky.webp'
+ ].map(url=>loader.loadAsync(url)))
+ for(const t of [asphalt,stone,clouds])t.colorSpace=T.SRGBColorSpace
+ const floors=[ground]
+ const mirror=new T.WebGLRenderTarget(512,320)
+ const reflected=new T.PerspectiveCamera()
+ const screenSize=new T.Vector2()
+ const water={value:1},darkness={value:0}
+ let reflectionKey='',nextReflection=0
+ function reflect(focus){
+  if(!walking||!water.value)return
+  const key=[angle,pitch,night,location.x,location.z,canvas.width,canvas.height].join('|')
+  if(key===reflectionKey&&time<nextReflection)return
+  reflectionKey=key;nextReflection=time+(lite?.28:.066)
+  renderer.getDrawingBufferSize(screenSize)
+  const scale=Math.min(.62,(lite?384:848)/Math.max(screenSize.x,screenSize.y))
+  mirror.setSize(Math.max(1,Math.floor(screenSize.x*scale)),Math.max(1,Math.floor(screenSize.y*scale)))
+  reflected.copy(camera)
+  reflected.position.y=.048-camera.position.y
+  reflected.lookAt(focus.x,.048-focus.y,focus.z)
+  floors.forEach(m=>m.visible=false)
+  renderer.setRenderTarget(mirror)
+  renderer.render(scene,reflected)
+  renderer.setRenderTarget(null)
+  floors.forEach(m=>m.visible=true)
  }
  function pavement(parent,x,z,w,d,road=false){
-  const tex=paving(road);tex.repeat.set(w/4,d/4);tex.anisotropy=4
-  const floor=mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map:tex}),parent,x,road?.014:.032,z)
-  floor.rotation.x=-Math.PI/2;floor.castShadow=false
+  const tile=road?6:4
+  function repeat(source){
+   const t=source.clone();t.wrapS=t.wrapT=T.RepeatWrapping
+   t.repeat.set(w/tile,d/tile);t.anisotropy=4;t.needsUpdate=true;return t
+  }
+  const mat=new T.MeshStandardMaterial({map:repeat(road?asphalt:stone),normalMap:repeat(road?asphaltN:stoneN),
+   color:road?0xbdbdc4:0xfff9e9,roughness:.65,normalScale:new T.Vector2(.56,.56)})
+  mat.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,{wet:water,reflections:{value:mirror.texture},pixels:{value:screenSize},late:darkness})
+   shader.fragmentShader='uniform sampler2D reflections;uniform vec2 pixels;uniform float wet,late;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    if(wet>.0){
+     vec2 screen=gl_FragCoord.xy/max(pixels,vec2(1.));
+     screen.y=1.-screen.y;
+     vec2 grain=texture2D(normalMap,vNormalMapUv).xy-.5;
+     float patchiness=smoothstep(.12,.6,texture2D(map,vMapUv*.37).r*2.8);
+     vec2 jitter=grain*vec2(.034,.095);
+     vec3 reflected=texture2D(reflections,screen+jitter).rgb*.5+
+      texture2D(reflections,screen+jitter*.66+vec2(0.,.008)).rgb*.25+
+      texture2D(reflections,screen+jitter*.55-vec2(0.,.008)).rgb*.25;
+     float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+     float film=wet*(.16+.51*grazing)*(.44+.56*patchiness);
+     outgoingLight=mix(outgoingLight*.72,reflected*(.78+late*.46),film);
+    }
+    #include <opaque_fragment>`)
+  }
+  const floor=mesh(new T.PlaneGeometry(w,d),mat,parent,x,road?.014:.032,z)
+  floor.rotation.x=-Math.PI/2;floor.castShadow=false;floors.push(floor)
+ }
+ // Approximate reflected sky and the uneven lighting of occupied office floors.
+ blocks.material.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,{late:darkness,skyImage:{value:clouds}})
+  shader.fragmentShader='uniform float late; uniform sampler2D skyImage;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec2 cell=fract(vMapUv*8.);
+   vec2 id=floor(vMapUv*8.);
+   float rand=fract(sin(dot(id,vec2(123.1,219.7)))*4375.12);
+   if(cell.x>.055 && cell.x<.94 && cell.y>.23 && cell.y<.86 && cell.x<.917){
+    vec3 dir=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+    vec2 coord=vec2(atan(dir.z,dir.x)/6.283+.5,asin(dir.y)/3.142+.5);
+    vec3 env=texture2D(skyImage,coord).rgb;
+    outgoingLight=mix(outgoingLight,env*vec3(.44,.55,.59)*(1.-late*.91),.34);
+    if(rand>.74) outgoingLight+=late*vec3(.83,.57,.28)*(.45+.55*rand);
+   }
+   #include <opaque_fragment>`)
  }
  pavement(street,0,-4,9.6,106,true)
  pavement(street,7,-4,4.4,106)
@@ -292,9 +365,30 @@ export async function start(){
   const g=group(street,j%2?2.1:-2.1,0,0)
   const c=[0xece7df,0xb08c36,0x293647,0xf3f2ed,0x828990,0x793732][j]
   const van=j%3===0
-  box(g,c,0,.61,0,1.82,.74,4.25)
-  box(g,0x253843,0,1.21,van?-.31:-.08,1.69,van?.83:.57,van?3.35:2.51)
-  box(g,c,0,van?1.68:1.53,van?-.31:-.08,1.74,.12,van?3.4:2.55)
+  const paint=new T.MeshStandardMaterial({color:c,metalness:.36,roughness:.28})
+  const glass=new T.MeshStandardMaterial({color:0x38505b,metalness:.22,roughness:.14})
+  // Cross-sections along the wheelbase, with sloped bonnets and windscreens.
+  function shell(m,profile){
+   const geo=new T.PlaneGeometry(1,1,8,profile.length-1),attr=geo.attributes.position
+   profile.forEach(([z,w,b,h],row)=>{
+    const section=[[-w*.86,b],[-w,b+.095],[-w*.986,h-.083],[-w*.84,h],[w*.84,h],[w*.986,h-.083],[w,b+.095],[w*.86,b],[-w*.86,b]]
+    section.forEach(([x,y],j)=>attr.setXYZ(row*9+j,x,y,z))
+   })
+   geo.computeVertexNormals();m.side=T.DoubleSide;mesh(geo,m,g,0,0,0)
+  }
+  shell(paint,[[-2.14,.01,.44,.76],[-2.12,.83,.33,.91],[-1.94,.92,.28,1.03],[-1.3,.95,.26,1.04],[.89,.94,.26,.99],[1.84,.92,.29,.88],[2.13,.846,.33,.79],[2.15,.01,.4,.74]])
+  const roofH=van?1.83:1.53
+  shell(glass,[[-1.99,.02,.91,1.07],[-1.91,.82,.88,1.08],[van?-1.78:-1.07,.785,.93,roofH],[-.4,.79,.9,roofH],[.48,.78,.9,roofH-.035],[1.31,.861,.83,1.01],[1.4,.01,.85,.97]])
+  box(g,paint,0,roofH-.011,van?-.649:-.31,1.41,.06,van?2.22:1.48)
+  box(g,0x23262a,0,.553,2.15,.84,.19,.014)
+  box(g,0x272928,0,.341,2.132,1.59,.058,.043)
+  box(g,0x28272b,0,.349,-2.127,1.6,.066,.054)
+  box(g,0x717376,0,.67,-2.13,1.24,.035,.025)
+  for(const s of [-1,1]){
+   for(const z of [-.94,.21])box(g,0xb9b9ad,s*.938,.861,z,.035,.042,.19)
+   box(g,0x1e2426,s*.81,1.203,-.19,.057,.51,.088)
+   box(g,paint,s*.919,.33,0,.044,.08,2.2)
+  }
   for(const a of [-1,1]){
    box(g,c,a*.85,1.21,-.21,.066,.62,.1)
    box(g,0xfff4d3,a*.6,.72,2.13,.49,.18,.05)
@@ -362,16 +456,93 @@ export async function start(){
   for(let j=0;j<9;j++)oval(street,j%2?0x547337:0x496338,15,.89,z-4+j,.99,.54,.79)
   tree(street,15,z,9)
  }
- for(let i=0;i<6;i++){
-  const shop=group(street,-7.2,0,9*i-23)
+ // Illuminated shop displays sit behind the mullions.
+ for(const [i,[name,col]] of signs.entries()){
+  const shop=group(street,-7.35,0,(i-3)*9)
   shop.rotation.y=Math.PI/2
-  for(let j=-2;j<=2;j++){
-   box(shop,0x727774,j*1.48,1.78,0,1.41,1.88,.015)
-   box(shop,0x3b4d51,j*1.48,1.52,.016,1.33,1.23,.018)
-   box(shop,0x927555,j*1.48,1.3,.036,1.34,.044,.042)
-   for(let k=-2;k<=2;k++)box(shop,[0xc7915e,0xc7a579,0xced5c5][i%3],j*1.48+k*.21,1.43,.04,.13,.22,.07)
-   box(shop,0xffda97,j*1.48,2.55,.024,1.28,.062,.036)
+  const c=document.createElement('canvas');c.width=1024;c.height=320
+  const b=c.getContext('2d'),gradient=b.createLinearGradient(0,0,0,320)
+  gradient.addColorStop(0,col);gradient.addColorStop(.6,i%2?'#ab8057':'#647074');gradient.addColorStop(1,'#302723')
+  b.fillStyle=gradient;b.fillRect(0,0,1024,320)
+  for(let k=0;k<8;k++){
+   const x=128*k
+   b.fillStyle='#2e2622';b.fillRect(x+4,12,1,48)
+   b.fillStyle='#fee4ac';b.beginPath();b.arc(x+5,58,9,0,7);b.fill()
+   b.fillStyle='#ffffe3';b.fillRect(x+15,8,78,3)
+   for(let row=0;row<3;row++){
+    const y=166+row*42
+    for(let n=0;n<10;n++){
+     const h=8+(i*9+n*7+k*3)%24
+     b.fillStyle=['#e8c080','#e9a56a','#f4deaa','#947359','#593221','#d4c7a3'][(k+i+n+row)%6]
+     if(i===3){
+      b.beginPath();b.ellipse(x+n*13,y-6,6,4,0,0,7);b.fill()
+     }else b.fillRect(x+n*12,y-h,10,h)
+    }
+    b.fillStyle='#362e2a';b.fillRect(x,y,128,6)
+   }
   }
+  b.fillStyle='#262629';b.fillRect(456,48,112,272)
+  b.fillStyle='#a78150';b.fillRect(459,53,106,225)
+  b.fillStyle='#fff0c5';b.font='bold 23px sans-serif';b.textAlign='center';b.fillText('OPEN',512,142)
+  b.fillStyle='#181d2480';b.fillRect(0,0,1024,320)
+  const display=mesh(new T.PlaneGeometry(8.9,2.8),lightMap(texture(c)),shop,0,1.42,.008)
+  display.castShadow=false
+  if(i%2===1){
+   const board=group(shop,-2.8,0,1)
+   board.rotation.y=-.6
+   box(board,wood,0,.56,0,.72,1.06,.09)
+   plaque(board,['','PHOTO','','BAKERY','','薬局'][i],'#263431','#ffddad',0,.81,.05,.65,.26)
+   for(let j=0;j<5;j++)box(board,0xdfcb9f,0,.58-j*.076,.052,.38-j%2*.09,.009,.002)
+  }
+ }
+ const glowing=[]
+ const lctx=document.createElement('canvas');lctx.width=lctx.height=128
+ const lightPen=lctx.getContext('2d'),falloff=lightPen.createRadialGradient(64,64,0,64,64,64)
+ for(const [offset,col] of [[0,'#ffffffff'],[.07,'#ffecb7de'],[.21,'#ffdb8755'],[1,'#ff944900']])falloff.addColorStop(offset,col)
+ lightPen.fillStyle=falloff;lightPen.fillRect(0,0,128,128)
+ const glow=new T.MeshBasicMaterial({map:texture(lctx),transparent:true,depthWrite:false,side:T.DoubleSide})
+ function halo(parent,x,y,z,w,h){
+  const p=mesh(new T.PlaneGeometry(w,h),glow,parent,x,y,z)
+  p.castShadow=false;glowing.push(p)
+ }
+ for(let i=1;i<10;i+=2)halo(street,3.53,6.32,-44+i*9,4.4,3.3)
+ for(const car of cars)for(const sign of [-1,1])halo(car,.6*sign,.72,2.19,1.74,.86)
+ const obstacles=[]
+ for(let i=0;i<7;i++)obstacles.push([8.22,i*11-39,.57,1.53])
+ for(let i=0;i<10;i++){
+  const z=i*9-44
+  obstacles.push([9.4,z,.55,.55],[i%2?4.99:-5.23,z,.45,.45])
+ }
+ for(let i=0;i<6;i++)obstacles.push([15,i*12-37,1.5,4.97])
+ obstacles.push([-7.8,0,1.03,31.7])
+ function blocked(point){
+  const {x,z}=street.worldToLocal(point.clone())
+  if(obstacles.some(([u,v,w,h])=>Math.abs(x-u)<w&&Math.abs(z-v)<h))return true
+  if(Math.abs(point.x-4)<3.2&&Math.abs(point.z+61.5)<1.7)return true
+  return cars.some(({position:p})=>Math.abs(x-p.x)<1.26&&Math.abs(z-p.z)<2.58)
+ }
+ cars.forEach((g,i)=>{
+  g.userData.speed=5.8
+  g.position.z=(i%2?-1:1)*(16*i-46)
+ })
+ function traffic(dt){
+  const pedestrian=street.worldToLocal(location.clone())
+  cars.forEach((g,i)=>{
+   const direction=i%2?-1:1,p=g.position
+   let distance=98
+   if(Math.abs(pedestrian.x-p.x)<2.4){
+    const ahead=(pedestrian.z-p.z)*direction
+    if(ahead>0)distance=Math.min(distance,ahead-2.85)
+   }
+   for(const other of cars){
+    if(other===g||other.position.x!==p.x)continue
+    distance=Math.min(distance,((other.position.z-p.z)*direction+98)%98-5.5)
+   }
+   const desired=Math.min(6.5,Math.sqrt(7*Math.max(0,distance)))
+   g.userData.speed+=Math.max(-5*dt,Math.min(2.6*dt,desired-g.userData.speed))
+   p.z+=direction*Math.max(0,Math.min(distance,g.userData.speed*dt))
+   if(p.z*direction>49&&Math.abs(pedestrian.z+direction*49)>4)p.z=-49*direction
+  })
  }
  // Batch repeated stationary scenery. Keep rigged and moving meshes separate.
  const batches=new Map(),moving=new Set([player,...people.map(h=>h.root),...cars])
@@ -395,20 +566,22 @@ export async function start(){
  const walk=document.querySelector('#walk'),tip=document.querySelector('#tip'),reset=document.querySelector('#reset')
  const canvas=renderer.domElement,keys=new Set(),ray=new T.Raycaster()
  const minimap=document.querySelector('#mini'),pen=minimap.getContext('2d')
- let walking=true,angle=.701,pitch=-.083,night=false,last=0,time=0,dist=218,drag,pace=0,jump=0,paused=false
+ let blend=0,walking=true,angle=.64,pitch=-.034,night=false,last=0,time=0,dist=218,drag,pace=0,jump=0,paused=false
  const sky=new T.Mesh(new T.SphereGeometry(880,36,20),new T.MeshBasicMaterial({side:T.DoubleSide,fog:false}))
  scene.add(sky)
  const skyMap=document.createElement('canvas');skyMap.width=8;skyMap.height=512
  const skyPen=skyMap.getContext('2d')
- sky.material.map=texture(skyMap)
+ const nightSky=texture(skyMap)
  function lighting(){
+  darkness.value=night?1:0
   const grad=skyPen.createLinearGradient(0,0,0,512)
   grad.addColorStop(0,night?'#071123':'#2e689a')
   grad.addColorStop(.39,night?'#172d48':'#8ac0e6')
   grad.addColorStop(.51,night?'#4e5266':'#fdf4da')
-  skyPen.fillStyle=grad;skyPen.fillRect(0,0,8,512);sky.material.map.needsUpdate=true
-  sun.intensity=night?.22:2.12
-  lamps.forEach(l=>l.intensity=night?39:0)
+  skyPen.fillStyle=grad;skyPen.fillRect(0,0,8,512);nightSky.needsUpdate=true;sky.material.map=night?nightSky:clouds
+  sun.intensity=night?.24:2.28
+  glow.opacity=night?.88:.04
+  lamps.forEach(l=>l.intensity=night?47:0)
   ambient.intensity=night?.5:1.47
   ambient.color.set(night?0x98b6fa:0xe5efff)
   scene.fog.color.set(night?0x243148:0xe0e7e8)
@@ -416,10 +589,17 @@ export async function start(){
   luminous.forEach(m=>m.emissiveIntensity=night?1.9:.14)
   blocks.material.emissiveMap=blocks.material.map
   blocks.material.emissive.set(night?0xffda9c:0)
-  blocks.material.emissiveIntensity=night?.28:0
+  blocks.material.emissiveIntensity=night?.035:0
   blocks.material.needsUpdate=true
   ground.material.color.set(night?0x474e68:0xeeeeee)
   document.querySelector('#night').textContent=night?'☀ 昼にする':'☾ 夜にする'
+ }
+ let wet=true
+ const weather=document.querySelector('#weather')
+ weather.onclick=()=>{
+  wet=!wet;water.value=walking&&wet?1:0;reflectionKey=''
+  weather.textContent=wet?'路面　雨上がり':'路面　乾燥'
+  render()
  }
  document.querySelector('#night').onclick=()=>{night=!night;lighting();render()}
  function map(){
@@ -444,9 +624,9 @@ export async function start(){
  })
  let lastMap=''
  function render(){
-  const r=walking?3.69:dist*.59
+  const r=walking?3.85:dist*.59
   const view=new T.Vector3(Math.sin(angle),0,Math.cos(angle))
-  const focus=walking?location.clone().setY(1.17):new T.Vector3(-27,0,-62)
+  const focus=walking?location.clone().setY(1.19+.024*blend*Math.sin(2*pace)):new T.Vector3(-27,0,-62)
   let reach=r
   if(walking){
    ray.set(focus,view);ray.far=r+.15
@@ -455,8 +635,10 @@ export async function start(){
   }
   player.visible=reach>.86
   camera.position.copy(focus).addScaledVector(view,reach)
-  camera.position.y=walking?1.17+pitch*reach:dist*.8
+  camera.position.y=walking?1.19+pitch*reach+.015*blend*Math.sin(2*pace):dist*.8
   camera.lookAt(focus);sky.position.copy(camera.position)
+  for(const light of glowing)light.lookAt(camera.position)
+  reflect(focus)
   renderer.render(scene,camera)
   const key=[location.x,location.z,angle].join(',')
   if(walking&&key!==lastMap){map();lastMap=key}
@@ -469,14 +651,14 @@ export async function start(){
   })
  }
  function mode(on){
-  walking=on;walk.textContent=on?'エリアマップ':'散策に戻る'
+  walking=on;water.value=walking&&wet?1:0;walk.textContent=on?'エリアマップ':'散策に戻る'
   tip.textContent=on?'WASD 移動　・　ドラッグ 視点　・　Shift 走る　・　Space ジャンプ':'目印を選んで仕事体験へ　・　ドラッグで回転'
   player.scale.setScalar(on?1:3)
   document.body.classList.toggle('aerial',!on)
   render()
  }
  function restart(){
-  location.copy(world(6.87,11.9));angle=.701;pitch=-.083
+  location.copy(world(6.87,11.9));angle=.64;pitch=-.034
   player.rotation.y=angle;mode(true)
  }
  function resize(){
@@ -517,28 +699,29 @@ export async function start(){
  window.addEventListener('blur',()=>{keys.clear();drag=null})
  function frame(now){
   requestAnimationFrame(frame)
-  if(now-last<(lite?84:31))return
+  if(now-last<(lite?84:16))return
   const dt=Math.min(.1,(now-last)/1000);last=now
-  if(!walking||paused||document.hidden||document.body.classList.contains("jobs"))return
+  if(!walking||paused||document.hidden||document.body.classList.contains("jobs")){keys.clear();return}
   time+=dt
   const has=(...names)=>Number(names.some(k=>keys.has(k)))
   const f=has('KeyW','ArrowUp')-has('KeyS','ArrowDown')-sy
   const side=has('KeyD','ArrowRight')-has('KeyA','ArrowLeft')+sx
-  const speed=has('ShiftLeft')?4.8:2.15
+  const speed=has('ShiftLeft')?4.65:1.68
+  let moved=0
   if((f||side)&&!document.body.classList.contains('jobs')){
    const theta=angle-Math.atan2(side,f)
    const dir=new T.Vector3(-Math.sin(theta),0,-Math.cos(theta))
    const step=Math.min(1,Math.hypot(f,side))*speed*dt
    const next=location.clone().addScaledVector(dir,step)
    ray.set(location.clone().setY(1),dir);ray.far=.38+step
-   if(Math.abs(next.x)<260&&Math.abs(next.z)<260&&!ray.intersectObject(blocks,false).length){
-    location.copy(next);pace+=step*4.7
+   if(Math.abs(next.x)<260&&Math.abs(next.z)<260&&!blocked(next)&&!ray.intersectObject(blocks,false).length){
+    location.copy(next);pace+=step*(speed>3?2.72:4.44);moved=1
    }
-   player.rotation.y=theta
+   player.rotation.y+=Math.atan2(Math.sin(theta-player.rotation.y),Math.cos(theta-player.rotation.y))*(1-Math.exp(-14*dt))
   }
   if(jump){jump+=dt;if(jump>.72)jump=0}
   player.position.y=.04+Math.sin(Math.PI*jump/.72)*.83
-  hero.pose(pace,f||side?1:0)
+  blend+=(moved-blend)*(1-Math.exp(-13*dt));hero.pose(pace,blend)
   people.forEach(({root,pose},i)=>{
    const d=i%2?1:-1
    root.position.set(i<8?(i%3===0?-5.65:6.15+(i%3)*.6):11+i,0,d*((time*1.24+i*11.3)%82-41))
@@ -546,7 +729,7 @@ export async function start(){
    root.visible=pedestrian.distanceTo(camera.position)>3.6&&pedestrian.distanceTo(location)>1.1
    root.rotation.y=d===1?Math.PI:0;pose(time*6+i,.78)
   })
-  cars.forEach((g,i)=>g.position.z=(i%2?-1:1)*((time*6.1+16*i+3)%98-49))
+  traffic(dt)
   render()
  }
  el.append(canvas);lighting();location.copy(world(6.87,11.9));resize();restart()

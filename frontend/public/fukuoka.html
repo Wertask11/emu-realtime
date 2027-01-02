@@ -53,6 +53,12 @@ article{right:3vw;padding:24px}footer{font-size:10px;padding:6px 9px}}
 body.fallback #stick,body.fallback #mini,body.fallback #jump,body.fallback #pause,body.fallback #night{display:none}
 body.fallback #city #tip{display:block;bottom:52px;left:14px}
 @media(max-width:360px){header a{display:none}header b{font-size:16px}}
+#city:after{content:"";position:absolute;pointer-events:none;inset:0;box-shadow:inset 0 0 12vw #0e172837}
+#city nav button,#city #walk,#city #reset,#city #tip{background:#101a24cd;backdrop-filter:blur(10px);border-color:#fff3}
+#city #list{background:#ffcc78}
+@media(max-width:460px){#city nav{gap:4px}#city nav button{font-size:11px;padding:7px 8px}#city #weather{letter-spacing:-.5px}}
+@media(pointer:fine){#stick,#jump{display:none}}
+body.fallback #weather{display:none}
 </style>
 <header><a href="/city">← 地球儀へ</a><b>FukuokaCity <small>天神 ｜ 警固公園</small></b><small id="count">0 / 2 達成</small></header>
 <main><section id="city"><div id="map">
@@ -60,7 +66,7 @@ body.fallback #city #tip{display:block;bottom:52px;left:14px}
 <button class="pin" style="left:25%;top:64%" data-action="visit" data-arg="0">01　パン屋</button>
 <button class="pin" style="left:61%;top:48%" data-action="visit" data-arg="1">02　警固公園</button>
 <button id="walk" hidden>散策する</button><button id="reset" hidden>全景に戻る</button>
-<nav><button id="night">☾ 夜にする</button><button id="pause">一時停止</button><button id="list" data-action="openJobs">仕事を探す</button></nav>
+<nav><button id="weather">路面　雨上がり</button><button id="night">☾ 夜にする</button><button id="pause">一時停止</button><button id="list" data-action="openJobs">仕事を探す</button></nav>
 <canvas id="mini" width="240" height="240"></canvas>
 <div id="stick"><i></i></div><button id="jump">ジャンプ</button>
 <span id="tip">天神・警固公園周辺　｜　3Dを読み込み中</span>
